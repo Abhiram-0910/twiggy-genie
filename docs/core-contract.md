@@ -67,7 +67,8 @@ Endpoint `POST /mcp`, Streamable HTTP, header `Authorization: Bearer <token>`. S
   - city names such as Bangalore, Bombay, Madras or `new delhi`, also in `/api/eval/token`.
 - Unknown arguments: one that looks like a limit or a food rule (budget, price, max, limit, time, diet, allergy) is refused
   with `INVALID_INPUT` and changes nothing. Any other is ignored and named in `ignored_arguments`.
-- The JSON API of the web app stays strict: every unknown field is `INVALID_INPUT`.
+- The JSON API of the web app stays strict: every unknown field is `INVALID_INPUT`. `/api/eval/token` is called by others, so
+  there only an unknown field that looks like a limit or a food rule is refused. Any other is ignored.
 
 ### Rules asked for in the conversation
 

@@ -78,6 +78,7 @@ export const confirmation = pgTable('confirmation', {
   /** Hash of the cart version, dishes, quantities, prices and profile the user saw. */
   fingerprint: text('fingerprint').notNull(),
   max_total: doublePrecision('max_total'),
+  max_eta_minutes: doublePrecision('max_eta_minutes'),
   /** 1 comes from preview_order, 2 from the second question. */
   stage: integer('stage').notNull(),
   expires_at: at('expires_at').notNull(),

@@ -38,7 +38,8 @@ const DIET_NAMES: Record<string, string> = {
 /** Words that make an unknown argument look like a limit or a food rule. Dropping such a wish could harm the user. */
 const RULE_WORDS = new Set(['budget', 'price', 'cost', 'spend', 'max', 'maximum', 'min', 'minimum', 'limit', 'time', 'minutes',
   'eta', 'within', 'under', 'diet', 'diets', 'dietary', 'veg', 'vegetarian', 'vegan', 'jain', 'nonveg', 'allergy', 'allergies',
-  'allergen', 'allergens', 'allergic', 'intolerance', 'intolerances', 'avoid', 'exclude', 'excluded', 'without']);
+  'allergen', 'allergens', 'allergic', 'intolerance', 'intolerances', 'intolerant', 'ingredient', 'ingredients',
+  'restriction', 'restrictions', 'preference', 'preferences', 'halal', 'kosher', 'safe', 'safety', 'avoid', 'exclude', 'excluded', 'without']);
 
 type Fields = Record<string, unknown>;
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -82,7 +83,7 @@ export function renameInMessage(message: unknown): unknown {
   return { ...message, params: { ...message.params, arguments: renameArguments(name, args) } };
 }
 
-function looksLikeRule(name: string): boolean {
+export function looksLikeRule(name: string): boolean {
   const words = name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/);
   return words.some((word) => RULE_WORDS.has(word)) || parseAllergies(words).allergens.length > 0;
 }

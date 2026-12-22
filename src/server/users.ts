@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { type AskInput, type Profile, type ProfileInput, refuse } from '@/contract';
 import { type Db, db } from '@/db/client';
 import { cart, profile } from '@/db/schema';
@@ -23,7 +23,12 @@ export async function loadRules(userId: string, input: AskInput = {}): Promise<P
 export async function saveProfile(userId: string, input: ProfileInput): Promise<Profile> {
   const { city, diet, budget, address } = input;
   const saved: Profile = { city, diet, budget, address, ...parseAllergies(input.allergens) };
-  await db.insert(profile).values({ user_id: userId, ...saved })
-    .onConflictDoUpdate({ target: profile.user_id, set: saved });
+  await db.transaction(async (tx) => {
+    // Raises the version of the cart, so every older confirmation id stops working, also when the change is undone later.
+    // The update locks the cart row like an order does. A user without a cart row has no confirmation either.
+    await tx.update(cart).set({ version: sql`${cart.version} + 1` }).where(eq(cart.user_id, userId));
+    await tx.insert(profile).values({ user_id: userId, ...saved })
+      .onConflictDoUpdate({ target: profile.user_id, set: saved });
+  });
   return saved;
 }

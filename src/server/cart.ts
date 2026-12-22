@@ -69,15 +69,13 @@ export async function addToCart(userId: string, input: AddInput): Promise<Result
   if (!profile) return PROFILE_MISSING;
   const [found] = await db.select({ dish, restaurant }).from(dish)
     .innerJoin(restaurant, eq(restaurant.id, dish.restaurant_id)).where(eq(dish.id, input.dish_id));
-  if (!found) return refuse('NOT_FOUND', `There is no dish ${input.dish_id}.`);
-
-  const about = { dish_ids: [found.dish.id] };
-
   return db.transaction(async (tx) => {
     await lockCart(tx, userId);
     let before = await readCart(tx, userId);
     // A cart with dishes keeps a new rule even if this call is refused, so leaving it out next time does not help.
     if (before.lines.length) before = await storeAsk(tx, userId, before, input);
+    if (!found) return refuse('NOT_FOUND', `There is no dish ${input.dish_id}.`);
+    const about = { dish_ids: [found.dish.id] };
     const rules = addRules(profile, mergeAsked(before.asked, readAsk(input)));
 
     const verdict = checkDish(rules, found.dish);

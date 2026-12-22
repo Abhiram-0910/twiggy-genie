@@ -99,8 +99,11 @@ const CODE_OF_RULE: Record<ReceiptCheck['rule'], RefusalCode> = {
   allergens: 'ALLERGEN_CONFLICT', diet: 'DIET_CONFLICT', open: 'RESTAURANT_CLOSED', total: 'OVER_LIMIT', eta: 'TOO_SLOW',
 };
 
-/** The refusal for a receipt with a failed check, the most serious rule first. Undefined when all passed. */
-export function refusalOf(receipt: Receipt): { ok: false; refusal: Refusal } | undefined {
+/** The refusal for a receipt that may not be ordered, the most serious rule first. Undefined when all is fine. */
+export function refusalOf(receipt: Receipt, city: Profile['city']): { ok: false; refusal: Refusal } | undefined {
+  if (receipt.restaurant.city !== city) {
+    return refuse('OUT_OF_AREA', `${receipt.restaurant.name} is in ${receipt.restaurant.city}, your profile says ${city}. Empty the cart or change the city back.`);
+  }
   const failed = Object.keys(CODE_OF_RULE)
     .map((rule) => receipt.checks.find((check) => check.rule === rule && !check.passed))
     .find((check) => check !== undefined);

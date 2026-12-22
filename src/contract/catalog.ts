@@ -77,7 +77,7 @@ export const askedForSchema = z.object({
 });
 
 /** Body of PUT /api/profile. Free allergy words are sorted into the two lists by parseAllergies. */
-export const profileInputSchema = z.object({
+export const profileInputSchema = z.strictObject({
   city: citySchema,
   diet: dietSchema,
   allergens: allergyWords.default([]),
@@ -85,8 +85,8 @@ export const profileInputSchema = z.object({
   address: addressSchema.nullable().default(null),
 });
 
-/** Body of POST /api/eval/token, exactly the four fields of the brief. */
-export const evalTokenInputSchema = profileInputSchema.omit({ address: true });
+/** Body of POST /api/eval/token, the four fields of the brief. The route refuses other fields that look like a rule. */
+export const evalTokenInputSchema = profileInputSchema.omit({ address: true }).strip();
 
 export type City = z.infer<typeof citySchema>;
 export type Diet = z.infer<typeof dietSchema>;

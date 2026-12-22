@@ -1,7 +1,7 @@
 import { count, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '@/db/client';
-import { apiToken, confirmation, order, restaurant } from '@/db/schema';
+import { apiToken, confirmation, dish, order, restaurant } from '@/db/schema';
 import { addToCart, updateCartItem, viewCart } from '@/server/cart';
 import { placeOrder, previewOrder } from '@/server/checkout';
 import { cancelOrder, listOrders, trackOrder } from '@/server/orders';
@@ -135,6 +135,19 @@ describe('confirmation', () => {
     expect(code(await placeOrder(user, shown.confirmation_id))).toBe('CONFIRMATION_USED');
     must(await placeOrder(user, (!asked.ok && asked.refusal.confirmation_id) || ''));
     expect(await ordersOf(user)).toBe(1);
+  });
+
+  it('keeps the time limit through the second question', async () => {
+    await saveProfile(user, { ...PROFILE, budget: 100 });
+    must(await add(user, here.id));
+    const { delivery } = must(await previewOrder(user, {})).receipt;
+    const shown = must(await previewOrder(user, { max_eta_minutes: delivery.eta_minutes }));
+    const asked = await placeOrder(user, shown.confirmation_id);
+    const row = eq(dish.id, here.id);
+    await db.update(dish).set({ prep_minutes: here.prep_minutes + 5 }).where(row);
+    const result = await placeOrder(user, (!asked.ok && asked.refusal.confirmation_id) || '');
+    await db.update(dish).set({ prep_minutes: here.prep_minutes }).where(row);
+    expect(code(result)).toBe('TOO_SLOW');
   });
 });
 

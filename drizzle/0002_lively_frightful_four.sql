@@ -1,0 +1,1 @@
+ALTER TABLE "confirmation" ADD COLUMN "max_eta_minutes" double precision;

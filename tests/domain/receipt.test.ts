@@ -15,7 +15,7 @@ const input = (over: Partial<ReceiptInput> = {}): ReceiptInput => ({
   delivery: { eta_minutes: 25, prep_minutes: 10, travel_minutes: 15, distance_km: 4.8, measured_to: 'address', address: 'Home' },
   ...over,
 });
-const codeOf = (over: Partial<ReceiptInput>) => refusalOf(buildReceipt(input(over)))?.refusal.code;
+const codeOf = (over: Partial<ReceiptInput>) => refusalOf(buildReceipt(input(over)), profile.city)?.refusal.code;
 
 describe('receipt', () => {
   it('adds up the items only and says that fees are not in the data', () => {
@@ -23,13 +23,14 @@ describe('receipt', () => {
     expect(receipt.total).toBe(399);
     expect(receipt.not_known.join()).toContain('no delivery fee');
     expect(receipt.checks.every((check) => check.passed && check.based_on)).toBe(true);
-    expect(refusalOf(receipt)).toBeUndefined();
+    expect(refusalOf(receipt, profile.city)).toBeUndefined();
   });
 
   it.each([
     ['DIET_CONFLICT', { lines: [{ dish: dish({ veg_type: 'nonveg' }), quantity: 1 }] }],
     ['ALLERGEN_CONFLICT', { lines: [{ dish: dish({ allergens: ['peanut'] }), quantity: 1 }] }],
     ['RESTAURANT_CLOSED', { restaurant: { ...input().restaurant, is_open: false } }],
+    ['OUT_OF_AREA', { restaurant: { ...input().restaurant, city: 'Delhi' as const } }],
     ['OVER_LIMIT', { max_total: 299 }],
     ['TOO_SLOW', { max_eta_minutes: 24 }],
   ] satisfies [string, Partial<ReceiptInput>][])('refuses with %s', (code, over) => {

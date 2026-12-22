@@ -20,7 +20,8 @@ function lookUp(word: string): Allergen[] {
 export function parseAllergies(words: string[]): Pick<Profile, 'allergens' | 'unlabelled_allergies'> {
   const known = new Set<Allergen>();
   const unlabelled = new Set<string>();
-  for (const word of words) {
+  // One entry can name several foods: "peanut and sesame". Each is looked up alone, so none hides behind another.
+  for (const word of words.flatMap((entry) => entry.split(/[,;/&+]|\b(?:and|or)\b/i))) {
     const text = word.trim().toLowerCase();
     if (!text || text === 'none') continue;
     const parts = text.split(/[^a-z]+/);

@@ -72,6 +72,10 @@ describe('POST /api/eval/token', () => {
     expect(saved.profile.allergens).toEqual(['peanut', 'tree_nut']);
   });
 
+  it('ignores a harmless extra field, so another caller is not locked out', async () => {
+    expect((await make({ ...profile, name: 'Asha' }, 'extra')).status).toBe(200);
+  });
+
   it('takes a profile without a budget and explains a wrong one', async () => {
     expect((await make({ ...profile, budget: undefined, city: 'Bangalore' }, '1.1.1.2')).status).toBe(200);
     expect((await make({ ...profile, diet: 'paleo' }, '1.1.1.2')).status).toBe(400);

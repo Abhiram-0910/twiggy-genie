@@ -3,9 +3,10 @@ import { type Order, type Preview, type PreviewInput, type Profile, type Receipt
 import { type Db, db } from '@/db/client';
 import { cartItem, confirmation, order } from '@/db/schema';
 import { CONFIRMATION_MINUTES, decide, fingerprint } from '@/domain/confirm';
+import { addRules } from '@/domain/guard';
 import { deliveryPoint, distanceKm, etaMinutes, travelMinutes } from '@/domain/eta';
 import { buildReceipt, refusalOf } from '@/domain/receipt';
-import { type CartContent, lockCart, raiseVersion, readCart } from './cart';
+import { type CartContent, lockCart, raiseVersion, readCart, storeAsk } from './cart';
 import { catalog, toRestaurantCard } from './catalog';
 import { toOrder } from './orders';
 import { hashSecret, newSecret } from './tokens';
@@ -13,7 +14,8 @@ import { loadProfile, PROFILE_MISSING } from './users';
 
 const CART_EMPTY = refuse('CART_EMPTY', 'Your cart is empty. Add a dish first.');
 
-function receiptFor(profile: Profile, content: CartContent, limits: Partial<PreviewInput>): Receipt | undefined {
+/** `profile` already holds the rules of this order. */
+function receiptFor(profile: Profile, content: CartContent, limits: Pick<PreviewInput, 'max_total' | 'max_eta_minutes'>): Receipt | undefined {
   const { restaurant, lines } = content;
   if (!restaurant) return undefined;
   const point = deliveryPoint(catalog.restaurants, profile);
@@ -21,7 +23,8 @@ function receiptFor(profile: Profile, content: CartContent, limits: Partial<Prev
   const travel = travelMinutes(km);
   const prep = lines.map((line) => line.dish.prep_minutes);
   return buildReceipt({
-    profile, lines, ...limits,
+    profile, lines, asked_for: content.asked,
+    max_total: limits.max_total, max_eta_minutes: limits.max_eta_minutes,
     restaurant: toRestaurantCard(restaurant),
     kitchen: catalog.dishes.filter((dish) => dish.restaurant_id === restaurant.id),
     delivery: {
@@ -49,13 +52,20 @@ async function newConfirmation(tx: Db, userId: string, print: string, max_total:
 export async function previewOrder(userId: string, input: PreviewInput): Promise<Result<Preview>> {
   const profile = await loadProfile(userId);
   if (!profile) return PROFILE_MISSING;
-  const content = await readCart(db, userId);
-  const receipt = receiptFor(profile, content, input);
-  if (!receipt) return CART_EMPTY;
-  const refused = refusalOf(receipt);
-  if (refused) return refused;
-  const made = await newConfirmation(db, userId, printOf(profile, content), input.max_total ?? null, 1);
-  return { ok: true, ...made, receipt };
+  return db.transaction(async (tx) => {
+    await lockCart(tx, userId);
+    const before = await readCart(tx, userId);
+    if (!before.lines.length) return CART_EMPTY;
+    // Stored before the checks: a refused preview must not be passable by leaving the rule out.
+    const content = await storeAsk(tx, userId, before, input);
+    const rules = addRules(profile, content.asked);
+    const receipt = receiptFor(rules, content, input);
+    if (!receipt) return CART_EMPTY;
+    const refused = refusalOf(receipt);
+    if (refused) return refused;
+    const made = await newConfirmation(tx, userId, printOf(rules, content), input.max_total ?? null, 1);
+    return { ok: true as const, ...made, receipt };
+  });
 }
 
 /** One transaction under the lock of the cart: a second call at the same moment waits and then finds the id used. */
@@ -69,8 +79,9 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
     const profile = await loadProfile(userId, tx);
     if (!profile) return PROFILE_MISSING;
     const content = await readCart(tx, userId);
-    const receipt = receiptFor(profile, content, { max_total: stored?.max_total ?? undefined });
-    const print = printOf(profile, content);
+    const rules = addRules(profile, content.asked);
+    const receipt = receiptFor(rules, content, { max_total: stored?.max_total ?? undefined });
+    const print = printOf(rules, content);
     const decision = decide(stored, { fingerprint: print, total: receipt?.total ?? 0, budget: profile.budget, now });
     if (!decision.ok) return decision;
     if (!receipt) return CART_EMPTY;
@@ -94,7 +105,7 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
     await tx.insert(order).values(row);
     await markUsed(row.id);
     await tx.delete(cartItem).where(eq(cartItem.user_id, userId));
-    await raiseVersion(tx, userId);
+    await raiseVersion(tx, userId, null);
     return { ok: true as const, ...toOrder(row, now) };
   });
 }

@@ -1,4 +1,4 @@
-import { ALLERGENS, type Allergen, type Diet, type Dish, type Profile } from '@/contract';
+import { ALLERGENS, type Allergen, type AskedFor, type AskInput, type Diet, type Dish, type Profile } from '@/contract';
 
 /** Everyday words for the allergens the data labels. "nuts" is unclear, so it blocks both kinds. */
 const ALLERGY_WORDS: Record<string, Allergen[]> = {
@@ -22,7 +22,7 @@ export function parseAllergies(words: string[]): Pick<Profile, 'allergens' | 'un
   const unlabelled = new Set<string>();
   for (const word of words) {
     const text = word.trim().toLowerCase();
-    if (!text) continue;
+    if (!text || text === 'none') continue;
     const parts = text.split(/[^a-z]+/);
     const whole = lookUp(parts.join('_'));
     // "peanut butter" is no label, but one of its words is
@@ -31,6 +31,38 @@ export function parseAllergies(words: string[]): Pick<Profile, 'allergens' | 'un
     else unlabelled.add(text);
   }
   return { allergens: [...known], unlabelled_allergies: [...unlabelled] };
+}
+
+/** From loose to strict. Each diet allows only dishes that the one before it allows too. */
+const STRICTNESS: Diet[] = ['nonveg', 'eggetarian', 'veg', 'jain'];
+export const stricter = (a: Diet, b: Diet): Diet => (STRICTNESS.indexOf(a) >= STRICTNESS.indexOf(b) ? a : b);
+const union = <T>(a: T[], b: T[]): T[] => [...new Set([...a, ...b])];
+
+/** What a call asks for, sorted. Null when it asks for nothing; "nonveg" forbids nothing, so it is no rule. */
+export function readAsk({ diet, exclude_allergens }: AskInput): AskedFor | null {
+  const asked = { diet: diet && diet !== 'nonveg' ? diet : null, ...parseAllergies(exclude_allergens ?? []) };
+  return asked.diet || asked.allergens.length || asked.unlabelled_allergies.length ? asked : null;
+}
+
+/** Rules only pile up. Nothing a later call says can take one away. */
+export function mergeAsked(a: AskedFor | null, b: AskedFor | null): AskedFor | null {
+  if (!a || !b) return a ?? b;
+  return {
+    diet: a.diet && b.diet ? stricter(a.diet, b.diet) : (a.diet ?? b.diet),
+    allergens: union(a.allergens, b.allergens),
+    unlabelled_allergies: union(a.unlabelled_allergies, b.unlabelled_allergies),
+  };
+}
+
+/** The profile with the rules of this order on top: never looser than the profile itself. */
+export function addRules(profile: Profile, asked: AskedFor | null): Profile {
+  if (!asked) return profile;
+  return {
+    ...profile,
+    diet: asked.diet ? stricter(profile.diet, asked.diet) : profile.diet,
+    allergens: union(profile.allergens, asked.allergens),
+    unlabelled_allergies: union(profile.unlabelled_allergies, asked.unlabelled_allergies),
+  };
 }
 
 const DIET_RULES: Record<Diet, (dish: Dish) => boolean> = {
@@ -49,7 +81,7 @@ export function checkDish(profile: Pick<Profile, 'diet' | 'allergens'>, dish: Di
   const reasons: string[] = [];
   if (!diet_ok) {
     const label = dish.veg_type === 'veg' ? 'veg but not Jain-friendly' : dish.veg_type;
-    reasons.push(`it is ${label}, your diet is ${profile.diet}`);
+    reasons.push(`it is ${label}, the diet is ${profile.diet}`);
   }
   if (allergens_hit.length) reasons.push(`it contains ${allergens_hit.join(', ')}`);
   const allowed = reasons.length === 0;

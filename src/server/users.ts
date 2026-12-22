@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
-import { type Profile, type ProfileInput, refuse } from '@/contract';
+import { type AskInput, type Profile, type ProfileInput, refuse } from '@/contract';
 import { type Db, db } from '@/db/client';
-import { profile } from '@/db/schema';
-import { parseAllergies } from '@/domain/guard';
+import { cart, profile } from '@/db/schema';
+import { addRules, mergeAsked, parseAllergies, readAsk } from '@/domain/guard';
 
 export const PROFILE_MISSING = refuse('PROFILE_MISSING', 'Set your city, diet and allergens in the profile first.');
 
@@ -11,6 +11,13 @@ export async function loadProfile(userId: string, tx: Db = db): Promise<Profile 
   if (!row) return undefined;
   const { city, diet, allergens, unlabelled_allergies, budget, address } = row;
   return { city, diet, allergens, unlabelled_allergies, budget, address };
+}
+
+/** The rules that hold for this user now: profile, rules on the cart, and what this call asks for. Stores nothing. */
+export async function loadRules(userId: string, input: AskInput = {}): Promise<Profile | undefined> {
+  const own = await loadProfile(userId);
+  const [row] = await db.select({ asked: cart.asked_for }).from(cart).where(eq(cart.user_id, userId));
+  return own && addRules(own, mergeAsked(row?.asked ?? null, readAsk(input)));
 }
 
 export async function saveProfile(userId: string, input: ProfileInput): Promise<Profile> {

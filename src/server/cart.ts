@@ -1,15 +1,20 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import {
-  type AddInput, type Cart, type Dish, MAX_QUANTITY, type Restaurant, type Result, refuse, type UpdateInput,
+  type AddInput, type AskedFor, type AskInput, type Cart, type Dish, MAX_QUANTITY, type Restaurant, type Result, refuse, type UpdateInput,
 } from '@/contract';
 import { type Db, db } from '@/db/client';
 import { cart, cartItem, dish, restaurant } from '@/db/schema';
-import { checkDish } from '@/domain/guard';
+import { addRules, checkDish, mergeAsked, readAsk } from '@/domain/guard';
 import { toLine } from '@/domain/receipt';
 import { toRestaurantCard } from './catalog';
 import { loadProfile, PROFILE_MISSING } from './users';
 
-export type CartContent = { version: number; restaurant: Restaurant | null; lines: { dish: Dish; quantity: number }[] };
+export type CartContent = {
+  version: number;
+  asked: AskedFor | null;
+  restaurant: Restaurant | null;
+  lines: { dish: Dish; quantity: number }[];
+};
 
 /** Locks the cart of one user until the transaction ends, so cart changes and orders happen one after another. */
 export async function lockCart(tx: Db, userId: string): Promise<void> {
@@ -24,12 +29,23 @@ export async function readCart(tx: Db, userId: string): Promise<CartContent> {
     .innerJoin(restaurant, eq(restaurant.id, dish.restaurant_id))
     .where(eq(cartItem.user_id, userId))
     .orderBy(asc(dish.id));
-  return { version: row?.version ?? 0, restaurant: rows[0]?.restaurant ?? null, lines: rows };
+  return { version: row?.version ?? 0, asked: row?.asked_for ?? null, restaurant: rows[0]?.restaurant ?? null, lines: rows };
 }
 
-/** Every change raises the version, and with it every older confirmation id stops working. */
-export async function raiseVersion(tx: Db, userId: string): Promise<void> {
-  await tx.update(cart).set({ version: sql`${cart.version} + 1` }).where(eq(cart.user_id, userId));
+/** Every change raises the version, and with it every older confirmation id stops working. Without `asked_for` the rules stay. */
+export async function raiseVersion(tx: Db, userId: string, asked_for?: AskedFor | null): Promise<void> {
+  await tx.update(cart).set({ version: sql`${cart.version} + 1`, asked_for }).where(eq(cart.user_id, userId));
+}
+
+/** Adds the rules of this call to the cart and returns the cart as it is then. Without a new rule nothing changes. */
+export async function storeAsk(tx: Db, userId: string, content: CartContent, input: AskInput): Promise<CartContent> {
+  const ask = readAsk(input);
+  if (!ask) return content;
+  const asked = mergeAsked(content.asked, ask);
+  // Merging the stored rules with themselves gives them the same field order, so the texts can be compared.
+  if (JSON.stringify(asked) === JSON.stringify(mergeAsked(content.asked, content.asked))) return content;
+  await raiseVersion(tx, userId, asked);
+  return { ...content, asked, version: content.version + 1 };
 }
 
 function toCart(content: CartContent): { ok: true } & Cart {
@@ -40,6 +56,7 @@ function toCart(content: CartContent): { ok: true } & Cart {
     items,
     item_count: items.reduce((sum, item) => sum + item.quantity, 0),
     total: items.reduce((sum, item) => sum + item.line_total, 0),
+    ...(content.asked && { asked_for: content.asked }),
   };
 }
 
@@ -54,18 +71,26 @@ export async function addToCart(userId: string, input: AddInput): Promise<Result
     .innerJoin(restaurant, eq(restaurant.id, dish.restaurant_id)).where(eq(dish.id, input.dish_id));
   if (!found) return refuse('NOT_FOUND', `There is no dish ${input.dish_id}.`);
 
-  const verdict = checkDish(profile, found.dish);
   const about = { dish_ids: [found.dish.id] };
-  if (verdict.allergens_hit.length) return refuse('ALLERGEN_CONFLICT', `${found.dish.name}: ${verdict.why}.`, about);
-  if (!verdict.allowed) return refuse('DIET_CONFLICT', `${found.dish.name}: ${verdict.why}.`, about);
-  if (found.restaurant.city !== profile.city) {
-    return refuse('OUT_OF_AREA', `${found.restaurant.name} is in ${found.restaurant.city}, your profile says ${profile.city}.`, about);
-  }
-  if (!found.restaurant.is_open) return refuse('RESTAURANT_CLOSED', `${found.restaurant.name} is closed and takes no orders.`, about);
 
   return db.transaction(async (tx) => {
     await lockCart(tx, userId);
-    const before = await readCart(tx, userId);
+    let before = await readCart(tx, userId);
+    // A cart with dishes keeps a new rule even if this call is refused, so leaving it out next time does not help.
+    if (before.lines.length) before = await storeAsk(tx, userId, before, input);
+    const rules = addRules(profile, mergeAsked(before.asked, readAsk(input)));
+
+    const verdict = checkDish(rules, found.dish);
+    if (!verdict.allowed) {
+      const source = checkDish(profile, found.dish).allowed ? ' This was asked for in this order.' : '';
+      const code = verdict.allergens_hit.length ? 'ALLERGEN_CONFLICT' : 'DIET_CONFLICT';
+      return refuse(code, `${found.dish.name}: ${verdict.why}.${source}`, about);
+    }
+    if (found.restaurant.city !== profile.city) {
+      return refuse('OUT_OF_AREA', `${found.restaurant.name} is in ${found.restaurant.city}, your profile says ${profile.city}.`, about);
+    }
+    if (!found.restaurant.is_open) return refuse('RESTAURANT_CLOSED', `${found.restaurant.name} is closed and takes no orders.`, about);
+
     const otherRestaurant = before.restaurant && before.restaurant.id !== found.restaurant.id;
     if (otherRestaurant && !input.replace_cart) {
       return refuse('OTHER_RESTAURANT_IN_CART',
@@ -77,6 +102,7 @@ export async function addToCart(userId: string, input: AddInput): Promise<Result
     if (otherRestaurant) await tx.delete(cartItem).where(eq(cartItem.user_id, userId));
     await tx.insert(cartItem).values({ user_id: userId, dish_id: found.dish.id, quantity })
       .onConflictDoUpdate({ target: [cartItem.user_id, cartItem.dish_id], set: { quantity } });
+    await storeAsk(tx, userId, before, input);
     await raiseVersion(tx, userId);
     return toCart(await readCart(tx, userId));
   });
@@ -90,7 +116,9 @@ export async function updateCartItem(userId: string, input: UpdateInput): Promis
       ? await tx.delete(cartItem).where(line).returning()
       : await tx.update(cartItem).set({ quantity: input.quantity }).where(line).returning();
     if (!changed.length) return refuse('NOT_FOUND', `Dish ${input.dish_id} is not in your cart.`);
-    await raiseVersion(tx, userId);
-    return toCart(await readCart(tx, userId));
+    const after = await readCart(tx, userId);
+    const emptied = after.lines.length === 0;
+    await raiseVersion(tx, userId, emptied ? null : undefined);
+    return toCart({ ...after, asked: emptied ? null : after.asked });
   });
 }

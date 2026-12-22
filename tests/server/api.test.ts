@@ -54,6 +54,24 @@ describe('POST /api/eval/token', () => {
     expect(a.token).not.toBe(b.token);
   });
 
+  it.each([
+    ['bangalore', 'Bengaluru'], ['BOMBAY', 'Mumbai'], ['Madras', 'Chennai'], ['new delhi', 'Delhi'], ['New Delhi', 'Delhi'], ['pune', 'Pune'],
+  ])('reads the city %s as %s, and common allergen words', async (city, expected) => {
+    const allergens = ['peanuts', 'milk', 'wheat', 'soya', 'eggs', 'prawns', 'fish'];
+    const response = await make({ ...profile, city, allergens }, `city-${city}`);
+    const { token } = await response.json();
+    const saved = await (await profileRoute.GET(request('/api/profile', 'GET', undefined, { authorization: `Bearer ${token}` }), none)).json();
+    expect(saved.profile).toMatchObject({
+      city: expected, allergens: ['peanut', 'dairy', 'gluten', 'soy', 'egg', 'shellfish'], unlabelled_allergies: ['fish'],
+    });
+  });
+
+  it('lets "nuts" block peanut and tree nut', async () => {
+    const { token } = await (await make({ ...profile, allergens: ['Nuts'] }, 'nuts')).json();
+    const saved = await (await profileRoute.GET(request('/api/profile', 'GET', undefined, { authorization: `Bearer ${token}` }), none)).json();
+    expect(saved.profile.allergens).toEqual(['peanut', 'tree_nut']);
+  });
+
   it('takes a profile without a budget and explains a wrong one', async () => {
     expect((await make({ ...profile, budget: undefined, city: 'Bangalore' }, '1.1.1.2')).status).toBe(200);
     expect((await make({ ...profile, diet: 'paleo' }, '1.1.1.2')).status).toBe(400);

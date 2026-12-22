@@ -1,12 +1,14 @@
 import {
-  type Delivery, type Dish, type Line, type Profile, type Receipt, type ReceiptCheck, type Refusal,
+  type AskedFor, type Delivery, type Dish, type Line, type Profile, type Receipt, type ReceiptCheck, type Refusal,
   type RefusalCode, type RestaurantCard, refuse,
 } from '@/contract';
 import { secondQuestion } from './confirm';
 import { checkDish } from './guard';
 
 export type ReceiptInput = {
+  /** The profile with the rules of this order already on top. */
   profile: Profile;
+  asked_for?: AskedFor | null;
   restaurant: RestaurantCard;
   lines: { dish: Dish; quantity: number }[];
   /** All dishes of the restaurant, to say honestly what else its kitchen cooks. */
@@ -31,6 +33,7 @@ export function buildReceipt(input: ReceiptInput): Receipt {
   const total = items.reduce((sum, item) => sum + item.line_total, 0);
   return {
     restaurant, items, total, delivery,
+    ...(input.asked_for && { asked_for: input.asked_for }),
     checks: [
       dietCheck(input), allergenCheck(input),
       {
@@ -47,22 +50,29 @@ export function buildReceipt(input: ReceiptInput): Receipt {
   };
 }
 
-function dietCheck({ profile, lines }: ReceiptInput): ReceiptCheck {
+/** Every food the data does not label gets this sentence, never the word safe. */
+export const notLabelled = (food: string) => (
+  `Not labelled: the data does not say which dishes contain ${food}. Ask the restaurant before you order.`
+);
+
+function dietCheck({ profile, lines, asked_for }: ReceiptInput): ReceiptCheck {
   const bad = lines.filter(({ dish }) => !checkDish(profile, dish).diet_ok);
+  const source = asked_for?.diet === profile.diet ? ' Asked for in this order.' : '';
   return {
     rule: 'diet', passed: bad.length === 0,
-    says: bad.length ? `Does not fit a ${profile.diet} diet: ${bad.map(({ dish }) => dish.name).join(', ')}.` : `Every dish fits a ${profile.diet} diet.`,
+    says: bad.length ? `Does not fit a ${profile.diet} diet: ${bad.map(({ dish }) => dish.name).join(', ')}.${source}` : `Every dish fits a ${profile.diet} diet.${source}`,
     based_on: lines.map(({ dish }) => `${dish.id}: ${dish.veg_type}${dish.jain_friendly ? ', Jain-friendly' : ''}`).join('; '),
   };
 }
 
-function allergenCheck({ profile, lines }: ReceiptInput): ReceiptCheck {
+function allergenCheck({ profile, lines, asked_for }: ReceiptInput): ReceiptCheck {
   const bad = lines.filter(({ dish }) => checkDish(profile, dish).allergens_hit.length > 0);
   const avoided = profile.allergens.join(', ');
-  const fine = avoided ? `No dish lists ${avoided}.` : 'Your profile names no allergen that the data labels.';
+  const source = asked_for?.allergens.length ? ` Asked for in this order: no ${asked_for.allergens.join(', ')}.` : '';
+  const fine = avoided ? `No dish lists ${avoided}.` : 'No allergen that the data labels was named.';
   return {
     rule: 'allergens', passed: bad.length === 0,
-    says: bad.length ? `Contains what you must avoid (${avoided}): ${bad.map(({ dish }) => dish.name).join(', ')}.` : fine,
+    says: bad.length ? `Contains what you must avoid (${avoided}): ${bad.map(({ dish }) => dish.name).join(', ')}.${source}` : fine + source,
     based_on: lines.map(({ dish }) => `${dish.id}: ${dish.allergens.join(', ') || 'none listed'}`).join('; '),
   };
 }
@@ -77,9 +87,7 @@ function limitCheck(
 }
 
 function notKnown({ profile, kitchen, delivery }: ReceiptInput): string[] {
-  const notes = profile.unlabelled_allergies.map(
-    (allergy) => `Not labelled: the data does not say which dishes contain ${allergy}. Ask the restaurant before you order.`,
-  );
+  const notes = profile.unlabelled_allergies.map(notLabelled);
   const inKitchen = profile.allergens.filter((allergen) => kitchen.some((dish) => dish.allergens.includes(allergen)));
   if (inKitchen.length) notes.push(`The same kitchen also cooks dishes with ${inKitchen.join(', ')}. The data says nothing about traces.`);
   if (delivery.measured_to === 'city_middle') notes.push('Your address has no map point, so the arrival time is measured to the middle of the city.');

@@ -2,7 +2,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { describe, expect, it } from 'vitest';
 import { POST } from '@/app/mcp/route';
 import { TOOLS } from '@/contract';
-import { renameArguments } from '@/server/aliases';
+import { renameArguments, sortArguments } from '@/server/aliases';
 import { catalog } from '@/server/catalog';
 import { newUser, pick } from './helpers';
 
@@ -77,8 +77,50 @@ describe('/mcp', () => {
   });
 });
 
+describe('unknown arguments', () => {
+  it('ignores a harmless one and names it in the result', async () => {
+    const client = await connect((await newUser()).token, 'legacy');
+    const { facts } = await call(client, 'add_to_cart', { dish_id: here.id, mood: 'happy' });
+    expect(facts).toMatchObject({ ok: true, item_count: 1, ignored_arguments: ['mood'] });
+    expect((await call(client, 'view_cart')).facts).not.toHaveProperty('ignored_arguments');
+  });
+
+  it.each([
+    ['add_to_cart', { price_cap: 100 }], ['add_to_cart', { budget: 100 }], ['add_to_cart', { maxSpendRupees: 100 }],
+    ['preview_order', { spend_limit_inr: 100 }], ['preview_order', { arrival_time: 20 }], ['preview_order', { no_peanuts: true }],
+    ['preview_order', { is_vegan: true }], ['preview_order', { max_total: 5000, budget: 100 }],
+  ])('%s refuses %j, which looks like a limit or a food rule, and changes nothing', async (tool, extra) => {
+    const client = await connect((await newUser()).token, 'legacy');
+    const answer = await call(client, tool, tool === 'add_to_cart' ? { dish_id: here.id, ...extra } : extra);
+    expect(answer).toMatchObject({ isError: true, facts: { ok: false, refusal: { code: 'INVALID_INPUT' } } });
+    expect(answer.text).toContain(Object.keys(extra).at(-1));
+    expect((await call(client, 'view_cart')).facts.items).toEqual([]);
+  });
+
+  it.each([
+    ['budget', 'max_total'], ['maxBudget', 'max_total'], ['price_limit', 'max_total'], ['maxTotal', 'max_total'],
+    ['max_time', 'max_eta_minutes'], ['delivery_time', 'max_eta_minutes'], ['maxEtaMinutes', 'max_eta_minutes'],
+  ])('preview_order reads %s as %s', (other, ours) => {
+    expect(renameArguments('preview_order', { [other]: 30 })).toEqual({ [ours]: 30 });
+  });
+
+  it('reads food rules under other names and as text', () => {
+    expect(renameArguments('search_restaurants', { avoid: 'peanuts, milk and eggs', dietary_preference: 'Vegetarian', budget: 300 }))
+      .toEqual({ exclude_allergens: ['peanuts', 'milk', 'eggs'], diet: 'veg', max_price: 300 });
+  });
+});
+
+it('get_menu works for a city that is not in the profile', async () => {
+  const client = await connect((await newUser()).token, 'legacy');
+  const away = pick((_dish, open, city) => open && city === 'Pune');
+  expect((await call(client, 'get_menu', { restaurant_id: away.restaurant_id })).facts).toMatchObject({ ok: true, restaurant: { city: 'Pune' } });
+  expect((await call(client, 'add_to_cart', { dish_id: away.id })).facts.refusal?.code).toBe('OUT_OF_AREA');
+});
+
 it('renames by tool, keeps the exact name and reads city names', () => {
   expect(renameArguments('track_order', { id: 12345 })).toEqual({ order_id: '12345' });
-  expect(renameArguments('add_to_cart', { id: 'D0002', dish_id: 'D0001' })).toEqual({ dish_id: 'D0001' });
+  // The second name does not win and does not vanish either: the result names it as ignored.
+  const both = { id: 'D0002', dish_id: 'D0001' };
+  expect(sortArguments('add_to_cart', renameArguments('add_to_cart', both))).toEqual({ input: { dish_id: 'D0001' }, ignored: ['id'], unclear: [] });
   expect(renameArguments('search_restaurants', { city: 'bangalore' })).toEqual({ city: 'Bengaluru' });
 });

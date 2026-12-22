@@ -113,6 +113,14 @@ test.describe('Twiggy Genie web app', () => {
   });
 
   test('chat shows an honest message when search API returns TEMPORARY_ERROR', async ({ page }) => {
+    // Search works since the merge, so the fault is made here. What the page must show is unchanged.
+    await page.route('**/api/restaurants?*', (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: false, refusal: { code: 'TEMPORARY_ERROR', message: 'Something went wrong on our side. Please try again.' } }),
+      }),
+    );
     await page.goto('/');
     await page.getByRole('button', { name: 'Try as guest' }).click();
     await page.waitForURL('**/chat');

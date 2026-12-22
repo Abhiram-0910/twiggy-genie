@@ -1,0 +1,60 @@
+import { z } from 'zod';
+import { citySchema, CUISINES } from './catalog';
+import { dishCardSchema, restaurantCardSchema } from './shop';
+
+/** Strict on purpose: an unknown limit is reported to the caller, never dropped in silence. */
+export const searchInputSchema = z.strictObject({
+  city: citySchema.optional().describe('Default: the city of the profile'),
+  query: z.string().trim().min(1).max(80).optional()
+    .describe('Food or restaurant words, for example "paneer biryani". Not a whole sentence.'),
+  cuisine: z.enum(CUISINES).optional(),
+  veg_only: z.boolean().default(false).describe('Only veg dishes, stricter than the diet of the profile'),
+  max_price: z.number().positive().optional().describe('Highest price of one dish in rupees'),
+  min_rating: z.number().min(0).max(5).optional().describe('Lowest restaurant rating'),
+  max_eta_minutes: z.number().positive().optional().describe('Preparation plus travel, in minutes'),
+  min_spice: z.number().int().min(0).max(5).optional().describe('0 to 5. "Spicy" means 3 or more.'),
+  max_spice: z.number().int().min(0).max(5).optional().describe('0 to 5. "Mild" means 1 or less.'),
+  open_only: z.boolean().default(true).describe('Closed restaurants cannot take orders'),
+  limit: z.number().int().min(1).max(20).default(10).describe('How many restaurants to return'),
+});
+
+/** The order of the rules is fixed: each count is what is left after this rule and all before it. */
+export const SEARCH_RULES = [
+  'city', 'open', 'diet', 'allergens', 'veg_only', 'query', 'cuisine', 'spice', 'price', 'rating', 'eta',
+] as const;
+/** Only these may be loosened to find the nearest miss. Diet, allergens, city and open never are. */
+export const RELAXABLE_RULES = ['query', 'cuisine', 'spice', 'price', 'rating', 'eta'] as const;
+
+export const foundDishSchema = dishCardSchema.extend({ eta_minutes: z.number().int() });
+
+export const searchResultSchema = z.object({
+  city: citySchema,
+  restaurants: z.array(restaurantCardSchema.extend({
+    distance_km: z.number(),
+    fitting_dishes: z.number().int().describe('How many dishes fit; at most 5 are listed'),
+    dishes: z.array(foundDishSchema),
+  })),
+  fitting_dishes: z.number().int().describe('Dishes that pass every rule, in all restaurants'),
+  counts: z.array(z.object({
+    rule: z.enum(SEARCH_RULES),
+    says: z.string(),
+    dishes_left: z.number().int(),
+  })),
+  nearest_miss: z.object({
+    restaurant: restaurantCardSchema,
+    dish: foundDishSchema,
+    breaks: z.array(z.object({
+      rule: z.enum(RELAXABLE_RULES),
+      wanted: z.string(),
+      actual: z.string(),
+    })),
+  }).nullable().describe('Only when nothing fits: the closest safe dish and the wishes it breaks'),
+  removed_last_dishes: z.enum(SEARCH_RULES).nullable().describe('Only when nothing fits: the rule that left zero'),
+  ranking: z.string().describe('How the results are sorted, in plain words'),
+});
+
+export type SearchInput = z.infer<typeof searchInputSchema>;
+export type SearchRule = (typeof SEARCH_RULES)[number];
+export type RelaxableRule = (typeof RELAXABLE_RULES)[number];
+export type FoundDish = z.infer<typeof foundDishSchema>;
+export type SearchResult = z.infer<typeof searchResultSchema>;

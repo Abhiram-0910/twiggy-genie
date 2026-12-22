@@ -20,7 +20,9 @@
     "neon:check": "tsx --env-file-if-exists=.env.local scripts/neon-check.ts"
   },
   "dependencies": {
+    "@ai-sdk/mcp": "^2.0.121",
     "@ai-sdk/openai-compatible": "^3.0.111",
+    "@ai-sdk/react": "^4.0.214",
     "@electric-sql/pglite": "^0.6.4",
     "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/server": "^2.6.0",

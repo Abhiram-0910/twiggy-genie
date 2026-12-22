@@ -1,0 +1,36 @@
+'use client';
+
+import { createAuthClient } from 'better-auth/react';
+
+export const authClient = createAuthClient();
+
+const GUEST_TOKEN_KEY = 'twiggy_guest_token';
+
+export function getGuestToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(GUEST_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setGuestToken(token: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(GUEST_TOKEN_KEY, token);
+    window.dispatchEvent(new Event('twiggy-auth-change'));
+  } catch {
+    // Ignore storage quota errors in restricted browsing modes.
+  }
+}
+
+export function clearGuestToken(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(GUEST_TOKEN_KEY);
+    window.dispatchEvent(new Event('twiggy-auth-change'));
+  } catch {
+    // Ignore storage errors.
+  }
+}

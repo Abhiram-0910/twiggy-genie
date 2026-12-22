@@ -1,1 +1,320 @@
+/* Hallmark · theme: custom · idea: "An Indian tiffin ledger and proof-receipt counter where every rule is verified before yes." · vibe: "warm chuna paper, tamarind ink, curry-leaf green" · posture: Restrained · axes: light/slab-serif/chromatic-green · nav: single-row wordmark, three links, auth actions · footer: single-row ledger summary · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E4 S5 R4 V5 · weakest: R, kept card borders hairline-only and dropped decorative badges */
+/* Hallmark · finish-review: subagent · 8 findings · 8 resolved */
+/* Hallmark · answered F3 · display headings set text-wrap: balance globally below */
+
 @import 'tailwindcss';
+
+:root {
+  --color-paper: oklch(96.5% 0.009 112);
+  --color-paper-2: oklch(93.5% 0.012 112);
+  --color-paper-3: oklch(90% 0.015 112);
+  --color-surface: oklch(98.4% 0.005 112);
+
+  --color-ink: oklch(20% 0.018 148);
+  --color-ink-2: oklch(34% 0.016 148);
+  --color-muted: oklch(45.5% 0.015 140);
+  --color-rule: oklch(83.5% 0.014 115);
+
+  --color-accent: oklch(41% 0.125 152);
+  --color-accent-hover: oklch(34.5% 0.125 152);
+  --color-accent-ink: oklch(98% 0.006 112);
+  --color-accent-soft: oklch(92% 0.035 152);
+  --color-focus: oklch(46% 0.175 152);
+
+  --color-veg: oklch(42% 0.145 148);
+  --color-egg: oklch(55% 0.145 72);
+  --color-nonveg: oklch(44% 0.155 24);
+  --color-error: oklch(44% 0.175 24);
+  --color-error-soft: oklch(94.5% 0.028 24);
+  --color-warn: oklch(46% 0.14 68);
+  --color-warn-soft: oklch(95.5% 0.032 78);
+  --color-ok: oklch(40% 0.13 152);
+  --color-ok-soft: oklch(94% 0.03 152);
+
+  --font-display: var(--font-hepta), Georgia, serif;
+  --font-body: var(--font-hanken), system-ui, sans-serif;
+  --font-mono: var(--font-ibm-mono), monospace;
+
+  --space-3xs: 0.125rem;
+  --space-2xs: 0.25rem;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4rem;
+  --space-3xl: 6rem;
+
+  --radius-sm: 0.375rem;
+  --radius-card: 0.625rem;
+  --radius-pill: 999px;
+
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --measure-container: 82rem;
+  --shadow-card: 0 1px 2px oklch(20% 0.018 148 / 0.05);
+}
+
+@theme inline {
+  --color-paper: var(--color-paper);
+  --color-paper-2: var(--color-paper-2);
+  --color-paper-3: var(--color-paper-3);
+  --color-surface: var(--color-surface);
+  --color-ink: var(--color-ink);
+  --color-ink-2: var(--color-ink-2);
+  --color-muted: var(--color-muted);
+  --color-rule: var(--color-rule);
+  --color-accent: var(--color-accent);
+  --color-accent-ink: var(--color-accent-ink);
+  --color-accent-soft: var(--color-accent-soft);
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-display);
+  --font-mono: var(--font-mono);
+}
+
+html,
+body {
+  overflow-x: clip;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.55;
+  font-synthesis: none;
+  scrollbar-color: var(--color-muted) var(--color-paper-2);
+}
+
+::selection {
+  background-color: var(--color-accent-soft);
+  color: var(--color-ink);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--color-ink);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono-id {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.container-ledger {
+  width: 100%;
+  max-width: var(--measure-container);
+  margin-inline: auto;
+  padding-inline: var(--space-md);
+}
+
+@media (min-width: 48rem) {
+  .container-ledger {
+    padding-inline: var(--space-xl);
+  }
+}
+
+/* Focus rings appear immediately without transitions (Hallmark gate 15 & 26a) */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline-offset: -2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--space-md);
+  top: calc(-1 * var(--space-3xl));
+  z-index: 600;
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-ink);
+  color: var(--color-paper);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus-visible {
+  top: var(--space-md);
+}
+
+@layer components {
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 2.875rem;
+  padding: 0 var(--space-lg);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--color-accent-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 2.75rem;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+}
+
+.btn-quiet:hover:not(:disabled) {
+  background-color: var(--color-paper-2);
+  border-color: var(--color-muted);
+}
+
+.btn-quiet:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 2.75rem;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-error-soft);
+  color: var(--color-error);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: var(--color-paper-2);
+}
+
+.btn-danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.field-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.875rem;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--color-muted);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  caret-color: var(--color-accent);
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+
+.field-input:hover:not(:disabled) {
+  background-color: var(--color-paper);
+}
+
+.field-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.field-input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.ledger-card {
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.ledger-well {
+  border-radius: var(--radius-card);
+  background-color: var(--color-paper-2);
+}
+}
+
+dialog.sheet-dialog {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 85dvh;
+  margin: 0;
+  padding: var(--space-md);
+  border: 0;
+  border-top: 1px solid var(--color-rule);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+}
+
+dialog.sheet-dialog::backdrop {
+  background-color: oklch(20% 0.018 148 / 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

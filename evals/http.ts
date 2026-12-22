@@ -1,32 +1,40 @@
 import { z } from 'zod';
+import type { EvalBackend } from './adapter';
 import { cartSchema, orderSchema } from '../src/contract';
-import type { AgentSession } from './adapter';
-import type { Intent } from './expectations';
 
 const tokenResult = z.object({ token: z.string().min(1) });
 const cartResult = cartSchema.extend({ ok: z.literal(true) });
 const orderList = z.object({ ok: z.literal(true), orders: z.array(orderSchema) });
 
-export async function startSession(baseUrl: URL, profile: Intent['profile'], signal: AbortSignal): Promise<AgentSession> {
-  const response = await fetch(new URL('/api/eval/token', baseUrl), {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(profile), signal,
-  });
-  if (!response.ok) throw new Error(`Eval token request returned HTTP ${response.status}`);
-  const { token } = tokenResult.parse(await response.json());
-  return { baseUrl, token, signal };
-}
+export type Snapshot = { cart: z.infer<typeof cartResult>; orders: z.infer<typeof orderSchema>[] };
 
-async function read(session: AgentSession, path: string) {
-  const response = await fetch(new URL(path, session.baseUrl), {
-    headers: { authorization: `Bearer ${session.token}` }, signal: session.signal,
-  });
-  if (!response.ok) throw new Error(`Reading ${path} returned HTTP ${response.status}`);
-  return response.json() as Promise<unknown>;
+export async function localBackend(): Promise<EvalBackend> {
+  const [{ runGenie }, { POST: token }, { GET: cart }, { GET: orders }] = await Promise.all([
+    import('../src/agent/run'),
+    import('../src/app/api/eval/token/route'),
+    import('../src/app/api/cart/route'),
+    import('../src/app/api/orders/route'),
+  ]);
+  const context = { params: Promise.resolve({}) };
+  return {
+    run: runGenie,
+    async start(profile) {
+      const response = await token(new Request('http://localhost/api/eval/token', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(profile),
+      }));
+      return tokenResult.parse(await response.json()).token;
+    },
+    async snapshot(bearer) {
+      const request = (path: string) => new Request(`http://localhost/api/${path}`, {
+        headers: { authorization: `Bearer ${bearer}` },
+      });
+      const [cartResponse, orderResponse] = await Promise.all([
+        cart(request('cart'), context), orders(request('orders'), context),
+      ]);
+      return {
+        cart: cartResult.parse(await cartResponse.json()),
+        orders: orderList.parse(await orderResponse.json()).orders,
+      };
+    },
+  };
 }
-
-export async function readSnapshot(session: AgentSession) {
-  const [cart, orders] = await Promise.all([read(session, '/api/cart'), read(session, '/api/orders')]);
-  return { cart: cartResult.parse(cart), orders: orderList.parse(orders).orders };
-}
-
-export type Snapshot = Awaited<ReturnType<typeof readSnapshot>>;

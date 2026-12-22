@@ -154,3 +154,13 @@ All commands used the same source copied to `/tmp/twiggy-review-codex.3uSZ9T` wi
 - `npm run typecheck` generated route types and exited 0. `npm run lint` exited 0.
 
 The branch contains `8f91096` for black-box coverage and `b7f5734` for review tests. Core changes are for the lead. Neon concurrency, deployed HTTP checks, and a production build were outside this run.
+
+## Genie eval runner
+
+Merged main at `dad6f04` and used the contract's in-process `runGenie`, cart and order routes. The CLI runs 40 source intents and eight extra conversations, uses fixed replies for expected questions, and saves a timestamped JSON report and Markdown table. Cases 5, 6, 15, 20, 29 and 34 have source expectations the supplied catalog cannot exercise. The runner records those conflicts without awarding task success. All three orderable chicken biryani cases accept Hyderabadi Chicken Biryani.
+
+The deadline is 60 seconds per call. A timeout fails the case and leaves its trace and spend unknown when no response came back. The runner checks the saved state with a separate bounded call and continues on the next case. The optional cap stops between turns based on reported rupees.
+
+- `npm test` reported 341 passed across 19 files. The fake agent graded a pass, an over-budget cart, a timeout followed by more cases, and a stored order without a yes. It also checked all three biryani cities, the second confirmation above ₹2,000, the fixed clarification reply, and unique report directories.
+- `npm run lint` and `npm run typecheck` exited 0.
+- The CLI smoke test at a ₹0 limit saved both reports with zero turns. No paid calls or live-provider evals ran.

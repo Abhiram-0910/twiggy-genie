@@ -1,0 +1,112 @@
+# Codex core round
+
+Branch `core-codex` started from `6a6cdaf`, the save commit describing the lead's implementation through `6725431`. I used engineering-standards for the domain code and independent tests, and genai-project for the evaluation frame.
+
+## Contract questions recorded before implementation
+
+- The task names `BASE_URL` and section 5 names `BLACKBOX_URL`. Vitest 5 supplies Vite's asset base as `process.env.BASE_URL`, replacing the incoming URL with `/`. The suite reads the HTTP base from `BLACKBOX_URL` when that happens. The lead owns `vitest.blackbox.config.ts`. Preserve the incoming variable there by setting `test.env.BLACKBOX_URL` to `process.env.BASE_URL ?? process.env.BLACKBOX_URL ?? 'http://localhost:3000'` so the requested BASE_URL-only invocation can work. Current runs pass both names. No package change is needed.
+- The general refusal table describes foreign IDs as `NOT_FOUND`. A foreign confirmation is unknown within the caller's scope, so the test expects `CONFIRMATION_INVALID`. Foreign order reads and cancellation expect `NOT_FOUND`.
+- The ranking rule and relaxable rating are explicit in the search contract types. Search treats rating as a preference alongside query, cuisine, spice, price and ETA. Query normalizes case, word boundaries and a terminal plural s. Spice compares both bounds when supplied. Output distances use the unrounded value because the search result specifies no display precision.
+- The seed guarantees restaurants for every known city and a non-empty prep list. For empty input, search can return zero matches on the city rule. A direct request for a nonexistent midpoint raises a range error because no point can be computed.
+- The HTTP contract has no clock injection or expiry fixture. The black-box test waits until the actual expiry timestamp. A full run takes about ten minutes.
+- CONTEXT.md lists 16 unavailable food requests and separately records the missing restaurant in intent 6. That intent expects a clarification. Intent 5 expects an unavailable response because Pune has no paneer biryani. The confirmation thresholds are exercised independently in the black-box suite with available food.
+
+## Domain and unit tests
+
+### `src/domain/search.ts`
+
+Filters dishes in contract order and returns each count. It groups the ranked results and, on an empty result, shows the best eligible dish with the fewest relaxed preferences. The guard owns diet and allergy checks, and public schemas project the cards. The seed example matched on its first run. What prevents a peanut dish from being considered as a nearest miss?
+
+### `src/domain/eta.ts`
+
+Computes straight-line distance and the address or city midpoint. It converts the distance to travel time and adds the longest prep time. Taking the midpoint before applying an open filter preserves the published ETA basis. Its first run succeeded. Why is only the travel component rounded up?
+
+### `src/domain/status.ts`
+
+Derives order status and the next transition from the injected clock. It returns a terminal cancellation when a cancellation timestamp exists. A stage table makes the exact transition boundaries visible. Its first run succeeded. What should the client display at 89.999 seconds and at 90 seconds?
+
+### `tests/domain/search.test.ts`
+
+Reads the original catalog to verify the seven counts and the five dish IDs in the brief. It also exercises text, bounds, grouping, rank ties, cross-city search, and nearest misses. Using catalog IDs makes each expectation traceable to source rows. The assertions matched on their first runs. How can the test distinguish a five-dish response cap from the number of fitting dishes?
+
+### `tests/domain/eta.test.ts`
+
+Checks known distances and travel rounding. It verifies city midpoints, partial addresses, zero-valued coordinates and city overrides. Fixed geometric expectations make errors visible without borrowing the production formulas. The checks matched on their first runs. Why does closing a restaurant leave its position in the city midpoint?
+
+### `tests/domain/status.test.ts`
+
+Checks the stages at and just before the transition times. It also checks rounding, cancellation, and a clock behind the placed time. Explicit dates keep the tests independent of wall-clock delays. The checks matched on their first run. What guarantees that the displayed countdown stays positive before the state changes?
+
+## HTTP tests
+
+### `tests/blackbox/client.ts`
+
+Mints a fresh token and connects the official client through Streamable HTTP. It verifies that the text and structured MCP result agree and exposes a callback for inspecting the whole response. The suite learns server behavior through the public tools and contract types. Vitest initially replaced `BASE_URL` with `/`. The helper handles that value and the runner forwards the requested address through the contract's `BLACKBOX_URL`. How can the test prove a refusal came from the tool instead of a schema error?
+
+### `tests/blackbox/protocol.test.ts`
+
+Lists and calls the tools in both SDK modes, observing which requests the transport sends. It checks HTTP 401s, field aliases, city aliases, and the explicit argument's precedence. Observing the actual methods catches a modern client that silently falls back to initialize. Its first run succeeded. How would you tell from the wire that the client used the modern discovery path?
+
+### `tests/blackbox/guardrails.test.ts`
+
+Exercises seven allergen profiles and all four diets against real dishes. It also checks a closed restaurant and the one-restaurant cart rule. Each refusal is followed by a cart observation to show the write had no effect. Its first run succeeded. Why is it useful to check menu eligibility and the cart in an allergen trap?
+
+### `tests/blackbox/ordering.test.ts`
+
+Exercises request limits, both second-confirmation triggers and confirmation misuse. It uses concurrent requests and two separately minted users to check replay and isolation. Separate budgets keep the two threshold tests independent. Its first run succeeded on local PGlite, which has one connection. What does the concurrent call test establish, and what still needs to be exercised on Neon?
+
+### `tests/blackbox/expiration.test.ts`
+
+Waits for a real preview ID to expire and then tries to place an order. It verifies the expiry refusal, the absence of a new order, and the intact cart. The suite can run against a deployed endpoint without clock controls. The first invocation stopped during Vite URL setup. Forwarding the target via `BLACKBOX_URL` let the real-time check run to completion. Why does a test that sends an arbitrary token fail to prove expiry?
+
+### `tests/blackbox/descriptions.test.ts`
+
+Loads each of the eight affected restaurants and calls all nine tools against it. It scans the whole tool response for a description field and for the injection markers present in the original rows. This catches a leak in extra content blocks as well as structured facts. The first run succeeded and the final rerun covered the stronger raw-response inspection. Why check both search and a completed order for the same restaurant?
+
+## Evaluation frame
+
+### `evals/expectations.ts`
+
+Pairs every original intent with a required outcome and any measurable constraints missing from the dataset's expectation object. It checks that every intent has exactly one mapping. Explicit outcomes keep the known catalog gaps visible instead of scoring them as failed orders. Static verification confirmed all source IDs and the set of unavailable food intents. How should the evaluator score the request for ten paneer biryanis in Pune?
+
+### `evals/adapter.ts`
+
+Defines what the next-round agent receives and how it reports each real turn. It carries the tool trace, observed response action, concrete dish suggestions, and measured cost. Keeping outcome verification outside the adapter separates the system being evaluated from the grader. It typechecked after the verifier's array-type correction. Which observations must the agent adapter record before the evaluator can test the confirmation flow?
+
+### `evals/http.ts`
+
+Creates an isolated user and reads the stored cart and orders over HTTP. It validates response shapes with the published schemas. Independent API reads verify state even when the agent's reply claims something different. It typechecked in the final run. Why is the agent's own summary insufficient evidence of an order?
+
+### `evals/verify.ts`
+
+Checks dish IDs, quantities, total, city, open status, diet, allergens and ETA against source data. It also checks early placement and that an order matches the approved basket. An independent distance calculation avoids measuring the implementation against itself. TypeScript initially inferred a union of literal allergy arrays whose common includes parameter was never. A string set makes lookup valid across each profile shape. How does the evaluator catch a different dish with the same price?
+
+### `evals/runner.ts`
+
+Runs the intent dialogue with an isolated user, one initial request and at most two explicit approvals. It records outcomes, violations, tool calls, elapsed time and available cost. The next yes depends on the visible agent action and the stored cart, with no model in the grader. The first typecheck caught the verifier's allergy array type. Typecheck succeeded after the correction, and invoking the CLI without an adapter displayed the usage message. What does the report show when the provider cannot supply a cost for one turn?
+
+### `evals/README.md`
+
+Documents the adapter connection and CLI invocation. It explains the coverage counters and how unavailable requests are handled. Keeping the connection contract here lets the next round supply the real agent without changing the grader. The CLI's usage output agrees with the documented command. What makes an eval report reproducible across provider runs?
+
+### `log/codex.md`
+
+Records file ownership decisions, contract gaps, verification and remaining handoffs. It gives one interview question for every owned file. A single branch log gives the lead a record to fold into STATE.md. The report records the URL and typecheck failures and their recoveries. Which results came from the live HTTP boundary and which came from the local unit runner?
+
+## Verification
+
+The worktree contains a local environment-file link. The commands used a temporary source snapshot with the same locked dependencies and no environment files so Next and Vite could run safely. The HTTP target was a PGlite development server bound to 127.0.0.1:3001.
+
+- `PORT=3001 npm --prefix /tmp/twiggy-core-codex.SCNPcu run dev -- --hostname 127.0.0.1 --webpack` reported `Ready in 238ms`.
+- `npm --prefix /tmp/twiggy-core-codex.SCNPcu test` reported 11 files and 109 tests passed.
+- `npm --prefix /tmp/twiggy-core-codex.SCNPcu test -- tests/domain/eta.test.ts tests/domain/search.test.ts tests/domain/status.test.ts` reported 3 files and 27 tests passed.
+- `npm --prefix /tmp/twiggy-core-codex.SCNPcu run typecheck` generated route types and exited 0.
+- `npm --prefix /tmp/twiggy-core-codex.SCNPcu run lint` exited 0.
+- `BASE_URL=http://127.0.0.1:3001 BLACKBOX_URL=http://127.0.0.1:3001 npm --prefix /tmp/twiggy-core-codex.SCNPcu run blackbox` reported 5 files and 34 tests passed, duration 601.73 seconds.
+- `BASE_URL=http://127.0.0.1:3001 BLACKBOX_URL=http://127.0.0.1:3001 npm --prefix /tmp/twiggy-core-codex.SCNPcu run blackbox -- tests/blackbox/protocol.test.ts tests/blackbox/guardrails.test.ts tests/blackbox/ordering.test.ts tests/blackbox/descriptions.test.ts` reported 4 files and 33 tests passed.
+- The separate expiry invocation reported 1 file and 1 test passed, duration 608.91 seconds.
+- The intent mapping verification reported `Intent IDs and unavailable-case mapping verified.` The CLI showed usage without a real agent adapter. There are no agent measurements for this round.
+
+## Handoff
+
+Commits before this log are `77c5889` for domain and unit tests, `b3c5a9e` for network black-box tests, and `beb62a5` for the eval frame. No local test failures remain. The next-round agent adapter and the lead's request for the separate core review are pending. Production build, MCP Inspector, Neon, and deployed endpoint verification were outside this run.

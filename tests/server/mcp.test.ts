@@ -1,13 +1,10 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { POST } from '@/app/mcp/route';
 import { TOOLS } from '@/contract';
 import { renameArguments } from '@/server/aliases';
 import { catalog } from '@/server/catalog';
 import { newUser, pick } from './helpers';
-
-vi.mock('@/domain/eta', () => import('./standins/eta'));
-vi.mock('@/domain/status', () => import('./standins/status'));
 
 const URL_ = new URL('http://localhost/mcp');
 const here = pick((_dish, open, city) => open && city === 'Bengaluru');

@@ -1,5 +1,5 @@
 import { count, eq } from 'drizzle-orm';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '@/db/client';
 import { apiToken, confirmation, order, restaurant } from '@/db/schema';
 import { addToCart, updateCartItem, viewCart } from '@/server/cart';
@@ -7,9 +7,6 @@ import { placeOrder, previewOrder } from '@/server/checkout';
 import { cancelOrder, listOrders, trackOrder } from '@/server/orders';
 import { saveProfile } from '@/server/users';
 import { code, must, newUser, pick, PROFILE } from './helpers';
-
-vi.mock('@/domain/eta', () => import('./standins/eta'));
-vi.mock('@/domain/status', () => import('./standins/status'));
 
 const here = pick((dish, open, city) => open && city === 'Bengaluru' && dish.price < 400);
 const add = (userId: string, dish_id: string, quantity = 1, replace_cart = false) => addToCart(userId, { dish_id, quantity, replace_cart });

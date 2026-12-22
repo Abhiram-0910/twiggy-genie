@@ -110,3 +110,47 @@ The worktree contains a local environment-file link. The commands used a tempora
 ## Handoff
 
 Commits before this log are `77c5889` for domain and unit tests, `b3c5a9e` for network black-box tests, and `beb62a5` for the eval frame. No local test failures remain. The next-round agent adapter and the lead's request for the separate core review are pending. Production build, MCP Inspector, Neon, and deployed endpoint verification were outside this run.
+
+## Independent core review
+
+Fast-forwarded `core-codex` to local `main` at `4e4cc13`. The updated runner now handles `BASE_URL` directly. The older notes above describe the previous round. I used code-map to trace both HTTP entry points to the shared checkout and followed the logic section of security-check. The review used fresh test users and a private in-memory database.
+
+The updated contract makes search read-only. The new tests pass the same food rule to search and add, then establish that the cart remembers it and ignores later requests to loosen it. They also check removal of the last dish and successful placement as the two reset paths.
+
+### Tests added
+
+| File | What it checks | Why and interview question |
+|---|---|---|
+| `tests/blackbox/arguments.test.ts` | Runs a tool with a harmless extra argument. It checks that unknown limits and allergy flags refuse the call and preserve the cart. | The response and stored state both matter. What would a caller observe if an argument were silently discarded? |
+| `tests/blackbox/cities.test.ts` | Mints tokens using old and mixed-case spellings. It gets a menu in each city with one token and verifies cross-city add refusal. | Menu visibility and delivery eligibility are separate decisions. Which city is used at add time? |
+| `tests/blackbox/conversation.test.ts` | Checks search, add, and persisted restrictions for a peanut allergy and a vegetarian diet. It verifies both reset paths and tries omission and expressly looser values. | A search filter alone has no cart effects. When does a conversation rule start and stop applying? |
+| `tests/blackbox/expiration.test.ts` | Keeps the real expiry check in the default release run. It skips that check when `BLACKBOX_QUICK=1`. | Quick runs exercise the other checks without waiting for the clock. How is the ten-minute expiry verified for a release? |
+| `tests/review/local-api.ts` | Creates real eval users in the local test database. It invokes the JSON routes in process with bearer authentication. | The route boundary exercises validation and ownership with fast, repeatable tests. Why avoid reading the user's ID out of the database for ordinary route checks? |
+| `tests/review/checkout.test.ts` | Tests the validity of a preview when the profile, cart rules, or catalog change. It also checks stored order count and cart ownership. | Stored state is needed to detect an unintended write. Which fields can change between a preview and its confirmation? |
+| `tests/review/guard.test.ts` | Checks parsing of known and unlabelled foods in the same entry. It also checks unknown food-rule argument classification and the strict JSON token body. | Each entry point should preserve an expressed food rule or refuse it explicitly. How can an ignored argument create a missing constraint? |
+
+### Verified faults
+
+| Fault | Core location | Failing assertion |
+|---|---|---|
+| Preview issued a confirmation for an existing cart outside the current profile city. The receipt builds an ETA and checks open status without checking the delivery area. | `src/server/checkout.ts:19`, `src/domain/receipt.ts:40` | `tests/review/checkout.test.ts:31` expected 409 `OUT_OF_AREA` and got 200. |
+| An undone profile edit revived the old approval. Profile writes do not invalidate the cart's approval version. | `src/server/users.ts:26`, `src/domain/confirm.ts:16` | `tests/review/checkout.test.ts:43` expected `CART_CHANGED` and zero orders. The isolated test recorded one order. |
+| An ETA limit was lost between preview and placement. Only the total limit was carried forward and a later prep-time change exceeded the requested ETA. | `src/server/checkout.ts:66`, `src/server/checkout.ts:83` | `tests/review/checkout.test.ts:61` expected a refusal and zero orders. The isolated test recorded one order. |
+| A valid food rule was lost when a cart with items received an add for an unknown dish. The early lookup refusal occurs before storing the new rule. | `src/server/cart.ts:72`, `src/server/cart.ts:80` | `tests/review/checkout.test.ts:106` expected a saved peanut restriction and got undefined. |
+| A mixed allergy entry preserved the labelled food and lost the unlabelled one, so the receipt loses its warning. | `src/domain/guard.ts:29`, `src/domain/receipt.ts:90` | `tests/review/guard.test.ts:7` expected the unlabelled sesame entry and got an empty list. |
+| An unknown ingredient restriction was classified as harmless. | `src/server/aliases.ts:85` | `tests/review/guard.test.ts:14` expected it in the arguments requiring clarification and got it in the ignored list. |
+| The eval-token route accepted an unknown allergy field even though JSON bodies are documented as strict. | `src/contract/catalog.ts:80`, `src/contract/catalog.ts:89` | `tests/review/guard.test.ts:28` expected HTTP 400 and got 200. |
+
+The passing controls exercised missing, invented, used and foreign confirmations, second confirmation, stricter rules added after preview, a dish relabelled after preview, concurrent submissions of the same ID and of two separate IDs, and access to another test user's cart and orders. The existing description checks exercised all nine tools against all eight affected rows. The approval tests exercise the server's proof. Outside MCP clients supply the human yes.
+
+### Verification
+
+All commands used the same source copied to `/tmp/twiggy-review-codex.3uSZ9T` without environment files. The black-box runs targeted the local PGlite app on port 3001.
+
+- `BLACKBOX_QUICK=1 BASE_URL=http://127.0.0.1:3001 npm run blackbox` reported 51 passed, one skipped, and 2.57 seconds.
+- `BASE_URL=http://127.0.0.1:3001 npm run blackbox` reported 52 passed across eight files in 608.91 seconds, including the real expiry.
+- `npm test` reported 162 passed and seven failed. All seven failures are the assertions listed above.
+- `npm test -- --exclude 'tests/review/**'` reported 158 passed.
+- `npm run typecheck` generated route types and exited 0. `npm run lint` exited 0.
+
+The branch contains `8f91096` for black-box coverage and `b7f5734` for review tests. Core changes are for the lead. Neon concurrency, deployed HTTP checks, and a production build were outside this run.

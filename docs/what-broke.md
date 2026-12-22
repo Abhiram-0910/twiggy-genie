@@ -30,7 +30,8 @@ Codex wrote a failing test for each. All seven tests are in `tests/review/` and 
 ## Neon
 
 15. **The app did not start against Neon.** The local settings hold the database address but no `BETTER_AUTH_SECRET`. The stop is wanted. The test used a random secret that was not stored.
-16. **Two orders at the same moment.** Nothing broke in the real code. As a control I took the lock on the cart out: two ids of one cart gave two orders in 10 of 10 rounds. The local database has one connection and could never show this.
+16. **Two orders at the same moment.** Nothing broke in the real code. As a control I took the lock on the cart out: two ids of one cart gave two orders in 10 of 10 rounds. The local database has one connection and could never show this. With the lock, 20 races gave 20 single orders.
+17. **The first call after a pause is slow.** After 6 idle minutes it took 1.24 s, later calls about 0.24 s. Neon stops the database when nobody uses it. Nothing was changed.
 
 ## My words
 

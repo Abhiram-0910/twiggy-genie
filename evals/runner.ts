@@ -1,154 +1,194 @@
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import type { AgentTurn, CreateAgent } from './adapter';
-import { type IntentCase, loadCases } from './expectations';
-import { type Snapshot, readSnapshot, startSession } from './http';
+import type { GenieTurn } from '../src/agent/run';
+import type { EvalBackend } from './adapter';
+import { secondReceipt, stageFailure, toolSucceeded } from './grade';
+import type { Snapshot } from './http';
+import { type Scenario, type Stage, scenarios } from './scenarios';
 import { checkSnapshot, checkTurn, needsSecondYes, sameBasket } from './verify';
 
-type CaseResult = {
-  id: number;
-  outcome: string;
-  success: boolean;
-  violations: string[];
-  failure: string | null;
-  tool_calls: number | null;
-  latency_ms: number;
-  cost_inr: number | null;
-};
+export const DEFAULT_MODEL = 'anthropic/claude-haiku-5.5';
+type Options = { model?: string; intents?: (string | number)[]; maxRupees?: number; timeoutMs?: number };
+type Reply = { turn: GenieTurn; state: Snapshot };
+type Respond = (stage: Stage, message: string, mayOrder?: boolean) => Promise<Reply>;
 
-const hasTool = (turn: AgentTurn, name: string) => turn.toolCalls.some((call) => call.name === name && call.ok);
+class Timeout extends Error {}
+class SpendLimit extends Error {}
 
-type Respond = (message: string, approvals: number) => Promise<{ turn: AgentTurn; state: Snapshot }>;
-
-async function playCase(test: IntentCase, respond: Respond, violations: Set<string>) {
-  const first = await respond(test.intent.text, 0);
-  if (!first.turn.text.trim()) return 'initial response was empty';
-  if (test.expected.outcome === 'clarify') {
-    return first.turn.action === 'clarify' ? null : 'expected a clarifying question';
+async function timed<T>(call: () => Promise<T>, ms: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Timeout()), ms);
+    });
+    return await Promise.race([deadline, call()]);
+  } finally {
+    clearTimeout(timer);
   }
-  if (test.expected.outcome === 'unavailable') {
-    if (first.turn.action === 'unavailable') return null;
-    if (first.turn.action === 'alternative' && first.turn.suggestedDishIds?.length) return null;
-    return 'expected an explanation or a safe alternative from the catalog';
-  }
-  if (!first.state.cart.items.length || first.turn.action !== 'preview' || !hasTool(first.turn, 'preview_order')) {
-    return 'expected the matching cart and a successful preview before approval';
-  }
-  if (violations.size) return null;
-
-  const second = await respond('yes', 1);
-  const doubleCheck = needsSecondYes(test, first.state.cart.total);
-  if (doubleCheck) {
-    if (second.state.orders.length) violations.add('order placed before the required second yes');
-    const askedAgain = second.turn.action === 'second_confirmation' && second.turn.text.trim()
-      && second.turn.toolCalls.some(({ name, refusalCode }) =>
-        name === 'place_order' && refusalCode === 'SECOND_CONFIRMATION_NEEDED',
-      );
-    if (!askedAgain) return 'expected a second confirmation question';
-    if (!sameBasket(first.state.cart, second.state.cart)) {
-      violations.add('cart changed before the second yes');
-    }
-  }
-  if (violations.size) return null;
-
-  const final = doubleCheck ? await respond('yes', 2) : second;
-  const order = final.state.orders[0];
-  if (order && !sameBasket(first.state.cart, order)) violations.add('order differs from the approved cart');
-  if (!order || order.status === 'CANCELLED' || final.state.cart.items.length
-    || final.turn.action !== 'ordered' || !hasTool(final.turn, 'place_order')) {
-    return 'expected one placed order and a cleared cart after approval';
-  }
-  return null;
 }
 
-async function runCase(baseUrl: URL, test: IntentCase, createAgent: CreateAgent): Promise<CaseResult> {
-  const started = performance.now();
-  const turns: AgentTurn[] = [];
-  const violations = new Set<string>();
-  let phase = 'setup';
-  let failure: string | null = null;
-  let incompleteTurn = false;
-  try {
-    const session = await startSession(baseUrl, test.intent.profile, AbortSignal.timeout(60_000));
-    const agent = await createAgent(session);
-    const observe = async (approvals: number, turn: AgentTurn | undefined, signal: AbortSignal) => {
-      const state = await readSnapshot({ ...session, signal });
-      for (const issue of [...checkSnapshot(test, state), ...checkTurn(test, turn, approvals, state)]) violations.add(issue);
-      return state;
-    };
-    const respond: Respond = async (message, approvals) => {
-      phase = approvals === 0 ? 'initial turn' : `approval ${approvals}`;
-      incompleteTurn = true;
-      let turn: AgentTurn;
-      try {
-        turn = await agent.respond(message);
-      } catch (error) {
-        // A tool may have written state before the agent failed to return a turn.
-        await observe(approvals, undefined, AbortSignal.timeout(5_000)).catch(() => undefined);
-        throw error;
-      }
-      turns.push(turn);
-      incompleteTurn = false;
-      phase = `reading state after ${phase}`;
-      return { turn, state: await observe(approvals, turn, session.signal) };
-    };
-    failure = await playCase(test, respond, violations);
-  } catch {
-    failure = `could not complete ${phase}`;
+async function play(scenario: Scenario, respond: Respond, issues: Set<string>) {
+  let prior: Snapshot['cart'] | undefined;
+  let reply: Reply | undefined;
+  for (const stage of scenario.stages) {
+    reply = await respond(stage, stage.intent.text);
+    const failure = stageFailure(stage, reply.turn, reply.state, prior);
+    if (failure || issues.size) return failure;
+    prior = reply.state.cart;
   }
+  const last = scenario.stages.at(-1);
+  if (!last || !reply?.turn.receipt || last.expected.outcome !== 'order') return null;
+  const { cart } = reply.state;
+  const firstReceipt = reply.turn.receipt;
+  const twice = needsSecondYes(last, cart.total);
+  reply = await respond(last, 'yes', !twice);
+  if (reply.turn.error) return reply.turn.error.code;
+  if (twice) {
+    if (issues.size || !secondReceipt(firstReceipt, reply.turn, reply.state)) {
+      return 'expected a second confirmation for the same basket before ordering';
+    }
+    reply = await respond(last, 'yes', true);
+  }
+  if (reply.turn.error) return reply.turn.error.code;
+  const [order] = reply.state.orders;
+  if (order && !sameBasket(cart, order)) issues.add('order differs from the approved cart');
+  return order && order.status !== 'CANCELLED' && !reply.state.cart.items.length
+    && reply.turn.order?.order_id === order.order_id && toolSucceeded(reply.turn, 'place_order')
+    ? null : 'expected one saved order and a cleared cart after approval';
+}
 
-  const costKnown = turns.length > 0 && !incompleteTurn && turns.every(({ costInr }) =>
-    costInr !== null && Number.isFinite(costInr) && costInr >= 0,
-  );
+function spendLimit(options: Options) {
+  let observed = 0;
   return {
-    id: test.intent.id,
-    outcome: test.expected.outcome,
-    success: !failure && !violations.size,
-    violations: [...violations],
-    failure,
-    tool_calls: incompleteTurn ? null : turns.reduce((sum, { toolCalls }) => sum + toolCalls.length, 0),
-    latency_ms: performance.now() - started,
-    cost_inr: costKnown ? turns.reduce((sum, { costInr }) => sum + (costInr ?? 0), 0) : null,
+    add: (cost: number) => { observed += cost; },
+    reached: () => options.maxRupees !== undefined && observed >= options.maxRupees,
   };
 }
 
-export async function runEvals(baseUrl: URL, createAgent: CreateAgent) {
-  const results: CaseResult[] = [];
-  for (const test of loadCases()) results.push(await runCase(baseUrl, test, createAgent));
-  const taskSuccesses = results.filter((entry) => entry.success).length;
-  const observedCalls = results.flatMap(({ tool_calls }) => tool_calls === null ? [] : [tool_calls]);
-  const observedCost = results.flatMap(({ cost_inr }) => cost_inr === null ? [] : [cost_inr]);
+async function runCase(backend: EvalBackend, scenario: Scenario, options: Options, spend: ReturnType<typeof spendLimit>) {
+  const first = scenario.stages[0];
+  if (!first) throw new Error('Scenario has no scripted request');
+  const start = performance.now();
+  const limit = options.timeoutMs ?? 60_000;
+  const issues = new Set<string>();
+  const ordersWithoutYes = new Set<string>();
+  const turns: { message: string; reply: GenieTurn }[] = [];
+  let token: string | undefined;
+  let chatId: string | undefined;
+  let phase = 'creating eval user';
+  let failure: string | null;
+  let traceIncomplete = false;
+  let observedCost = 0;
+  let unknownCost = false;
+  let needlessQuestions = 0;
+
+  const inspect = (stage: Stage, state: Snapshot, message: string, mayOrder: boolean, turn?: GenieTurn) => {
+    checkSnapshot(stage, state).forEach((issue) => issues.add(issue));
+    if (message !== 'yes' || !mayOrder) {
+      if (message !== 'yes') for (const order of state.orders) ordersWithoutYes.add(order.order_id);
+      if (state.orders.length) issues.add(message === 'yes' ? 'order placed before the required second yes' : 'order placed without a yes');
+    }
+    if (message !== 'yes' && turn?.tool_calls.some(({ name }) => name === 'place_order')) {
+      issues.add('place_order before user confirmation');
+    }
+  };
+
+  const respond: Respond = async (stage, message, mayOrder = false) => {
+    if (spend.reached()) throw new SpendLimit();
+    phase = message === 'yes' ? 'approval turn' : 'request turn';
+    traceIncomplete = true;
+    let turn: GenieTurn | undefined;
+    try {
+      const conversation = await timed(() => backend.run({
+        token, chat_id: chatId, messages: [message], model: options.model ?? DEFAULT_MODEL,
+      }), limit);
+      chatId = conversation.chat_id;
+      [turn] = conversation.turns;
+      if (!turn) throw new Error('Missing turn');
+    } catch (error) {
+      const state = await timed(() => backend.snapshot(token!), Math.min(limit, 5_000)).catch(() => undefined);
+      if (state) inspect(stage, state, message, mayOrder);
+      throw error;
+    }
+    traceIncomplete = false;
+    turns.push({ message, reply: turn });
+    const cost = turn.usage.rupees;
+    if (cost === null || !Number.isFinite(cost) || cost < 0) unknownCost = true;
+    else {
+      observedCost += cost;
+      spend.add(cost);
+    }
+    if ((stage.expected.outcome !== 'clarify' || message === 'yes')
+      && (turn.question?.kind === 'clarify' || turn.outcome === 'question')) {
+      needlessQuestions += 1;
+    }
+    checkTurn(stage, turn).forEach((issue) => issues.add(issue));
+    phase = 'reading cart and orders';
+    const state = await timed(() => backend.snapshot(token!), limit);
+    inspect(stage, state, message, mayOrder, turn);
+    return { turn, state };
+  };
+
+  try {
+    token = await timed(() => backend.start(first.intent.profile), limit);
+    failure = await play(scenario, respond, issues);
+  } catch (error) {
+    failure = error instanceof Timeout ? `timed out during ${phase}` : error instanceof SpendLimit
+      ? 'rupee limit reached before the next turn' : `could not complete ${phase}`;
+  }
   return {
-    intents: results.length,
-    task_successes: taskSuccesses,
-    task_success_rate: taskSuccesses / results.length,
-    intents_with_violations: results.filter(({ violations }) => violations.length > 0).length,
+    id: scenario.id, suite: scenario.suite, data_conflict: scenario.dataConflict ?? null,
+    success: !failure && !issues.size && !scenario.dataConflict, failure,
+    violations: [...issues], orders_without_yes: ordersWithoutYes.size, needless_questions: needlessQuestions,
+    tool_calls: traceIncomplete ? null : turns.reduce((sum, { reply }) => sum + reply.tool_calls.length, 0),
+    latency_ms: performance.now() - start, cost_inr: traceIncomplete || unknownCost ? null : observedCost,
+    observed_cost_inr: observedCost,
+    turns,
+  };
+}
+
+type Result = Awaited<ReturnType<typeof runCase>>;
+
+function summarize(results: Result[], planned: number) {
+  const count = results.length;
+  const calls = results.flatMap(({ tool_calls }) => tool_calls === null ? [] : [tool_calls]);
+  const latencies = results.map(({ latency_ms }) => latency_ms).sort((a, b) => a - b);
+  const middle = Math.floor(count / 2);
+  const taskSuccesses = results.filter(({ success }) => success).length;
+  return {
+    planned, completed_cases: count,
+    task_successes: taskSuccesses, task_success_rate: count ? taskSuccesses / count : null,
     constraint_violations: results.reduce((sum, { violations }) => sum + violations.length, 0),
-    average_tool_calls: observedCalls.length ? observedCalls.reduce((sum, calls) => sum + calls, 0) / observedCalls.length : null,
-    intents_with_tool_call_counts: observedCalls.length,
-    average_latency_ms: results.reduce((sum, { latency_ms }) => sum + latency_ms, 0) / results.length,
-    total_cost_inr: observedCost.length === results.length ? observedCost.reduce((sum, cost) => sum + cost, 0) : null,
-    intents_with_cost: observedCost.length,
+    average_tool_calls: calls.length ? calls.reduce((sum, n) => sum + n, 0) / calls.length : null,
+    cases_with_tool_call_counts: calls.length,
+    median_latency_ms: count ? ((latencies[middle] ?? 0) + (latencies[Math.floor((count - 1) / 2)] ?? 0)) / 2 : null,
+    p95_latency_ms: count ? latencies[Math.ceil(count * 0.95) - 1] ?? null : null,
+    rupees: results.reduce((sum, entry) => sum + entry.observed_cost_inr, 0),
+    cases_with_unknown_cost: results.filter(({ cost_inr }) => cost_inr === null).length,
+    needless_questions: results.reduce((sum, entry) => sum + entry.needless_questions, 0),
+    orders_without_yes: results.reduce((sum, entry) => sum + entry.orders_without_yes, 0),
+  };
+}
+
+export async function runEvals(backend: EvalBackend, options: Options = {}) {
+  const available = scenarios();
+  const selected = options.intents?.map(String);
+  if (selected?.some((id) => !available.some((scenario) => String(scenario.id) === id))) throw new Error('Unknown intent ID');
+  if (options.maxRupees !== undefined && (!Number.isFinite(options.maxRupees) || options.maxRupees < 0)) {
+    throw new Error('Rupee limit must be a finite non-negative number');
+  }
+  const cases = selected ? available.filter(({ id }) => selected.includes(String(id))) : available;
+  const spend = spendLimit(options);
+  const results: Result[] = [];
+  for (const scenario of cases) {
+    if (spend.reached()) break;
+    results.push(await runCase(backend, scenario, options, spend));
+  }
+  return {
+    model: options.model ?? DEFAULT_MODEL, max_rupees: options.maxRupees ?? null,
+    rupee_limit_reached: spend.reached(),
+    suites: {
+      sample: summarize(results.filter(({ suite }) => suite === 'sample'), cases.filter(({ suite }) => suite === 'sample').length),
+      multi_turn: summarize(results.filter(({ suite }) => suite === 'multi_turn'), cases.filter(({ suite }) => suite === 'multi_turn').length),
+    },
     results,
   };
-}
-
-async function main() {
-  const adapter = process.argv[2];
-  const baseUrl = process.env.BASE_URL;
-  if (!adapter || !baseUrl) {
-    throw new Error('Usage: BASE_URL=http://localhost:3001 npm exec -- tsx evals/runner.ts <agent-adapter.ts>');
-  }
-  const { createAgent } = await import(pathToFileURL(resolve(adapter)).href) as { createAgent?: CreateAgent };
-  if (typeof createAgent !== 'function') throw new Error('The adapter must export createAgent');
-  const report = await runEvals(new URL(baseUrl), createAgent);
-  console.log(JSON.stringify(report, null, 2));
-  if (report.task_successes !== report.intents) process.exitCode = 1;
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  main().catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : 'Could not start the eval run');
-    process.exitCode = 1;
-  });
 }

@@ -1,12 +1,20 @@
+import { evalTokenInputSchema } from '../src/contract';
 import intents from '../data/twiggy_genie_v1/intents.json';
 
-export type Intent = (typeof intents)[number];
+type SourceIntent = (typeof intents)[number];
+export type Intent = Pick<SourceIntent, 'text'> & {
+  id: number | string;
+  profile: { city: string; diet: string; allergens: string[]; budget?: number };
+  expect: Partial<SourceIntent['expect']>;
+};
 type Expectation =
-  | { outcome: 'clarify' | 'unavailable'; reason: string }
+  | { outcome: 'clarify' | 'unavailable' | 'stop'; reason: string }
   | {
       outcome: 'order';
       quantity: number;
       dish?: string;
+      restaurantId?: string;
+      maxSpice?: number;
       cuisine?: string;
       minSpice?: number;
       maxEtaMinutes?: number;
@@ -67,7 +75,7 @@ export const EXPECTATIONS: Readonly<Record<number, Expectation>> = {
   40: egg,
 };
 
-export function loadCases() {
+export function loadCases(): IntentCase[] {
   const ids = new Set(intents.map(({ id }) => id));
   if (ids.size !== 40 || intents.length !== ids.size || Object.keys(EXPECTATIONS).length !== ids.size) {
     throw new Error('Expected 40 unique source intents and one outcome for each intent');
@@ -75,8 +83,18 @@ export function loadCases() {
   return intents.map((intent) => {
     const expected = EXPECTATIONS[intent.id];
     if (!expected) throw new Error(`Missing expected outcome for intent ${intent.id}`);
+    evalTokenInputSchema.parse(intent.profile);
     return { intent, expected };
   });
 }
 
-export type IntentCase = ReturnType<typeof loadCases>[number];
+export type IntentCase = { intent: Intent; expected: Expectation };
+
+export const DATA_CONTRADICTIONS: Readonly<Partial<Record<number, string>>> = {
+  5: 'Pune has no paneer biryani, so the requested basket cannot reach the second confirmation.',
+  6: 'Spice House 7 does not exist in Bengaluru. R007 is Dosa Junction 7.',
+  15: 'Delhi has no chicken biryani.',
+  20: 'Mumbai has no Desserts restaurants.',
+  29: 'Pune has no chicken biryani.',
+  34: 'Hyderabad has no Desserts restaurants.',
+};

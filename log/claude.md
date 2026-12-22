@@ -84,3 +84,59 @@ For each file: what it does, why this way, what broke, one question an interview
 - Security headers for every page, and PGlite kept out of the bundle.
 - Broke: security-check failed because no header was set.
 - Question: why is `unsafe-inline` allowed for scripts? Static pages cannot carry a nonce. React escapes all text, and the page loads nothing from another host.
+
+## Round 2: merges and rules from the conversation
+
+**src/domain/guard.ts (`readAsk`, `mergeAsked`, `addRules`)**
+- Sorts what a call asks for, adds it to earlier rules and puts it on top of the profile. The strictest diet wins and the lists of foods are joined.
+- Why: search, cart, receipt and confirmation already take a profile. They now get the stricter profile, so no second check exists that could be forgotten.
+- Broke: nothing. But when I made the diet loosenable on purpose, no test failed. A test for a jain profile and the wish "veg" was added.
+- Question: why can a request not loosen the profile? The words may come from a fooled model. The worst it can do is to block too much.
+
+**src/server/cart.ts, checkout.ts, migration 0001**
+- One column on the cart row holds the rules of this order. A new rule raises the version of the cart, so an older confirmation id stops working.
+- Why on the cart: it is already locked for every change and every order, and it ends with the order.
+- Question: why is the rule stored when the preview is refused? Otherwise the same call without the rule would pass.
+
+**src/server/aliases.ts (`sortArguments`), mcp.ts**
+- Splits arguments into known, harmless and rule-like. Rule-like ones are refused, harmless ones are named in the result.
+- Why: the SDK gets loose schemas, because a strict one refuses everything and a normal one drops the extras in silence.
+- Broke: one old test expected that a second name for the same argument vanishes. It now has to be named as ignored. The value that wins is the same as before.
+- Question: what does `budget` in add_to_cart do? It is refused, because that tool has no limit and dropping it would hide a wish.
+
+**vitest.blackbox.config.ts**
+- Vitest replaces BASE_URL inside tests. The config reads it before that and hands it on as BLACKBOX_URL.
+
+**Web files of Antigravity that I changed for the guest rule**: GuestStartButton, parse-request, use-order-desk, ProofReceipt, chat page.
+- Broke: my first parser read "no peanuts, paneer please" as "no paneer". A test found it.
+- UI test "TEMPORARY_ERROR" lived from the search stub. It now gets a 503 through a route in the test; what the page must show is unchanged.
+
+## Findings of /code-review, for the owners of the files
+
+Found by reading. Only the first one was checked by me against the data.
+
+Codex
+1. evals/verify.ts:60: `startsWith('chicken biryani')` can never match, the dishes are called "Hyderabadi Chicken Biryani". Intents 8, 22 and 36 fail for every agent.
+2. evals/runner.ts:84: `agent.respond` and `createAgent` are not stopped after 60 seconds. One stuck call blocks the whole run.
+Solved by the lead: BASE_URL, a query without letters (contract), unlabelled foods in search (`not_known`).
+
+Antigravity
+1. use-order-desk: after an order, no second receipt appears without a new search (`placedOrder` stays).
+2. profile page: when loading fails, the form shows defaults. Saving then removes the stored allergens.
+3. parse-request: "within 30 minutes" is also read as a price of 30.
+4. parse-request: "not spicy" sets a minimum spice.
+5. chat page: after "Hold on" the old Yes button returns with a used id.
+6. use-order-desk: a new limit in a later message does not replace the old one in "Max rupees" and "Max minutes".
+7. chat page: changing a limit after the preview leaves the old receipt and Yes button.
+8. use-order-desk: a limit of 0 or below is dropped without a message.
+9. TokenManager: a guest who revokes all tokens loses the session for good.
+10. GuestStartButton: replaces an existing login or guest without asking.
+11. parse-request: left-over words such as "two" or "dinner" become required search words.
+12. parse-request: "1,200", "less than 300 rupees" are not read as limits.
+13. parse-request: "egg fried rice" loses the word egg.
+14. profile page: a new city keeps the old map point, so arrival times are wrong.
+15. use-order-desk: a failed cart load looks like an empty cart.
+16. chat page: the tracker does not refresh.
+17. orders page: the reason for a refused cancel disappears at the next refresh.
+18. login, signup, sign out: a lost connection leaves the button disabled.
+Solved by the lead: allergies in ordinary words, "non-vegetarian", the UI test.

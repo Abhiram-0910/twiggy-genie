@@ -1,10 +1,12 @@
 'use client';
 
-import type { Cart } from '@/contract';
+import type { Cart, Refusal } from '@/contract';
 
 type CartPanelProps = {
   cart: Cart | null;
   loading: boolean;
+  error?: Refusal | null;
+  onRetry?: () => void;
   updatingDishId: string | null;
   previewing: boolean;
   maxTotal: string;
@@ -19,6 +21,8 @@ type CartPanelProps = {
 export function CartPanel({
   cart,
   loading,
+  error = null,
+  onRetry,
   updatingDishId,
   previewing,
   maxTotal,
@@ -34,6 +38,26 @@ export function CartPanel({
       <div className="ledger-card p-[var(--space-md)]">
         <h2 className="text-lg font-semibold text-[var(--color-ink)]">Your cart</h2>
         <p className="mt-[var(--space-sm)] text-sm text-[var(--color-ink-2)]">Loading cart…</p>
+      </div>
+    );
+  }
+
+  if (!cart && error) {
+    return (
+      <div className="ledger-card p-[var(--space-md)]">
+        <h2 className="text-lg font-semibold text-[var(--color-ink)]">Your cart</h2>
+        <div
+          role="alert"
+          className="mt-[var(--space-sm)] rounded-[var(--radius-sm)] border border-[var(--color-error)] bg-[var(--color-error-soft)] p-[var(--space-sm)] text-sm text-[var(--color-ink)]"
+        >
+          <p className="font-semibold text-[var(--color-error)]">Could not load cart</p>
+          <p className="mt-[var(--space-2xs)]">{error.message}</p>
+        </div>
+        {onRetry && (
+          <button type="button" onClick={onRetry} className="btn-quiet mt-[var(--space-sm)] w-full min-h-10 text-sm">
+            Retry cart
+          </button>
+        )}
       </div>
     );
   }

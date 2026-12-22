@@ -1,17 +1,33 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Refusal } from '@/contract';
 import { createApiToken, revokeApiTokens } from './lib/api';
+import { authClient, clearGuestToken, getGuestToken } from './lib/auth-client';
 
 type TokenManagerProps = {
   onRefusal: (refusal: Refusal) => void;
 };
 
 export function TokenManager({ onRefusal }: TokenManagerProps) {
+  const { data: session, isPending } = authClient.useSession();
+  const [hasGuest, setHasGuest] = useState(false);
   const [mcpToken, setMcpToken] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setHasGuest(Boolean(getGuestToken()));
+    sync();
+    window.addEventListener('twiggy-auth-change', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('twiggy-auth-change', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  const isGuestOnly = !isPending && !session?.user && hasGuest;
 
   async function handleMint() {
     setBusy(true);
@@ -27,6 +43,7 @@ export function TokenManager({ onRefusal }: TokenManagerProps) {
   }
 
   async function handleRevoke() {
+    if (isGuestOnly) return;
     setBusy(true);
     setNotice(null);
     const res = await revokeApiTokens();
@@ -34,6 +51,9 @@ export function TokenManager({ onRefusal }: TokenManagerProps) {
     if (!res.ok) {
       onRefusal(res.refusal);
       return;
+    }
+    if (!session?.user && hasGuest) {
+      clearGuestToken();
     }
     setMcpToken(null);
     setNotice(`Revoked ${res.revoked} bearer token(s).`);
@@ -45,11 +65,21 @@ export function TokenManager({ onRefusal }: TokenManagerProps) {
       <p className="mt-[var(--space-2xs)] text-sm text-[var(--color-ink-2)]">
         Generate a bearer token to connect Claude Desktop, Cursor, or the MCP Inspector to /mcp.
       </p>
+      {isGuestOnly && (
+        <p className="mt-[var(--space-xs)] text-sm text-[var(--color-warn)]">
+          Guest sessions authenticate with a bearer token. Revoking all tokens is disabled for guests so you do not lose this session; sign up to manage revocable tokens, or use Sign out to leave.
+        </p>
+      )}
       <div className="mt-[var(--space-sm)] flex flex-wrap gap-[var(--space-sm)]">
         <button type="button" disabled={busy} onClick={handleMint} className="btn-quiet">
           Create MCP token
         </button>
-        <button type="button" disabled={busy} onClick={handleRevoke} className="btn-danger">
+        <button
+          type="button"
+          disabled={busy || isGuestOnly || (isPending && hasGuest)}
+          onClick={handleRevoke}
+          className="btn-danger"
+        >
           Revoke all tokens
         </button>
       </div>

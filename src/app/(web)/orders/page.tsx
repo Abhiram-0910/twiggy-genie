@@ -12,23 +12,25 @@ const ACTIVE_STATUSES = new Set(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DEL
 export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [loadRefusal, setLoadRefusal] = useState<Refusal | null>(null);
+  const [actionRefusal, setActionRefusal] = useState<Refusal | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (clearAction = false) => {
     const res = await fetchOrders();
     if (!res.ok) {
-      setRefusal(res.refusal);
+      setLoadRefusal(res.refusal);
       setLoading(false);
       return;
     }
-    setRefusal(null);
+    setLoadRefusal(null);
+    if (clearAction) setActionRefusal(null);
     setOrders(res.orders);
     setLoading(false);
   }, []);
 
   useEffect(() => {
-    const id = setTimeout(() => { void load(); }, 0);
+    const id = setTimeout(() => { void load(false); }, 0);
     return () => clearTimeout(id);
   }, [load]);
 
@@ -36,18 +38,18 @@ export default function OrdersPage() {
   useEffect(() => {
     if (!hasActive) return;
     const timer = setInterval(() => {
-      void load();
+      void load(false);
     }, 5000);
     return () => clearInterval(timer);
   }, [hasActive, load]);
 
   async function handleCancel(orderId: string) {
     setCancellingId(orderId);
-    setRefusal(null);
+    setActionRefusal(null);
     const res = await cancelOrder(orderId);
     setCancellingId(null);
     if (!res.ok) {
-      setRefusal(res.refusal);
+      setActionRefusal(res.refusal);
       return;
     }
     setOrders((prev) => prev.map((o) => (o.order_id === orderId ? res : o)));
@@ -63,16 +65,17 @@ export default function OrdersPage() {
               Tracked by the order simulator: Placed (0 to 60s), Accepted (60 to 90s), Preparing (90 to 150s), Out for delivery (150 to 240s), then Delivered.
             </p>
           </div>
-          <button type="button" onClick={load} className="btn-quiet min-h-10 px-[var(--space-sm)] text-sm">
+          <button type="button" onClick={() => void load(true)} className="btn-quiet min-h-10 px-[var(--space-sm)] text-sm">
             Refresh status
           </button>
         </div>
 
-        {refusal && <RefusalBanner refusal={refusal} />}
+        {loadRefusal && <RefusalBanner refusal={loadRefusal} />}
+        {actionRefusal && <RefusalBanner refusal={actionRefusal} />}
 
         {loading ? (
           <p className="text-base text-[var(--color-ink-2)]">Loading orders…</p>
-        ) : orders.length === 0 && !refusal ? (
+        ) : orders.length === 0 && !loadRefusal ? (
           <div className="ledger-card p-[var(--space-lg)]">
             <h2 className="text-xl font-semibold text-[var(--color-ink)]">No orders yet</h2>
             <p className="mt-[var(--space-xs)] text-base text-[var(--color-ink-2)]">

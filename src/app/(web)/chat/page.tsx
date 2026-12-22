@@ -39,6 +39,8 @@ export default function ChatPage() {
   const cartProps = {
     cart: desk.cart,
     loading: desk.cartLoading,
+    error: desk.cartError,
+    onRetry: () => void desk.retryCart(),
     updatingDishId: desk.updatingDishId,
     previewing: desk.previewing,
     maxTotal: desk.maxTotal,
@@ -116,7 +118,11 @@ export default function ChatPage() {
 
           {desk.placedOrder && (
             <div className="flex flex-col gap-[var(--space-sm)]">
-              <OrderTracker order={desk.placedOrder} />
+              <OrderTracker
+                order={desk.placedOrder}
+                cancelling={desk.cancellingOrder}
+                onCancel={(orderId) => void desk.cancelPlacedOrder(orderId)}
+              />
               <div>
                 <Link href="/orders" className="btn-quiet">
                   Open full order simulator page
@@ -131,7 +137,7 @@ export default function ChatPage() {
               total={desk.preview.receipt.total}
               submitting={desk.placing}
               onConfirmSecond={(newId) => void desk.confirmOrder(newId)}
-              onCancel={() => desk.setSecondQuestion(null)}
+              onCancel={desk.cancelSecondQuestion}
             />
           )}
 

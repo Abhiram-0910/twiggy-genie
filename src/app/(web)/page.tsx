@@ -20,7 +20,7 @@ export default function HomePage() {
               Order food with proof before yes.
             </h1>
             <p className="mt-[var(--space-md)] max-w-[40ch] text-lg text-[var(--color-ink-2)]">
-              Every diet, allergy, and rupee limit checked before you pay.
+              Every diet, allergy, and rupee limit checked before you say yes.
             </p>
             <div className="mt-[var(--space-lg)] flex flex-col items-start gap-[var(--space-md)]">
               <GuestStartButton />

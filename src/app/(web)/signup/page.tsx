@@ -31,21 +31,27 @@ export default function SignUpPage() {
     }
 
     setSubmitting(true);
-    const { error: authError } = await authClient.signUp.email({
-      name: name.trim(),
-      email: email.trim(),
-      password,
-    });
+    try {
+      const { error: authError } = await authClient.signUp.email({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+      });
 
-    if (authError) {
-      setError(authError.message || 'Sign-up failed. Try another email.');
+      if (authError) {
+        setError(authError.message || 'Sign-up failed. Try another email.');
+        setSubmitting(false);
+        return;
+      }
+
+      clearGuestToken();
+      router.push('/profile');
+      router.refresh();
+    } catch {
+      setError('Could not reach the server. Check your connection and try again.');
+    } finally {
       setSubmitting(false);
-      return;
     }
-
-    clearGuestToken();
-    router.push('/profile');
-    router.refresh();
   }
 
   return (

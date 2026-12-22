@@ -83,3 +83,14 @@ No package or contract changes were needed in this round.
 - Why: mocking only the routes backed by unmerged Codex domain stubs with real dataset rows proves the UI end-to-end without putting any sample data into the app itself.
 - Broke: test 4 initially expected `D0618` after opening the full 25-dish menu where another allowed dish appeared first, and test 5 picked `D0032` instead of `D1815` from the five-dish result; aligning the locators fixed both.
 - Question: what waits for the backend merge? `GET /api/restaurants`, `POST /api/orders/preview`, `POST /api/orders`, and `GET /api/orders` currently return `TEMPORARY_ERROR` on live search/checkout until Codex's `search.ts`, `eta.ts`, and `status.ts` are merged into `main`, and streaming chat + voice come in the next round.
+
+## Part A: 18 findings and data/limit safety
+
+- Fixed all 18 findings from `log/claude.md`:
+  - Profile: blocked overwriting saved allergens with defaults on load error (`Retry loading profile` instead), cleared old `lat`/`lng` when changing city, and validated partial or missing-address coordinates.
+  - Tokens and guest start: disabled `"Revoke all tokens"` for guest-only sessions so guests cannot lock themselves out, and added replacement confirmation in `GuestStartButton` when an active login or guest session already exists.
+  - Request parser (`parse-request.ts`): extracted ETA before price so `"within 30 minutes"` cannot become `max_price: 30`, handled `"not spicy"`/`"no spicy"`/`"less spicy"` as `max_spice: 1`, added `"1,200"` comma normalization and `"less than ... rupees"` support, kept `"egg"` out of `STOP_WORDS` for `"egg fried rice"`, and added quantity/meal-time filler words like `"two"` and `"dinner"` to `STOP_WORDS`.
+  - Order desk and cart (`use-order-desk.ts`, `CartPanel.tsx`, `chat/page.tsx`): cleared `placedOrder` when starting new cart actions/previews, replaced old `maxTotal`/`maxEta` when new search limits arrive, cleared stale `preview`/`secondQuestion` on limit edits or `"Hold on"`, rejected `<= 0` limits with `INVALID_INPUT`, surfaced failed cart loads with retry instead of an empty cart, and added 5s tracker polling + cancel in `/chat`.
+  - Orders and auth: kept `actionRefusal` from a failed cancel across background order polling, and wrapped `login`, `signup`, and `SiteHeader` sign-out in `try/finally` so lost connections re-enable buttons with an error message.
+- Home copy updated from `"before you pay"` to `"before you say yes"`.
+- Added `tests/ui/findings.spec.ts` covering every data-loss and limit-loss finding; all 12 Playwright UI tests, 172 Vitest tests, lint, typecheck, and build pass.

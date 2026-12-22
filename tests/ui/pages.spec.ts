@@ -58,6 +58,8 @@ test.describe('Twiggy Genie web app', () => {
 
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: /Order food with proof before yes/i })).toBeVisible();
+    await expect(page.getByText(/checked before you say yes/i)).toBeVisible();
+    await expect(page.getByText(/Starts in Bengaluru with no diet or allergy limits and a ₹500 budget/i)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Try as guest' })).toBeVisible();
 
     await checkNoHorizontalOverflow(page, 1440);

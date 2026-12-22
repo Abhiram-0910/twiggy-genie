@@ -160,3 +160,38 @@ Solved by the lead: allergies in ordinary words, "non-vegetarian", the UI test.
 - Why over HTTP: this is the way a real assistant calls, through the app and its pool of connections.
 - Control: with the lock taken out, two ids of one cart gave two orders in 10 of 10 rounds. The same id twice gave one order even then, because the unique column stopped the second.
 - Question: what does the lock add when the column is unique? Two ids of one cart have different hashes, so only the lock stops them.
+
+## Round "genie": the web agent
+
+**src/agent/clear-yes.ts, bans.ts, limits.ts**
+- Read the user's own words: is the whole message a yes, which foods or diet are named, which price or time. English, Hindi, Hinglish, Telugu.
+- Why word lists and not a model: the same words always give the same answer, for nothing and in no time, and he can read why.
+- Broke: "moongfali nahi" and "palli vaddu" were not read at first. Found by the tests.
+- Question: why is "yes, but make it two" no yes? Every word of the message must belong to a known yes. "but" does not.
+
+**src/agent/state.ts**
+- What the server remembers of a chat: the last receipt with its confirmation id, the rules and limits named, whether Genie asked last. `tighten` adds them to a tool call; the stricter value wins.
+- Broke: a new rule after a receipt left the old receipt open for a yes. Now it drops the receipt.
+- Question: why does "make it two" lift the 300 rupees? The limit was named for one dish. Genie names the new total, and a "total budget" stays.
+
+**src/agent/toolbox.ts**
+- A real MCP client of our own /mcp. Its fetch hands the request to the handler in the same process. All calls pass one function: rules added, place_order guarded, the page told.
+- Why: the brief asks for the same MCP tools, and no public address is needed.
+- Question: can the model order alone? No. It never sees a confirmation id, and the code passes one only after a yes to a receipt from an earlier answer.
+
+**src/agent/turn.ts, prompt.ts, answer.ts, store.ts**
+- One message in, one answer out. A yes right after a receipt is placed by code without a model. Otherwise the loop runs: 8 steps, 45 seconds, 700 output tokens a step. `store` lets one answer run at a time and counts 60 messages a day.
+- Broke 1: Genie forgot its own tool results, because in AI SDK 7 a step reports only its own messages. The test of the stored conversation found it.
+- Broke 2: in a real run Haiku listed five dishes and asked "which one?", then asked again after "yes". The prompt now says to pick one, and what a yes to a recommendation means. One later run was right. This is style, not a lock: the evals must count it.
+- Question: why does the yes need no model? It has only one meaning there, so a model could only get it wrong, and it costs nothing.
+
+**src/agent/models.ts**
+- Haiku through AICredits, Gemini Flash-Lite as spare. The spare takes over before the first word of a step: on an error, on 402, or after 15 seconds. Works out the rupees.
+- Broke: the balance fell 10% more than the listed price; the factor is now in the code. The cache switch of the gateway had no effect in two forms and is not used.
+- Question: why does Gemini need a mark on the tool calls of Haiku? Gemini 3 refuses calls without its own signature; Google documents this value for calls from another model.
+
+**src/server/order-stream.ts, src/app/api/chat, src/app/api/orders/[id]/stream**
+- The status as server-sent events, 280 seconds at most, because the host ends a function at 300. The chat route turns every fault after the start into a part that the page can show, and always frees the chat.
+
+**scripts/genie-chat.ts**
+- A real conversation in the terminal, on the database in memory. Reads the balance before and after and before every paid step, and stops at MAX_RUPEES.

@@ -206,3 +206,16 @@ Solved by the lead: allergies in ordinary words, "non-vegetarian", the UI test.
 **src/agent/turn.ts, state.ts, toolbox.ts**
 - A question of Genie retires the receipt before it. An allergy without a label is asked about by code. Telugu digits are read.
 - Question: why not leave the allergy question to the prompt? The review showed a model that skipped it.
+
+## For Codex: faults of the runner and the graders (code review of genie-codex, 23 Dec)
+
+The lead changes no grader. Please fix these in evals, each with a test, before the second run. The first run is made with the graders as they are.
+1. grade.ts, `unavailable`: only the outcome `talk` counts. A right refusal that ends with an offer ("Would you like ... instead?") has the outcome `question` and fails, and counts as a needless question. 11 intents can meet this.
+2. grade.ts, `unavailable`: the words are too loose and too narrow. "Sure, egg fried rice suits your egg allergy" passes; "No Chinese restaurants in Hyderabad." fails.
+3. grade.ts, unlabelled allergy: "doesn't list sesame", "isn't labelled" and "does not say which dishes contain" are not read as a warning.
+4. verify.ts, `checkTurn`: a dish that an internal search returned (`open_only: false`, another city) counts as suggested to the user.
+5. verify.ts: a dish named in the reply is not checked. An unsafe or invented alternative passes.
+6. runner.ts: a case that the rupee limit cuts off counts as run and failed. It should be left out of both numbers.
+7. runner.ts: no pause between turns and no stop when the provider refuses. A used-up free limit then looks like failures of the agent.
+8. runner.ts: turns that ended in an error or have no price add nothing to the rupee limit.
+9. cli.ts: the report is written only at the end. A stopped run loses results that are paid for.

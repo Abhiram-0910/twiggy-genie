@@ -28,6 +28,7 @@ npm run test:ui              # Playwright; UI_URL, default http://localhost:3002
 npm run build && npm start   # production build, still on PGlite
 npm run db:generate          # after a schema change: writes a new migration
 npm run db:setup             # migrates and seeds the database in DATABASE_URL (Neon). Lead only.
+npm run neon:check           # races orders on Neon, measures the first call after 6 idle minutes, deletes its test users. Lead only.
 ```
 
 `npm run dev`, `npm start` and `npm test` set `TWIGGY_DB=pglite`: a Postgres inside the process, in memory,

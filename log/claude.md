@@ -140,3 +140,23 @@ Antigravity
 17. orders page: the reason for a refused cancel disappears at the next refresh.
 18. login, signup, sign out: a lost connection leaves the button disabled.
 Solved by the lead: allergies in ordinary words, "non-vegetarian", the UI test.
+
+## Round 3: fixes from the Codex review, Neon
+
+**src/server/users.ts (`saveProfile`)**
+- Saves the profile and raises the version of the cart in one transaction. The update locks the cart row as an order does.
+- Why: the fingerprint alone cannot see a change that was undone.
+- Question: why is a version better than comparing the content? The same content can come back, a version cannot.
+
+**src/server/checkout.ts, migration 0002**
+- Price and time limit are both stored with the confirmation id and checked again when the order is placed, also after the second question.
+- Question: why does a price change give CART_CHANGED and a slower kitchen TOO_SLOW? The price is part of what he said yes to. The time matters only against the limit he named.
+
+**src/db/setup.ts**
+- Counts the tables first and stops if the database holds tables of something else. Prints only counts.
+
+**scripts/neon-check.ts**
+- Sends two place_order calls at the same moment over two connections, counts the orders in the database, waits, measures the first call and deletes the users it made.
+- Why over HTTP: this is the way a real assistant calls, through the app and its pool of connections.
+- Control: with the lock taken out, two ids of one cart gave two orders in 10 of 10 rounds. The same id twice gave one order even then, because the unique column stopped the second.
+- Question: what does the lock add when the column is unique? Two ids of one cart have different hashes, so only the lock stops them.

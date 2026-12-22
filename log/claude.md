@@ -195,3 +195,14 @@ Solved by the lead: allergies in ordinary words, "non-vegetarian", the UI test.
 
 **scripts/genie-chat.ts**
 - A real conversation in the terminal, on the database in memory. Reads the balance before and after and before every paid step, and stops at MAX_RUPEES.
+
+## Round "genie": after the Codex review
+
+**src/agent/spare.ts (new, out of models.ts)**
+- The stand-in: takes over before the first word, and now also in the middle of a step. After a tool call the step simply ends and the spare does the next one.
+- Broke: an error behind the first word ended the answer. The raw text of the provider stood in the log.
+- Question: why is a dish added once, when both models add it? The toolbox remembers what this answer added, because the user asked once.
+
+**src/agent/turn.ts, state.ts, toolbox.ts**
+- A question of Genie retires the receipt before it. An allergy without a label is asked about by code. Telugu digits are read.
+- Question: why not leave the allergy question to the prompt? The review showed a model that skipped it.

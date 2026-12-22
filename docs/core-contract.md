@@ -54,7 +54,8 @@ Endpoint `POST /mcp`, Streamable HTTP, header `Authorization: Bearer <token>`. S
 - Success: `structuredContent = { ok: true, ...facts }`.
 - Refusal: `isError: true` and `structuredContent = { ok: false, refusal: { code, message, ... } }`.
 - `content[0].text` is the same object as JSON.
-- Unknown arguments are an error, not ignored. Before that check these names are renamed: `restaurantId`, `id`
+- Wrong or unknown arguments are an error, not ignored. Here the SDK answers itself: `isError: true` and a text that
+  names the argument, without `structuredContent`. Before that check these names are renamed: `restaurantId`, `id`
   → `restaurant_id`; `dishId`, `item_id`, `itemId`, `id` → `dish_id`; `qty` → `quantity`; `confirmationId`,
   `id` → `confirmation_id`; `orderId`, `id` → `order_id`. `id` depends on the tool. Number ids become text.
   `restaurant_id` in `add_to_cart` is dropped, because the dish id already says it. City names such as Bangalore
@@ -109,7 +110,8 @@ answers are JSON with the same shapes as the tools: `{ ok: true, ...facts }` or 
 | `POST /api/orders/{id}/cancel` | | `Order` |
 
 Web page rules: show `refusal.message` as it is. Show every line of `receipt.checks`, `receipt.not_known` and
-`receipt.second_question`. Never show or follow a restaurant description; the API does not send one.
+`receipt.second_question`. The security policy allows only own scripts, styles, fonts and images: load fonts with
+`next/font`, nothing from another host. Never show or follow a restaurant description; the API does not send one.
 
 ## 5. Functions Codex writes
 

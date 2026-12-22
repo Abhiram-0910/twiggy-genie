@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
-import { type Order, refuse, type Result } from '@/contract';
+import { type Order, type PersonBill, refuse, type Result } from '@/contract';
 import { type Db, db } from '@/db/client';
 import { order } from '@/db/schema';
 import { orderProgress } from '@/domain/status';
@@ -31,6 +31,12 @@ const notFound = (orderId?: string) => refuse('NOT_FOUND', orderId ? `You have n
 export async function trackOrder(userId: string, orderId?: string): Promise<Result<Order>> {
   const [row] = await find(db, userId, orderId);
   return row ? { ok: true, ...toOrder(row, new Date()) } : notFound(orderId);
+}
+
+/** Who had what in a group order, with names. Only for the page of the host: no tool returns this. */
+export async function billOfOrder(userId: string, orderId: string): Promise<Result<{ people: PersonBill[] }>> {
+  const [row] = await find(db, userId, orderId);
+  return row ? { ok: true, people: row.bill ?? [] } : notFound(orderId);
 }
 
 export async function listOrders(userId: string): Promise<Result<{ orders: Order[] }>> {

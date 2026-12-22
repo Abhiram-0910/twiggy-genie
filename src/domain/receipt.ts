@@ -2,6 +2,7 @@ import {
   type AskedFor, type Delivery, type Dish, type Line, type Profile, type Receipt, type ReceiptCheck, type Refusal,
   type RefusalCode, type RestaurantCard, refuse,
 } from '@/contract';
+import type { CartLine } from './bill';
 import { secondQuestion } from './confirm';
 import { checkDish } from './guard';
 
@@ -10,7 +11,7 @@ export type ReceiptInput = {
   profile: Profile;
   asked_for?: AskedFor | null;
   restaurant: RestaurantCard;
-  lines: { dish: Dish; quantity: number }[];
+  lines: CartLine[];
   /** All dishes of the restaurant, to say honestly what else its kitchen cooks. */
   kitchen: Dish[];
   delivery: Delivery;
@@ -18,9 +19,10 @@ export type ReceiptInput = {
   max_eta_minutes?: number | null;
 };
 
-export function toLine(dish: Dish, quantity: number): Line {
+/** The label of a friend stands in the name, because the published schemas of the tools have no field for a person. */
+export function toLine(dish: Dish, quantity: number, label?: string): Line {
   return {
-    dish_id: dish.id, name: dish.name, quantity, unit_price: dish.price, line_total: dish.price * quantity,
+    dish_id: dish.id, name: label ? `${dish.name} (${label})` : dish.name, quantity, unit_price: dish.price, line_total: dish.price * quantity,
     veg_type: dish.veg_type, jain_friendly: dish.jain_friendly, spice_level: dish.spice_level,
     allergens: dish.allergens, prep_minutes: dish.prep_minutes,
   };
@@ -29,7 +31,7 @@ export function toLine(dish: Dish, quantity: number): Line {
 /** Every sentence here is made from data by code. No model writes any part of a receipt. */
 export function buildReceipt(input: ReceiptInput): Receipt {
   const { profile, restaurant, delivery } = input;
-  const items = input.lines.map(({ dish, quantity }) => toLine(dish, quantity));
+  const items = input.lines.map(({ dish, quantity, friend }) => toLine(dish, quantity, friend?.label));
   const total = items.reduce((sum, item) => sum + item.line_total, 0);
   return {
     restaurant, items, total, delivery,
@@ -55,25 +57,41 @@ export const notLabelled = (food: string) => (
   `Not labelled: the data does not say which dishes contain ${food}. Ask the restaurant before you order.`
 );
 
-function dietCheck({ profile, lines, asked_for }: ReceiptInput): ReceiptCheck {
-  const bad = lines.filter(({ dish }) => !checkDish(profile, dish).diet_ok);
+/** Every line is judged by the rules of the person who eats it. Without friends that is always the user. */
+const verdictOf = (profile: Profile, { dish, friend }: CartLine) => checkDish(friend ?? profile, dish);
+const idOf = ({ dish, friend }: CartLine) => (friend ? `${dish.id} (${friend.label})` : dish.id);
+
+/** "Host veg, Friend 1 jain": everybody who has a dish in a group order. Undefined when there is only the user. */
+function perPerson({ profile, lines }: ReceiptInput, tell: (rules: Pick<Profile, 'diet' | 'allergens'>) => string): string | undefined {
+  if (!lines.some((line) => line.friend)) return undefined;
+  return [...new Set(lines.map(({ friend }) => `${friend?.label ?? 'Host'} ${tell(friend ?? profile)}`))].join(', ');
+}
+
+function dietCheck(input: ReceiptInput): ReceiptCheck {
+  const { profile, lines, asked_for } = input;
+  const bad = lines.filter((line) => !verdictOf(profile, line).diet_ok).map(({ dish, friend }) => toLine(dish, 1, friend?.label).name);
   const source = asked_for?.diet === profile.diet ? ' Asked for in this order.' : '';
+  const people = perPerson(input, ({ diet }) => diet);
+  const whose = people ? `the diet of the person who eats it (${people})` : `a ${profile.diet} diet`;
   return {
     rule: 'diet', passed: bad.length === 0,
-    says: bad.length ? `Does not fit a ${profile.diet} diet: ${bad.map(({ dish }) => dish.name).join(', ')}.${source}` : `Every dish fits a ${profile.diet} diet.${source}`,
-    based_on: lines.map(({ dish }) => `${dish.id}: ${dish.veg_type}${dish.jain_friendly ? ', Jain-friendly' : ''}`).join('; '),
+    says: (bad.length ? `Does not fit ${whose}: ${bad.join(', ')}.` : `Every dish fits ${whose}.`) + source,
+    based_on: lines.map((line) => `${idOf(line)}: ${line.dish.veg_type}${line.dish.jain_friendly ? ', Jain-friendly' : ''}`).join('; '),
   };
 }
 
-function allergenCheck({ profile, lines, asked_for }: ReceiptInput): ReceiptCheck {
-  const bad = lines.filter(({ dish }) => checkDish(profile, dish).allergens_hit.length > 0);
+function allergenCheck(input: ReceiptInput): ReceiptCheck {
+  const { profile, lines, asked_for } = input;
+  const bad = lines.filter((line) => verdictOf(profile, line).allergens_hit.length > 0).map(({ dish, friend }) => toLine(dish, 1, friend?.label).name);
   const avoided = profile.allergens.join(', ');
+  const people = perPerson(input, ({ allergens }) => `avoids ${allergens.join(' and ') || 'nothing that the data labels'}`);
   const source = asked_for?.allergens.length ? ` Asked for in this order: no ${asked_for.allergens.join(', ')}.` : '';
-  const fine = avoided ? `No dish lists ${avoided}.` : 'No allergen that the data labels was named.';
+  const fine = people ? `No dish lists what the person who eats it avoids (${people}).`
+    : avoided ? `No dish lists ${avoided}.` : 'No allergen that the data labels was named.';
   return {
     rule: 'allergens', passed: bad.length === 0,
-    says: bad.length ? `Contains what you must avoid (${avoided}): ${bad.map(({ dish }) => dish.name).join(', ')}.${source}` : fine + source,
-    based_on: lines.map(({ dish }) => `${dish.id}: ${dish.allergens.join(', ') || 'none listed'}`).join('; '),
+    says: (bad.length ? `Contains what ${people ? 'the person who eats it' : 'you'} must avoid (${people ?? avoided}): ${bad.join(', ')}.` : fine) + source,
+    based_on: lines.map((line) => `${idOf(line)}: ${line.dish.allergens.join(', ') || 'none listed'}`).join('; '),
   };
 }
 
@@ -86,12 +104,34 @@ function limitCheck(
   return { rule, passed, says: `${says}, ${passed ? 'within' : 'above'} your limit of ${limit}.`, based_on };
 }
 
-function notKnown({ profile, kitchen, delivery }: ReceiptInput): string[] {
+function notKnown({ profile, kitchen, delivery, lines }: ReceiptInput): string[] {
   const notes = profile.unlabelled_allergies.map(notLabelled);
   const inKitchen = profile.allergens.filter((allergen) => kitchen.some((dish) => dish.allergens.includes(allergen)));
   if (inKitchen.length) notes.push(`The same kitchen also cooks dishes with ${inKitchen.join(', ')}. The data says nothing about traces.`);
+  notes.push(...groupNotes(profile, lines, kitchen));
   if (delivery.measured_to === 'city_middle') notes.push('Your address has no map point, so the arrival time is measured to the middle of the city.');
   notes.push('The data has no delivery fee, tax or discount. The total is the sum of the dishes.');
+  return notes;
+}
+
+/** What the people of a group order must know about each other. Free words of a friend are not repeated here: a model reads this. */
+function groupNotes(profile: Profile, lines: CartLine[], kitchen: Dish[]): string[] {
+  const friends = [...new Map(lines.flatMap(({ friend }) => (friend ? [[friend.number, friend] as const] : []))).values()];
+  if (!friends.length) return [];
+  const notes: string[] = [];
+  for (const { label, allergens, named_unlabelled } of friends) {
+    if (named_unlabelled) notes.push(`${label} named something to avoid that the data does not label. Ask ${label} before you order.`);
+    const inKitchen = allergens.filter((allergen) => kitchen.some((dish) => dish.allergens.includes(allergen)));
+    if (inKitchen.length) notes.push(`The same kitchen also cooks dishes with ${inKitchen.join(', ')}, which ${label} avoids.`);
+  }
+  for (const { label, number, allergens } of [{ label: 'Host', number: 0, allergens: profile.allergens }, ...friends]) {
+    if (!lines.some(({ friend }) => (friend?.number ?? 0) === number)) continue;
+    const near = lines.filter(({ dish, friend }) => (friend?.number ?? 0) !== number && dish.allergens.some((allergen) => allergens.includes(allergen)));
+    if (near.length) {
+      const names = near.map(({ dish, friend }) => toLine(dish, 1, friend?.label ?? 'Host').name);
+      notes.push(`${names.join(', ')} lists what ${label} avoids. All dishes come in one delivery, so keep them apart.`);
+    }
+  }
   return notes;
 }
 

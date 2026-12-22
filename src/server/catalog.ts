@@ -1,7 +1,7 @@
 import dishes from '../../data/twiggy_genie_v1/dishes.json';
 import restaurants from '../../data/twiggy_genie_v1/restaurants.json';
 import {
-  type Catalog, type Dish, type DishCard, type Menu, type Restaurant, type RestaurantCard, type Result,
+  type Catalog, type Dish, type DishCard, type Menu, type Profile, type Restaurant, type RestaurantCard, type Result,
   type SearchInput, type SearchResult, refuse,
 } from '@/contract';
 import { checkDish } from '@/domain/guard';
@@ -30,9 +30,8 @@ export async function search(userId: string, input: SearchInput): Promise<Result
   return { ok: true, ...searchCatalog(catalog, rules, input), ...(not_known.length && { not_known }) };
 }
 
-export async function getMenu(userId: string, restaurantId: string): Promise<Result<Menu>> {
-  const rules = await loadRules(userId);
-  if (!rules) return PROFILE_MISSING;
+/** The menu of one restaurant, judged by the rules of the person who reads it. */
+export function menuFor(rules: Pick<Profile, 'diet' | 'allergens'>, restaurantId: string): Result<Menu> {
   const restaurant = catalog.restaurants.find((row) => row.id === restaurantId);
   if (!restaurant) return refuse('NOT_FOUND', `There is no restaurant ${restaurantId}.`);
   const menu = catalog.dishes.filter((row) => row.restaurant_id === restaurantId).map((row) => {
@@ -40,4 +39,9 @@ export async function getMenu(userId: string, restaurantId: string): Promise<Res
     return { ...toDishCard(row), allowed, why };
   });
   return { ok: true, restaurant: toRestaurantCard(restaurant), dishes: menu };
+}
+
+export async function getMenu(userId: string, restaurantId: string): Promise<Result<Menu>> {
+  const rules = await loadRules(userId);
+  return rules ? menuFor(rules, restaurantId) : PROFILE_MISSING;
 }

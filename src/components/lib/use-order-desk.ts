@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { Cart, Menu, Order, Preview, Profile, Refusal, SearchResult } from '@/contract';
+import type { AskInput, Cart, Menu, Order, Preview, PreviewInput, Profile, Refusal, SearchResult } from '@/contract';
 import type { ToolStep } from '@/components/ToolStepTrace';
 import {
   addToCart,
@@ -13,7 +13,7 @@ import {
   searchRestaurants,
   updateCartItem,
 } from './api';
-import { DEFAULT_CHAT_PROMPT, parseChatSearch } from './parse-request';
+import { DEFAULT_CHAT_PROMPT, mergeRules, parseChatSearch } from './parse-request';
 
 export function useOrderDesk() {
   const [prompt, setPrompt] = useState(DEFAULT_CHAT_PROMPT);
@@ -41,7 +41,8 @@ export function useOrderDesk() {
   const [placing, setPlacing] = useState(false);
   const [secondQuestion, setSecondQuestion] = useState<Refusal | null>(null);
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
-  const [allergyWarning, setAllergyWarning] = useState<string | null>(null);
+  /** Diet and foods named in the chat. Sent with search, add and preview; the server keeps them on the cart. */
+  const [rules, setRules] = useState<AskInput>({});
 
   const pushStep = useCallback((step: ToolStep) => {
     setSteps((prev) => {
@@ -80,16 +81,13 @@ export function useOrderDesk() {
     if (parsed.input.max_price && !maxTotal) setMaxTotal(String(parsed.input.max_price));
     if (parsed.input.max_eta_minutes && !maxEta) setMaxEta(String(parsed.input.max_eta_minutes));
 
-    const knownSet = new Set([...(profile?.allergens ?? []), ...(profile?.unlabelled_allergies ?? [])]);
-    const missing = parsed.namedAllergies.find((w) => !knownSet.has(w) && !knownSet.has(w.replace(/s$/, '')));
-    setAllergyWarning(
-      missing ? `You mentioned "${missing}" in this message. Save it in your profile so search and cart checks enforce it.` : null,
-    );
+    const allRules = mergeRules(rules, parsed.input);
+    setRules(allRules);
 
     const stepId = `search-${Date.now()}`;
     pushStep({ id: stepId, tool: 'search_restaurants', args: parsed.summary, status: 'running', summary: 'Searching…' });
     setSearching(true);
-    const res = await searchRestaurants(parsed.input);
+    const res = await searchRestaurants({ ...parsed.input, ...allRules });
     setSearching(false);
 
     if (!res.ok) {
@@ -134,7 +132,7 @@ export function useOrderDesk() {
     if (replaceCart) setReplacingCart(true);
 
     pushStep({ id: stepId, tool: 'add_to_cart', args: replaceCart ? `${dishId} (replace_cart)` : dishId, status: 'running', summary: 'Checking dish…' });
-    const res = await addToCart({ dish_id: dishId, quantity: 1, replace_cart: replaceCart });
+    const res = await addToCart({ dish_id: dishId, quantity: 1, replace_cart: replaceCart, ...rules });
     setAddingDishId(null);
     setReplacingCart(false);
 
@@ -163,6 +161,7 @@ export function useOrderDesk() {
       return;
     }
     setCart(res);
+    if (!res.items.length) setRules({});
     pushStep({ id: stepId, tool: 'update_cart_item', args: `${dishId} -> ${quantity}`, status: 'ok', summary: `Total ₹${res.total}` });
   }
 
@@ -171,7 +170,7 @@ export function useOrderDesk() {
     setPreviewing(true);
     setRefusal(null);
     setSecondQuestion(null);
-    const input: { max_total?: number; max_eta_minutes?: number } = {};
+    const input: Partial<PreviewInput> = { ...rules };
     if (maxTotal.trim() && Number(maxTotal) > 0) input.max_total = Number(maxTotal);
     if (maxEta.trim() && Number(maxEta) > 0) input.max_eta_minutes = Number(maxEta);
     const argsText = [input.max_total ? `max ₹${input.max_total}` : '', input.max_eta_minutes ? `max ${input.max_eta_minutes} min` : ''].filter(Boolean).join(', ') || 'cart rules';
@@ -211,6 +210,7 @@ export function useOrderDesk() {
     setSecondQuestion(null);
     setPreview(null);
     setPlacedOrder(res);
+    setRules({});
     setCart({ restaurant: null, items: [], item_count: 0, total: 0 });
     pushStep({ id: stepId, tool: 'place_order', args: res.order_id, status: 'ok', summary: `Order ${res.order_id} placed` });
   }
@@ -220,7 +220,7 @@ export function useOrderDesk() {
     searching, searchResult, activeMenu, setActiveMenu, menuLoadingId,
     steps, refusal, pendingDishId, addingDishId, updatingDishId, replacingCart,
     maxTotal, setMaxTotal, maxEta, setMaxEta, previewing, preview, placing,
-    secondQuestion, setSecondQuestion, placedOrder, allergyWarning,
+    secondQuestion, setSecondQuestion, placedOrder, rules,
     submitSearch, openMenu, addDish, updateQty, runPreview, confirmOrder,
   };
 }

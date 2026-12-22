@@ -12,6 +12,15 @@ const RULE_NAMES: Record<Preview['receipt']['checks'][number]['rule'], string> =
   eta: 'Delivery estimate',
 };
 
+/** The rules the user named for this order, in the words of the data. */
+function askedRules({ diet, allergens, unlabelled_allergies }: NonNullable<Preview['receipt']['asked_for']>): string[] {
+  return [
+    ...(diet ? [`Diet: ${diet}`] : []),
+    ...allergens.map((allergen) => `No ${allergen.replace('_', ' ')}`),
+    ...unlabelled_allergies.map((food) => `No ${food} (not labelled)`),
+  ];
+}
+
 export function ProofReceipt({ preview }: ProofReceiptProps) {
   const { receipt, confirmation_id, expires_at } = preview;
   const expiryTime = new Date(expires_at).toLocaleTimeString('en-IN', {
@@ -82,6 +91,15 @@ export function ProofReceipt({ preview }: ProofReceiptProps) {
           </dd>
         </div>
       </dl>
+
+      {receipt.asked_for && (
+        <div className="mt-[var(--space-md)] border-t border-[var(--color-rule)] pt-[var(--space-md)]">
+          <h3 className="font-sans text-base font-semibold text-[var(--color-ink)]">Asked for in this order</h3>
+          <ul className="mt-[var(--space-xs)] flex flex-col gap-[var(--space-2xs)] list-disc pl-5 m-0 text-sm text-[var(--color-ink)]">
+            {askedRules(receipt.asked_for).map((rule) => <li key={rule}>{rule}</li>)}
+          </ul>
+        </div>
+      )}
 
       <div className="mt-[var(--space-md)] border-t border-[var(--color-rule)] pt-[var(--space-md)]">
         <h3 className="font-sans text-base font-semibold text-[var(--color-ink)]">

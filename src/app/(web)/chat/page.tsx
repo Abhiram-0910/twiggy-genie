@@ -97,13 +97,11 @@ export default function ChatPage() {
             </div>
           )}
 
-          {desk.allergyWarning && (
-            <div className="rounded-[var(--radius-sm)] bg-[var(--color-warn-soft)] p-[var(--space-sm)] text-sm text-[var(--color-ink)]">
-              {desk.allergyWarning}{' '}
-              <Link href="/profile" className="font-semibold text-[var(--color-warn)] underline underline-offset-4">
-                Update profile
-              </Link>
-            </div>
+          {(desk.rules.diet || desk.rules.exclude_allergens) && (
+            <p className="rounded-[var(--radius-sm)] bg-[var(--color-paper-2)] p-[var(--space-sm)] text-sm text-[var(--color-ink)]">
+              Asked for in this order: {[desk.rules.diet && `diet ${desk.rules.diet}`, desk.rules.exclude_allergens && `no ${desk.rules.exclude_allergens.join(', ')}`].filter(Boolean).join('; ')}.
+              Checked in search, cart, receipt and order until you order or empty the cart.
+            </p>
           )}
 
           <ToolStepTrace steps={desk.steps} />

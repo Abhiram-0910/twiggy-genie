@@ -15,8 +15,8 @@ export function GuestStartButton() {
     setError(null);
     const result = await createGuestToken({
       city: 'Bengaluru',
-      diet: 'veg',
-      allergens: ['peanut'],
+      diet: 'nonveg',
+      allergens: [],
       budget: 500,
     });
     if (!result.ok) {
@@ -40,7 +40,7 @@ export function GuestStartButton() {
         {busy ? 'Opening guest session…' : 'Try as guest'}
       </button>
       <p className="text-sm text-[var(--color-ink-2)]">
-        Starts in Bengaluru, vegetarian, no peanuts, ₹500 budget. Editable in profile anytime.
+        Starts in Bengaluru with no diet or allergy limits and a ₹500 budget. Name your rules in the chat or save them in the profile.
       </p>
       {error && (
         <p role="alert" className="text-sm font-semibold text-[var(--color-error)]">

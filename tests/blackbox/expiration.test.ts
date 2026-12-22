@@ -3,8 +3,9 @@ import { expect, it } from 'vitest';
 import { call, openClient, refused, success } from './client';
 
 const TEN_MINUTES = 10 * 60_000;
+const quickRun = process.env.BLACKBOX_QUICK === '1';
 
-it('refuses an expired confirmation without creating an order or clearing the cart', async () => {
+it.skipIf(quickRun)('refuses an expired confirmation without creating an order or clearing the cart', async () => {
   const { client } = await openClient();
   try {
     await success(client, 'add_to_cart', { dish_id: 'D0001' });

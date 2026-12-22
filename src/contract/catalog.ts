@@ -60,7 +60,7 @@ export const profileSchema = z.object({
   address: addressSchema.nullable(),
 });
 
-const allergyWords = z.array(z.string().trim().min(1).max(40)).max(20);
+export const allergyWords = z.array(z.string().trim().min(1).max(40)).max(20);
 
 /** What the user asked for in the conversation. It is added to the profile and can only make the rules stricter. */
 export const askInputShape = {

@@ -18,8 +18,12 @@ export type ChatState = {
   limits: Limits & { portions?: number };
   /** Limits that Genie offered to loosen in the last answer, because nothing fits within them. */
   offered: ('price' | 'eta')[];
+  /** Allergies that the data does not label and that Genie has not asked about yet. */
+  to_ask: string[];
 };
-export const NEW_CHAT: ChatState = { receipt: null, just_shown: false, asked: false, bans: null, limits: {}, offered: [] };
+export const NEW_CHAT: ChatState = { receipt: null, just_shown: false, asked: false, bans: null, limits: {}, offered: [], to_ask: [] };
+
+const ALLERGY = /allerg|intoleran|एलर्जी|అలర్జీ|ఎలర్జీ/i;
 
 const ACCEPTS = /\b(?:that'?s (?:fine|ok|okay)|that one|go with|works for me|chalega|chalegi|koi baat nahi|parledu|parvaledu)\b/;
 
@@ -37,10 +41,13 @@ export function hearMessage(state: ChatState, message: string, clearYes: boolean
     ...(!drop('price') && heard.max_price === undefined && price),
     ...(!drop('eta') && max_eta_minutes !== undefined && { max_eta_minutes }),
   };
-  const rules = { bans: mergeAsked(state.bans, readAsk(readBans(message))), limits: { ...kept, ...heard } };
+  const banned = readAsk(readBans(message));
+  const rules = { bans: mergeAsked(state.bans, banned), limits: { ...kept, ...heard } };
+  const unlabelled = ALLERGY.test(message) ? banned?.unlabelled_allergies ?? [] : [];
+  const to_ask = [...new Set([...(state.to_ask ?? []), ...unlabelled.filter((food) => !state.bans?.unlabelled_allergies.includes(food))])];
   // A receipt from before a new rule was never checked against it, so a yes to it no longer counts.
   const same = isDeepStrictEqual(rules, { bans: mergeAsked(state.bans, state.bans), limits: state.limits });
-  return { ...state, ...rules, receipt: same ? state.receipt : null };
+  return { ...state, ...rules, to_ask, receipt: same ? state.receipt : null };
 }
 
 /** The price limit was for a smaller order. When the user asks for more dishes later, only a limit on the whole order stays. */

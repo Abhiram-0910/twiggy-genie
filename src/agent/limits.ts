@@ -37,6 +37,7 @@ function readMinutes(text: string): number | undefined {
 /** Price and time limits in one message, only where the words are clear. "over 300" and "a table for 4" give nothing. */
 export function readLimits(message: string): Limits {
   const text = message.normalize('NFC').toLowerCase().replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966))
+    .replace(/[౦-౯]/g, (digit) => String(digit.charCodeAt(0) - 0x0c66))
     .replace(/(\d),(?=\d{2,3}(?!\d))/g, '$1').replace(/\s+/g, ' ');
   const money = readMoney(text);
   const minutes = readMinutes(text);

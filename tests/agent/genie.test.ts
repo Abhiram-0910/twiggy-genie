@@ -175,6 +175,29 @@ describe('questions', () => {
   });
 });
 
+describe('an allergy that the data does not label', () => {
+  const wish = 'I have a sesame allergy. Kadai paneer please';
+
+  it('is asked about once, by code, before anything enters the cart', async () => {
+    const { user, send } = await talk();
+    const turn = await send(wish, order1());
+    expect(turn).toMatchObject({ outcome: 'question', question: { kind: 'clarify', options: ['Go on', 'Stop'] }, receipt: null });
+    expect(turn.question?.question).toContain('does not label sesame');
+    expect(must(await viewCart(user.id)).items).toEqual([]);
+    const next = await send('Go on', order1());
+    expect(next).toMatchObject({ outcome: 'receipt' });
+    expect(JSON.stringify(next.receipt)).toContain('sesame');
+  });
+
+  it('is not asked about when the model asked, or when the food is only disliked', async () => {
+    const asked = await talk();
+    await asked.send(wish, [[['ask_user', { question: 'Sesame is not labelled. Go on?' }]]]);
+    expect(await asked.send('Go on', order1())).toMatchObject({ outcome: 'receipt' });
+    const { send } = await talk();
+    expect(await send('kadai paneer, no onion', order1())).toMatchObject({ outcome: 'receipt', question: null });
+  });
+});
+
 describe('models and failures', () => {
   const quiet = () => vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
@@ -187,6 +210,25 @@ describe('models and failures', () => {
     expect(turn).toMatchObject({ outcome: 'receipt', error: null, usage: { model: 'gemini-3.5-flash-lite' } });
     expect(main.doStreamCalls).toHaveLength(2);
     expect(JSON.stringify(spare.doStreamCalls[0]!.prompt)).toContain('skip_thought_signature_validator');
+    log.mockRestore();
+  });
+
+  it('lets the spare go on after a break behind a tool call, and adds the dish once', async () => {
+    const log = quiet();
+    const { user, send } = await talk();
+    const main = fakeModel([[['add_to_cart', { dish_id: spicy }]]]);
+    const whole = main.doStream.bind(main);
+    vi.spyOn(main, 'doStream').mockImplementation(async (options) => {
+      const reader = (await whole(options)).stream.getReader();
+      return { stream: new ReadableStream({ async start(controller) {
+        controller.enqueue((await reader.read()).value!);
+        controller.enqueue({ type: 'error', error: new Error('cut off') });
+        controller.close();
+      } }) };
+    });
+    const spare = fakeModel([[['add_to_cart', { dish_id: spicy }], ['preview_order']], 'Shall I?'], 'gemini-3.5-flash-lite');
+    expect(await send('kadai paneer', withSpare(main, spare))).toMatchObject({ outcome: 'receipt', error: null });
+    expect(must(await viewCart(user.id)).item_count).toBe(1);
     log.mockRestore();
   });
 

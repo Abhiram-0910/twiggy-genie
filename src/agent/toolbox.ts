@@ -25,6 +25,9 @@ type Facts = ({ ok: true } & Record<string, unknown>) | { ok: false; refusal: Re
 const EMPTY_CART: Cart = { restaurant: null, items: [], item_count: 0, total: 0 };
 const NO_YES = 'Blocked by code: an order needs a receipt from an earlier answer and a newest message that is a clear yes. Show a receipt with preview_order and ask.';
 
+const OPEN_QUESTION = 'Blocked by code: a question to the user is open. Wait for the answer.';
+const CHANGES: ToolName[] = ['add_to_cart', 'update_cart_item', 'preview_order', 'place_order'];
+
 /** A real MCP client of our own endpoint. Only its fetch is special: the request goes to the handler in this process. */
 const connect = (token: string) => createMCPClient({
   transport: {
@@ -42,6 +45,8 @@ export async function openToolbox({ token, state: before, clearYes, itemsInCart,
   // Only a receipt from an earlier answer can be ordered, and only while this answer has not changed the cart.
   let orderable = clearYes ? before.receipt : null;
   let items = itemsInCart;
+  // Dishes added in this answer. When the spare model takes over it may repeat the call, and the user asked only once.
+  const justAdded = new Set<unknown>();
 
   const forgetReceipt = () => { orderable = null; log.receipt = null; log.state.receipt = null; };
   const showReceipt = (receipt: Preview['receipt'], confirmation_id: string, expires_at: string) => {
@@ -52,6 +57,7 @@ export async function openToolbox({ token, state: before, clearYes, itemsInCart,
   };
   const ask = (question: ChatQuestion) => {
     log.question = question;
+    log.state.to_ask = [];
     emit({ type: 'data-question', data: question });
   };
 
@@ -84,6 +90,8 @@ export async function openToolbox({ token, state: before, clearYes, itemsInCart,
       }
       return;
     }
+    if (name === 'update_cart_item' || args.replace_cart) justAdded.clear();
+    if (name === 'add_to_cart') justAdded.add(args.dish_id);
     if (name === 'search_restaurants') {
       const search = facts as unknown as SearchResult;
       log.searches.push(search);
@@ -111,11 +119,19 @@ export async function openToolbox({ token, state: before, clearYes, itemsInCart,
   }
 
   async function call(name: ToolName, given: Record<string, unknown>, id: string = crypto.randomUUID()) {
+    if (CHANGES.includes(name)) {
+      const { to_ask } = log.state;
+      if (to_ask.length && !before.asked && !log.question && name !== 'place_order') {
+        ask({ kind: 'clarify', question: `The data does not label ${to_ask.join(' or ')}, so I cannot check any dish for it. Shall I go on anyway?`, options: ['Go on', 'Stop'] });
+      }
+      if (log.question) return refuse('INVALID_INPUT', OPEN_QUESTION);
+    }
     // The model has no confirmation id, and one that it makes up must not reach the page or the log.
     const { args, added } = tighten(name, name === 'place_order' ? {} : given, log.state, items);
     const step: ChatStep = { tool: name, says: describeCall(name, args), state: 'running', args, added };
     emit({ type: 'data-step', id, data: step });
-    const facts = await send(name, args);
+    const repeated = name === 'add_to_cart' && justAdded.has(args.dish_id);
+    const facts = await (repeated ? send('view_cart', {}) : send(name, args));
     const refusal_code = facts.ok ? undefined : facts.refusal.code;
     emit({ type: 'data-step', id, data: { ...step, state: facts.ok ? 'done' : 'refused', ...(refusal_code && { refusal_code }) } });
     log.tool_calls.push({ name, args, added, ok: facts.ok, ...(refusal_code && { refusal_code }) });

@@ -5,6 +5,7 @@ import { withShortToken } from '@/server/tokens';
 import { isClearYes } from './clear-yes';
 import { type Brain, costInRupees } from './models';
 import { PROMPT, recent, situation } from './prompt';
+import { faultOf } from './spare';
 import { hearMessage } from './state';
 import type { OpenChat } from './store';
 import { type Emit, openToolbox, type TurnLog } from './toolbox';
@@ -43,9 +44,11 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     const outcome: Outcome = error ? 'error' : log.order ? 'ordered' : log.question?.kind === 'second_yes' ? 'second_question'
       : log.receipt ? 'receipt' : asked ? 'question' : 'talk';
     const { state: after, ...facts } = log;
+    // After another question a yes belongs to that question, so the receipt from before it can no longer be ordered.
+    const receipt = asked && !log.receipt ? null : after.receipt;
     return {
       turn: { ...facts, text, outcome, error, usage: { ...usage, ms: Date.now() - started } },
-      chat: { ...chat, state: { ...after, asked, just_shown: Boolean(log.receipt) }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
+      chat: { ...chat, state: { ...after, receipt, asked, just_shown: Boolean(log.receipt) }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
     };
   };
   const say = (text: string): ModelMessage[] => (text ? [{ role: 'assistant', content: text }] : []);
@@ -107,7 +110,7 @@ async function think({ brain, box, messages, usage, emit }: Thinking) {
     model: brain.model, instructions: PROMPT, messages, tools: await box.forModel(),
     toolCallConcurrency: 1, maxOutputTokens: MAX_OUTPUT_TOKENS, maxRetries: 0, timeout: { totalMs: MAX_ANSWER_MS },
     stopWhen: [isStepCount(MAX_STEPS), () => box.log.question !== null],
-    onError: ({ error: cause }) => console.error('Genie stopped:', cause instanceof Error ? cause.message : cause),
+    onError: ({ error: cause }) => console.error('Genie stopped:', faultOf(cause)),
     onStepEnd: ({ usage: used, response }) => {
       step += 1;
       answer.push(...response.messages); // only those of this step

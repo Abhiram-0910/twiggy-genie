@@ -134,8 +134,16 @@ async function think({ brain, box, messages, usage, emit }: Thinking) {
     else if (part.type === 'abort') error = 'TIME_LIMIT';
     else if (part.type === 'error') error = 'MODEL_UNAVAILABLE';
   }
-  const text = texts.map((piece) => piece.trim()).filter(Boolean).join('\n');
+  let text = texts.map((piece) => piece.trim()).filter(Boolean).join('\n');
   const { question, receipt, order } = box.log;
+  if (receipt && (error === 'MODEL_UNAVAILABLE' || error === 'TIME_LIMIT')) {
+    // Only the closing words are missing. The receipt was made by code and can be ordered, so this is no error for the user.
+    const closing = 'Here is your receipt. Say yes when I should place it.';
+    emitText(emit, 'closing', closing);
+    text = [text, closing].filter(Boolean).join('\n');
+    answer.push({ role: 'assistant', content: closing });
+    error = null;
+  }
   if (!error && !question && !receipt && !order) {
     if (step >= MAX_STEPS) error = 'STEP_LIMIT';
     else if (!text) error = 'TEMPORARY_ERROR';

@@ -42,6 +42,16 @@ describe('the conversation of the brief', () => {
     expect(await ordersOf(user.id)).toHaveLength(1);
   });
 
+  it('keeps a finished receipt when the model fails before its closing words', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { user, send } = await talk();
+    const steps = order1() as unknown[];
+    const first = await send(BRIEF, [...steps.slice(0, 3), new Error('429 Too Many Requests')] as never);
+    expect(first).toMatchObject({ outcome: 'receipt', error: null, text: expect.stringContaining('Say yes') });
+    expect(await send('yes', [])).toMatchObject({ outcome: 'ordered' });
+    expect(await ordersOf(user.id)).toHaveLength(1);
+  });
+
   it('adds what the user said and the model left out, and names it', async () => {
     const { send } = await talk();
     const { tool_calls } = await send(BRIEF, order1());

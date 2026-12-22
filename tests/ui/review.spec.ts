@@ -96,3 +96,15 @@ test('the request typed on the home page is sent once', async ({ page }) => {
   await expect(page.getByText('Here you go.')).toBeVisible();
   expect(sent).toEqual(['a dosa please']);
 });
+
+for (const width of [390, 1440]) {
+  test(`a new message moves into view with its answer at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, [answer(...search), answer(...talk('The second answer.'))]);
+    await say(page, 'spicy, no peanuts');
+    await expect(page.getByText('Dishes left after each rule')).toBeVisible();
+    await say(page, 'the second message');
+    await expect(page.getByText('the second message')).toBeInViewport();
+    await expect(page.getByText('The second answer.')).toBeInViewport();
+  });
+}

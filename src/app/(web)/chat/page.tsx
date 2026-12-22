@@ -263,7 +263,78 @@ export default function ChatPage() {
 
       <div className="mt-[var(--space-lg)] grid grid-cols-1 gap-[var(--space-xl)] lg:grid-cols-12 items-start">
         <div className="lg:col-span-8 flex flex-col gap-[var(--space-md)] min-w-0">
-          <form onSubmit={handleChatSubmit} className="ledger-card p-[var(--space-md)]">
+          {desk.refusal && (
+            // It can come from a button far down in the results, so it stays in view.
+            <div className="sticky top-[var(--space-sm)] z-20">
+              <RefusalBanner
+                refusal={desk.refusal}
+                replacing={desk.replacingCart}
+                onReplaceCart={desk.pendingDishId ? () => void desk.addDish(desk.pendingDishId!, true) : undefined}
+              />
+            </div>
+          )}
+
+          {chat.messages.length > 0 && (
+            <ChatMessageList
+              messages={chat.messages}
+              isBusy={chat.isBusy}
+              yesBusyReceiptId={chat.yesBusyReceiptId}
+              nowMs={chat.nowMs}
+              activeMenu={desk.activeMenu}
+              menuLoadingId={desk.menuLoadingId}
+              addingDishId={desk.addingDishId}
+              liveOrders={liveOrders}
+              cancellingOrderId={cancellingOrderId}
+              onSendOption={send}
+              onConfirmReceipt={confirm}
+              onRetry={() => void chat.retryLast()}
+              onOpenManual={() => setManualOpen(true)}
+              onAddDish={(dishId) => void desk.addDish(dishId, false)}
+              onOpenMenu={(rid) => void desk.openMenu(rid)}
+              onCloseMenu={() => desk.setActiveMenu(null)}
+              onCancelOrder={(id) => void handleCancelStreamOrder(id)}
+            />
+          )}
+
+          {chat.parsedHttpError && <RefusalBanner refusal={chat.parsedHttpError} />}
+
+          {chat.error && !chat.parsedHttpError && (
+            <div
+              role="alert"
+              className="rounded-[var(--radius-card)] border border-[var(--color-error)] bg-[var(--color-error-soft)] p-[var(--space-md)] text-[var(--color-ink)]"
+            >
+              <p className="text-sm font-semibold text-[var(--color-error)]">Connection interrupted</p>
+              <p className="mt-[var(--space-2xs)] text-base">
+                The chat stream stopped before finishing. Your cart and recent orders were refreshed from the server.
+              </p>
+              {chat.canRetryHttp && (
+                <button
+                  type="button"
+                  disabled={chat.isBusy}
+                  onClick={() => void retryAfterDrop()}
+                  className="btn-quiet mt-[var(--space-sm)] min-h-10 px-[var(--space-md)] text-sm"
+                >
+                  Try again
+                </button>
+              )}
+            </div>
+          )}
+
+          {retryNote && <p role="status" className="ledger-well p-[var(--space-md)] text-base text-[var(--color-ink)]">{retryNote}</p>}
+
+          {Object.values(liveOrders).map((order) => <LiveOrder key={order.order_id} order={order} onUpdate={handleOrderUpdate} />)}
+
+          {cancelRefusal && <RefusalBanner refusal={cancelRefusal} />}
+
+          {dropRecoveredOrder && !chat.messages.some((m) => m.parts.some((p) => p.type === 'data-order' && (p.data as Order).order_id === dropRecoveredOrder.order_id)) && (
+            <OrderTracker
+              order={liveOrders[dropRecoveredOrder.order_id] ?? dropRecoveredOrder}
+              cancelling={cancellingOrderId === dropRecoveredOrder.order_id}
+              onCancel={(id) => void handleCancelStreamOrder(id)}
+            />
+          )}
+
+          <form onSubmit={handleChatSubmit} className="ledger-card p-[var(--space-md)] lg:sticky lg:bottom-[var(--space-sm)] lg:z-10">
             <label htmlFor="chat-prompt" className="block text-sm font-semibold text-[var(--color-ink)]">
               Ask Genie to order for you
             </label>
@@ -300,77 +371,6 @@ export default function ChatPage() {
               Streams replies, tool checks, bill-book receipt, and live order tracking over MCP.
             </p>
           </form>
-
-          {chat.parsedHttpError && <RefusalBanner refusal={chat.parsedHttpError} />}
-
-          {chat.error && !chat.parsedHttpError && (
-            <div
-              role="alert"
-              className="rounded-[var(--radius-card)] border border-[var(--color-error)] bg-[var(--color-error-soft)] p-[var(--space-md)] text-[var(--color-ink)]"
-            >
-              <p className="text-sm font-semibold text-[var(--color-error)]">Connection interrupted</p>
-              <p className="mt-[var(--space-2xs)] text-base">
-                The chat stream stopped before finishing. Your cart and recent orders were refreshed from the server.
-              </p>
-              {chat.canRetryHttp && (
-                <button
-                  type="button"
-                  disabled={chat.isBusy}
-                  onClick={() => void retryAfterDrop()}
-                  className="btn-quiet mt-[var(--space-sm)] min-h-10 px-[var(--space-md)] text-sm"
-                >
-                  Try again
-                </button>
-              )}
-            </div>
-          )}
-
-          {retryNote && <p role="status" className="ledger-well p-[var(--space-md)] text-base text-[var(--color-ink)]">{retryNote}</p>}
-
-          {desk.refusal && (
-            // It can come from a button far down in the results, so it stays in view.
-            <div className="sticky top-[var(--space-sm)] z-20">
-              <RefusalBanner
-                refusal={desk.refusal}
-                replacing={desk.replacingCart}
-                onReplaceCart={desk.pendingDishId ? () => void desk.addDish(desk.pendingDishId!, true) : undefined}
-              />
-            </div>
-          )}
-
-          {Object.values(liveOrders).map((order) => <LiveOrder key={order.order_id} order={order} onUpdate={handleOrderUpdate} />)}
-
-          {cancelRefusal && <RefusalBanner refusal={cancelRefusal} />}
-
-          {dropRecoveredOrder && !chat.messages.some((m) => m.parts.some((p) => p.type === 'data-order' && (p.data as Order).order_id === dropRecoveredOrder.order_id)) && (
-            <OrderTracker
-              order={liveOrders[dropRecoveredOrder.order_id] ?? dropRecoveredOrder}
-              cancelling={cancellingOrderId === dropRecoveredOrder.order_id}
-              onCancel={(id) => void handleCancelStreamOrder(id)}
-            />
-          )}
-
-          {chat.messages.length > 0 && (
-            <ChatMessageList
-              messages={chat.messages}
-              isBusy={chat.isBusy}
-              yesBusyReceiptId={chat.yesBusyReceiptId}
-              nowMs={chat.nowMs}
-              activeMenu={desk.activeMenu}
-              menuLoadingId={desk.menuLoadingId}
-              addingDishId={desk.addingDishId}
-              liveOrders={liveOrders}
-              cancellingOrderId={cancellingOrderId}
-              onSendOption={send}
-              onConfirmReceipt={confirm}
-              onRetry={() => void chat.retryLast()}
-              onOpenManual={() => setManualOpen(true)}
-              onAddDish={(dishId) => void desk.addDish(dishId, false)}
-              onOpenMenu={(rid) => void desk.openMenu(rid)}
-              onCloseMenu={() => desk.setActiveMenu(null)}
-              onCancelOrder={(id) => void handleCancelStreamOrder(id)}
-            />
-          )}
 
           {manualOpen && (
             <section aria-label="Manual search and checkout" className="border-t border-[var(--color-rule)] pt-[var(--space-md)] flex flex-col gap-[var(--space-md)]">

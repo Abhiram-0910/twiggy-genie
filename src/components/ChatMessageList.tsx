@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import type {
   Cart,
   ChatError,
@@ -163,6 +164,11 @@ export function ChatMessageList({
   onCloseMenu,
   onCancelOrder,
 }: ChatMessageListProps) {
+  const newestUserId = messages.findLast(({ role }) => role === 'user')?.id;
+  useEffect(() => {
+    if (newestUserId) document.getElementById(`msg-${newestUserId}`)?.scrollIntoView({ block: 'start' });
+  }, [newestUserId]);
+
   let newestMsgIdx = -1;
   let newestPartIdx = -1;
   let newestReceiptId: string | null = null;
@@ -185,7 +191,7 @@ export function ChatMessageList({
         if (msg.role === 'user') {
           const text = msg.parts.filter((p) => p.type === 'text').map((p) => p.text).join('');
           return (
-            <div key={msg.id} className="ledger-well p-[var(--space-md)]">
+            <div key={msg.id} id={`msg-${msg.id}`} className="ledger-well scroll-mt-[var(--space-sm)] p-[var(--space-md)]">
               <p className="text-xs font-semibold text-[var(--color-muted)]">You</p>
               <p className="mt-[var(--space-2xs)] text-base text-[var(--color-ink)] whitespace-pre-wrap">{text}</p>
             </div>

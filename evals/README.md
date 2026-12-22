@@ -15,6 +15,8 @@ The optional rupee limit stops new turns when reported spend reaches the thresho
 
 Each invocation produces a unique directory with `report.json` and `report.md`, written again after every case so that a crash loses nothing. They include the UTC date, Git commit, model, and separate metrics for the source and multi-turn cases. Latency measures the entire case and P95 uses nearest rank. Tool-call averages use cases with complete traces. The CLI exits nonzero for any failed case or a reached rupee limit.
 
+To regrade the archived reply checks offline, run `node --import tsx evals/regrade.ts evals/runs/*/report.json`. It prints the old and revised metrics and case verdicts as JSON without contacting the agent or writing to the archives. These three archives contain the original stored-state verdicts, receipts and order replies. The regrade carries those verdicts forward. New reports also save the cart and order snapshot read after each recorded turn when that read succeeds. See the [independent review](regrade.md) for the case evidence and the comparison.
+
 ## Catalog conflicts
 
 | Intent | Conflict with the supplied data |

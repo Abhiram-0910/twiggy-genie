@@ -164,3 +164,24 @@ The deadline is 60 seconds per call. A timeout fails the case and leaves its tra
 - `npm test` reported 341 passed across 19 files. The fake agent graded a pass, an over-budget cart, a timeout followed by more cases, and a stored order without a yes. It also checked all three biryani cities, the second confirmation above ₹2,000, the fixed clarification reply, and unique report directories.
 - `npm run lint` and `npm run typecheck` exited 0.
 - The CLI smoke test at a ₹0 limit saved both reports with zero turns. No paid calls or live-provider evals ran.
+
+## Genie agent review
+
+Reviewed the code after merging main at `adc2c25`. CodeGraph and source inspection traced the two Genie placement callers (the receipt shortcut and the model tool) through `src/agent/toolbox.ts` to the in-process MCP handler, then to the cart-locked transaction in `src/server/checkout.ts:76`. The standalone MCP endpoint shares that handler. Manual checkout calls the same transaction through `src/app/api/orders/route.ts:8`. The review exercised local route handlers, fake providers and PGlite.
+
+| Severity | Location and effect | Failing test |
+| --- | --- | --- |
+| High | `src/agent/turn.ts:48` retains an active receipt after an unrelated yes/no question. The placement check at `src/agent/toolbox.ts:43` uses the retained receipt without considering the intervening question, so approval can be attributed to the wrong prompt. Verified retention without submitting any order in this case. | `tests/review/genie-route.test.ts:87` |
+| High | `src/agent/toolbox.ts:98` emits a receipt for an unlabelled allergy without requiring the clarification specified in `src/agent/prompt.ts:23`. The fake model skipped the question for sesame. | `tests/review/genie-turn.test.ts:89` |
+| Medium | `src/agent/limits.ts:39` normalizes Devanagari digits only. With native Telugu digits, the tool trace lacked both the ₹200 limit and the 20-minute limit. | `tests/review/genie-turn.test.ts:96` |
+| Medium | `src/agent/models.ts:74` hands control to the spare after a cart write. A repeated add through `src/agent/toolbox.ts:118` increased the saved quantity from one to two. | `tests/review/genie-turn.test.ts:106` |
+| Medium | `src/agent/models.ts:98` forwards a provider error after streaming has started. `src/agent/turn.ts:132` ended the answer with MODEL_UNAVAILABLE instead of continuing via the spare. The cart still held one serving. | `tests/review/genie-turn.test.ts:115` |
+| Medium | `src/agent/models.ts:70` logs raw provider error text on fallback. A synthetic private diagnostic reached the console and stayed out of the SSE body. No real credential exposure was observed. | `tests/review/genie-route.test.ts:120` |
+
+The three mixed approvals and a yes to a standalone clarification left orders empty. Cart, food-rule and profile changes prevented placement using the old receipt. Two concurrent approvals yielded one result and one saved order. A distinct second-tab chat rejected the first tab's receipt. Repeating placement after provider failover still left one order. Search, add and preview enforced the tested English, Hinglish, Hindi and Telugu rules when the model omitted them. “Peanut chutney dosa” added no peanut ban.
+
+The route rejected another user's chat ID with 404 and rejected the 501-character message and client-supplied conversation state with 400 before opening a chat. The successful order flow, including its second confirmation, kept the bearer and both checkout confirmation IDs out of SSE, the provider prompt and the captured console output. Route authentication uses `userRoute` and the authenticated user ID is required on chat reads.
+
+The security-check report on a tracked-file snapshot returned 0 FAIL and 2 LOOK, with dependency auditing skipped in offline mode. The variable-name findings were test URL controls, a framework phase flag and the local database selector. The route finding was the scanner missing the shared `userRoute` wrapper. The scan covered the source only. Live headers, network behavior, and production database concurrency were outside this review.
+
+`npm test` reported 360 passed and the six review assertions above failed, across 21 files. `npm run lint` and `npm run typecheck` exited 0. No provider, deployed endpoint, or paid call was used.

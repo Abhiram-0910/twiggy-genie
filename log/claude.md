@@ -219,3 +219,29 @@ The lead changes no grader. Please fix these in evals, each with a test, before 
 7. runner.ts: no pause between turns and no stop when the provider refuses. A used-up free limit then looks like failures of the agent.
 8. runner.ts: turns that ended in an error or have no price add nothing to the rupee limit.
 9. cli.ts: the report is written only at the end. A stopped run loses results that are paid for.
+
+### Seen in the two eval runs of 23 Dec
+
+- Fault 1 of the list above is real and the largest: 7 right refusals in the first run and 10 in the second (3, 10, 12, 17, 19, 24, 26, 31, 33, 40) fail only because they end with an offer. The same answers are the 12 and 15 "needless questions". Intents 26 and 38 changed sides between the runs without a change in meaning.
+- Fault 3 is real: in the second run `unlabelled-allergy` fails although Genie says "the data does not say whether these dishes contain sesame, so please check with the restaurant".
+- 10. runner.ts: the six intents that contradict the data count as failed whatever Genie does. Suggestion: show them as an own number next to the success rate.
+- Faults 8 and 9 no longer matter for these runs: every turn had a price, and the report is saved after every case (95b5a4e).
+
+## Round "genie", session 4: what each new file does
+
+**src/agent/named.ts**
+- Finds dish names of the catalog in the message and says which of them this user cannot get, and why. The model reads it as a fact.
+- Broke: in the first eval run Genie put Schezwan Fried Rice into the cart of a user who asked for egg fried rice.
+- Question: why is this not a lock? A sentence like "no egg fried rice, a dosa please" names the dish too. A lock would stop a right order.
+
+**src/agent/turn.ts**
+- 1,500 output tokens for each step instead of 700, because hidden thinking counts. A receipt that is finished outlives a fault of the model.
+- Question: how did you find it? Two answers used about 900 tokens and had no text. A probe printed the reason why each step ended: "length".
+
+**src/app/(web)/chat/page.tsx and the hooks beside it (files of Antigravity, changed by the lead after the review)**
+- Foods and diet named in the chat go with every dish that is added by hand. Before, a guest could say "no peanuts" and add a peanut dish from the results.
+- A refusal is visible without manual search. "Try again" stands only on the newest error. After a lost connection the page looks at cart and orders before it sends again. Every order has its own status stream.
+- The message box stands below the conversation, and a new message moves into view. In the first real browser run the third answer appeared out of sight.
+- Question: why does the page look again after 5, 20 and 50 seconds? The server goes on for up to 45 seconds when the page has stopped listening.
+- One UI test looked for the refusal inside the manual search. The message has moved, so the test now looks for the same words on the page and also demands that they are in view.
+

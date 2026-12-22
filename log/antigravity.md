@@ -94,3 +94,11 @@ No package or contract changes were needed in this round.
   - Orders and auth: kept `actionRefusal` from a failed cancel across background order polling, and wrapped `login`, `signup`, and `SiteHeader` sign-out in `try/finally` so lost connections re-enable buttons with an error message.
 - Home copy updated from `"before you pay"` to `"before you say yes"`.
 - Added `tests/ui/findings.spec.ts` covering every data-loss and limit-loss finding; all 12 Playwright UI tests, 172 Vitest tests, lint, typecheck, and build pass.
+
+## Part B: streaming chat and live order SSE
+
+- Wired `/chat` to `POST /api/chat` via `useChat<GenieMessage>` and `DefaultChatTransport` (`src/components/lib/use-streaming-chat.ts`), sending only the latest message and a single conversation UUID (`crypto.randomUUID()`).
+- Added `ChatMessageList.tsx` to render streamed text, `data-step` tool steps (including `step.added` and refusal codes), `data-search` counts/dishes/nearest-miss, `data-cart` live updates, `data-question` (`clarify` and `second_yes` with clickable options), `data-receipt` (`ProofReceipt`) with the `Yes` button scoped strictly to the newest unexpired receipt on the latest turn, `data-order`, all `data-error` states, and `ChatUsage` metadata.
+- Added `src/components/lib/order-stream.ts` to subscribe to `GET /api/orders/{id}/stream` via `fetch` with guest/cookie auth, auto-reconnecting every 2 seconds until `DELIVERED` or `CANCELLED`.
+- Kept manual search and cart controls accessible as fallback (and auto-opened on `MODEL_UNAVAILABLE` or `DAILY_LIMIT`).
+- Added `tests/ui/chat-stream.spec.ts`; all 14 Playwright UI tests, 172 Vitest tests, lint, typecheck, and build pass.

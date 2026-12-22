@@ -137,9 +137,10 @@ test.describe('Part A regression tests for data and limit safety', () => {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/chat');
+    await page.getByRole('button', { name: 'Manual search' }).click();
 
     // "within 30 minutes" must not become max_price=30
-    await page.locator('#chat-prompt').fill('not spicy egg fried rice within 30 minutes under 1,200 for dinner two');
+    await page.locator('#manual-prompt').fill('not spicy egg fried rice within 30 minutes under 1,200 for dinner two');
     await page.getByRole('button', { name: 'Find dishes' }).click();
     await expect.poll(() => searchUrls.length).toBe(1);
     const firstParams = new URL(searchUrls[0]!).searchParams;
@@ -154,7 +155,7 @@ test.describe('Part A regression tests for data and limit safety', () => {
     await expect(desktopCart.getByLabel('Max minutes')).toHaveValue('30');
 
     // Later search with new limits replaces the old ones in Max rupees and Max minutes
-    await page.locator('#chat-prompt').fill('less than 250 rupees in 20 minutes');
+    await page.locator('#manual-prompt').fill('less than 250 rupees in 20 minutes');
     await page.getByRole('button', { name: 'Find dishes' }).click();
     await expect(desktopCart.getByLabel('Max rupees')).toHaveValue('250');
     await expect(desktopCart.getByLabel('Max minutes')).toHaveValue('20');
@@ -245,6 +246,7 @@ test.describe('Part A regression tests for data and limit safety', () => {
     await desktopCart.getByRole('button', { name: 'Retry cart' }).click();
     await expect(desktopCart.getByText(/No dishes added yet/i)).toBeVisible();
 
+    await page.getByRole('button', { name: 'Manual search' }).click();
     await page.getByRole('button', { name: 'Find dishes' }).click();
     await page.getByRole('button', { name: 'Add to cart' }).first().click();
     await desktopCart.getByRole('button', { name: 'Preview order' }).click();

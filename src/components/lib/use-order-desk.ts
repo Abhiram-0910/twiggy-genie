@@ -304,8 +304,27 @@ export function useOrderDesk() {
     setPlacedOrder(res);
   }
 
+  const setCartFromStream = useCallback((nextCart: Cart) => {
+    setCart(nextCart);
+    setCartError(null);
+    setCartLoading(false);
+    setPreview(null);
+    setSecondQuestion(null);
+  }, []);
+
+  const syncAfterDrop = useCallback(async () => {
+    const [cartRes] = await Promise.all([fetchCart()]);
+    if (cartRes.ok) {
+      setCart(cartRes);
+      setCartError(null);
+    } else {
+      setCartError(cartRes.refusal);
+    }
+  }, []);
+
   return {
     prompt, setPrompt, submittedPrompt, profile, cart, cartLoading, cartError, retryCart,
+    setCartFromStream, syncAfterDrop,
     searching, searchResult, activeMenu, setActiveMenu, menuLoadingId,
     steps, refusal, pendingDishId, addingDishId, updatingDishId, replacingCart,
     maxTotal, setMaxTotal, maxEta, setMaxEta, previewing, preview, placing,

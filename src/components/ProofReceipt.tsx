@@ -1,7 +1,8 @@
-import type { Preview } from '@/contract';
+import type { ChatReceipt, Preview } from '@/contract';
 
 type ProofReceiptProps = {
-  preview: Preview;
+  preview?: Preview;
+  chatReceipt?: ChatReceipt;
 };
 
 const RULE_NAMES: Record<Preview['receipt']['checks'][number]['rule'], string> = {
@@ -21,8 +22,11 @@ function askedRules({ diet, allergens, unlabelled_allergies }: NonNullable<Previ
   ];
 }
 
-export function ProofReceipt({ preview }: ProofReceiptProps) {
-  const { receipt, confirmation_id, expires_at } = preview;
+export function ProofReceipt({ preview, chatReceipt }: ProofReceiptProps) {
+  const source = preview ?? chatReceipt;
+  if (!source) return null;
+  const { receipt, expires_at } = source;
+  const refId = preview ? preview.confirmation_id : chatReceipt!.receipt_id;
   const expiryTime = new Date(expires_at).toLocaleTimeString('en-IN', {
     hour: '2-digit',
     minute: '2-digit',
@@ -44,7 +48,7 @@ export function ProofReceipt({ preview }: ProofReceiptProps) {
         </div>
         <div className="sm:text-right">
           <p className="tabular text-sm text-[var(--color-muted)]">Valid until {expiryTime}</p>
-          <p className="mono-id text-xs text-[var(--color-muted)]">{confirmation_id.slice(0, 14)}…</p>
+          <p className="mono-id text-xs text-[var(--color-muted)]">{refId.slice(0, 14)}…</p>
         </div>
       </div>
 

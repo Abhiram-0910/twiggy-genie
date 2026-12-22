@@ -127,6 +127,7 @@ test.describe('Twiggy Genie web app', () => {
     await page.getByRole('button', { name: 'Try as guest' }).click();
     await page.waitForURL('**/chat');
 
+    await page.getByRole('button', { name: 'Manual search' }).click();
     await page.getByRole('button', { name: 'Find dishes' }).click();
     await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText(/Something went wrong on our side|unavailable/i);
   });
@@ -222,6 +223,7 @@ test.describe('Twiggy Genie web app', () => {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/chat');
+    await page.getByRole('button', { name: 'Manual search' }).click();
     await page.getByRole('button', { name: 'Find dishes' }).click();
 
     const rulesSection = page.getByRole('region', { name: 'Dishes remaining after each rule' });
@@ -355,13 +357,14 @@ test.describe('Twiggy Genie web app', () => {
     });
 
     await page.goto('/chat');
+    await page.getByRole('button', { name: 'Manual search' }).click();
     await page.getByRole('button', { name: 'Find dishes' }).click();
     await page.locator('article').filter({ hasText: dishB.id }).getByRole('button', { name: 'Add to cart' }).click();
     await expect(page.getByText(/Another restaurant in cart/i)).toBeVisible();
     await page.getByRole('button', { name: 'Start fresh with this restaurant' }).click();
     await expect(page.getByRole('complementary', { name: 'Live cart' }).getByText(dishB.name)).toBeVisible();
 
-    await page.locator('#chat-prompt').fill('empty');
+    await page.locator('#manual-prompt').fill('empty');
     await page.getByRole('button', { name: 'Find dishes' }).click();
     await expect(page.getByText(/No exact match in Bengaluru/i)).toBeVisible();
     await expect(page.getByText(/Closest fitting dish/i)).toBeVisible();

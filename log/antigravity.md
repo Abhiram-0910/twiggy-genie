@@ -1,0 +1,85 @@
+# Antigravity, web app: what each file does
+
+For each file: what it does in two plain sentences, why this way, what broke, one question an interviewer could ask.
+
+No package or contract changes were needed in this round.
+
+## Styles and layout
+
+**src/app/(web)/globals.css**
+- Defines the OKLCH colour tokens, font variables, spacing tokens, focus rings, reduced-motion overrides, and button/card/sheet classes. Keeps every colour, radius, and transition in one place without pure black, pure white, or default Tailwind swatches.
+- Why: wrapping component classes in `@layer components` ensures Tailwind responsive utilities (`md:hidden`, `w-full`) keep working on top of them.
+- Broke: `.btn-quiet` at top level initially overrode `md:hidden` on the mobile menu button at 1440px, leaving both the desktop nav and mobile Menu button visible. Putting component classes inside `@layer components` fixed it.
+- Question: why use `overflow-x: clip` instead of `overflow-x: hidden` on `html` and `body`? `hidden` creates a scroll container that breaks `position: sticky` on the desktop cart sidebar.
+
+**src/app/(web)/layout.tsx**
+- Loads `Hepta Slab`, `Hanken Grotesk`, and `IBM Plex Mono` via `next/font/google`, attaches their CSS variables to `<html>`, and wraps pages with the skip link, header, and footer.
+- Why: `next/font/google` self-hosts the font files at build time so no runtime request violates the strict `default-src 'self'` CSP header.
+- Broke: inside an offline sandbox `next build` failed to fetch Google Fonts with HTTP 403; running `next build` once with network access caches the font assets into `.next`.
+- Question: why load only weights 400 and 600 instead of every weight? Limiting font weights keeps page weight low and preserves clear hierarchy between display heads and body copy.
+
+## Pages
+
+**src/app/(web)/page.tsx, src/components/GuestStartButton.tsx**
+- Renders the landing page with one primary `"Try as guest"` button, a five-step receipt contract diagram, and the supported cities, diets, and labelled allergens. Clicking `"Try as guest"` posts defaults to `/api/eval/token`, saves the bearer token, and opens `/chat`.
+- Why: shows the exact code checks without embedding any sample dishes, fake prices, or invented counts in the app bundle.
+- Broke: the initial two-column summary section below the fold started inside the 1440x900 hero viewport and left a thin CTA band at the bottom; giving the hero `min-h-[calc(88dvh-4rem)]` and merging the account links into the rule band fixed both.
+- Question: why does `"Try as guest"` call `/api/eval/token` instead of creating a fake local profile? A real server user and token ensure guest actions hit the exact same database and guardrails as signed-up accounts.
+
+**src/app/(web)/signup/page.tsx, src/app/(web)/login/page.tsx**
+- Provide email-and-password sign-up and login forms wired to `authClient.signUp.email` and `authClient.signIn.email` from Better Auth. Both clear any prior guest token on success and route new users to `/profile` or returning users to `/chat`.
+- Why: Better Auth cookies and guest bearer tokens share the same API routes, so clearing the guest token prevents stale bearer headers from masking a real login.
+- Broke: running Playwright against `127.0.0.1:3002` caused Next.js dev mode to block JS chunks as cross-origin, making form submit fall back to native `GET /signup?...`. Using `localhost:3002` resolved hydration.
+- Question: why redirect to `/profile` after sign-up? A new Better Auth account has no `profile` row yet, so every search or cart call would otherwise refuse with `PROFILE_MISSING`.
+
+**src/app/(web)/profile/page.tsx, src/components/TokenManager.tsx**
+- Loads and saves the user's city, diet, labelled allergens, free-word allergies, default rupee budget, and optional address coordinates via `GET`/`PUT /api/profile`. `TokenManager` creates and revokes MCP bearer tokens via `POST`/`DELETE /api/tokens`.
+- Why: `PUT /api/profile` runs `parseAllergies` on the server and returns both `allergens` and `unlabelled_allergies`, so the page immediately shows which allergies the dataset cannot label.
+- Broke: nothing at runtime; extracted `TokenManager` to keep both files under 200 lines.
+- Question: why explain the city-middle fallback right under the latitude and longitude fields? Without coordinates, ETA is computed from the mean restaurant coordinates of the city, which the user sees again on the proof receipt.
+
+**src/app/(web)/chat/page.tsx, src/components/lib/use-order-desk.ts**
+- Pairs the order conversation and tool trace on the left with the live cart panel on desktop and a `<dialog>` bottom sheet on phone. The input is pre-filled with `"order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian"` and runs against the contract APIs.
+- Why: separating API state into `useOrderDesk` keeps `chat/page.tsx` readable and ensures every button triggers a real request, showing honest `RefusalBanner` errors when `search.ts` is still a stub.
+- Broke: mounting `CartPanel` inside both `<aside>` and the closed `<dialog>` created duplicate DOM labels; rendering the sheet's `CartPanel` only while `sheetOpen` is true fixed strict locators and screen-reader output.
+- Question: what happens when a user types `"no peanuts"` in the chat input if peanuts are not saved in their profile? The parser detects it and warns them to update `/profile`, because `search_restaurants` enforces only profile-stored allergens.
+
+**src/app/(web)/orders/page.tsx, src/app/(web)/order/page.tsx**
+- Lists the user's orders from `GET /api/orders`, polls every 5 seconds while an order is active, and supports cancelling via `POST /api/orders/{id}/cancel`. `order/page.tsx` redirects `/order` to `/orders`.
+- Why: `orderProgress` derives status from the clock on every request, so lightweight polling keeps simulator transitions accurate without a background worker.
+- Broke: nothing broke.
+- Question: why is cancelling allowed only in `PLACED` and `ACCEPTED`? The contract locks cancellation once preparation begins (`PREPARING` or later), and the button is hidden unless `order.can_cancel` is true.
+
+## Components and client helpers
+
+**src/components/lib/auth-client.ts, src/components/lib/api.ts, src/components/lib/parse-request.ts**
+- `auth-client.ts` configures Better Auth React and stores the optional guest token in `localStorage`; `api.ts` wraps `fetch` with cookie + bearer auth and normalizes network errors into `TEMPORARY_ERROR`; `parse-request.ts` extracts deterministic `SearchInput` filters from natural-language queries.
+- Why: centralizing `Result<T>` handling in `apiFetch` guarantees no page crashes on non-JSON errors and always surfaces `refusal.message` verbatim.
+- Broke: nothing broke.
+- Question: why strip stop words like `"order"` and `"something"` in `parseChatSearch`? Sending the full sentence as `query` would require every word to appear in the dish or restaurant name, matching zero dishes.
+
+**src/components/SiteHeader.tsx, VegMark.tsx, RefusalBanner.tsx**
+- `SiteHeader` renders responsive desktop links and an accessible mobile menu toggle with auth state. `VegMark` renders FSSAI-style Veg, Egg, and Non-veg marks alongside explicit text and Jain tags; `RefusalBanner` displays `refusal.message` verbatim with contextual actions.
+- Why: pairing SVG marks with text ensures colour is never the only signal, and centralizing refusal actions keeps recovery paths (`Complete profile`, `Start fresh with this restaurant`) consistent.
+- Broke: `RefusalBanner` tests using `getByRole('alert')` collided with Next.js's built-in `#__next-route-announcer__` alert element.
+- Question: why does `RefusalBanner` show `refusal.message` verbatim instead of rewriting it on the client? The server owns rule wording so the UI never softens or contradicts a refusal.
+
+**src/components/ToolStepTrace.tsx, RuleCountRow.tsx, ChatResults.tsx, DishCard.tsx**
+- `ToolStepTrace` lists each API/tool call with status and arguments; `RuleCountRow` renders `SearchResult['counts']` after each rule; `ChatResults` displays restaurants, `nearest_miss` when zero dishes fit, and 25-dish menus; `DishCard` renders each dish with veg mark, price, spice, allergens, and block reason.
+- Why: showing `counts` and `allowed`/`why` directly lets users see why dishes were kept or blocked instead of hiding refusals.
+- Broke: an eight-rule grid at `lg:grid-cols-7` left an orphan tile on row 2, and single-dish matches in `md:grid-cols-2` left empty half-rows; changing to `sm:grid-cols-4` and adapting grid columns to `dishes.length > 1` fixed both.
+- Question: why show `dish_id` on every `DishCard`? Dish names repeat up to different prices in the same restaurant, so the id is the only unambiguous key.
+
+**src/components/ProofReceipt.tsx, ConfirmActions.tsx, CartPanel.tsx, OrderTracker.tsx**
+- `ProofReceipt` renders every check (`says` and `based_on`), delivery breakdown, `not_known` warnings (fees and unlabelled allergies, never writing `"safe"`), and `second_question`; `ConfirmActions` holds `YesButton` and `SecondQuestionPrompt` for `SECOND_CONFIRMATION_NEEDED`. `CartPanel` edits quantities and optional limits; `OrderTracker` labels order tracking as a simulator and shows live progress and cancel controls.
+- Why: rendering `checks` and `not_known` straight from the server receipt keeps what was verified and what the user saw identical to what `placeOrder` enforces.
+- Broke: on 390px screens, right-aligned totals in `OrderTracker` and `ProofReceipt` floated awkwardly when wrapped; switching to `sm:text-right` fixed alignment.
+- Question: why show a second confirmation dialog above profile budget or ₹2,000 instead of raising the limit automatically? The server refuses the first `place_order` call with `SECOND_CONFIRMATION_NEEDED` and requires a fresh `confirmation_id` from a deliberate second click.
+
+## UI tests
+
+**tests/ui/fixtures.ts, tests/ui/pages.spec.ts**
+- `fixtures.ts` loads real rows from `data/twiggy_genie_v1/restaurants.json` and `dishes.json` (including the Bengaluru ₹300 veg no-peanut five dishes `D0618, D1815, D2114, D2421, D2707`); `pages.spec.ts` verifies all pages, Hallmark floor checks, auth/profile flows, honest `TEMPORARY_ERROR` handling, full checkout with second confirmation, mobile cart sheet, order simulator cancel, and keyboard/reduced-motion behaviour.
+- Why: mocking only the routes backed by unmerged Codex domain stubs with real dataset rows proves the UI end-to-end without putting any sample data into the app itself.
+- Broke: test 4 initially expected `D0618` after opening the full 25-dish menu where another allowed dish appeared first, and test 5 picked `D0032` instead of `D1815` from the five-dish result; aligning the locators fixed both.
+- Question: what waits for the backend merge? `GET /api/restaurants`, `POST /api/orders/preview`, `POST /api/orders`, and `GET /api/orders` currently return `TEMPORARY_ERROR` on live search/checkout until Codex's `search.ts`, `eta.ts`, and `status.ts` are merged into `main`, and streaming chat + voice come in the next round.

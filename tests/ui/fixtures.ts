@@ -1,0 +1,244 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type {
+  Cart,
+  Catalog,
+  Dish,
+  Menu,
+  Order,
+  Preview,
+  Profile,
+  Restaurant,
+  SearchResult,
+} from '../../src/contract';
+
+const dataDir = path.resolve(process.cwd(), 'data/twiggy_genie_v1');
+
+export const catalog: Catalog = {
+  restaurants: JSON.parse(fs.readFileSync(path.join(dataDir, 'restaurants.json'), 'utf8')) as Restaurant[],
+  dishes: JSON.parse(fs.readFileSync(path.join(dataDir, 'dishes.json'), 'utf8')) as Dish[],
+};
+
+export function findCachedChromium(): string | undefined {
+  const home = process.env.HOME;
+  if (!home) return undefined;
+  const cacheDir = path.join(home, '.cache/ms-playwright');
+  if (!fs.existsSync(cacheDir)) return undefined;
+  const dirs = fs.readdirSync(cacheDir).filter((d) => d.startsWith('chromium_headless_shell-')).sort().reverse();
+  for (const dir of dirs) {
+    const candidate = path.join(cacheDir, dir, 'chrome-headless-shell-linux64/chrome-headless-shell');
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+export function dishById(id: string): Dish {
+  const found = catalog.dishes.find((d) => d.id === id);
+  if (!found) throw new Error(`Missing dish ${id}`);
+  return found;
+}
+
+export function restaurantById(id: string): Restaurant {
+  const found = catalog.restaurants.find((r) => r.id === id);
+  if (!found) throw new Error(`Missing restaurant ${id}`);
+  return found;
+}
+
+export function toRestaurantCard(r: Restaurant) {
+  return {
+    restaurant_id: r.id,
+    name: r.name,
+    city: r.city,
+    cuisine: r.cuisine,
+    rating: r.rating,
+    open_hours: r.open_hours,
+    is_open: r.is_open,
+    price_band: r.price_band,
+  };
+}
+
+export function toDishCard(d: Dish) {
+  return {
+    dish_id: d.id,
+    name: d.name,
+    veg_type: d.veg_type,
+    jain_friendly: d.jain_friendly,
+    spice_level: d.spice_level,
+    allergens: d.allergens,
+    price: d.price,
+    prep_minutes: d.prep_minutes,
+    rating: d.rating,
+  };
+}
+
+/** Real five-dish Bengaluru result matching docs/core-contract.md section 5. */
+export function buildBengaluruFiveResult(): SearchResult {
+  const ids = ['D0618', 'D1815', 'D2114', 'D2421', 'D2707'];
+  const dishes = ids.map(dishById);
+  const byRest = new Map<string, Dish[]>();
+  for (const d of dishes) {
+    const list = byRest.get(d.restaurant_id) ?? [];
+    list.push(d);
+    byRest.set(d.restaurant_id, list);
+  }
+
+  const restaurants = [...byRest.entries()].map(([restId, list]) => {
+    const rest = restaurantById(restId);
+    return {
+      ...toRestaurantCard(rest),
+      distance_km: 2.1,
+      fitting_dishes: list.length,
+      dishes: list.map((d) => ({ ...toDishCard(d), eta_minutes: d.prep_minutes + 7 })),
+    };
+  });
+
+  return {
+    city: 'Bengaluru',
+    restaurants,
+    fitting_dishes: dishes.length,
+    counts: [
+      { rule: 'city', says: 'Bengaluru restaurants', dishes_left: 500 },
+      { rule: 'open', says: 'Open now', dishes_left: 450 },
+      { rule: 'diet', says: 'Fits veg diet', dishes_left: 358 },
+      { rule: 'allergens', says: 'Without peanut', dishes_left: 291 },
+      { rule: 'veg_only', says: 'Veg only', dishes_left: 291 },
+      { rule: 'spice', says: 'Spice 3 or more', dishes_left: 98 },
+      { rule: 'price', says: 'Up to ₹300', dishes_left: 60 },
+      { rule: 'eta', says: 'Within 30 minutes', dishes_left: 5 },
+    ],
+    nearest_miss: null,
+    removed_last_dishes: null,
+    ranking: 'Sorted by dish rating, shorter ETA, lower price, then dish ID.',
+  };
+}
+
+export function buildMenuFor(restaurantId: string, profile: Profile): Menu {
+  const rest = restaurantById(restaurantId);
+  const rows = catalog.dishes.filter((d) => d.restaurant_id === restaurantId);
+  return {
+    restaurant: toRestaurantCard(rest),
+    dishes: rows.map((d) => {
+      const vegOk = profile.diet !== 'veg' || d.veg_type === 'veg';
+      const hitAllergen = d.allergens.filter((a) => profile.allergens.includes(a));
+      const allowed = vegOk && hitAllergen.length === 0;
+      const reasons: string[] = [];
+      if (!vegOk) reasons.push(`it is ${d.veg_type}, your diet is ${profile.diet}`);
+      if (hitAllergen.length) reasons.push(`it contains ${hitAllergen.join(', ')}`);
+      return {
+        ...toDishCard(d),
+        allowed,
+        why: allowed ? 'Fits your diet and allergens' : `Not for you: ${reasons.join('; ')}`,
+      };
+    }),
+  };
+}
+
+export function buildCartFromDish(dish: Dish, quantity = 1): Cart {
+  const rest = restaurantById(dish.restaurant_id);
+  return {
+    restaurant: toRestaurantCard(rest),
+    items: [
+      {
+        dish_id: dish.id,
+        name: dish.name,
+        quantity,
+        unit_price: dish.price,
+        line_total: dish.price * quantity,
+        veg_type: dish.veg_type,
+        jain_friendly: dish.jain_friendly,
+        spice_level: dish.spice_level,
+        allergens: dish.allergens,
+        prep_minutes: dish.prep_minutes,
+      },
+    ],
+    item_count: quantity,
+    total: dish.price * quantity,
+  };
+}
+
+export function buildPreviewFromCart(cart: Cart, secondNeeded = false): Preview {
+  if (!cart.restaurant) throw new Error('Cart needs a restaurant');
+  const item = cart.items[0]!;
+  return {
+    confirmation_id: 'conf_test_first_id_123456',
+    expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+    receipt: {
+      restaurant: cart.restaurant,
+      items: cart.items,
+      total: cart.total,
+      delivery: {
+        eta_minutes: item.prep_minutes + 7,
+        prep_minutes: item.prep_minutes,
+        travel_minutes: 7,
+        distance_km: 2.1,
+        measured_to: 'city_middle',
+        address: null,
+      },
+      checks: [
+        {
+          rule: 'diet',
+          passed: true,
+          says: 'Every dish fits a veg diet.',
+          based_on: `${item.dish_id}: ${item.veg_type}`,
+        },
+        {
+          rule: 'allergens',
+          passed: true,
+          says: 'No dish lists peanut.',
+          based_on: `${item.dish_id}: ${item.allergens.join(', ') || 'none listed'}`,
+        },
+        {
+          rule: 'open',
+          passed: true,
+          says: `${cart.restaurant.name} takes orders now.`,
+          based_on: `is_open is true; listed hours ${cart.restaurant.open_hours}`,
+        },
+        {
+          rule: 'total',
+          passed: true,
+          says: `Total ${cart.total} rupees, within your limit of 300.`,
+          based_on: `${item.dish_id}: ${item.quantity} x ${item.unit_price}`,
+        },
+        {
+          rule: 'eta',
+          passed: true,
+          says: `Arrives in about ${item.prep_minutes + 7} minutes, within your limit of 30.`,
+          based_on: `longest preparation ${item.prep_minutes} + travel 7 for 2.1 km in a straight line`,
+        },
+      ],
+      not_known: [
+        'Not labelled: the data does not say which dishes contain sesame. Ask the restaurant before you order.',
+        'The data has no delivery fee, tax or discount. The total is the sum of the dishes.',
+      ],
+      second_question: {
+        needed: secondNeeded,
+        reasons: secondNeeded
+          ? [`The total of ${cart.total} rupees is above your budget of 500 rupees.`]
+          : [],
+      },
+    },
+  };
+}
+
+export function buildOrderFromCart(cart: Cart, status: Order['status'] = 'PLACED'): Order {
+  if (!cart.restaurant) throw new Error('Cart needs a restaurant');
+  return {
+    order_id: 'ord_test_001',
+    placed_at: new Date().toISOString(),
+    status,
+    next_status: status === 'PLACED' ? 'ACCEPTED' : null,
+    seconds_to_next: status === 'PLACED' ? 45 : null,
+    can_cancel: status === 'PLACED' || status === 'ACCEPTED',
+    restaurant: { restaurant_id: cart.restaurant.restaurant_id, name: cart.restaurant.name },
+    items: cart.items.map(({ dish_id, name, quantity, unit_price }) => ({
+      dish_id,
+      name,
+      quantity,
+      unit_price,
+    })),
+    total: cart.total,
+    eta_minutes: cart.items[0]!.prep_minutes + 7,
+    address: null,
+    simulated: true,
+  };
+}

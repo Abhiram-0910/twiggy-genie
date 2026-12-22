@@ -1,14 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdirSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { localBackend } from './http';
-import { runEvals } from './runner';
+import { type Report, runEvals } from './runner';
 
-export async function saveReport(report: Awaited<ReturnType<typeof runEvals>>, output: string, commit: string, date = new Date().toISOString()) {
-  await mkdir(output, { recursive: true });
-  const directory = await mkdtemp(join(output, `${date.replace(/[:.]/g, '-')}-`));
+/** Writes a new directory, or the one given in `into` again. */
+export function saveReport(report: Report, output: string, commit: string, date = new Date().toISOString(), into?: string) {
+  mkdirSync(output, { recursive: true });
+  const directory = into ?? mkdtempSync(join(output, `${date.replace(/[:.]/g, '-')}-`));
   const { suites } = report;
   const number = (value: number | null, digits = 2) => value === null ? '—' : value.toFixed(digits);
   const rows = Object.entries(suites).map(([name, counts]) => [
@@ -28,17 +29,18 @@ export async function saveReport(report: Awaited<ReturnType<typeof runEvals>>, o
     ...rows.map((row) => `| ${row} |`), '',
     '| Case | Result | Findings |', '| --- | --- | --- |', ...details, '',
   ].join('\n');
-  await Promise.all([
-    writeFile(join(directory, 'report.json'), JSON.stringify({ date, commit, ...report }, null, 2) + '\n', { flag: 'wx' }),
-    writeFile(join(directory, 'report.md'), markdown, { flag: 'wx' }),
-  ]);
+  for (const [name, text] of [['report.json', JSON.stringify({ date, commit, ...report }, null, 2) + '\n'], ['report.md', markdown]] as const) {
+    // A crash while writing must not cost the results saved before.
+    writeFileSync(join(directory, `${name}.tmp`), text);
+    renameSync(join(directory, `${name}.tmp`), join(directory, name));
+  }
   return directory;
 }
 
 async function main() {
   const { values } = parseArgs({ options: {
     model: { type: 'string' }, intents: { type: 'string' }, 'max-rupees': { type: 'string' },
-    output: { type: 'string', default: 'evals/runs' },
+    output: { type: 'string', default: 'evals/runs' }, parallel: { type: 'string', default: '1' },
   } });
   const intents = values.intents?.split(',').map((id) => id.trim());
   const rupees = values['max-rupees'];
@@ -46,10 +48,16 @@ async function main() {
   process.env.TWIGGY_DB = 'pglite';
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   const date = new Date().toISOString();
+  const parallel = Number(values.parallel);
+  if (!Number.isInteger(parallel) || parallel < 1) throw new Error('Provide the number of parallel cases as a whole number');
+  let directory: string | undefined;
   const report = await runEvals(await localBackend(), {
-    model: values.model, intents, maxRupees: rupees === undefined ? undefined : Number(rupees),
+    model: values.model, intents, maxRupees: rupees === undefined ? undefined : Number(rupees), parallel,
+    afterCase(soFar, { id, success, failure, violations, observed_cost_inr }) {
+      directory = saveReport(soFar, values.output, commit, date, directory);
+      console.log(id, success ? 'pass' : `FAIL ${[failure, ...violations].filter(Boolean).join('. ')}`, `₹${observed_cost_inr.toFixed(3)}`);
+    },
   });
-  const directory = await saveReport(report, values.output, commit, date);
   console.log(directory);
   console.table(report.suites);
   if (report.rupee_limit_reached || report.results.some(({ success }) => !success)) process.exitCode = 1;

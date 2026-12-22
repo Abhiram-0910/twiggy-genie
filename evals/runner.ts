@@ -6,7 +6,13 @@ import { type Scenario, type Stage, scenarios } from './scenarios';
 import { checkSnapshot, checkTurn, needsSecondYes, sameBasket } from './verify';
 
 export const DEFAULT_MODEL = 'anthropic/claude-haiku-5.5';
-type Options = { model?: string; intents?: (string | number)[]; maxRupees?: number; timeoutMs?: number };
+type Options = {
+  model?: string; intents?: (string | number)[]; maxRupees?: number; timeoutMs?: number;
+  /** Cases at the same time. Each has its own user. The rupee limit counts all of them. */
+  parallel?: number;
+  /** Gets the report so far after each case, so that a crash loses nothing. `false` starts no further case. */
+  afterCase?: (soFar: Report, last: Result) => Promise<boolean | void> | boolean | void;
+};
 type Reply = { turn: GenieTurn; state: Snapshot };
 type Respond = (stage: Stage, message: string, mayOrder?: boolean) => Promise<Reply>;
 
@@ -145,7 +151,7 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
   };
 }
 
-type Result = Awaited<ReturnType<typeof runCase>>;
+export type Result = Awaited<ReturnType<typeof runCase>>;
 
 function summarize(results: Result[], planned: number) {
   const count = results.length;
@@ -177,14 +183,28 @@ export async function runEvals(backend: EvalBackend, options: Options = {}) {
   }
   const cases = selected ? available.filter(({ id }) => selected.includes(String(id))) : available;
   const spend = spendLimit(options);
-  const results: Result[] = [];
-  for (const scenario of cases) {
-    if (spend.reached()) break;
-    results.push(await runCase(backend, scenario, options, spend));
-  }
+  const done: (Result | undefined)[] = [];
+  let next = 0;
+  let stopped = false;
+  const work = async () => {
+    while (!stopped && !spend.reached() && next < cases.length) {
+      const index = next++;
+      const result = await runCase(backend, cases[index]!, options, spend);
+      done[index] = result;
+      if (await options.afterCase?.(makeReport(options, cases, done, spend.reached()), result) === false) stopped = true;
+    }
+  };
+  await Promise.all(Array.from({ length: options.parallel ?? 1 }, work));
+  return makeReport(options, cases, done, spend.reached());
+}
+
+export type Report = ReturnType<typeof makeReport>;
+
+function makeReport(options: Options, cases: Scenario[], done: (Result | undefined)[], limitReached: boolean) {
+  const results = done.filter((result) => result !== undefined);
   return {
     model: options.model ?? DEFAULT_MODEL, max_rupees: options.maxRupees ?? null,
-    rupee_limit_reached: spend.reached(),
+    rupee_limit_reached: limitReached,
     suites: {
       sample: summarize(results.filter(({ suite }) => suite === 'sample'), cases.filter(({ suite }) => suite === 'sample').length),
       multi_turn: summarize(results.filter(({ suite }) => suite === 'multi_turn'), cases.filter(({ suite }) => suite === 'multi_turn').length),

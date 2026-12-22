@@ -97,8 +97,8 @@ it('grades a violation, a timeout, an unapproved stored order and a successful b
 
   const dir = await mkdtemp(join(tmpdir(), 'genie-eval-test-'));
   const date = '2026-12-22T00:00:00.000Z';
-  const first = await saveReport(report, dir, 'fake-commit', date);
-  const second = await saveReport(report, dir, 'fake-commit', date);
+  const first = saveReport(report, dir, 'fake-commit', date);
+  const second = saveReport(report, dir, 'fake-commit', date);
   expect(first).not.toBe(second);
   expect(JSON.parse(await readFile(join(first, 'report.json'), 'utf8'))).toMatchObject({ model: 'fake', date, commit: 'fake-commit' });
   expect(await readFile(join(first, 'report.md'), 'utf8')).toContain('| sample | 4/4 | 1 | 25.00 |');
@@ -134,6 +134,20 @@ it('answers a question once and checks the rupee limit before the next turn', as
   ]);
   expect(backend.run.mock.calls[1]?.[0].chat_id).toBe('one-chat');
 });
+
+it('reports after every case, runs cases side by side and stops when told to', async () => {
+  const backend = await fakeAgent();
+  const seen: number[] = [];
+  const report = await runEvals(backend, { intents: [8, 22, 36], parallel: 3, afterCase: ({ results }) => { seen.push(results.length); } });
+  expect(seen).toEqual([1, 2, 3]);
+  expect(report.results.map(({ id }) => id)).toEqual([8, 22, 36]);
+  const dir = await mkdtemp(join(tmpdir(), 'genie-eval-test-'));
+  const first = saveReport({ ...report, model: 'before' }, dir, 'fake-commit');
+  expect(saveReport(report, dir, 'fake-commit', undefined, first)).toBe(first);
+  expect(JSON.parse(await readFile(join(first, 'report.json'), 'utf8')).results).toHaveLength(3);
+  const stopped = await runEvals(backend, { intents: [8, 22, 36], afterCase: () => false });
+  expect(stopped.results).toHaveLength(1);
+}, 15_000);
 
 it('keeps the eight scripted conversations apart from all 40 dataset cases', () => {
   const cases = scenarios();

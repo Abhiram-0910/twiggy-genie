@@ -143,7 +143,7 @@ type GenieTurn = {
 - One first message with Haiku costs about 0.2 to 0.3 rupees, a swap about 0.5, a yes right after a receipt nothing.
 - One question at most ends a turn. Genie never asks a clarifying question twice in a row.
 - It counts against the 60 messages of a user, so take a new user per intent.
-- The runner itself stops at a rupee limit (D34). `runGenie` has limits only for one message: 8 steps, 45 seconds, 700 output
+- The runner itself stops at a rupee limit (D34). `runGenie` has limits only for one message: 8 steps, 45 seconds, 1,500 output
   tokens per step.
 
 ## 7. What code guarantees, whatever the model says

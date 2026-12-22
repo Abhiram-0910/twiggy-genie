@@ -4,6 +4,7 @@ import { viewCart } from '@/server/cart';
 import { withShortToken } from '@/server/tokens';
 import { isClearYes } from './clear-yes';
 import { type Brain, costInRupees } from './models';
+import { impossibleDishes } from './named';
 import { PROMPT, recent, situation } from './prompt';
 import { faultOf } from './spare';
 import { hearMessage } from './state';
@@ -12,7 +13,8 @@ import { type Emit, openToolbox, type TurnLog } from './toolbox';
 
 export const MAX_STEPS = 8;
 export const MAX_ANSWER_MS = 45_000;
-const MAX_OUTPUT_TOKENS = 700;
+/** Haiku's hidden thinking counts too. With 700, answers broke off in mid-sentence or came back empty (first eval run). */
+const MAX_OUTPUT_TOKENS = 1500;
 
 const ERRORS: Record<ChatErrorCode, [message: string, can_retry: boolean]> = {
   DAILY_LIMIT: ['You have used your 60 messages for today. Search, cart and order still work by hand.', false],
@@ -71,7 +73,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         return finish(box.log, text, null, say(text));
       }
       if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE'), []);
-      const messages: ModelMessage[] = [...recent(chat.messages), { role: 'user', content: `Situation (from the server): ${situation(profile, cart, state)}\n\nMessage: ${input.message}` }];
+      const messages: ModelMessage[] = [...recent(chat.messages), { role: 'user', content: `Situation (from the server): ${situation(profile, cart, state, impossibleDishes(input.message, profile, state.bans))}\n\nMessage: ${input.message}` }];
       const { text, error, answer } = await think({ brain, box, messages, usage, emit });
       return finish(box.log, text, error && chatError(error), answer);
     } finally {

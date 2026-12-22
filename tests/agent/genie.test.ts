@@ -42,6 +42,20 @@ describe('the conversation of the brief', () => {
     expect(await ordersOf(user.id)).toHaveLength(1);
   });
 
+  it('leaves the model room for its hidden thinking', async () => {
+    const { send } = await talk();
+    const model = fakeModel(['Hello. What would you like?']);
+    await send('hello', single(model));
+    expect(model.doStreamCalls[0]?.maxOutputTokens).toBeGreaterThanOrEqual(1500);
+  });
+
+  it('tells the model when the named dish is not possible for this user', async () => {
+    const { send } = await talk({ city: 'Delhi', diet: 'nonveg', allergens: ['egg'] });
+    const model = fakeModel(['Egg fried rice lists egg.']);
+    await send('egg fried rice please', single(model));
+    expect(JSON.stringify(model.doStreamCalls[0]?.prompt.at(-1))).toMatch(/named_but_not_possible.*egg fried rice.*contains egg/);
+  });
+
   it('keeps a finished receipt when the model fails before its closing words', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { user, send } = await talk();

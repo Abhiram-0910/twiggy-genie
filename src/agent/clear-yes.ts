@@ -1,0 +1,31 @@
+/** Words that say yes to a receipt. English, Hinglish, Hindi, Telugu. Longer ones first, so "ok" does not cut "okay". */
+const YES = [
+  'yes', 'yess', 'yeah', 'yep', 'yup', 'ya', 'ok', 'okay', 'okey', 'sure', 'confirm', 'confirmed', 'i confirm', 'go ahead', 'do it', 'place it',
+  'place the order', 'place order', 'place my order', 'order it', 'order now', 'book it', 'go for it', 'sounds good',
+  'haan', 'han', 'haa', 'ha', 'haan ji', 'ji haan', 'ji', 'theek hai', 'thik hai', 'theek he', 'thik he', 'kar do', 'kardo', 'kar dijiye', 'kar dena',
+  'order kar do', 'order kardo', 'mangwa do', 'mangao', 'bilkul', 'pakka',
+  'हाँ', 'हां', 'हा', 'जी', 'जी हाँ', 'जी हां', 'ठीक है', 'कर दो', 'कर दीजिए', 'ऑर्डर कर दो', 'मंगवा दो', 'बिल्कुल', 'पक्का',
+  'avunu', 'avnu', 'sare', 'sari', 'saree', 'cheyyi', 'cheyi', 'cheyyandi', 'cheyandi', 'chesey', 'cheseyi', 'cheseyandi', 'order cheyyi', 'order cheyandi',
+  'అవును', 'సరే', 'చేయి', 'చెయ్యి', 'చేయండి', 'చెయ్యండి', 'చేసేయ్', 'చేసేయండి', 'ఆర్డర్ చేయి', 'ఆర్డర్ చేయండి', 'ఆర్డర్ చెయ్యండి',
+];
+/** Words that may stand next to a yes without changing it. No number and no "but" is in here, on purpose. */
+const POLITE = [
+  'please', 'pls', 'plz', 'now', 'it', 'this', 'that', 'the', 'order', 'my', 'thanks', 'thank you', 'genie', 'looks good', 'looks great',
+  'good', 'great', 'perfect', 'fine', 'all good', 'bhai', 'abhi', 'ise', 'isko', 'yeh', 'ye', 'andi', 'idi',
+  'ऑर्डर', 'अभी', 'इसे', 'यह', 'प्लीज', 'ఆర్డర్', 'ఇది', 'ప్లీజ్', 'అండి',
+];
+
+const longestFirst = (words: string[]) => [...words].sort((a, b) => b.length - a.length).join('|');
+const WHOLE = new RegExp(`^(?:(?:${longestFirst([...YES, ...POLITE])})(?: |$))+$`, 'u');
+const HAS_YES = new RegExp(`(?:^| )(?:${longestFirst(YES)})(?= |$)`, 'u');
+
+/**
+ * True only when the whole message is a yes. Every word must be known here, so "yes, but make it two", "yes?" and
+ * "haan do" (do = two) are not: a yes that is missed costs one more message, a yes that is made up costs money.
+ */
+export function isClearYes(message: string): boolean {
+  if (message.includes('?')) return false;
+  const text = message.normalize('NFC').toLowerCase().replace(/👍|✅/gu, ' yes ')
+    .replace(/[.,!।\s\u200b-\u200d\ufe0f]+/gu, ' ').replace(/\p{Emoji_Modifier}/gu, '').trim();
+  return WHOLE.test(text) && HAS_YES.test(text);
+}

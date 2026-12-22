@@ -3,7 +3,7 @@ import {
 } from '@modelcontextprotocol/server';
 import type { z } from 'zod';
 import { refuse, type Result, type ToolName, TOOLS } from '@/contract';
-import { sortArguments } from './aliases';
+import { renameInMessage, sortArguments } from './aliases';
 import { addToCart, updateCartItem, viewCart } from './cart';
 import { getMenu, search } from './catalog';
 import { placeOrder, previewOrder } from './checkout';
@@ -67,7 +67,7 @@ function buildServer(userId: string): McpServer {
 }
 
 /** Answers with the login, or with a ready 401 response. */
-export const authenticate = requireBearerAuth({
+const authenticate = requireBearerAuth({
   verifier: {
     async verifyAccessToken(token) {
       const found = await findToken(token);
@@ -78,7 +78,21 @@ export const authenticate = requireBearerAuth({
 });
 
 /** One fresh server per request, bound to the user of the token. Serves clients with and without the handshake. */
-export const mcpHandler = createMcpHandler(({ authInfo }) => {
+const mcpHandler = createMcpHandler(({ authInfo }) => {
   if (!authInfo) throw new Error('mcpHandler was called without a login');
   return buildServer(authInfo.clientId);
 });
+
+/** The whole MCP endpoint as one function: the route /mcp serves it, and Genie calls it inside the same process. */
+export async function serveMcp(request: Request): Promise<Response> {
+  const login = await authenticate(request);
+  if (login instanceof Response) return login;
+  if (request.method !== 'POST') return mcpHandler.fetch(request, { authInfo: login });
+  let message: unknown;
+  try {
+    message = await request.json();
+  } catch {
+    return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The body is not JSON' } }, { status: 400 });
+  }
+  return mcpHandler.fetch(request, { authInfo: login, parsedBody: renameInMessage(message) });
+}

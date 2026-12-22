@@ -1,0 +1,146 @@
+import { createMCPClient } from '@ai-sdk/mcp';
+import { type InferUIMessageChunk, jsonSchema, tool, type ToolSet } from 'ai';
+import { z } from 'zod';
+import {
+  type Cart, type ChatQuestion, type ChatReceipt, type ChatStep, type GenieMessage, type Order, type Preview, type Refusal, refuse,
+  type SearchResult, type ToolName, TOOLS,
+} from '@/contract';
+import { serveMcp } from '@/server/mcp';
+import { brief, describeCall } from './describe';
+import { type ChatState, tighten } from './state';
+
+export type Emit = (part: InferUIMessageChunk<GenieMessage>) => void;
+export type CallLog = { name: ToolName; args: Record<string, unknown>; added: string[]; ok: boolean; refusal_code?: Refusal['code'] };
+/** What one answer brought. `state` is the memory for the next message. */
+export type TurnLog = {
+  state: ChatState;
+  tool_calls: CallLog[];
+  searches: SearchResult[];
+  question: ChatQuestion | null;
+  receipt: ChatReceipt | null;
+  order: Order | null;
+};
+type Facts = ({ ok: true } & Record<string, unknown>) | { ok: false; refusal: Refusal };
+
+const EMPTY_CART: Cart = { restaurant: null, items: [], item_count: 0, total: 0 };
+const NO_YES = 'Blocked by code: an order needs a receipt from an earlier answer and a newest message that is a clear yes. Show a receipt with preview_order and ask.';
+
+/** A real MCP client of our own endpoint. Only its fetch is special: the request goes to the handler in this process. */
+const connect = (token: string) => createMCPClient({
+  transport: {
+    type: 'http', url: 'http://localhost/mcp', headers: { authorization: `Bearer ${token}` },
+    fetch: (url, init) => serveMcp(new Request(url, init)),
+  },
+});
+
+type Start = { token: string; state: ChatState; clearYes: boolean; itemsInCart: number; emit: Emit };
+
+/** All tools of one answer. Every call goes through `call`: rules of the user added, place_order guarded, the page told. */
+export async function openToolbox({ token, state: before, clearYes, itemsInCart, emit }: Start) {
+  const mcp = await connect(token);
+  const log: TurnLog = { state: { ...before, offered: [] }, tool_calls: [], searches: [], question: null, receipt: null, order: null };
+  // Only a receipt from an earlier answer can be ordered, and only while this answer has not changed the cart.
+  let orderable = clearYes ? before.receipt : null;
+  let items = itemsInCart;
+
+  const forgetReceipt = () => { orderable = null; log.receipt = null; log.state.receipt = null; };
+  const showReceipt = (receipt: Preview['receipt'], confirmation_id: string, expires_at: string) => {
+    log.receipt = { receipt_id: crypto.randomUUID(), expires_at, receipt };
+    log.state.receipt = { ...log.receipt, confirmation_id };
+    orderable = null;
+    emit({ type: 'data-receipt', id: 'receipt', data: log.receipt });
+  };
+  const ask = (question: ChatQuestion) => {
+    log.question = question;
+    emit({ type: 'data-question', data: question });
+  };
+
+  async function send(name: ToolName, args: Record<string, unknown>): Promise<Facts> {
+    if (name === 'place_order') {
+      if (!orderable) return refuse('CONFIRMATION_INVALID', NO_YES);
+      args = { confirmation_id: orderable.confirmation_id };
+    }
+    try {
+      const result = await mcp.callTool({ name, arguments: args });
+      if (result.structuredContent) return result.structuredContent as Facts;
+      const text = Array.isArray(result.content) && result.content[0]?.type === 'text' ? String(result.content[0].text) : 'Wrong arguments';
+      return refuse('INVALID_INPUT', text);
+    } catch (error) {
+      console.error(`Genie could not call ${name}:`, error instanceof Error ? error.message : error);
+      return refuse('TEMPORARY_ERROR', 'The tool did not answer. Its effect is not known: look at the cart before you go on.');
+    }
+  }
+
+  function learn(name: ToolName, id: string, facts: Facts, args: Record<string, unknown>) {
+    const { state } = log;
+    if (!facts.ok) {
+      if (facts.refusal.code === 'OVER_LIMIT') state.offered.push('price');
+      if (facts.refusal.code === 'TOO_SLOW') state.offered.push('eta');
+      const { confirmation_id, expires_at } = facts.refusal;
+      if (name === 'place_order' && facts.refusal.code === 'SECOND_CONFIRMATION_NEEDED' && confirmation_id && expires_at && orderable) {
+        const { receipt } = orderable;
+        ask({ kind: 'second_yes', question: `Nothing is ordered yet. ${receipt.second_question.reasons.join(' ')} Order it anyway?`, options: ['Yes', 'No'] });
+        showReceipt(receipt, confirmation_id, expires_at);
+      }
+      return;
+    }
+    if (name === 'search_restaurants') {
+      const search = facts as unknown as SearchResult;
+      log.searches.push(search);
+      const loosened = search.nearest_miss?.breaks.map(({ rule }) => rule) ?? [];
+      state.offered = (['price', 'eta'] as const).filter((rule) => loosened.includes(rule));
+      emit({ type: 'data-search', id, data: search });
+    } else if (name === 'add_to_cart' || name === 'update_cart_item') {
+      const cart = facts as unknown as Cart;
+      items = cart.item_count;
+      forgetReceipt();
+      emit({ type: 'data-cart', id: 'cart', data: cart });
+    } else if (name === 'preview_order') {
+      const { receipt, confirmation_id, expires_at } = facts as unknown as Preview;
+      state.offered = [];
+      if (args.max_total !== undefined) state.limits.portions ??= items;
+      showReceipt(receipt, confirmation_id, expires_at);
+    } else if (name === 'place_order') {
+      log.order = facts as unknown as Order;
+      items = 0;
+      forgetReceipt();
+      state.limits = {};
+      emit({ type: 'data-order', data: log.order });
+      emit({ type: 'data-cart', id: 'cart', data: EMPTY_CART });
+    }
+  }
+
+  async function call(name: ToolName, given: Record<string, unknown>, id: string = crypto.randomUUID()) {
+    // The model has no confirmation id, and one that it makes up must not reach the page or the log.
+    const { args, added } = tighten(name, name === 'place_order' ? {} : given, log.state, items);
+    const step: ChatStep = { tool: name, says: describeCall(name, args), state: 'running', args, added };
+    emit({ type: 'data-step', id, data: step });
+    const facts = await send(name, args);
+    const refusal_code = facts.ok ? undefined : facts.refusal.code;
+    emit({ type: 'data-step', id, data: { ...step, state: facts.ok ? 'done' : 'refused', ...(refusal_code && { refusal_code }) } });
+    log.tool_calls.push({ name, args, added, ok: facts.ok, ...(refusal_code && { refusal_code }) });
+    learn(name, id, facts, args);
+    return facts;
+  }
+
+  /** The tools as the server publishes them, plus ask_user, which is left out when the last answer was a question already. */
+  async function forModel(): Promise<ToolSet> {
+    const { tools } = await mcp.listTools();
+    const set: ToolSet = Object.fromEntries(tools.filter(({ name }) => name in TOOLS).map(({ name, description, inputSchema }) => [name, tool({
+      description,
+      inputSchema: name === 'place_order' ? z.object({}) : jsonSchema<Record<string, unknown>>(inputSchema as Parameters<typeof jsonSchema>[0]),
+      execute: async (args, { toolCallId }) => brief(name as ToolName, await call(name as ToolName, args as Record<string, unknown>, toolCallId)),
+    })]));
+    if (!before.asked) set.ask_user = tool({
+      description: 'Ask the user one short question and end this answer. Only when you cannot act without the answer.',
+      inputSchema: z.object({
+        question: z.string().min(1).max(300).describe('One question, in the language of the user'),
+        options: z.array(z.string().max(60)).max(4).default([]).describe('Up to 4 short answers to click'),
+      }),
+      execute: ({ question, options }) => { ask({ kind: 'clarify', question, options }); return { asked: true }; },
+    });
+    return set;
+  }
+
+  return { log, call, forModel, close: () => mcp.close() };
+}

@@ -28,6 +28,7 @@ npm run test:ui              # Playwright; UI_URL, default http://localhost:3002
 npm run build && npm start   # production build, still on PGlite
 npm run db:generate          # after a schema change: writes a new migration
 npm run db:setup             # migrates and seeds the database in DATABASE_URL (Neon). Lead only.
+npm run genie:chat           # the brief's conversation with the paid model, PGlite in memory; MAX_RUPEES stops it. Costs money.
 npm run neon:check           # races orders on Neon, measures the first call after 6 idle minutes, deletes its test users. Lead only.
 ```
 
@@ -131,6 +132,8 @@ answers are JSON with the same shapes as the tools: `{ ok: true, ...facts }` or 
 | `GET /api/orders` | | `{ ok, orders: Order[] }`, newest first, at most 50 |
 | `GET /api/orders/{id}` | | `Order` |
 | `POST /api/orders/{id}/cancel` | | `Order` |
+| `GET /api/orders/{id}/stream` | | server-sent events, see `docs/agent-contract.md` |
+| `POST /api/chat` | `{ id, message, receipt_id? }` | a stream, see `docs/agent-contract.md` |
 
 Web page rules: show `refusal.message` as it is. Show every line of `receipt.checks`, `receipt.not_known` and
 `receipt.second_question`. The security policy allows only own scripts, styles, fonts and images: load fonts with
@@ -199,11 +202,13 @@ except types from `src/contract`. The runner takes the address from `BASE_URL`, 
 |---|---|
 | `user`, `session`, `account`, `verification`, `rate_limit` | Better Auth |
 | `profile` | one row per user: city, diet, allergens, unlabelled allergies, budget, address |
-| `api_token` | bearer tokens as SHA-256 hash, user, expiry 7 Feb 2027 |
+| `api_token` | bearer tokens as SHA-256 hash, user, expiry 7 Feb 2027; those of Genie live 2 minutes and are deleted after the answer |
 | `restaurant`, `dish` | the dataset, ids unchanged |
 | `cart` | one row per user: a version that goes up at each change, and the rules asked for in this order; also the lock for ordering |
 | `cart_item` | user, dish, quantity |
 | `confirmation` | id as hash, user, fingerprint of what was previewed, limits, expiry, used at, order |
 | `order` | the order with its receipt: dishes, names and prices of that moment |
+| `chat` | one conversation: user, messages, state (last receipt shown, rules, limits), busy until |
+| `chat_usage` | one row per message: model, tokens, rupees, time; also counts the messages of a day |
 
 Money is whole rupees. Times are UTC, in JSON as ISO text.

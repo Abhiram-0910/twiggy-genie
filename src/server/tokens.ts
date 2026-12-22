@@ -16,12 +16,22 @@ export const newSecret = (prefix: string) => `${prefix}_${randomBytes(24).toStri
 export const hashSecret = (secret: string) => createHash('sha256').update(secret).digest('hex');
 
 /** The token itself is returned once and stored nowhere; the table keeps only its hash. */
-export async function createToken(userId: string, madeFrom: string | null = null) {
+export async function createToken(userId: string, madeFrom: string | null = null, expiresAt = TOKENS_END) {
   const token = newSecret('twg');
   await db.insert(apiToken).values({
-    token_hash: hashSecret(token), user_id: userId, made_from: madeFrom, expires_at: TOKENS_END,
+    token_hash: hashSecret(token), user_id: userId, made_from: madeFrom, expires_at: expiresAt,
   });
-  return { token, expires_at: TOKENS_END.toISOString() };
+  return { token, expires_at: expiresAt.toISOString() };
+}
+
+/** Runs something with a token that lives two minutes at most and is gone afterwards. It never leaves the server. */
+export async function withShortToken<T>(userId: string, run: (token: string) => Promise<T>): Promise<T> {
+  const { token } = await createToken(userId, null, new Date(Date.now() + 2 * 60_000));
+  try {
+    return await run(token);
+  } finally {
+    await db.delete(apiToken).where(eq(apiToken.token_hash, hashSecret(token)));
+  }
 }
 
 export async function findToken(token: string) {

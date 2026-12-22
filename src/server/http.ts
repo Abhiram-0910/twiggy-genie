@@ -19,7 +19,8 @@ async function currentUser(request: Request): Promise<string | undefined> {
 }
 
 type Params = { id: string };
-type Handler = (userId: string, request: Request, params: Params) => Promise<Result<object>>;
+/** A route that streams returns its own response; every other one returns a result. */
+type Handler = (userId: string, request: Request, params: Params) => Promise<Result<object> | Response>;
 
 /** Wraps an API route: login first, then the service, and never a stack trace to the caller. */
 export function userRoute(handler: Handler) {
@@ -27,7 +28,8 @@ export function userRoute(handler: Handler) {
     try {
       const userId = await currentUser(request);
       if (!userId) return reply(refuse('UNAUTHENTICATED', 'Please log in.'));
-      return reply(await handler(userId, request, (await context.params) as Params));
+      const answer = await handler(userId, request, (await context.params) as Params);
+      return answer instanceof Response ? answer : reply(answer);
     } catch (error) {
       console.error(`${request.method} ${new URL(request.url).pathname} failed:`, error);
       return reply(refuse('TEMPORARY_ERROR', 'Something went wrong on our side. Please try again.'));
@@ -36,9 +38,9 @@ export function userRoute(handler: Handler) {
 }
 
 /** Checks a value against a schema and passes it on, or refuses with the reasons. */
-export async function checked<T extends z.ZodType, R extends object>(
-  schema: T, value: unknown, next: (input: z.output<T>) => Promise<Result<R>>,
-): Promise<Result<R>> {
+export async function checked<T extends z.ZodType, R extends Result<object> | Response>(
+  schema: T, value: unknown, next: (input: z.output<T>) => Promise<R>,
+): Promise<R | ReturnType<typeof refuse>> {
   const parsed = schema.safeParse(value);
   if (parsed.success) return next(parsed.data);
   const reasons = parsed.error.issues.map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`);

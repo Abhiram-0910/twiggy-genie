@@ -120,7 +120,7 @@ runGenie(input: {
   token?: string;                               // or: an existing user. Exactly one of the two
   chat_id?: string;                             // goes on with a conversation of that user
   messages: string[];                           // sent one after another
-  model?: string;                               // default anthropic/claude-haiku-5.5. Without fallback, so the numbers stay clean
+  model?: string;                               // default anthropic/claude-haiku-5.5; ids that begin with gemini- run on the free key. No fallback, so the numbers stay clean
 }): Promise<{ token: string; chat_id: string; turns: GenieTurn[] }>
 
 type GenieTurn = {
@@ -138,8 +138,9 @@ type GenieTurn = {
   not see the user. Read cart and orders in the same process, through the route functions:
   `GET(new Request('http://localhost/api/cart', { headers: { authorization } }), { params: Promise.resolve({}) })`.
 - Keys come from the environment: `tsx --env-file-if-exists=.env.local`. Never print them.
-- `usage.rupees` is worked out from the tokens and the price list of 23 Dec in `src/agent/models.ts`. The bill of the
-  gateway is the truth: compare the balance before and after a run once.
+- `usage.rupees` is worked out from the tokens, the price list of 23 Dec and 10% on top, in `src/agent/models.ts`. In four runs it
+  matched the change of the balance to a hundredth of a rupee. The balance stays the truth: compare it before and after a run.
+- One first message with Haiku costs about 0.2 to 0.3 rupees, a swap about 0.5, a yes right after a receipt nothing.
 - One question at most ends a turn. Genie never asks a clarifying question twice in a row.
 - It counts against the 60 messages of a user, so take a new user per intent.
 - The runner itself stops at a rupee limit (D34). `runGenie` has limits only for one message: 8 steps, 45 seconds, 700 output

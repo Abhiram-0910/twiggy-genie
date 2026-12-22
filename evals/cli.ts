@@ -41,6 +41,7 @@ async function main() {
   const { values } = parseArgs({ options: {
     model: { type: 'string' }, intents: { type: 'string' }, 'max-rupees': { type: 'string' },
     output: { type: 'string', default: 'evals/runs' }, parallel: { type: 'string', default: '1' },
+    'calls-per-minute': { type: 'string' },
   } });
   const intents = values.intents?.split(',').map((id) => id.trim());
   const rupees = values['max-rupees'];
@@ -50,12 +51,22 @@ async function main() {
   const date = new Date().toISOString();
   const parallel = Number(values.parallel);
   if (!Number.isInteger(parallel) || parallel < 1) throw new Error('Provide the number of parallel cases as a whole number');
+  const perMinute = values['calls-per-minute'] === undefined ? Infinity : Number(values['calls-per-minute']);
+  if (!(perMinute > 0)) throw new Error('Provide the calls per minute as a number above 0');
+  let refusedInARow = 0;
   let directory: string | undefined;
   const report = await runEvals(await localBackend(), {
     model: values.model, intents, maxRupees: rupees === undefined ? undefined : Number(rupees), parallel,
-    afterCase(soFar, { id, success, failure, violations, observed_cost_inr }) {
+    async afterCase(soFar, { id, success, failure, violations, observed_cost_inr, turns, latency_ms }) {
       directory = saveReport(soFar, values.output, commit, date, directory);
       console.log(id, success ? 'pass' : `FAIL ${[failure, ...violations].filter(Boolean).join('. ')}`, `₹${observed_cost_inr.toFixed(3)}`);
+      if (perMinute === Infinity) return true;
+      // A free model that refuses twice in a row has used up its limit. Going on would count that as faults of the agent.
+      refusedInARow = failure === 'MODEL_UNAVAILABLE' ? refusedInARow + 1 : 0;
+      if (refusedInARow === 2) return false;
+      const calls = turns.reduce((sum, { reply }) => sum + (reply.usage.input_tokens ? reply.tool_calls.length + 1 : 0), 1);
+      await new Promise((go) => setTimeout(go, Math.max(0, (calls * 60_000) / perMinute - latency_ms)));
+      return true;
     },
   });
   console.log(directory);

@@ -11,7 +11,7 @@ The default selection is all 40 dataset intents and eight additional scripted co
 
 The optional rupee limit stops new turns when reported spend reaches the threshold. A turn already in flight can cross the threshold. Usage from a timed-out or unpriced turn can be missing, as shown by the unknown-cost count. Each call has a 60-second runner deadline. If a turn throws or times out, the runner makes a bounded attempt to inspect its saved state. The contract supplies its own agent time limit and has no cancellation signal for the caller. Cases after a timeout get fresh users.
 
-`--parallel 4` runs four cases at the same time, each with its own user. The rupee limit counts all of them together.
+`--parallel 4` runs four cases at the same time, each with its own user. The rupee limit counts all of them together. `--calls-per-minute 12` pauses between cases for a free model, and stops the run when the model refuses two cases in a row.
 
 Each invocation produces a unique directory with `report.json` and `report.md`, written again after every case so that a crash loses nothing. They include the UTC date, Git commit, model, and separate metrics for the source and multi-turn cases. Latency measures the entire case and P95 uses nearest rank. Tool-call averages use cases with complete traces. The CLI exits nonzero for any failed case or a reached rupee limit.
 

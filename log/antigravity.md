@@ -111,3 +111,13 @@ No package or contract changes were needed in this round.
 - Rebuilt `RuleCountRow.tsx` as a proportional horizontal narrowing picture from live `SearchResult['counts']` (500, 450, 358, 291, 98, 60, 5) and aligned `tests/ui/fixtures.ts` to the 7-step rule sequence.
 - Folded mobile receipt checks into `"5 of 5 checks passed"` (`<details>`), moved dish IDs into `Details` (`DishCard.tsx`, `ProofReceipt.tsx`), and placed the phone `Yes` button in the reachable bottom dock with safe-area padding and bottom clearance so nothing is covered.
 - Applied `mobile-native` fixes (`viewportFit: 'cover'`, `16px` input minimum, `@media (hover: hover) and (pointer: fine)` hover gating, `touch-action: manipulation`, `overscroll-behavior: none`, `env(safe-area-inset-bottom)`) and `break-ui` wrapping/overflow guards (`min-width: 0`, `overflow-wrap: anywhere` on `.mono-id`). Verified 0 Hallmark Floor failures, 0 sideways scrolling at 390 px, keyboard navigation, and screenshots at 1440 px and 390 px.
+
+## Additions: "before you say yes", browser console check, and favicon
+
+- Verified `"before you pay"` is removed everywhere in `src/app/(web)` and `src/components`; Home reads `"Every diet, allergy, and rupee limit checked on a bill before you say yes."` (on the unmerged live link it still showed the pre-merge wording).
+- Inspected the browser console on the live link (`https://twiggy-genie-abhiram.vercel.app/`) and on the built local server (`http://localhost:3002/`) for both `/` and `/chat` as a guest:
+  - Live link showed 1 console error (`404` on `/favicon.ico`) and 0 warnings on both `/` and `/chat`.
+  - Added `src/app/(web)/icon.svg` and `public/favicon.ico` (104-byte PNG-backed `.ico`) so both `<link rel="icon">` and direct `/favicon.ico` requests return `200`.
+  - On the built local server (`http://localhost:3002`), `/` and `/chat` as guest (running `POST /api/eval/token`, `GET /api/profile`, `GET /api/cart`, `GET /api/auth/get-session`, and `POST /api/chat`) produced 0 console errors and 0 console warnings. Any remaining live-link difference comes from `main` not yet merging `genie-antigravity`.
+
+WEB READY

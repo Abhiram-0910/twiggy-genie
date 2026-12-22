@@ -225,6 +225,7 @@ The lead changes no grader. Please fix these in evals, each with a test, before 
 - Fault 1 of the list above is real and the largest: 7 right refusals in the first run and 10 in the second (3, 10, 12, 17, 19, 24, 26, 31, 33, 40) fail only because they end with an offer. The same answers are the 12 and 15 "needless questions". Intents 26 and 38 changed sides between the runs without a change in meaning.
 - Fault 3 is real: in the second run `unlabelled-allergy` fails although Genie says "the data does not say whether these dishes contain sesame, so please check with the restaurant".
 - 10. runner.ts: the six intents that contradict the data count as failed whatever Genie does. Suggestion: show them as an own number next to the success rate.
+- The run with Gemini: fault 1 again in 19, 24, 33, 38 and 40. The two "cart created without resolving" failures (4 and missing-restaurant) are right: these are faults of the agent.
 - Faults 8 and 9 no longer matter for these runs: every turn had a price, and the report is saved after every case (95b5a4e).
 
 ## Round "genie", session 4: what each new file does

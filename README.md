@@ -38,6 +38,8 @@ the saved cart and order. The second yes is part of it.
 | 2026-12-22 22:52 | `c37f0f3` | claude-haiku-5.5 | 8 conversations | 8 of 8 | 8 (100%) | 0 | 0 | 6.3 | 9.8 s / 13.3 s | ₹3.68 |
 | 2026-12-22 22:56 | `8321a0e` | claude-haiku-5.5 | 40 intents | 40 of 40 | 24 (60%), of 34 possible | 0 | 0 | 3.1 | 5.4 s / 7.1 s | ₹8.26 |
 | 2026-12-22 22:56 | `8321a0e` | claude-haiku-5.5 | 8 conversations | 8 of 8 | 7 (88%) | 0 | 0 | 6.1 | 9.9 s / 13.7 s | ₹3.42 |
+| 2026-12-22 23:02 | `9403015` | gemini-3.5-flash-lite | 40 intents | 40 of 40 | 28 (70%), of 34 possible | 1 | 0 | 3.5 | 4.4 s / 17.5 s | free |
+| 2026-12-22 23:02 | `9403015` | gemini-3.5-flash-lite | 8 conversations | 8 of 8 | 6 (75%) | 1 | 0 | 4.6 | 29.7 s / 43.6 s | free |
 
 <!-- /table -->
 
@@ -45,6 +47,8 @@ the saved cart and order. The second yes is part of it.
   script never counts them as passed.
 - The grader also fails a right refusal that ends with an offer ("Should I add it?"). That is a known fault of the grader, and the
   numbers above are left as the script gave them.
+- gemini-3.5-flash-lite is the spare model. It scores higher but made two real mistakes (it did not ask when it should have); in the
+  second Haiku run we found none by reading. One of its cases failed because Google answered 503.
 - What failed, why, and what we changed: [docs/evals.md](docs/evals.md). Raw results of every run: [evals/runs](evals/runs).
 
 ```

@@ -68,6 +68,24 @@ I found no failure of the agent in the second run. That is my reading of 17 conv
 README shows the number of the script. The faults of the grader are listed in `log/claude.md` for Codex. I did not change
 the grader, and I did not teach Genie to avoid question marks to get a better number.
 
+## The run with the free model
+
+All 48 cases with gemini-3.5-flash-lite on commit 9403015, one after another and paced to 12 calls a minute. About 208 model calls, no
+refusal for the limit, one 503 from Google. Committed unchanged (7b206d2). The agent code is the same as in the second run. 28 of
+the 40 intents and 6 of the 8 conversations passed. The 14 failures, read one by one:
+
+| Cause | Cases | What happened |
+|---|---|---|
+| Agent with this model | 4 | "something nice" got a receipt for Kadai Paneer, where Genie should ask first |
+| Agent with this model | missing-restaurant | the restaurant does not exist, and Genie took the same dish from another one without asking |
+| Provider | hinglish | Google answered 503, so there was no answer |
+| Intent contradicts the data | 5, 6, 15, 20, 29, 34 | as before |
+| Grader | 19, 24, 33, 38, 40 | a right refusal with an offer at the end |
+
+Gemini scores higher than Haiku here (28 against 24) and is still the weaker agent. It ends fewer refusals with a question, which this
+grader rewards, and it made two real mistakes where I found none for Haiku. Both ended at a receipt, and nothing was ordered. They are
+not fixed: they came up in the last run of this round, and Gemini is only the spare model.
+
 Still weak, and not counted by any grader: when a cuisine does not exist in a city, the "closest" dish can be far away from the
 wish (Medu Vada for Chinese food). In intent 34 Genie offers to look for a dearer dessert although Hyderabad has no dessert
 restaurant.

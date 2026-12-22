@@ -1,7 +1,8 @@
 import { and, eq } from 'drizzle-orm';
 import { type Order, type Preview, type PreviewInput, type Profile, type Receipt, refuse, type Result } from '@/contract';
 import { type Db, db } from '@/db/client';
-import { cartItem, confirmation, order } from '@/db/schema';
+import { cartItem, confirmation, groupCart, order } from '@/db/schema';
+import { billOf } from '@/domain/bill';
 import { CONFIRMATION_MINUTES, decide, fingerprint } from '@/domain/confirm';
 import { addRules } from '@/domain/guard';
 import { deliveryPoint, distanceKm, etaMinutes, travelMinutes } from '@/domain/eta';
@@ -105,10 +106,13 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
     const row = {
       id: newSecret('ord'), user_id: userId, restaurant_id: receipt.restaurant.restaurant_id,
       confirmation_hash: id_hash, receipt, placed_at: now, cancelled_at: null,
+      bill: content.group?.lines.length ? billOf(content.lines, content.group.friends).filter((person) => person.lines.length) : null,
     };
     await tx.insert(order).values(row);
     await markUsed(row.id);
     await tx.delete(cartItem).where(eq(cartItem.user_id, userId));
+    // Ends the link and the friends' keys, and takes their dishes out of the cart.
+    await tx.delete(groupCart).where(eq(groupCart.user_id, userId));
     await raiseVersion(tx, userId, null);
     return { ok: true as const, ...toOrder(row, now) };
   });

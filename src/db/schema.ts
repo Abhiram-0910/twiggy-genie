@@ -1,9 +1,9 @@
 import {
-  boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp,
+  boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import type { ModelMessage } from 'ai';
 import type { ChatState } from '@/agent/state';
-import type { Allergen, AskedFor, City, Diet, Dish, Receipt, Restaurant } from '@/contract';
+import type { Allergen, AskedFor, City, Diet, Dish, PersonBill, Receipt, Restaurant } from '@/contract';
 import { user } from './auth-schema';
 
 export * from './auth-schema';
@@ -74,6 +74,35 @@ export const cartItem = pgTable('cart_item', {
   quantity: integer('quantity').notNull(),
 }, (table) => [primaryKey({ columns: [table.user_id, table.dish_id] })]);
 
+/** An open group order: at most one per host. It is deleted when the order is placed or the host ends it, with all below. */
+export const groupCart = pgTable('group_cart', {
+  user_id: userId().primaryKey(),
+  /** The link token itself is returned once and stored nowhere. */
+  link_hash: text('link_hash').notNull().unique(),
+  restaurant_id: text('restaurant_id').notNull().references(() => restaurant.id),
+  /** How many ever joined. It numbers the friends, so a number is never given twice. */
+  joined: integer('joined').default(0).notNull(),
+  expires_at: at('expires_at').notNull(),
+});
+
+/** A friend without an account. Name and unlabelled allergies are text of a stranger and must not reach the model. */
+export const groupFriend = pgTable('group_friend', {
+  key_hash: text('key_hash').primaryKey(),
+  user_id: text('user_id').notNull().references(() => groupCart.user_id, { onDelete: 'cascade' }),
+  number: integer('number').notNull(),
+  name: text('name').notNull(),
+  diet: text('diet').$type<Diet>().notNull(),
+  allergens: text('allergens').array().$type<Allergen[]>().notNull(),
+  unlabelled_allergies: text('unlabelled_allergies').array().notNull(),
+}, (table) => [uniqueIndex('group_friend_number_idx').on(table.user_id, table.number)]);
+
+/** Dishes of friends. Those of the host stay in cart_item. */
+export const groupItem = pgTable('group_item', {
+  key_hash: text('key_hash').notNull().references(() => groupFriend.key_hash, { onDelete: 'cascade' }),
+  dish_id: text('dish_id').notNull().references(() => dish.id),
+  quantity: integer('quantity').notNull(),
+}, (table) => [primaryKey({ columns: [table.key_hash, table.dish_id] })]);
+
 export const confirmation = pgTable('confirmation', {
   id_hash: text('id_hash').primaryKey(),
   user_id: userId(),
@@ -96,6 +125,8 @@ export const order = pgTable('order', {
   confirmation_hash: text('confirmation_hash').notNull().unique(),
   /** The receipt of that moment with its lines and prices; later changes to a dish do not touch it. */
   receipt: jsonb('receipt').$type<Receipt>().notNull(),
+  /** Only for a group order: who had what, with the names of the friends. Never part of a tool result. */
+  bill: jsonb('bill').$type<PersonBill[]>(),
   placed_at: at('placed_at').notNull(),
   cancelled_at: at('cancelled_at'),
 }, (table) => [index('order_user_idx').on(table.user_id, table.placed_at)]);

@@ -1,0 +1,103 @@
+import {
+  boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp,
+} from 'drizzle-orm/pg-core';
+import type { Allergen, City, Diet, Dish, Receipt, Restaurant } from '@/contract';
+import { user } from './auth-schema';
+
+export * from './auth-schema';
+
+const at = (name: string) => timestamp(name, { withTimezone: true });
+const userId = () => text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' });
+
+export const restaurant = pgTable('restaurant', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  city: text('city').$type<City>().notNull(),
+  cuisine: text('cuisine').$type<Restaurant['cuisine']>().notNull(),
+  description: text('description').notNull(),
+  lat: doublePrecision('lat').notNull(),
+  lng: doublePrecision('lng').notNull(),
+  rating: doublePrecision('rating').notNull(),
+  open_hours: text('open_hours').notNull(),
+  is_open: boolean('is_open').notNull(),
+  price_band: integer('price_band').notNull(),
+});
+
+export const dish = pgTable('dish', {
+  id: text('id').primaryKey(),
+  restaurant_id: text('restaurant_id').notNull().references(() => restaurant.id),
+  name: text('name').notNull(),
+  veg_type: text('veg_type').$type<Dish['veg_type']>().notNull(),
+  jain_friendly: boolean('jain_friendly').notNull(),
+  spice_level: integer('spice_level').notNull(),
+  allergens: text('allergens').array().$type<Allergen[]>().notNull(),
+  price: integer('price').notNull(),
+  prep_minutes: integer('prep_minutes').notNull(),
+  rating: doublePrecision('rating').notNull(),
+}, (table) => [index('dish_restaurant_idx').on(table.restaurant_id)]);
+
+export const profile = pgTable('profile', {
+  user_id: userId().primaryKey(),
+  city: text('city').$type<City>().notNull(),
+  diet: text('diet').$type<Diet>().notNull(),
+  allergens: text('allergens').array().$type<Allergen[]>().notNull(),
+  unlabelled_allergies: text('unlabelled_allergies').array().notNull(),
+  budget: integer('budget'),
+  address: jsonb('address').$type<{ text: string; lat: number | null; lng: number | null }>(),
+});
+
+export const apiToken = pgTable('api_token', {
+  token_hash: text('token_hash').primaryKey(),
+  user_id: userId(),
+  /** Keyed hash of the caller's address, only for test tokens, only to limit how many one address makes. */
+  made_from: text('made_from'),
+  created_at: at('created_at').defaultNow().notNull(),
+  expires_at: at('expires_at').notNull(),
+}, (table) => [
+  index('api_token_user_idx').on(table.user_id),
+  index('api_token_made_from_idx').on(table.made_from, table.created_at),
+]);
+
+/** One row per user. It is the lock for every cart change and for placing an order. */
+export const cart = pgTable('cart', {
+  user_id: userId().primaryKey(),
+  version: integer('version').default(0).notNull(),
+});
+
+export const cartItem = pgTable('cart_item', {
+  user_id: userId(),
+  dish_id: text('dish_id').notNull().references(() => dish.id),
+  quantity: integer('quantity').notNull(),
+}, (table) => [primaryKey({ columns: [table.user_id, table.dish_id] })]);
+
+export const confirmation = pgTable('confirmation', {
+  id_hash: text('id_hash').primaryKey(),
+  user_id: userId(),
+  /** Hash of the cart version, dishes, quantities, prices and profile the user saw. */
+  fingerprint: text('fingerprint').notNull(),
+  max_total: doublePrecision('max_total'),
+  /** 1 comes from preview_order, 2 from the second question. */
+  stage: integer('stage').notNull(),
+  expires_at: at('expires_at').notNull(),
+  used_at: at('used_at'),
+  order_id: text('order_id'),
+}, (table) => [index('confirmation_user_idx').on(table.user_id)]);
+
+export const order = pgTable('order', {
+  id: text('id').primaryKey(),
+  user_id: userId(),
+  restaurant_id: text('restaurant_id').notNull().references(() => restaurant.id),
+  /** Unique: even if all code above failed, one confirmation cannot give two orders. */
+  confirmation_hash: text('confirmation_hash').notNull().unique(),
+  receipt: jsonb('receipt').$type<Receipt>().notNull(),
+  placed_at: at('placed_at').notNull(),
+  cancelled_at: at('cancelled_at'),
+}, (table) => [index('order_user_idx').on(table.user_id, table.placed_at)]);
+
+export const orderItem = pgTable('order_item', {
+  order_id: text('order_id').notNull().references(() => order.id, { onDelete: 'cascade' }),
+  dish_id: text('dish_id').notNull().references(() => dish.id),
+  name: text('name').notNull(),
+  quantity: integer('quantity').notNull(),
+  unit_price: integer('unit_price').notNull(),
+}, (table) => [primaryKey({ columns: [table.order_id, table.dish_id] })]);

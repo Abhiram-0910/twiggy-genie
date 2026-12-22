@@ -173,7 +173,7 @@ except types from `src/contract`. Base address `process.env.BLACKBOX_URL ?? 'htt
 | `profile` | one row per user: city, diet, allergens, unlabelled allergies, budget, address |
 | `api_token` | bearer tokens as SHA-256 hash, user, expiry 7 Feb 2027 |
 | `restaurant`, `dish` | the dataset, ids unchanged |
-| `cart` | one row per user, its restaurant and a version that goes up with each change |
+| `cart` | one row per user with a version that goes up at each change; also the lock for ordering |
 | `cart_item` | user, dish, quantity |
 | `confirmation` | id as hash, user, fingerprint of what was previewed, limits, expiry, used at, order |
 | `order`, `order_item` | the order with the names and prices of that moment, and the receipt |

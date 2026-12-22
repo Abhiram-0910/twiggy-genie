@@ -16,7 +16,7 @@
     "blackbox": "vitest run --config vitest.blackbox.config.ts",
     "test:ui": "playwright test",
     "db:generate": "drizzle-kit generate",
-    "db:setup": "tsx src/db/setup.ts"
+    "db:setup": "tsx --env-file-if-exists=.env.local src/db/setup.ts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.111",

@@ -62,6 +62,20 @@ export const profileSchema = z.object({
 
 const allergyWords = z.array(z.string().trim().min(1).max(40)).max(20);
 
+/** What the user asked for in the conversation. It is added to the profile and can only make the rules stricter. */
+export const askInputShape = {
+  exclude_allergens: allergyWords.optional()
+    .describe('Foods to avoid that the user named in this conversation, for example ["peanuts"]. Added to the allergens of the profile, never instead of them.'),
+  diet: dietSchema.optional()
+    .describe('Diet the user named in this conversation. Applies only where it is stricter than the diet of the profile.'),
+};
+/** The same, sorted into what the data labels and what it does not. Kept on the cart until it is ordered or emptied. */
+export const askedForSchema = z.object({
+  diet: dietSchema.nullable(),
+  allergens: z.array(allergenSchema),
+  unlabelled_allergies: z.array(z.string()),
+});
+
 /** Body of PUT /api/profile. Free allergy words are sorted into the two lists by parseAllergies. */
 export const profileInputSchema = z.object({
   city: citySchema,
@@ -80,6 +94,8 @@ export type Allergen = z.infer<typeof allergenSchema>;
 export type Restaurant = z.infer<typeof restaurantSchema>;
 export type Dish = z.infer<typeof dishSchema>;
 export type Profile = z.infer<typeof profileSchema>;
+export type AskInput = z.infer<z.ZodObject<typeof askInputShape>>;
+export type AskedFor = z.infer<typeof askedForSchema>;
 export type ProfileInput = z.infer<typeof profileInputSchema>;
 export type Catalog = { restaurants: Restaurant[]; dishes: Dish[] };
 export type Point = { lat: number; lng: number };

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { allergenSchema, dishSchema, restaurantSchema } from './catalog';
+import { allergenSchema, askedForSchema, dishSchema, restaurantSchema } from './catalog';
 
 /** A restaurant as tools show it: no description, because that text is untrusted. */
 export const restaurantCardSchema = restaurantSchema
@@ -26,6 +26,7 @@ export const cartSchema = z.object({
   items: z.array(lineSchema),
   item_count: z.number().int(),
   total: z.number().int().describe('Sum of the items in rupees. The data has no fees or taxes.'),
+  asked_for: askedForSchema.optional().describe('Rules asked for in this order, on top of the profile'),
 });
 
 export const deliverySchema = z.object({
@@ -50,6 +51,7 @@ export const receiptSchema = z.object({
   items: z.array(lineSchema),
   total: z.number().int(),
   delivery: deliverySchema,
+  asked_for: askedForSchema.optional().describe('Rules asked for in this order, on top of the profile'),
   checks: z.array(receiptCheckSchema),
   not_known: z.array(z.string()).describe('What the data cannot tell. Say this to the user.'),
   second_question: z.object({

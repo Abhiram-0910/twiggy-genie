@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dishIdSchema, restaurantIdSchema } from './catalog';
+import { askInputShape, dishIdSchema, restaurantIdSchema } from './catalog';
 import { refusalSchema } from './refusal';
 import { searchInputSchema, searchResultSchema } from './search';
 import { cartSchema, dishCardSchema, orderSchema, previewSchema, restaurantCardSchema } from './shop';
@@ -11,7 +11,8 @@ export const addInputSchema = z.strictObject({
   dish_id: dishIdSchema,
   quantity: z.number().int().min(1).max(MAX_QUANTITY).default(1).describe('How many to add'),
   replace_cart: z.boolean().default(false)
-    .describe('True empties a cart from another restaurant first. Ask the user before.'),
+    .describe('True removes the dishes of another restaurant first. Ask the user before.'),
+  ...askInputShape,
 });
 export const updateInputSchema = z.strictObject({
   dish_id: dishIdSchema,
@@ -20,6 +21,7 @@ export const updateInputSchema = z.strictObject({
 export const previewInputSchema = z.strictObject({
   max_total: z.number().positive().optional().describe('Hard limit in rupees, if the user named one'),
   max_eta_minutes: z.number().positive().optional().describe('Hard limit in minutes, if the user named one'),
+  ...askInputShape,
 });
 export const placeInputSchema = z.strictObject({
   confirmation_id: z.string().min(1).max(200).describe('From preview_order, after the user said yes'),
@@ -42,7 +44,11 @@ export const menuSchema = z.object({
  * check a refusal against this schema too, so both shapes must fit.
  */
 function output<T extends z.ZodRawShape>(facts: z.ZodObject<T>) {
-  return facts.partial().extend({ ok: z.boolean(), refusal: refusalSchema.optional() });
+  return facts.partial().extend({
+    ok: z.boolean(),
+    refusal: refusalSchema.optional(),
+    ignored_arguments: z.array(z.string()).optional().describe('Arguments this tool does not have. They changed nothing.'),
+  });
 }
 
 export const TOOLS = {
@@ -52,6 +58,7 @@ export const TOOLS = {
     readOnly: true,
     description:
       'Find restaurants with dishes that fit. The diet and allergens of the user always apply and cannot be turned off. '
+      + 'If the user names a food to avoid or a diet in the conversation, pass exclude_allergens and diet. '
       + 'Shows how many dishes are left after each rule, and the nearest miss when nothing fits. '
       + 'If nothing fits, tell the user which rule removed the last dishes; offer other price, time or taste only.',
   },
@@ -67,7 +74,8 @@ export const TOOLS = {
     readOnly: false,
     description:
       'Add a dish by its id. Names repeat, so always use the dish_id from search_restaurants or get_menu. '
-      + 'Refuses dishes that break the diet or hold an allergen of the user. One restaurant per cart.',
+      + 'Refuses dishes that break the diet or hold an allergen of the user. One restaurant per cart. '
+      + 'Pass exclude_allergens and diet when the user named them in the conversation: they then hold for the whole order.',
   },
   update_cart_item: {
     input: updateInputSchema,
@@ -87,7 +95,7 @@ export const TOOLS = {
     readOnly: false,
     description:
       'Check the cart and get a receipt plus a confirmation_id that is valid for 10 minutes. Orders nothing. '
-      + 'Pass max_total and max_eta_minutes when the user named a limit. '
+      + 'Pass max_total, max_eta_minutes, exclude_allergens and diet when the user named them. '
       + 'Show the receipt to the user, also what is not known, and wait for a clear yes.',
   },
   place_order: {

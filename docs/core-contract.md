@@ -23,7 +23,7 @@ npm run dev                  # port 3000; PORT=3001 npm run dev for another one
 npm test                     # unit and service tests, in-memory PGlite
 npm run lint
 npm run typecheck
-npm run blackbox             # needs a running app; BLACKBOX_URL=http://localhost:3001 for another one
+npm run blackbox             # needs a running app; BASE_URL=http://localhost:3001 for another one
 npm run test:ui              # Playwright; UI_URL, default http://localhost:3002
 npm run build && npm start   # production build, still on PGlite
 npm run db:generate          # after a schema change: writes a new migration
@@ -41,12 +41,12 @@ Endpoint `POST /mcp`, Streamable HTTP, header `Authorization: Bearer <token>`. S
 
 | Tool | Arguments (`?` optional) | Facts in the result |
 |---|---|---|
-| `search_restaurants` | `city? query? cuisine? veg_only? max_price? min_rating? max_eta_minutes? min_spice? max_spice? open_only? limit?` | `SearchResult` |
+| `search_restaurants` | `city? query? cuisine? veg_only? max_price? min_rating? max_eta_minutes? min_spice? max_spice? open_only? exclude_allergens? diet? limit?` | `SearchResult` |
 | `get_menu` | `restaurant_id` | `Menu` |
-| `add_to_cart` | `dish_id quantity? replace_cart?` | `Cart` |
+| `add_to_cart` | `dish_id quantity? replace_cart? exclude_allergens? diet?` | `Cart` |
 | `update_cart_item` | `dish_id quantity` | `Cart` |
 | `view_cart` | none | `Cart` |
-| `preview_order` | `max_total? max_eta_minutes?` | `Preview` |
+| `preview_order` | `max_total? max_eta_minutes? exclude_allergens? diet?` | `Preview` |
 | `place_order` | `confirmation_id` | `Order` |
 | `track_order` | `order_id?` | `Order` |
 | `cancel_order` | `order_id?` | `Order` |
@@ -54,12 +54,33 @@ Endpoint `POST /mcp`, Streamable HTTP, header `Authorization: Bearer <token>`. S
 - Success: `structuredContent = { ok: true, ...facts }`.
 - Refusal: `isError: true` and `structuredContent = { ok: false, refusal: { code, message, ... } }`.
 - `content[0].text` is the same object as JSON.
-- Wrong or unknown arguments are an error, not ignored. Here the SDK answers itself: `isError: true` and a text that
-  names the argument, without `structuredContent`. Before that check these names are renamed: `restaurantId`, `id`
-  → `restaurant_id`; `dishId`, `item_id`, `itemId`, `id` → `dish_id`; `qty` → `quantity`; `confirmationId`,
-  `id` → `confirmation_id`; `orderId`, `id` → `order_id`. `id` depends on the tool. Number ids become text.
-  `restaurant_id` in `add_to_cart` is dropped, because the dish id already says it. City names such as Bangalore
-  or `mumbai` are read as Bengaluru and Mumbai, also in `/api/eval/token`.
+- Wrong arguments (missing, wrong type, out of range): the SDK answers itself with `isError: true` and a text that names
+  the argument, without `structuredContent`.
+- Other names are renamed first, when the tool has the target and the exact name is not there too:
+  - ids: `restaurantId`, `dishId`, `item_id`, `itemId`, `confirmationId`, `orderId`, and `id`, which depends on the tool.
+    Number ids become text. `qty` → `quantity`.
+  - limits: `max_budget`, `budget`, `max_price`, `price_limit`, `max_amount`, `total_limit` and similar → `max_total` in
+    `preview_order`, `max_price` in `search_restaurants`. `max_time`, `max_minutes`, `max_eta`, `time_limit`,
+    `delivery_time` and similar → `max_eta_minutes`.
+  - food rules: `allergens`, `allergies`, `avoid`, `exclude`, `without` and similar → `exclude_allergens`; a text such as
+    "peanuts, milk" becomes a list. `dietary_preference`, `diet_type` → `diet`; "vegetarian" and "non-veg" are read.
+  - city names such as Bangalore, Bombay, Madras or `new delhi`, also in `/api/eval/token`.
+- Unknown arguments: one that looks like a limit or a food rule (budget, price, max, limit, time, diet, allergy) is refused
+  with `INVALID_INPUT` and changes nothing. Any other is ignored and named in `ignored_arguments`.
+- The JSON API of the web app stays strict: every unknown field is `INVALID_INPUT`.
+
+### Rules asked for in the conversation
+
+`exclude_allergens` and `diet` add to the profile and can only make it stricter. The strictest diet wins:
+jain, veg, eggetarian, nonveg.
+- `search_restaurants` applies them, and those already on the cart, to this search. It stores nothing.
+- `add_to_cart` and `preview_order` store them on the cart. A refused `add_to_cart` on an empty cart stores nothing; with
+  dishes in the cart the rule is stored even when the call is refused, so that leaving it out next time does not help.
+- They hold until the order is placed or the last dish is removed. `replace_cart` keeps them.
+- They are checked in add, preview and place, and shown as `asked_for` in the cart and on the receipt.
+- A food the data does not label, such as fish, is listed in `not_known` as "not labelled".
+- A new rule changes the version of the cart, so an older `confirmation_id` stops working.
+
 - No token, or a wrong or expired one: HTTP 401 with `WWW-Authenticate`.
 
 ### Refusal codes
@@ -81,7 +102,7 @@ Endpoint `POST /mcp`, Streamable HTTP, header `Authorization: Bearer <token>`. S
 | `CONFIRMATION_INVALID` | id unknown | 409 |
 | `CONFIRMATION_EXPIRED` | older than 10 minutes | 409 |
 | `CONFIRMATION_USED` | used before; carries `order_id` if it placed an order | 409 |
-| `CART_CHANGED` | cart, price, address, diet or allergens changed since the preview | 409 |
+| `CART_CHANGED` | cart, price, address or a food rule changed since the preview | 409 |
 | `CANNOT_CANCEL` | PREPARING or later, or cancelled already | 409 |
 | `TEMPORARY_ERROR` | our fault; try again | 503 |
 
@@ -160,7 +181,8 @@ D2114, D2421, D2707.
 ### `tests/blackbox`
 
 Talks only HTTP: `POST /api/eval/token`, then `/mcp` with `@modelcontextprotocol/client`. No import from `src`
-except types from `src/contract`. Base address `process.env.BLACKBOX_URL ?? 'http://localhost:3000'`.
+except types from `src/contract`. The runner takes the address from `BASE_URL`, default
+`http://localhost:3000`, and hands it to the tests as `BLACKBOX_URL`.
 
 ## 6. Functions the lead writes
 
@@ -177,7 +199,7 @@ except types from `src/contract`. Base address `process.env.BLACKBOX_URL ?? 'htt
 | `profile` | one row per user: city, diet, allergens, unlabelled allergies, budget, address |
 | `api_token` | bearer tokens as SHA-256 hash, user, expiry 7 Feb 2027 |
 | `restaurant`, `dish` | the dataset, ids unchanged |
-| `cart` | one row per user with a version that goes up at each change; also the lock for ordering |
+| `cart` | one row per user: a version that goes up at each change, and the rules asked for in this order; also the lock for ordering |
 | `cart_item` | user, dish, quantity |
 | `confirmation` | id as hash, user, fingerprint of what was previewed, limits, expiry, used at, order |
 | `order` | the order with its receipt: dishes, names and prices of that moment |

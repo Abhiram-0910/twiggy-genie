@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import { citySchema, CUISINES } from './catalog';
+import { askInputShape, citySchema, CUISINES } from './catalog';
 import { dishCardSchema, restaurantCardSchema } from './shop';
 
 /** Strict on purpose: an unknown limit is reported to the caller, never dropped in silence. */
 export const searchInputSchema = z.strictObject({
   city: citySchema.optional().describe('Default: the city of the profile'),
-  query: z.string().trim().min(1).max(80).optional()
+  query: z.string().trim().min(1).max(80)
+    .refine((text) => /[\p{L}\p{N}]/u.test(text), 'Needs at least one letter or digit').optional()
     .describe('Food or restaurant words, for example "paneer biryani". Not a whole sentence.'),
   cuisine: z.enum(CUISINES).optional(),
   veg_only: z.boolean().default(false).describe('Only veg dishes, stricter than the diet of the profile'),
@@ -15,6 +16,7 @@ export const searchInputSchema = z.strictObject({
   min_spice: z.number().int().min(0).max(5).optional().describe('0 to 5. "Spicy" means 3 or more.'),
   max_spice: z.number().int().min(0).max(5).optional().describe('0 to 5. "Mild" means 1 or less.'),
   open_only: z.boolean().default(true).describe('Closed restaurants cannot take orders'),
+  ...askInputShape,
   limit: z.number().int().min(1).max(20).default(10).describe('How many restaurants to return'),
 });
 
@@ -50,6 +52,7 @@ export const searchResultSchema = z.object({
     })),
   }).nullable().describe('Only when nothing fits: the closest safe dish and the wishes it breaks'),
   removed_last_dishes: z.enum(SEARCH_RULES).nullable().describe('Only when nothing fits: the rule that left zero'),
+  not_known: z.array(z.string()).optional().describe('What the data cannot tell about these dishes. Say this to the user.'),
   ranking: z.string().describe('How the results are sorted, in plain words'),
 });
 

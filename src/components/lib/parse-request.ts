@@ -5,16 +5,27 @@ export const DEFAULT_CHAT_PROMPT =
   "order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian";
 
 const STOP_WORDS = new Set([
-  'a', 'an', 'and', 'any', 'arrives', 'as', 'at', 'be', 'budget', 'by', 'can', 'could', 'delivery',
-  'dish', 'dishes', 'eat', 'fast', 'food', 'for', 'from', 'get', 'give', 'have', 'hurry', 'i', 'im', 'in',
-  'is', 'it', 'less', 'like', 'max', 'me', 'meal', 'min', 'mins', 'minute', 'minutes', 'more', 'my', 'need',
-  'no', 'not', 'of', 'on', 'only', 'or', 'order', 'please', 'quick', 'rush', 'restaurant', 'restaurants',
-  'show', 'something', 'spicy', 'mild', 'suggest', 'than', 'that', 'the', 'this', 'time', 'to',
-  'under', 'veg', 'vegetarian', 'want', 'with', 'within', 'without', 'rupees', 'rs', 'inr',
-  'peanut', 'peanuts', 'dairy', 'milk', 'gluten', 'soy', 'nut', 'nuts', 'egg', 'eggs', 'shellfish',
+  'a', 'about', 'above', 'affordable', 'again', 'all', 'also', 'am', 'an', 'and', 'any', 'anything',
+  'approx', 'are', 'around', 'arrives', 'as', 'at', 'be', 'been', 'being', 'below', 'best', 'bit',
+  'both', 'breakfast', 'bring', 'brunch', 'budget', 'but', 'by', 'can', 'capped', 'change', 'cheap',
+  'cheapest', 'could', 'couple', 'craving', 'deliver', 'delivered', 'delivery', 'did', 'dinner', 'dish',
+  'dishes', 'do', 'does', 'double', 'down', 'each', 'eat', 'eating', 'eight', 'every', 'extra', 'fast',
+  'few', 'find', 'five', 'food', 'foods', 'for', 'four', 'free', 'fresh', 'from', 'get', 'give', 'good',
+  'had', 'has', 'have', 'hello', 'hey', 'hi', 'hot', 'how', 'hungry', 'hurry', 'i', 'if', 'im', 'in',
+  'inr', 'instead', 'is', 'it', 'item', 'items', 'just', 'least', 'less', 'like', 'little', 'looking',
+  'lunch', 'make', 'max', 'me', 'meal', 'meals', 'min', 'mins', 'minute', 'minutes', 'more', 'most',
+  'much', 'my', 'need', 'nice', 'nine', 'no', 'non', 'not', 'now', 'of', 'off', 'on', 'one', 'only',
+  'option', 'options', 'or', 'order', 'our', 'out', 'over', 'per', 'piece', 'pieces', 'plate', 'plates',
+  'please', 'quick', 'quickly', 'quite', 'really', 'replace', 'restaurant', 'restaurants', 'roughly',
+  'rs', 'rupee', 'rupees', 'search', 'send', 'serving', 'servings', 'seven', 'should', 'show', 'six',
+  'so', 'some', 'something', 'spicy', 'still', 'suggest', 'supper', 'swap', 'tasty', 'ten', 'than',
+  'thank', 'thanks', 'that', 'the', 'then', 'these', 'this', 'those', 'three', 'time', 'to', 'today',
+  'tonight', 'too', 'try', 'two', 'under', 'up', 'us', 'veg', 'vegetarian', 'very', 'want', 'was',
+  'we', 'were', 'what', 'when', 'where', 'which', 'who', 'will', 'with', 'within', 'without', 'would',
+  'you', 'your',
 ]);
 
-const DIET_WORDS = new Set(['jain', 'eggetarian', 'eggitarian', 'allergic', 'allergy', 'allergies', 'avoid', 'free']);
+const DIET_WORDS = new Set(['jain', 'eggetarian', 'eggitarian', 'allergic', 'allergy', 'allergies', 'avoid']);
 
 export type ParsedChatSearch = {
   input: Partial<SearchInput>;
@@ -29,6 +40,12 @@ const DISH = '\\s*(?:paneer|butter|cheese|tofu|ghee|egg|prawn|crab)\\s+(?!or\\b|
 const LIST = `${FOOD}(?:\\s*(?:,(?!${DISH})|&|\\bor\\b|\\band\\b)\\s*(?:no )?${FOOD})*`;
 const BEFORE = new RegExp(`\\b(?:no|without|avoid|allergic to|allergy to)\\s+(${LIST})`, 'g');
 const AFTER = new RegExp(`\\b(${LIST})[\\s-]+(?:allergy|allergies|free)\\b`, 'g');
+
+const ETA_RE = /\b(?:(?:in|within|under|below|less\s+than|at\s+most|not\s+more\s+than|no\s+more\s+than|max(?:imum)?|up\s+to)\s+)?(\d{1,3})\s*(?:min|mins|minute|minutes)\b/i;
+const PRICE_LEAD_RE = /(?:under|below|less\s+than|at\s+most|not\s+more\s+than|no\s+more\s+than|max(?:imum)?(?:\s+budget)?|budget(?:\s+of)?|within|<=|up\s+to)\s*(?:₹|rs\.?|inr)?\s*(\d{1,6})(?!\s*(?:min|mins|minute|minutes)\b)/i;
+const PRICE_SYM_RE = /(?:₹|rs\.?|inr)\s*(\d{1,6})(?!\s*(?:min|mins|minute|minutes)\b)/i;
+const PRICE_TRAIL_RE = /(\d{1,6})\s*(?:rupees|rs\.?|inr)\b/i;
+const MILD_SPICE_RE = /\b(?:not|no|non|less|without|not\s+too)[\s-]+(?:very\s+)?spicy\b|\bmild\b/i;
 
 /**
  * Foods the message forbids: "no peanuts or milk", "allergic to fish", "a dairy allergy", "gluten-free".
@@ -60,19 +77,21 @@ export function mergeRules(a: AskInput, b: AskInput): AskInput {
 
 /** Parses deterministic search filters from a plain food request for /api/restaurants. */
 export function parseChatSearch(text: string): ParsedChatSearch {
-  const lower = text.toLowerCase();
+  const lower = text.toLowerCase().replace(/(\d),(?=\d)/g, '$1');
   const input: Partial<SearchInput> = { open_only: true };
 
-  const priceMatch = lower.match(/(?:under|below|max|within|<=|up to)\s*(?:₹|rs\.?|inr)?\s*(\d{2,5})/i)
-    ?? lower.match(/(?:₹|rs\.?)\s*(\d{2,5})/i);
-  if (priceMatch?.[1]) input.max_price = Number(priceMatch[1]);
-
-  const etaMatch = lower.match(/(\d{1,3})\s*(?:min|mins|minute|minutes)\b/i);
+  const etaMatch = lower.match(ETA_RE);
   if (etaMatch?.[1]) input.max_eta_minutes = Number(etaMatch[1]);
+  const withoutEta = lower.replace(new RegExp(ETA_RE.source, 'gi'), ' ');
 
-  if (/\b(?:very spicy|extra spicy|fiery)\b/i.test(lower)) input.min_spice = 4;
-  else if (/\bspicy\b/i.test(lower)) input.min_spice = 3;
-  else if (/\bmild\b/i.test(lower)) input.max_spice = 1;
+  const priceMatch = withoutEta.match(PRICE_LEAD_RE)
+    ?? withoutEta.match(PRICE_SYM_RE)
+    ?? withoutEta.match(PRICE_TRAIL_RE);
+  if (priceMatch?.[1] && Number(priceMatch[1]) > 0) input.max_price = Number(priceMatch[1]);
+
+  if (MILD_SPICE_RE.test(withoutEta)) input.max_spice = 1;
+  else if (/\b(?:very spicy|extra spicy|fiery)\b/i.test(withoutEta)) input.min_spice = 4;
+  else if (/\bspicy\b/i.test(withoutEta)) input.min_spice = 3;
 
   const diet = readDiet(lower);
   if (diet) input.diet = diet;
@@ -85,12 +104,14 @@ export function parseChatSearch(text: string): ParsedChatSearch {
   const cuisine = CUISINES.find((c) => lower.includes(c.toLowerCase()));
   if (cuisine) input.cuisine = cuisine;
 
-  const cleaned = lower
-    .replace(/(?:under|below|max|within|<=|up to)\s*(?:₹|rs\.?|inr)?\s*\d+/gi, ' ')
-    .replace(/(?:₹|rs\.?)\s*\d+/gi, ' ')
-    .replace(/\d+\s*(?:min|mins|minute|minutes)\b/gi, ' ')
+  const cleaned = withoutEta
+    .replace(new RegExp(PRICE_LEAD_RE.source, 'gi'), ' ')
+    .replace(new RegExp(PRICE_SYM_RE.source, 'gi'), ' ')
+    .replace(new RegExp(PRICE_TRAIL_RE.source, 'gi'), ' ')
+    .replace(new RegExp(MILD_SPICE_RE.source, 'gi'), ' ')
     .replace(/\bnon[\s-]?veg(?:etarian)?\b/g, ' ')
     .replace(/\b(?:no|without|avoid|allergic to|allergy to)\s+[a-z]+\b/gi, ' ')
+    .replace(/\b[a-z]+[\s-]+(?:allergy|allergies|free)\b/gi, ' ')
     .replace(/[^a-z0-9\s]/g, ' ');
 
   const queryWords = cleaned

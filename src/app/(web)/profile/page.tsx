@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { ALLERGENS, CITIES, DIETS, type Allergen, type City, type Diet, type Profile, type Refusal } from '@/contract';
 import { RefusalBanner } from '@/components/RefusalBanner';
 import { TokenManager } from '@/components/TokenManager';
@@ -15,10 +15,12 @@ const DIET_HINTS: Record<Diet, string> = {
 
 export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<Refusal | null>(null);
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [savedProfile, setSavedProfile] = useState<Profile | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [cityCoordNote, setCityCoordNote] = useState<string | null>(null);
 
   const [city, setCity] = useState<City>('Bengaluru');
   const [diet, setDiet] = useState<Diet>('veg');
@@ -29,31 +31,52 @@ export default function ProfilePage() {
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
 
-  useEffect(() => {
-    let active = true;
-    fetchProfile().then((res) => {
-      if (!active) return;
-      if (res.ok) {
-        const p = res.profile;
-        setSavedProfile(p);
-        setCity(p.city);
-        setDiet(p.diet);
-        setSelectedAllergens(p.allergens);
-        setExtraAllergies(p.unlabelled_allergies.join(', '));
-        setBudget(p.budget !== null ? String(p.budget) : '');
-        setAddressText(p.address?.text ?? '');
-        setLat(p.address?.lat !== null && p.address?.lat !== undefined ? String(p.address.lat) : '');
-        setLng(p.address?.lng !== null && p.address?.lng !== undefined ? String(p.address.lng) : '');
-      } else if (res.refusal.code !== 'PROFILE_MISSING') {
-        setRefusal(res.refusal);
-      }
-      setLoading(false);
-    });
-    return () => { active = false; };
+  const applyProfile = useCallback((p: Profile) => {
+    setSavedProfile(p);
+    setCity(p.city);
+    setDiet(p.diet);
+    setSelectedAllergens(p.allergens);
+    setExtraAllergies(p.unlabelled_allergies.join(', '));
+    setBudget(p.budget !== null ? String(p.budget) : '');
+    setAddressText(p.address?.text ?? '');
+    setLat(p.address?.lat !== null && p.address?.lat !== undefined ? String(p.address.lat) : '');
+    setLng(p.address?.lng !== null && p.address?.lng !== undefined ? String(p.address.lng) : '');
   }, []);
+
+  const loadProfile = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    setRefusal(null);
+    const res = await fetchProfile();
+    if (res.ok) {
+      applyProfile(res.profile);
+    } else if (res.refusal.code !== 'PROFILE_MISSING') {
+      setLoadError(res.refusal);
+      setRefusal(res.refusal);
+    }
+    setLoading(false);
+  }, [applyProfile]);
+
+  useEffect(() => {
+    const id = setTimeout(() => { void loadProfile(); }, 0);
+    return () => clearTimeout(id);
+  }, [loadProfile]);
+
+  function handleCityChange(nextCity: City) {
+    if (nextCity === city) return;
+    setCity(nextCity);
+    if (lat.trim() || lng.trim()) {
+      setLat('');
+      setLng('');
+      setCityCoordNote('Map coordinates cleared because you changed city. Enter coordinates in the new city or leave blank for city middle.');
+    } else {
+      setCityCoordNote(null);
+    }
+  }
 
   async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (loadError) return;
     setRefusal(null);
     setSaveNotice(null);
 
@@ -68,6 +91,27 @@ export default function ProfilePage() {
       return;
     }
 
+    const hasLat = lat.trim().length > 0;
+    const hasLng = lng.trim().length > 0;
+    if (hasLat !== hasLng) {
+      setRefusal({ code: 'INVALID_INPUT', message: 'Enter both latitude and longitude, or leave both blank.' });
+      return;
+    }
+    const parsedLat = hasLat ? Number(lat.trim()) : null;
+    const parsedLng = hasLng ? Number(lng.trim()) : null;
+    if (parsedLat !== null && (!Number.isFinite(parsedLat) || parsedLat < -90 || parsedLat > 90)) {
+      setRefusal({ code: 'INVALID_INPUT', message: 'Latitude must be between -90 and 90.' });
+      return;
+    }
+    if (parsedLng !== null && (!Number.isFinite(parsedLng) || parsedLng < -180 || parsedLng > 180)) {
+      setRefusal({ code: 'INVALID_INPUT', message: 'Longitude must be between -180 and 180.' });
+      return;
+    }
+    if ((hasLat || hasLng) && !trimmedAddr) {
+      setRefusal({ code: 'INVALID_INPUT', message: 'Enter a delivery address to save map coordinates, or leave coordinates blank.' });
+      return;
+    }
+
     const freeWords = extraAllergies.split(',').map((w) => w.trim()).filter(Boolean);
     setSaving(true);
     const res = await saveProfile({
@@ -75,7 +119,7 @@ export default function ProfilePage() {
       diet,
       allergens: [...selectedAllergens, ...freeWords],
       budget: parsedBudget,
-      address: trimmedAddr ? { text: trimmedAddr, lat: lat.trim() ? Number(lat) : null, lng: lng.trim() ? Number(lng) : null } : null,
+      address: trimmedAddr ? { text: trimmedAddr, lat: parsedLat, lng: parsedLng } : null,
     });
     setSaving(false);
 
@@ -83,9 +127,8 @@ export default function ProfilePage() {
       setRefusal(res.refusal);
       return;
     }
-    setSavedProfile(res.profile);
-    setSelectedAllergens(res.profile.allergens);
-    setExtraAllergies(res.profile.unlabelled_allergies.join(', '));
+    applyProfile(res.profile);
+    setCityCoordNote(null);
     setSaveNotice('Profile saved. Search, cart, and order checks use these rules now.');
   }
 
@@ -94,6 +137,22 @@ export default function ProfilePage() {
       <div className="container-ledger py-[var(--space-xl)]">
         <h1 className="text-2xl font-semibold">Delivery profile</h1>
         <p className="mt-[var(--space-sm)] text-[var(--color-ink-2)]">Loading profile…</p>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="container-ledger py-[var(--space-xl)]">
+        <div className="mx-auto max-w-2xl flex flex-col gap-[var(--space-md)]">
+          <h1 className="text-3xl font-semibold text-[var(--color-ink)]">Delivery profile</h1>
+          <RefusalBanner refusal={loadError} />
+          <div>
+            <button type="button" onClick={() => void loadProfile()} className="btn-primary">
+              Retry loading profile
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -114,7 +173,7 @@ export default function ProfilePage() {
           <div className="grid grid-cols-1 gap-[var(--space-md)] sm:grid-cols-2">
             <div>
               <label htmlFor="profile-city" className="block text-sm font-semibold text-[var(--color-ink)]">City</label>
-              <select id="profile-city" value={city} onChange={(e) => setCity(e.target.value as City)} className="field-input mt-[var(--space-2xs)]">
+              <select id="profile-city" value={city} onChange={(e) => handleCityChange(e.target.value as City)} className="field-input mt-[var(--space-2xs)]">
                 {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
@@ -180,6 +239,9 @@ export default function ProfilePage() {
                 <input id="profile-lng" type="number" step="any" value={lng} onChange={(e) => setLng(e.target.value)} placeholder="77.64" className="field-input mt-[var(--space-2xs)] min-h-10 text-sm" />
               </div>
             </div>
+            {cityCoordNote && (
+              <p className="mt-[var(--space-xs)] text-xs font-semibold text-[var(--color-warn)]">{cityCoordNote}</p>
+            )}
             <p className="mt-[var(--space-2xs)] text-xs text-[var(--color-ink-2)]">Without map coordinates, arrival time is measured from the middle of your city&apos;s restaurants.</p>
           </div>
 

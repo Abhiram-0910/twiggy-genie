@@ -83,3 +83,41 @@ No package or contract changes were needed in this round.
 - Why: mocking only the routes backed by unmerged Codex domain stubs with real dataset rows proves the UI end-to-end without putting any sample data into the app itself.
 - Broke: test 4 initially expected `D0618` after opening the full 25-dish menu where another allowed dish appeared first, and test 5 picked `D0032` instead of `D1815` from the five-dish result; aligning the locators fixed both.
 - Question: what waits for the backend merge? `GET /api/restaurants`, `POST /api/orders/preview`, `POST /api/orders`, and `GET /api/orders` currently return `TEMPORARY_ERROR` on live search/checkout until Codex's `search.ts`, `eta.ts`, and `status.ts` are merged into `main`, and streaming chat + voice come in the next round.
+
+## Part A: 18 findings and data/limit safety
+
+- Fixed all 18 findings from `log/claude.md`:
+  - Profile: blocked overwriting saved allergens with defaults on load error (`Retry loading profile` instead), cleared old `lat`/`lng` when changing city, and validated partial or missing-address coordinates.
+  - Tokens and guest start: disabled `"Revoke all tokens"` for guest-only sessions so guests cannot lock themselves out, and added replacement confirmation in `GuestStartButton` when an active login or guest session already exists.
+  - Request parser (`parse-request.ts`): extracted ETA before price so `"within 30 minutes"` cannot become `max_price: 30`, handled `"not spicy"`/`"no spicy"`/`"less spicy"` as `max_spice: 1`, added `"1,200"` comma normalization and `"less than ... rupees"` support, kept `"egg"` out of `STOP_WORDS` for `"egg fried rice"`, and added quantity/meal-time filler words like `"two"` and `"dinner"` to `STOP_WORDS`.
+  - Order desk and cart (`use-order-desk.ts`, `CartPanel.tsx`, `chat/page.tsx`): cleared `placedOrder` when starting new cart actions/previews, replaced old `maxTotal`/`maxEta` when new search limits arrive, cleared stale `preview`/`secondQuestion` on limit edits or `"Hold on"`, rejected `<= 0` limits with `INVALID_INPUT`, surfaced failed cart loads with retry instead of an empty cart, and added 5s tracker polling + cancel in `/chat`.
+  - Orders and auth: kept `actionRefusal` from a failed cancel across background order polling, and wrapped `login`, `signup`, and `SiteHeader` sign-out in `try/finally` so lost connections re-enable buttons with an error message.
+- Home copy updated from `"before you pay"` to `"before you say yes"`.
+- Added `tests/ui/findings.spec.ts` covering every data-loss and limit-loss finding; all 12 Playwright UI tests, 172 Vitest tests, lint, typecheck, and build pass.
+
+## Part B: streaming chat and live order SSE
+
+- Wired `/chat` to `POST /api/chat` via `useChat<GenieMessage>` and `DefaultChatTransport` (`src/components/lib/use-streaming-chat.ts`), sending only the latest message and a single conversation UUID (`crypto.randomUUID()`).
+- Added `ChatMessageList.tsx` to render streamed text, `data-step` tool steps (including `step.added` and refusal codes), `data-search` counts/dishes/nearest-miss, `data-cart` live updates, `data-question` (`clarify` and `second_yes` with clickable options), `data-receipt` (`ProofReceipt`) with the `Yes` button scoped strictly to the newest unexpired receipt on the latest turn, `data-order`, all `data-error` states, and `ChatUsage` metadata.
+- Added `src/components/lib/order-stream.ts` to subscribe to `GET /api/orders/{id}/stream` via `fetch` with guest/cookie auth, auto-reconnecting every 2 seconds until `DELIVERED` or `CANCELLED`.
+- Kept manual search and cart controls accessible as fallback (and auto-opened on `MODEL_UNAVAILABLE` or `DAILY_LIMIT`).
+- Added `tests/ui/chat-stream.spec.ts`; all 14 Playwright UI tests, 172 Vitest tests, lint, typecheck, and build pass.
+
+## Part C: Hallmark custom redesign, mobile-native, and break-ui checks
+
+- Redesigned with `/hallmark redesign`, custom: replaced the cream, green, and slab-serif look with a chalk-stone counter, carbon-cobalt ink, `Albert Sans`, `IBM Plex Sans`, and `IBM Plex Mono` (`src/app/(web)/globals.css`, `src/app/(web)/layout.tsx`), plus `src/app/(web)/icon.svg`.
+- Styled `ProofReceipt.tsx` as an Indian restaurant bill-book slip (`bill-book` border, serial header, double-rule total, dashed uncertainty box) while keeping all content and order unchanged and keeping the surrounding cart, trace, and header quiet.
+- Updated Home (`src/app/(web)/page.tsx`, `GuestStartButton.tsx`) with the real request box pre-filled with the brief's sentence so one click starts a Bengaluru guest session (no diet/allergy limits, ₹500 budget) and immediately runs the request on `/chat`.
+- Rebuilt `RuleCountRow.tsx` as a proportional horizontal narrowing picture from live `SearchResult['counts']` (500, 450, 358, 291, 98, 60, 5) and aligned `tests/ui/fixtures.ts` to the 7-step rule sequence.
+- Folded mobile receipt checks into `"5 of 5 checks passed"` (`<details>`), moved dish IDs into `Details` (`DishCard.tsx`, `ProofReceipt.tsx`), and placed the phone `Yes` button in the reachable bottom dock with safe-area padding and bottom clearance so nothing is covered.
+- Applied `mobile-native` fixes (`viewportFit: 'cover'`, `16px` input minimum, `@media (hover: hover) and (pointer: fine)` hover gating, `touch-action: manipulation`, `overscroll-behavior: none`, `env(safe-area-inset-bottom)`) and `break-ui` wrapping/overflow guards (`min-width: 0`, `overflow-wrap: anywhere` on `.mono-id`). Verified 0 Hallmark Floor failures, 0 sideways scrolling at 390 px, keyboard navigation, and screenshots at 1440 px and 390 px.
+
+## Additions: "before you say yes", browser console check, and favicon
+
+- Verified `"before you pay"` is removed everywhere in `src/app/(web)` and `src/components`; Home reads `"Every diet, allergy, and rupee limit checked on a bill before you say yes."` (on the unmerged live link it still showed the pre-merge wording).
+- Inspected the browser console on the live link (`https://twiggy-genie-abhiram.vercel.app/`) and on the built local server (`http://localhost:3002/`) for both `/` and `/chat` as a guest:
+  - Live link showed 1 console error (`404` on `/favicon.ico`) and 0 warnings on both `/` and `/chat`.
+  - Added `src/app/(web)/icon.svg` and `public/favicon.ico` (104-byte PNG-backed `.ico`) so both `<link rel="icon">` and direct `/favicon.ico` requests return `200`.
+  - On the built local server (`http://localhost:3002`), `/` and `/chat` as guest (running `POST /api/eval/token`, `GET /api/profile`, `GET /api/cart`, `GET /api/auth/get-session`, and `POST /api/chat`) produced 0 console errors and 0 console warnings. Any remaining live-link difference comes from `main` not yet merging `genie-antigravity`.
+
+WEB READY

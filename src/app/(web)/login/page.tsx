@@ -27,25 +27,31 @@ export default function LoginPage() {
     }
 
     setSubmitting(true);
-    const { error: authError } = await authClient.signIn.email({
-      email: email.trim(),
-      password,
-    });
+    try {
+      const { error: authError } = await authClient.signIn.email({
+        email: email.trim(),
+        password,
+      });
 
-    if (authError) {
-      setError(authError.message || 'Email or password did not match.');
+      if (authError) {
+        setError(authError.message || 'Email or password did not match.');
+        setSubmitting(false);
+        return;
+      }
+
+      clearGuestToken();
+      const profileRes = await fetchProfile();
+      if (!profileRes.ok && profileRes.refusal.code === 'PROFILE_MISSING') {
+        router.push('/profile');
+      } else {
+        router.push('/chat');
+      }
+      router.refresh();
+    } catch {
+      setError('Could not reach the server. Check your connection and try again.');
+    } finally {
       setSubmitting(false);
-      return;
     }
-
-    clearGuestToken();
-    const profileRes = await fetchProfile();
-    if (!profileRes.ok && profileRes.refusal.code === 'PROFILE_MISSING') {
-      router.push('/profile');
-    } else {
-      router.push('/chat');
-    }
-    router.refresh();
   }
 
   return (

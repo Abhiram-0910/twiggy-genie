@@ -78,7 +78,7 @@ export function ChatResults({
             return (
               <section key={rest.restaurant_id} className="flex flex-col gap-[var(--space-sm)]">
                 <div className="flex flex-wrap items-baseline justify-between gap-[var(--space-sm)] border-b border-[var(--color-rule)] pb-[var(--space-xs)]">
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="text-lg font-semibold text-[var(--color-ink)]">{rest.name}</h3>
                     <p className="text-sm text-[var(--color-ink-2)]">
                       {rest.cuisine}, rating {rest.rating.toFixed(1)}, {rest.distance_km.toFixed(1)} km away,{' '}
@@ -90,7 +90,7 @@ export function ChatResults({
                     disabled={loadingThisMenu}
                     aria-busy={loadingThisMenu}
                     onClick={() => (menuOpen ? onCloseMenu() : onOpenMenu(rest.restaurant_id))}
-                    className="btn-quiet min-h-10 px-[var(--space-sm)] text-sm"
+                    className="btn-quiet shrink-0 min-h-10 px-[var(--space-sm)] text-sm"
                   >
                     {loadingThisMenu ? 'Loading menu…' : menuOpen ? 'Hide full menu' : 'Full menu (25)'}
                   </button>

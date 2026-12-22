@@ -5,15 +5,19 @@ import type { AskInput, Cart, Menu, Order, Preview, PreviewInput, Profile, Refus
 import type { ToolStep } from '@/components/ToolStepTrace';
 import {
   addToCart,
+  cancelOrder,
   fetchCart,
   fetchMenu,
   fetchProfile,
   placeOrder,
   previewOrder,
   searchRestaurants,
+  trackOrder,
   updateCartItem,
 } from './api';
 import { DEFAULT_CHAT_PROMPT, mergeRules, parseChatSearch } from './parse-request';
+
+const ACTIVE_ORDER_STATUSES = new Set(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY']);
 
 export function useOrderDesk() {
   const [prompt, setPrompt] = useState(DEFAULT_CHAT_PROMPT);
@@ -21,6 +25,7 @@ export function useOrderDesk() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [cart, setCart] = useState<Cart | null>(null);
   const [cartLoading, setCartLoading] = useState(true);
+  const [cartError, setCartError] = useState<Refusal | null>(null);
 
   const [searching, setSearching] = useState(false);
   const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
@@ -34,13 +39,14 @@ export function useOrderDesk() {
   const [updatingDishId, setUpdatingDishId] = useState<string | null>(null);
   const [replacingCart, setReplacingCart] = useState(false);
 
-  const [maxTotal, setMaxTotal] = useState('');
-  const [maxEta, setMaxEta] = useState('');
+  const [maxTotal, setMaxTotalState] = useState('');
+  const [maxEta, setMaxEtaState] = useState('');
   const [previewing, setPreviewing] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [placing, setPlacing] = useState(false);
   const [secondQuestion, setSecondQuestion] = useState<Refusal | null>(null);
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
+  const [cancellingOrder, setCancellingOrder] = useState(false);
   /** Diet and foods named in the chat. Sent with search, add and preview; the server keeps them on the cart. */
   const [rules, setRules] = useState<AskInput>({});
 
@@ -54,17 +60,64 @@ export function useOrderDesk() {
     });
   }, []);
 
+  const retryCart = useCallback(async () => {
+    setCartLoading(true);
+    const cartRes = await fetchCart();
+    setCartLoading(false);
+    if (cartRes.ok) {
+      setCart(cartRes);
+      setCartError(null);
+    } else {
+      setCartError(cartRes.refusal);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     Promise.all([fetchProfile(), fetchCart()]).then(([profRes, cartRes]) => {
       if (!active) return;
       if (profRes.ok) setProfile(profRes.profile);
       else setRefusal(profRes.refusal);
-      if (cartRes.ok) setCart(cartRes);
+      if (cartRes.ok) {
+        setCart(cartRes);
+        setCartError(null);
+      } else {
+        setCartError(cartRes.refusal);
+      }
       setCartLoading(false);
     });
     return () => { active = false; };
   }, []);
+
+  const placedOrderId = placedOrder?.order_id ?? null;
+  const placedOrderActive = placedOrder ? ACTIVE_ORDER_STATUSES.has(placedOrder.status) : false;
+
+  useEffect(() => {
+    if (!placedOrderId || !placedOrderActive) return;
+    const timer = setInterval(() => {
+      void trackOrder(placedOrderId).then((res) => {
+        if (res.ok) setPlacedOrder(res);
+      });
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [placedOrderId, placedOrderActive]);
+
+  function setMaxTotal(value: string) {
+    setMaxTotalState(value);
+    setPreview(null);
+    setSecondQuestion(null);
+  }
+
+  function setMaxEta(value: string) {
+    setMaxEtaState(value);
+    setPreview(null);
+    setSecondQuestion(null);
+  }
+
+  function cancelSecondQuestion() {
+    setSecondQuestion(null);
+    setPreview(null);
+  }
 
   async function submitSearch() {
     const trimmed = prompt.trim();
@@ -78,8 +131,8 @@ export function useOrderDesk() {
     setActiveMenu(null);
 
     const parsed = parseChatSearch(trimmed);
-    if (parsed.input.max_price && !maxTotal) setMaxTotal(String(parsed.input.max_price));
-    if (parsed.input.max_eta_minutes && !maxEta) setMaxEta(String(parsed.input.max_eta_minutes));
+    if (parsed.input.max_price !== undefined) setMaxTotalState(String(parsed.input.max_price));
+    if (parsed.input.max_eta_minutes !== undefined) setMaxEtaState(String(parsed.input.max_eta_minutes));
 
     const allRules = mergeRules(rules, parsed.input);
     setRules(allRules);
@@ -143,6 +196,8 @@ export function useOrderDesk() {
       return;
     }
     setPendingDishId(null);
+    setPlacedOrder(null);
+    setCartError(null);
     setCart(res);
     pushStep({ id: stepId, tool: 'add_to_cart', args: dishId, status: 'ok', summary: `Cart now ${res.item_count} item(s), ₹${res.total}` });
   }
@@ -160,19 +215,40 @@ export function useOrderDesk() {
       pushStep({ id: stepId, tool: 'update_cart_item', args: `${dishId} -> ${quantity}`, status: 'refused', summary: res.refusal.code });
       return;
     }
+    setPlacedOrder(null);
+    setCartError(null);
     setCart(res);
     if (!res.items.length) setRules({});
     pushStep({ id: stepId, tool: 'update_cart_item', args: `${dishId} -> ${quantity}`, status: 'ok', summary: `Total ₹${res.total}` });
   }
 
   async function runPreview() {
-    const stepId = `preview-${Date.now()}`;
-    setPreviewing(true);
     setRefusal(null);
     setSecondQuestion(null);
+
+    const trimmedTotal = maxTotal.trim();
+    const trimmedEta = maxEta.trim();
+    if (trimmedTotal) {
+      const parsedTotal = Number(trimmedTotal);
+      if (!Number.isFinite(parsedTotal) || parsedTotal <= 0) {
+        setRefusal({ code: 'INVALID_INPUT', message: 'Max rupees must be above 0, or leave it blank.' });
+        return;
+      }
+    }
+    if (trimmedEta) {
+      const parsedEta = Number(trimmedEta);
+      if (!Number.isFinite(parsedEta) || parsedEta <= 0) {
+        setRefusal({ code: 'INVALID_INPUT', message: 'Max minutes must be above 0, or leave it blank.' });
+        return;
+      }
+    }
+
+    const stepId = `preview-${Date.now()}`;
+    setPreviewing(true);
+    setPlacedOrder(null);
     const input: Partial<PreviewInput> = { ...rules };
-    if (maxTotal.trim() && Number(maxTotal) > 0) input.max_total = Number(maxTotal);
-    if (maxEta.trim() && Number(maxEta) > 0) input.max_eta_minutes = Number(maxEta);
+    if (trimmedTotal) input.max_total = Number(trimmedTotal);
+    if (trimmedEta) input.max_eta_minutes = Number(trimmedEta);
     const argsText = [input.max_total ? `max ₹${input.max_total}` : '', input.max_eta_minutes ? `max ${input.max_eta_minutes} min` : ''].filter(Boolean).join(', ') || 'cart rules';
 
     pushStep({ id: stepId, tool: 'preview_order', args: argsText, status: 'running', summary: 'Checking receipt…' });
@@ -211,16 +287,48 @@ export function useOrderDesk() {
     setPreview(null);
     setPlacedOrder(res);
     setRules({});
+    setCartError(null);
     setCart({ restaurant: null, items: [], item_count: 0, total: 0 });
     pushStep({ id: stepId, tool: 'place_order', args: res.order_id, status: 'ok', summary: `Order ${res.order_id} placed` });
   }
 
+  async function cancelPlacedOrder(orderId: string) {
+    setCancellingOrder(true);
+    setRefusal(null);
+    const res = await cancelOrder(orderId);
+    setCancellingOrder(false);
+    if (!res.ok) {
+      setRefusal(res.refusal);
+      return;
+    }
+    setPlacedOrder(res);
+  }
+
+  const setCartFromStream = useCallback((nextCart: Cart) => {
+    setCart(nextCart);
+    setCartError(null);
+    setCartLoading(false);
+    setPreview(null);
+    setSecondQuestion(null);
+  }, []);
+
+  const syncAfterDrop = useCallback(async () => {
+    const [cartRes] = await Promise.all([fetchCart()]);
+    if (cartRes.ok) {
+      setCart(cartRes);
+      setCartError(null);
+    } else {
+      setCartError(cartRes.refusal);
+    }
+  }, []);
+
   return {
-    prompt, setPrompt, submittedPrompt, profile, cart, cartLoading,
+    prompt, setPrompt, submittedPrompt, profile, cart, cartLoading, cartError, retryCart,
+    setCartFromStream, syncAfterDrop,
     searching, searchResult, activeMenu, setActiveMenu, menuLoadingId,
     steps, refusal, pendingDishId, addingDishId, updatingDishId, replacingCart,
     maxTotal, setMaxTotal, maxEta, setMaxEta, previewing, preview, placing,
-    secondQuestion, setSecondQuestion, placedOrder, rules,
+    secondQuestion, cancelSecondQuestion, placedOrder, cancellingOrder, cancelPlacedOrder, rules,
     submitSearch, openMenu, addDish, updateQty, runPreview, confirmOrder,
   };
 }

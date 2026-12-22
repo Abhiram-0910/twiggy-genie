@@ -36,6 +36,7 @@ async function checkHallmarkFloor(page: Page) {
     const out: string[] = [];
     const text = document.body.innerText;
     if (/\u2014|\u2013/.test(text)) out.push('Contains em/en dash in visible copy');
+    if (/\u00B7/.test(text)) out.push('Contains middle dot in visible copy');
     for (const el of document.querySelectorAll('a, button, label, span, th, p')) {
       const style = getComputedStyle(el);
       const size = parseFloat(style.fontSize);
@@ -52,12 +53,32 @@ async function checkHallmarkFloor(page: Page) {
 }
 
 test.describe('Twiggy Genie web app', () => {
-  test('start page works at 390 and 1440 and launches a guest session', async ({ page }) => {
+  test('start page works at 390 and 1440, pre-fills brief request, and starts as guest and runs it', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
+    const chatRequests: string[] = [];
+
+    await page.route('**/api/chat', async (route) => {
+      const body = route.request().postDataJSON() as { message: string };
+      chatRequests.push(body.message);
+      return route.fulfill({
+        status: 200,
+        headers: {
+          'content-type': 'text/event-stream',
+          'cache-control': 'no-cache',
+          'x-vercel-ai-ui-message-stream': 'v1',
+        },
+        body: 'data: {"type":"start","messageId":"m-home"}\n\ndata: {"type":"finish","finishReason":"stop"}\n\ndata: [DONE]\n\n',
+      });
+    });
 
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: /Order food with proof before yes/i })).toBeVisible();
+    await expect(page.getByText(/checked on a bill before you say yes/i)).toBeVisible();
+    await expect(page.getByText(/Starts in Bengaluru with no diet or allergy limits and a ₹500 budget/i)).toBeVisible();
+    await expect(page.locator('#home-prompt')).toHaveValue(
+      "order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian",
+    );
     await expect(page.getByRole('button', { name: 'Try as guest' })).toBeVisible();
 
     await checkNoHorizontalOverflow(page, 1440);
@@ -66,7 +87,7 @@ test.describe('Twiggy Genie web app', () => {
 
     await page.getByRole('button', { name: 'Try as guest' }).click();
     await page.waitForURL('**/chat');
-    await expect(page.locator('#chat-prompt')).toHaveValue(
+    await expect.poll(() => chatRequests[0]).toBe(
       "order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian",
     );
     expect(errors).toEqual([]);
@@ -125,8 +146,11 @@ test.describe('Twiggy Genie web app', () => {
     await page.getByRole('button', { name: 'Try as guest' }).click();
     await page.waitForURL('**/chat');
 
+    await page.getByRole('button', { name: 'Manual search' }).click();
     await page.getByRole('button', { name: 'Find dishes' }).click();
-    await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText(/Something went wrong on our side|unavailable/i);
+    await expect(
+      page.getByRole('region', { name: 'Manual search and checkout' }).locator('[role="alert"]'),
+    ).toContainText(/Something went wrong on our side|unavailable/i);
   });
 
   test('chat flow with real twiggy_genie_v1 rows: counts, veg marks, receipt, yes, second question, and cart sheet', async ({ page }) => {
@@ -220,13 +244,18 @@ test.describe('Twiggy Genie web app', () => {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/chat');
+    await page.getByRole('button', { name: 'Manual search' }).click();
     await page.getByRole('button', { name: 'Find dishes' }).click();
 
     const rulesSection = page.getByRole('region', { name: 'Dishes remaining after each rule' });
     await expect(rulesSection).toBeVisible();
-    await expect(rulesSection.getByText('500', { exact: true })).toBeVisible();
+    for (const count of ['500', '450', '358', '291', '98', '60', '5']) {
+      await expect(rulesSection.getByText(count, { exact: true })).toBeVisible();
+    }
     await expect(page.getByText(targetDish.name).first()).toBeVisible();
-    await expect(page.getByText('D0618')).toBeVisible();
+    await expect(page.getByText('D0618')).toBeHidden();
+    await page.locator('article').filter({ hasText: targetDish.name }).first().locator('summary').click();
+    await expect(page.getByText('Dish ID: D0618')).toBeVisible();
 
     await page.getByRole('button', { name: 'Full menu (25)' }).first().click();
     await expect(page.getByText('Blocked by profile').first()).toBeVisible();
@@ -353,13 +382,14 @@ test.describe('Twiggy Genie web app', () => {
     });
 
     await page.goto('/chat');
+    await page.getByRole('button', { name: 'Manual search' }).click();
     await page.getByRole('button', { name: 'Find dishes' }).click();
     await page.locator('article').filter({ hasText: dishB.id }).getByRole('button', { name: 'Add to cart' }).click();
     await expect(page.getByText(/Another restaurant in cart/i)).toBeVisible();
     await page.getByRole('button', { name: 'Start fresh with this restaurant' }).click();
     await expect(page.getByRole('complementary', { name: 'Live cart' }).getByText(dishB.name)).toBeVisible();
 
-    await page.locator('#chat-prompt').fill('empty');
+    await page.locator('#manual-prompt').fill('empty');
     await page.getByRole('button', { name: 'Find dishes' }).click();
     await expect(page.getByText(/No exact match in Bengaluru/i)).toBeVisible();
     await expect(page.getByText(/Closest fitting dish/i)).toBeVisible();

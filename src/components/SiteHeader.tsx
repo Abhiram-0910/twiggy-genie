@@ -17,6 +17,8 @@ export function SiteHeader() {
   const { data: session } = authClient.useSession();
   const [hasGuest, setHasGuest] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   useEffect(() => {
     const sync = () => setHasGuest(Boolean(getGuestToken()));
@@ -30,13 +32,25 @@ export function SiteHeader() {
   }, [pathname]);
 
   async function handleSignOut() {
-    clearGuestToken();
-    if (session?.user) {
-      await authClient.signOut();
+    setSigningOut(true);
+    setSignOutError(null);
+    try {
+      if (session?.user) {
+        const res = await authClient.signOut();
+        if (res && typeof res === 'object' && 'error' in res && res.error) {
+          setSignOutError((res.error as { message?: string }).message || 'Could not sign out. Try again.');
+          return;
+        }
+      }
+      clearGuestToken();
+      setMenuOpen(false);
+      router.push('/');
+      router.refresh();
+    } catch {
+      setSignOutError('Could not reach the server to sign out. Try again.');
+    } finally {
+      setSigningOut(false);
     }
-    setMenuOpen(false);
-    router.push('/');
-    router.refresh();
   }
 
   const userLabel = session?.user?.name || session?.user?.email || (hasGuest ? 'Guest session' : null);
@@ -46,7 +60,7 @@ export function SiteHeader() {
       <div className="container-ledger flex min-h-16 items-center justify-between gap-[var(--space-md)]">
         <Link
           href="/"
-          className="flex items-center gap-[var(--space-xs)] font-serif text-xl font-semibold tracking-tight text-[var(--color-ink)] no-underline whitespace-nowrap"
+          className="flex items-center gap-[var(--space-xs)] font-display text-xl font-bold tracking-tight text-[var(--color-ink)] no-underline whitespace-nowrap"
           aria-label="Twiggy Genie home"
         >
           <span
@@ -79,8 +93,8 @@ export function SiteHeader() {
           {userLabel ? (
             <>
               <span className="text-sm text-[var(--color-ink-2)] max-w-44 truncate">{userLabel}</span>
-              <button type="button" onClick={handleSignOut} className="btn-quiet min-h-10 px-[var(--space-sm)] text-sm">
-                Sign out
+              <button type="button" disabled={signingOut} aria-busy={signingOut} onClick={handleSignOut} className="btn-quiet min-h-10 px-[var(--space-sm)] text-sm">
+                {signingOut ? 'Signing out…' : 'Sign out'}
               </button>
             </>
           ) : (
@@ -130,9 +144,9 @@ export function SiteHeader() {
           <div className="mt-[var(--space-sm)] pt-[var(--space-sm)] border-t border-[var(--color-rule)] flex flex-wrap items-center gap-[var(--space-sm)]">
             {userLabel ? (
               <>
-                <span className="text-sm text-[var(--color-ink-2)]">{userLabel}</span>
-                <button type="button" onClick={handleSignOut} className="btn-quiet min-h-11 px-[var(--space-md)] text-sm">
-                  Sign out
+                <span className="text-sm text-[var(--color-ink-2)] min-w-0 break-all">{userLabel}</span>
+                <button type="button" disabled={signingOut} aria-busy={signingOut} onClick={handleSignOut} className="btn-quiet min-h-11 px-[var(--space-md)] text-sm shrink-0">
+                  {signingOut ? 'Signing out…' : 'Sign out'}
                 </button>
               </>
             ) : (
@@ -146,7 +160,19 @@ export function SiteHeader() {
               </>
             )}
           </div>
+          {signOutError && (
+            <p role="alert" className="mt-[var(--space-xs)] text-sm font-semibold text-[var(--color-error)]">
+              {signOutError}
+            </p>
+          )}
         </nav>
+      )}
+      {signOutError && !menuOpen && (
+        <div className="border-t border-[var(--color-error)] bg-[var(--color-error-soft)] py-[var(--space-xs)]">
+          <p role="alert" className="container-ledger text-sm font-semibold text-[var(--color-error)]">
+            {signOutError}
+          </p>
+        </div>
       )}
     </header>
   );

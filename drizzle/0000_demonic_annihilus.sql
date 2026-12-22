@@ -53,15 +53,6 @@ CREATE TABLE "order" (
 	CONSTRAINT "order_confirmation_hash_unique" UNIQUE("confirmation_hash")
 );
 --> statement-breakpoint
-CREATE TABLE "order_item" (
-	"order_id" text NOT NULL,
-	"dish_id" text NOT NULL,
-	"name" text NOT NULL,
-	"quantity" integer NOT NULL,
-	"unit_price" integer NOT NULL,
-	CONSTRAINT "order_item_order_id_dish_id_pk" PRIMARY KEY("order_id","dish_id")
-);
---> statement-breakpoint
 CREATE TABLE "profile" (
 	"user_id" text PRIMARY KEY NOT NULL,
 	"city" text NOT NULL,
@@ -150,8 +141,6 @@ ALTER TABLE "confirmation" ADD CONSTRAINT "confirmation_user_id_user_id_fk" FORE
 ALTER TABLE "dish" ADD CONSTRAINT "dish_restaurant_id_restaurant_id_fk" FOREIGN KEY ("restaurant_id") REFERENCES "public"."restaurant"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "order" ADD CONSTRAINT "order_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "order" ADD CONSTRAINT "order_restaurant_id_restaurant_id_fk" FOREIGN KEY ("restaurant_id") REFERENCES "public"."restaurant"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "order_item" ADD CONSTRAINT "order_item_order_id_order_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."order"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "order_item" ADD CONSTRAINT "order_item_dish_id_dish_id_fk" FOREIGN KEY ("dish_id") REFERENCES "public"."dish"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "profile" ADD CONSTRAINT "profile_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "account" ADD CONSTRAINT "account_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

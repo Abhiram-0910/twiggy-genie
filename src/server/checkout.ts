@@ -1,0 +1,100 @@
+import { and, eq } from 'drizzle-orm';
+import { type Order, type Preview, type PreviewInput, type Profile, type Receipt, refuse, type Result } from '@/contract';
+import { type Db, db } from '@/db/client';
+import { cartItem, confirmation, order } from '@/db/schema';
+import { CONFIRMATION_MINUTES, decide, fingerprint } from '@/domain/confirm';
+import { deliveryPoint, distanceKm, etaMinutes, travelMinutes } from '@/domain/eta';
+import { buildReceipt, refusalOf } from '@/domain/receipt';
+import { type CartContent, lockCart, raiseVersion, readCart } from './cart';
+import { catalog, toRestaurantCard } from './catalog';
+import { toOrder } from './orders';
+import { hashSecret, newSecret } from './tokens';
+import { loadProfile, PROFILE_MISSING } from './users';
+
+const CART_EMPTY = refuse('CART_EMPTY', 'Your cart is empty. Add a dish first.');
+
+function receiptFor(profile: Profile, content: CartContent, limits: Partial<PreviewInput>): Receipt | undefined {
+  const { restaurant, lines } = content;
+  if (!restaurant) return undefined;
+  const point = deliveryPoint(catalog.restaurants, profile);
+  const km = distanceKm(restaurant, point);
+  const travel = travelMinutes(km);
+  const prep = lines.map((line) => line.dish.prep_minutes);
+  return buildReceipt({
+    profile, lines, ...limits,
+    restaurant: toRestaurantCard(restaurant),
+    kitchen: catalog.dishes.filter((dish) => dish.restaurant_id === restaurant.id),
+    delivery: {
+      eta_minutes: etaMinutes(prep, travel), prep_minutes: Math.max(...prep), travel_minutes: travel,
+      distance_km: Math.round(km * 10) / 10, measured_to: point.source, address: profile.address?.text ?? null,
+    },
+  });
+}
+
+const printOf = (profile: Profile, content: CartContent) => fingerprint({
+  profile, cartVersion: content.version,
+  lines: content.lines.map(({ dish, quantity }) => ({ dish_id: dish.id, quantity, unit_price: dish.price })),
+});
+
+/** The id goes to the caller once; the table keeps only its hash. */
+async function newConfirmation(tx: Db, userId: string, print: string, max_total: number | null, stage: 1 | 2) {
+  const confirmation_id = newSecret('conf');
+  const expires_at = new Date(Date.now() + CONFIRMATION_MINUTES * 60_000);
+  await tx.insert(confirmation).values({
+    id_hash: hashSecret(confirmation_id), user_id: userId, fingerprint: print, max_total, stage, expires_at,
+  });
+  return { confirmation_id, expires_at: expires_at.toISOString() };
+}
+
+export async function previewOrder(userId: string, input: PreviewInput): Promise<Result<Preview>> {
+  const profile = await loadProfile(userId);
+  if (!profile) return PROFILE_MISSING;
+  const content = await readCart(db, userId);
+  const receipt = receiptFor(profile, content, input);
+  if (!receipt) return CART_EMPTY;
+  const refused = refusalOf(receipt);
+  if (refused) return refused;
+  const made = await newConfirmation(db, userId, printOf(profile, content), input.max_total ?? null, 1);
+  return { ok: true, ...made, receipt };
+}
+
+/** One transaction under the lock of the cart: a second call at the same moment waits and then finds the id used. */
+export async function placeOrder(userId: string, confirmationId: string): Promise<Result<Order>> {
+  const now = new Date();
+  return db.transaction(async (tx) => {
+    await lockCart(tx, userId);
+    const id_hash = hashSecret(confirmationId);
+    const [stored] = await tx.select().from(confirmation)
+      .where(and(eq(confirmation.id_hash, id_hash), eq(confirmation.user_id, userId)));
+    const profile = await loadProfile(userId, tx);
+    if (!profile) return PROFILE_MISSING;
+    const content = await readCart(tx, userId);
+    const receipt = receiptFor(profile, content, { max_total: stored?.max_total ?? undefined });
+    const print = printOf(profile, content);
+    const decision = decide(stored, { fingerprint: print, total: receipt?.total ?? 0, budget: profile.budget, now });
+    if (!decision.ok) return decision;
+    if (!receipt) return CART_EMPTY;
+    // Checked again now: the restaurant may have closed since the preview.
+    const refused = refusalOf(receipt);
+    if (refused) return refused;
+
+    const markUsed = (order_id: string | null) => tx.update(confirmation)
+      .set({ used_at: now, order_id }).where(eq(confirmation.id_hash, id_hash));
+    if (decision.action === 'ask_again') {
+      await markUsed(null);
+      const second = await newConfirmation(tx, userId, print, stored?.max_total ?? null, 2);
+      return refuse('SECOND_CONFIRMATION_NEEDED',
+        `Nothing is ordered yet. ${decision.reasons.join(' ')} Ask the user again. Only after a new yes, call place_order with the new confirmation_id.`, second);
+    }
+
+    const row = {
+      id: newSecret('ord'), user_id: userId, restaurant_id: receipt.restaurant.restaurant_id,
+      confirmation_hash: id_hash, receipt, placed_at: now, cancelled_at: null,
+    };
+    await tx.insert(order).values(row);
+    await markUsed(row.id);
+    await tx.delete(cartItem).where(eq(cartItem.user_id, userId));
+    await raiseVersion(tx, userId);
+    return { ok: true as const, ...toOrder(row, now) };
+  });
+}

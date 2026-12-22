@@ -57,6 +57,8 @@ Endpoint `POST /mcp`, Streamable HTTP, header `Authorization: Bearer <token>`. S
 - Unknown arguments are an error, not ignored. Before that check these names are renamed: `restaurantId`, `id`
   → `restaurant_id`; `dishId`, `item_id`, `itemId`, `id` → `dish_id`; `qty` → `quantity`; `confirmationId`,
   `id` → `confirmation_id`; `orderId`, `id` → `order_id`. `id` depends on the tool. Number ids become text.
+  `restaurant_id` in `add_to_cart` is dropped, because the dish id already says it. City names such as Bangalore
+  or `mumbai` are read as Bengaluru and Mumbai, also in `/api/eval/token`.
 - No token, or a wrong or expired one: HTTP 401 with `WWW-Authenticate`.
 
 ### Refusal codes
@@ -176,6 +178,6 @@ except types from `src/contract`. Base address `process.env.BLACKBOX_URL ?? 'htt
 | `cart` | one row per user with a version that goes up at each change; also the lock for ordering |
 | `cart_item` | user, dish, quantity |
 | `confirmation` | id as hash, user, fingerprint of what was previewed, limits, expiry, used at, order |
-| `order`, `order_item` | the order with the names and prices of that moment, and the receipt |
+| `order` | the order with its receipt: dishes, names and prices of that moment |
 
 Money is whole rupees. Times are UTC, in JSON as ISO text.

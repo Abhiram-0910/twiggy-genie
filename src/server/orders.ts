@@ -1,0 +1,52 @@
+import { and, desc, eq } from 'drizzle-orm';
+import { type Order, refuse, type Result } from '@/contract';
+import { type Db, db } from '@/db/client';
+import { order } from '@/db/schema';
+import { orderProgress } from '@/domain/status';
+
+type OrderRow = Pick<typeof order.$inferSelect, 'id' | 'receipt' | 'placed_at' | 'cancelled_at'>;
+
+/** The status is never stored: it follows from the time since placing. */
+export function toOrder(row: OrderRow, now: Date): Order {
+  const { restaurant, items, total, delivery } = row.receipt;
+  return {
+    order_id: row.id,
+    placed_at: row.placed_at.toISOString(),
+    ...orderProgress(row.placed_at, row.cancelled_at, now),
+    restaurant: { restaurant_id: restaurant.restaurant_id, name: restaurant.name },
+    items: items.map(({ dish_id, name, quantity, unit_price }) => ({ dish_id, name, quantity, unit_price })),
+    total, eta_minutes: delivery.eta_minutes, address: delivery.address, simulated: true,
+  };
+}
+
+/** Without an id: the newest order. An order of somebody else looks exactly like one that does not exist. */
+function find(tx: Db, userId: string, orderId?: string) {
+  const mine = eq(order.user_id, userId);
+  return tx.select().from(order).where(orderId ? and(mine, eq(order.id, orderId)) : mine)
+    .orderBy(desc(order.placed_at)).limit(1);
+}
+
+const notFound = (orderId?: string) => refuse('NOT_FOUND', orderId ? `You have no order ${orderId}.` : 'You have no order yet.');
+
+export async function trackOrder(userId: string, orderId?: string): Promise<Result<Order>> {
+  const [row] = await find(db, userId, orderId);
+  return row ? { ok: true, ...toOrder(row, new Date()) } : notFound(orderId);
+}
+
+export async function listOrders(userId: string): Promise<Result<{ orders: Order[] }>> {
+  const rows = await db.select().from(order).where(eq(order.user_id, userId)).orderBy(desc(order.placed_at)).limit(50);
+  const now = new Date();
+  return { ok: true, orders: rows.map((row) => toOrder(row, now)) };
+}
+
+export async function cancelOrder(userId: string, orderId?: string): Promise<Result<Order>> {
+  return db.transaction(async (tx) => {
+    const [row] = await find(tx, userId, orderId).for('update');
+    if (!row) return notFound(orderId);
+    const now = new Date();
+    const { can_cancel, status } = orderProgress(row.placed_at, row.cancelled_at, now);
+    if (!can_cancel) return refuse('CANNOT_CANCEL', `The order is ${status} and can no longer be cancelled.`, { order_id: row.id });
+    await tx.update(order).set({ cancelled_at: now }).where(eq(order.id, row.id));
+    return { ok: true as const, ...toOrder({ ...row, cancelled_at: now }, now) };
+  });
+}

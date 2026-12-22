@@ -89,15 +89,8 @@ export const order = pgTable('order', {
   restaurant_id: text('restaurant_id').notNull().references(() => restaurant.id),
   /** Unique: even if all code above failed, one confirmation cannot give two orders. */
   confirmation_hash: text('confirmation_hash').notNull().unique(),
+  /** The receipt of that moment with its lines and prices; later changes to a dish do not touch it. */
   receipt: jsonb('receipt').$type<Receipt>().notNull(),
   placed_at: at('placed_at').notNull(),
   cancelled_at: at('cancelled_at'),
 }, (table) => [index('order_user_idx').on(table.user_id, table.placed_at)]);
-
-export const orderItem = pgTable('order_item', {
-  order_id: text('order_id').notNull().references(() => order.id, { onDelete: 'cascade' }),
-  dish_id: text('dish_id').notNull().references(() => dish.id),
-  name: text('name').notNull(),
-  quantity: integer('quantity').notNull(),
-  unit_price: integer('unit_price').notNull(),
-}, (table) => [primaryKey({ columns: [table.order_id, table.dish_id] })]);

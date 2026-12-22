@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { POST as authPost } from '@/app/api/auth/[...all]/route';
+import * as cartRoute from '@/app/api/cart/route';
+import { POST as evalToken } from '@/app/api/eval/token/route';
+import * as profileRoute from '@/app/api/profile/route';
+import * as tokensRoute from '@/app/api/tokens/route';
+import { newUser } from './helpers';
+
+const none = { params: Promise.resolve({}) };
+const request = (path: string, method: string, body?: unknown, headers: Record<string, string> = {}) => new Request(`http://localhost${path}`, {
+  method, headers: { 'content-type': 'application/json', origin: 'http://localhost', ...headers }, body: body === undefined ? undefined : JSON.stringify(body),
+});
+const cookieOf = (response: Response) => response.headers.getSetCookie().map((cookie) => cookie.split(';')[0]).join('; ');
+
+describe('sign-up, login and profile', () => {
+  it('works with a session cookie from start to a cart', async () => {
+    const person = { name: 'Asha', email: 'asha@example.com', password: 'correct horse battery' };
+    expect((await authPost(request('/api/auth/sign-up/email', 'POST', person))).status).toBe(200);
+    const wrong = await authPost(request('/api/auth/sign-in/email', 'POST', { ...person, password: 'wrong password' }));
+    expect(wrong.status).toBe(401);
+    const login = await authPost(request('/api/auth/sign-in/email', 'POST', person));
+    const cookie = { cookie: cookieOf(login) };
+
+    const empty = await profileRoute.GET(request('/api/profile', 'GET', undefined, cookie), none);
+    expect(await empty.json()).toMatchObject({ refusal: { code: 'PROFILE_MISSING' } });
+    const body = { city: 'Pune', diet: 'jain', allergens: ['Peanuts', 'sesame'], budget: 400, address: { text: 'FC Road, Pune', lat: 18.52, lng: 73.84 } };
+    const saved = await profileRoute.PUT(request('/api/profile', 'PUT', body, cookie), none);
+    expect((await saved.json()).profile).toMatchObject({ allergens: ['peanut'], unlabelled_allergies: ['sesame'], budget: 400 });
+    expect((await cartRoute.GET(request('/api/cart', 'GET', undefined, cookie), none)).status).toBe(200);
+  });
+
+  it('refuses without a login and with a wrong body', async () => {
+    expect((await cartRoute.GET(request('/api/cart', 'GET'), none)).status).toBe(401);
+    const bearer = { authorization: `Bearer ${(await newUser()).token}` };
+    const bad = await cartRoute.POST(request('/api/cart', 'POST', { dish_id: 'x' }, bearer), none);
+    expect(bad.status).toBe(400);
+  });
+
+  it('ends all tokens of a user', async () => {
+    const bearer = { authorization: `Bearer ${(await newUser()).token}` };
+    const { token } = await (await tokensRoute.POST(request('/api/tokens', 'POST', undefined, bearer), none)).json();
+    await tokensRoute.DELETE(request('/api/tokens', 'DELETE', undefined, bearer), none);
+    expect((await cartRoute.GET(request('/api/cart', 'GET', undefined, { authorization: `Bearer ${token}` }), none)).status).toBe(401);
+  });
+});
+
+describe('POST /api/eval/token', () => {
+  const profile = { diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 };
+  const make = (body: unknown, from: string) => evalToken(request('/api/eval/token', 'POST', body, { 'x-forwarded-for': from }));
+
+  it('returns exactly { token }, a new one each time', async () => {
+    const [a, b] = [await (await make(profile, '1.1.1.1')).json(), await (await make(profile, '1.1.1.1')).json()];
+    expect(Object.keys(a)).toEqual(['token']);
+    expect(a.token).not.toBe(b.token);
+  });
+
+  it('takes a profile without a budget and explains a wrong one', async () => {
+    expect((await make({ ...profile, budget: undefined, city: 'Bangalore' }, '1.1.1.2')).status).toBe(200);
+    expect((await make({ ...profile, diet: 'paleo' }, '1.1.1.2')).status).toBe(400);
+    expect((await make('nonsense', '1.1.1.2')).status).toBe(400);
+  });
+
+  it('stops one address after 120 tokens and lets others go on', async () => {
+    for (let i = 0; i < 120; i += 1) expect((await make(profile, '2.2.2.2')).status).toBe(200);
+    expect((await make(profile, '2.2.2.2')).status).toBe(429);
+    expect((await make(profile, '3.3.3.3')).status).toBe(200);
+  });
+});

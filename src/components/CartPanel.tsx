@@ -153,6 +153,7 @@ export function CartPanel({
                 min={1}
                 inputMode="numeric"
                 value={maxTotal}
+                disabled={previewing}
                 onChange={(e) => onMaxTotalChange(e.target.value)}
                 placeholder="Optional"
                 className="field-input mt-[var(--space-2xs)] min-h-10 text-sm"
@@ -168,6 +169,7 @@ export function CartPanel({
                 min={1}
                 inputMode="numeric"
                 value={maxEta}
+                disabled={previewing}
                 onChange={(e) => onMaxEtaChange(e.target.value)}
                 placeholder="Optional"
                 className="field-input mt-[var(--space-2xs)] min-h-10 text-sm"

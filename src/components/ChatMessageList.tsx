@@ -103,12 +103,14 @@ function QuestionCard({
 function StreamErrorCard({
   err,
   isBusy,
+  isLatest,
   newestReceiptId,
   onRetry,
   onOpenManual,
 }: {
   err: ChatError;
   isBusy: boolean;
+  isLatest: boolean;
   newestReceiptId: string | null;
   onRetry: () => void;
   onOpenManual: () => void;
@@ -121,7 +123,8 @@ function StreamErrorCard({
       <p className="text-sm font-semibold text-[var(--color-error)]">{err.code}</p>
       <p className="mt-[var(--space-2xs)] text-base">{err.message}</p>
       <div className="mt-[var(--space-sm)] flex flex-wrap gap-[var(--space-sm)]">
-        {err.can_retry && (
+        {/* A retry sends the newest message again, so an older card must not offer it. */}
+        {err.can_retry && isLatest && (
           <button type="button" disabled={isBusy} onClick={onRetry} className="btn-quiet min-h-10 px-[var(--space-md)] text-sm">
             Try again
           </button>
@@ -301,6 +304,7 @@ export function ChatMessageList({
                     key={part.id ?? `err-${partIdx}`}
                     err={part.data as ChatError}
                     isBusy={isBusy}
+                    isLatest={isLatestMsg}
                     newestReceiptId={newestReceiptId}
                     onRetry={onRetry}
                     onOpenManual={onOpenManual}

@@ -16,7 +16,7 @@ type GuestStartButtonProps = {
 
 export function GuestStartButton({ showPromptBox = false }: GuestStartButtonProps) {
   const router = useRouter();
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [prompt, setPrompt] = useState(DEFAULT_CHAT_PROMPT);
   const [hasGuest, setHasGuest] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
@@ -47,7 +47,7 @@ export function GuestStartButton({ showPromptBox = false }: GuestStartButtonProp
     }
   }
 
-  async function startGuestSession() {
+  async function startGuestSession(signedIn = Boolean(session?.user)) {
     setBusy(true);
     setError(null);
     const result = await createGuestToken({
@@ -61,11 +61,13 @@ export function GuestStartButton({ showPromptBox = false }: GuestStartButtonProp
       setBusy(false);
       return;
     }
-    if (session?.user) {
-      try {
-        await authClient.signOut();
-      } catch {
-        // Proceed with the fresh guest token even if cookie sign-out could not complete.
+    if (signedIn) {
+      // A guest token next to a living login would show one person's name over another one's cart.
+      const signedOut = await authClient.signOut().then(({ error: fault }) => !fault, () => false);
+      if (!signedOut) {
+        setError('Could not sign you out, so your session was kept. Please try again.');
+        setBusy(false);
+        return;
       }
     }
     clearGuestToken();
@@ -76,21 +78,25 @@ export function GuestStartButton({ showPromptBox = false }: GuestStartButtonProp
     router.refresh();
   }
 
-  function handleTrigger() {
+  async function handleTrigger() {
     if (showPromptBox && !prompt.trim()) {
       setError('Enter what you would like to order first.');
       return;
     }
-    if (activeLabel && !confirmReplace) {
+    if (busy) return;
+    setBusy(true);
+    const signedIn = Boolean(isPending ? (await authClient.getSession().catch(() => null))?.data?.user : session?.user);
+    if ((signedIn || hasGuest) && !confirmReplace) {
       setConfirmReplace(true);
+      setBusy(false);
       return;
     }
-    void startGuestSession();
+    await startGuestSession(signedIn);
   }
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    handleTrigger();
+    void handleTrigger();
   }
 
   return (
@@ -128,7 +134,7 @@ export function GuestStartButton({ showPromptBox = false }: GuestStartButtonProp
       ) : (
         <button
           type="button"
-          onClick={handleTrigger}
+          onClick={() => void handleTrigger()}
           disabled={busy}
           aria-busy={busy}
           className="btn-primary"

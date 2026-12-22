@@ -30,3 +30,16 @@ it('piles rules up and never loosens them', () => {
   expect(mergeRules({ diet: 'jain', exclude_allergens: ['milk'] }, { diet: 'veg', exclude_allergens: ['milk', 'fish'] }))
     .toEqual({ diet: 'jain', exclude_allergens: ['milk', 'fish'] });
 });
+
+it.each([
+  ['burgers 2', undefined, undefined],
+  ['pizza within 5 km', undefined, undefined],
+  ['pizza within 10 km', undefined, undefined],
+  ['at most 2 dishes under 300', 300, undefined],
+  ['dosa under ₹300,30 minutes', 300, 30],
+  ['biryani under 1,200', 1200, undefined],
+  ['dosa less than rs. 250', 250, undefined],
+])('limits in "%s"', (text, price, minutes) => {
+  const { input } = parseChatSearch(text);
+  expect([input.max_price, input.max_eta_minutes]).toEqual([price, minutes]);
+});

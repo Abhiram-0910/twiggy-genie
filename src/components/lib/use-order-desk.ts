@@ -47,8 +47,12 @@ export function useOrderDesk() {
   const [secondQuestion, setSecondQuestion] = useState<Refusal | null>(null);
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
   const [cancellingOrder, setCancellingOrder] = useState(false);
-  /** Diet and foods named in the chat. Sent with search, add and preview; the server keeps them on the cart. */
-  const [rules, setRules] = useState<AskInput>({});
+  /** Diet and foods named in a manual search. They end with the order, as on the server. */
+  const [ownRules, setRules] = useState<AskInput>({});
+  /** The same from the chat with Genie. They hold for the whole conversation, because its dishes stay clickable. */
+  const [chatRules, setChatRules] = useState<AskInput>({});
+  /** Sent with search, add and preview; the server keeps them on the cart. */
+  const rules = mergeRules(chatRules, ownRules);
 
   const pushStep = useCallback((step: ToolStep) => {
     setSteps((prev) => {
@@ -94,12 +98,16 @@ export function useOrderDesk() {
 
   useEffect(() => {
     if (!placedOrderId || !placedOrderActive) return;
+    let stopped = false;
     const timer = setInterval(() => {
       void trackOrder(placedOrderId).then((res) => {
-        if (res.ok) setPlacedOrder(res);
+        if (res.ok && !stopped) setPlacedOrder((now) => (now?.order_id === res.order_id ? res : now));
       });
     }, 5000);
-    return () => clearInterval(timer);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
   }, [placedOrderId, placedOrderActive]);
 
   function setMaxTotal(value: string) {
@@ -135,7 +143,7 @@ export function useOrderDesk() {
     if (parsed.input.max_eta_minutes !== undefined) setMaxEtaState(String(parsed.input.max_eta_minutes));
 
     const allRules = mergeRules(rules, parsed.input);
-    setRules(allRules);
+    setRules(mergeRules(ownRules, parsed.input));
 
     const stepId = `search-${Date.now()}`;
     pushStep({ id: stepId, tool: 'search_restaurants', args: parsed.summary, status: 'running', summary: 'Searching…' });
@@ -304,27 +312,36 @@ export function useOrderDesk() {
     setPlacedOrder(res);
   }
 
-  const setCartFromStream = useCallback((nextCart: Cart) => {
-    setCart(nextCart);
-    setCartError(null);
-    setCartLoading(false);
+  const clearPreview = useCallback(() => {
     setPreview(null);
     setSecondQuestion(null);
   }, []);
 
+  const setCartFromStream = useCallback((nextCart: Cart) => {
+    setCart(nextCart);
+    setCartError(null);
+    setCartLoading(false);
+    clearPreview();
+    if (!nextCart.items.length) setRules({});
+  }, [clearPreview]);
+
+  const hearChatRules = useCallback((asked: AskInput) => setChatRules((before) => mergeRules(before, asked)), []);
+  const forgetChatRules = useCallback(() => setChatRules({}), []);
+
   const syncAfterDrop = useCallback(async () => {
-    const [cartRes] = await Promise.all([fetchCart()]);
+    const cartRes = await fetchCart();
     if (cartRes.ok) {
       setCart(cartRes);
       setCartError(null);
-    } else {
-      setCartError(cartRes.refusal);
+      return cartRes;
     }
+    setCartError(cartRes.refusal);
+    return null;
   }, []);
 
   return {
     prompt, setPrompt, submittedPrompt, profile, cart, cartLoading, cartError, retryCart,
-    setCartFromStream, syncAfterDrop,
+    setCartFromStream, syncAfterDrop, clearPreview, hearChatRules, forgetChatRules,
     searching, searchResult, activeMenu, setActiveMenu, menuLoadingId,
     steps, refusal, pendingDishId, addingDishId, updatingDishId, replacingCart,
     maxTotal, setMaxTotal, maxEta, setMaxEta, previewing, preview, placing,

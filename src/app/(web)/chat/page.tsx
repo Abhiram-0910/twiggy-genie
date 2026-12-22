@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type ChatError, type ChatReceipt, MAX_MESSAGE_CHARS, type Order } from '@/contract';
+import { type Cart, type ChatError, type ChatReceipt, MAX_MESSAGE_CHARS, type Order } from '@/contract';
 import { CartPanel } from '@/components/CartPanel';
 import { ChatMessageList } from '@/components/ChatMessageList';
 import { ChatResults } from '@/components/ChatResults';
@@ -18,69 +18,120 @@ import { DEFAULT_CHAT_PROMPT } from '@/components/lib/parse-request';
 import { useOrderDesk } from '@/components/lib/use-order-desk';
 import { useStreamingChat } from '@/components/lib/use-streaming-chat';
 
+/** An answer runs up to 45 seconds on the server, also when the page no longer listens. */
+const LOOK_AGAIN_MS = [0, 5_000, 20_000, 50_000];
+const contents = (cart: Cart | null) => (cart?.items ?? []).map(({ dish_id, quantity }) => `${dish_id}:${quantity}`).join();
+
+/** One status stream for each order, so a second order does not freeze the first. */
+function LiveOrder({ order, onUpdate }: { order: Order; onUpdate: (next: Order) => void }) {
+  useOrderStream(order, onUpdate);
+  return null;
+}
+
 export default function ChatPage() {
   const desk = useOrderDesk();
   const [input, setInput] = useState(DEFAULT_CHAT_PROMPT);
   const [manualOpen, setManualOpen] = useState(false);
   const [liveOrders, setLiveOrders] = useState<Record<string, Order>>({});
-  const [streamOrder, setStreamOrder] = useState<Order | null>(null);
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
   const [cancelRefusal, setCancelRefusal] = useState<ReturnType<typeof useOrderDesk>['refusal']>(null);
   const [dropRecoveredOrder, setDropRecoveredOrder] = useState<Order | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheetRef = useRef<HTMLDialogElement>(null);
   const autoRanRef = useRef(false);
+  const knownOrders = useRef(new Set<string>());
+  const [cartAtSend, setCartAtSend] = useState('');
+  const [retryNote, setRetryNote] = useState<string | null>(null);
+  const { syncAfterDrop } = desk;
 
   const handleOrderUpdate = useCallback((next: Order) => {
+    knownOrders.current.add(next.order_id);
     setLiveOrders((prev) => ({ ...prev, [next.order_id]: next }));
-    setStreamOrder(next);
   }, []);
 
+  /** Loads cart and orders. Shows an order that the page has not heard of. */
+  const syncWithServer = useCallback(async () => {
+    const [cart, res] = await Promise.all([syncAfterDrop(), fetchOrders()]);
+    const newest = res.ok ? res.orders[0] : undefined;
+    const isNew = Boolean(newest && !knownOrders.current.has(newest.order_id)
+      && Date.now() - new Date(newest.placed_at).getTime() < 5 * 60_000);
+    if (newest && isNew) {
+      setDropRecoveredOrder(newest);
+      handleOrderUpdate(newest);
+    }
+    return { cart, isNew };
+  }, [syncAfterDrop, handleOrderUpdate]);
+
   const handleConnectionDrop = useCallback(() => {
-    void desk.syncAfterDrop();
-    void fetchOrders().then((res) => {
-      if (res.ok && res.orders[0]) {
-        const newest = res.orders[0];
-        if (Date.now() - new Date(newest.placed_at).getTime() < 5 * 60_000) {
-          setDropRecoveredOrder(newest);
-          setLiveOrders((prev) => ({ ...prev, [newest.order_id]: newest }));
-          setStreamOrder(newest);
-        }
-      }
-    });
-  }, [desk]);
+    for (const ms of LOOK_AGAIN_MS) setTimeout(() => void syncWithServer(), ms);
+  }, [syncWithServer]);
 
   const chat = useStreamingChat({
     onCartPart: desk.setCartFromStream,
-    onOrderPart: (order) => {
-      setLiveOrders((prev) => ({ ...prev, [order.order_id]: order }));
-      setStreamOrder(order);
-    },
+    onOrderPart: handleOrderUpdate,
+    onReceiptPart: desk.clearPreview,
+    onRules: desk.hearChatRules,
     onConnectionDrop: handleConnectionDrop,
     onModelUnavailable: () => setManualOpen(true),
   });
 
-  useOrderStream(streamOrder, handleOrderUpdate);
+  /** Every new message goes through here. A retry does not, so the mark stays at the cart of the first try. */
+  const beginMessage = useCallback(() => {
+    setCartAtSend(contents(desk.cart));
+    setDropRecoveredOrder(null);
+    setCancelRefusal(null);
+    setRetryNote(null);
+  }, [desk.cart]);
+
+  const { sendText, confirmReceipt } = chat;
+  const send = useCallback((text: string) => {
+    beginMessage();
+    void sendText(text);
+  }, [beginMessage, sendText]);
+  const confirm = useCallback((receiptId: string) => {
+    beginMessage();
+    void confirmReceipt(receiptId);
+  }, [beginMessage, confirmReceipt]);
 
   useEffect(() => {
     if (autoRanRef.current) return;
-    autoRanRef.current = true;
-    try {
-      const pending = window.sessionStorage.getItem(PENDING_CHAT_PROMPT_KEY);
-      if (pending && pending.trim()) {
+    // A render before the timer fires clears it, so the prompt is taken only at the moment it is sent.
+    const timer = setTimeout(() => {
+      autoRanRef.current = true;
+      try {
+        const pending = window.sessionStorage.getItem(PENDING_CHAT_PROMPT_KEY)?.trim();
+        if (!pending) return;
         window.sessionStorage.removeItem(PENDING_CHAT_PROMPT_KEY);
-        const timer = setTimeout(() => {
-          setInput('');
-          void chat.sendText(pending.trim());
-        }, 0);
-        return () => clearTimeout(timer);
+        setInput('');
+        send(pending);
+      } catch {
+        // Ignore storage errors.
       }
-    } catch {
-      // Ignore storage errors.
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [send]);
+
+  /** After a lost connection the server may have done the work already. Sending again would do it twice. */
+  async function retryAfterDrop() {
+    const { cart, isNew } = await syncWithServer();
+    if (isNew || dropRecoveredOrder || (cart && contents(cart) !== cartAtSend)) {
+      chat.clearError();
+      setRetryNote('Genie had already done something when the connection broke, so your message was not sent again. Please look at your cart and orders, then go on.');
+      return;
     }
-  }, [chat]);
+    void chat.retryLast();
+  }
 
   const activePhoneYes = useMemo(() => {
+    // A receipt or a change from the chat clears the one made by hand, so if there is one, it is the newer.
+    if (manualOpen && desk.preview && !desk.placedOrder && !desk.secondQuestion) {
+      const preview = desk.preview;
+      return {
+        total: preview.receipt.total,
+        busy: desk.placing,
+        onConfirm: () => void desk.confirmOrder(preview.confirmation_id),
+      };
+    }
     const lastMsg = chat.messages.at(-1);
     if (lastMsg && lastMsg.role === 'assistant') {
       const hasOutdated = lastMsg.parts.some(
@@ -102,21 +153,13 @@ export default function ChatPage() {
           return {
             total: rcpt.receipt.total,
             busy: chat.isBusy || chat.yesBusyReceiptId === rcpt.receipt_id,
-            onConfirm: () => void chat.confirmReceipt(rcpt.receipt_id),
+            onConfirm: () => confirm(rcpt.receipt_id),
           };
         }
       }
     }
-    if (manualOpen && desk.preview && !desk.placedOrder && !desk.secondQuestion) {
-      const preview = desk.preview;
-      return {
-        total: preview.receipt.total,
-        busy: desk.placing,
-        onConfirm: () => void desk.confirmOrder(preview.confirmation_id),
-      };
-    }
     return null;
-  }, [chat, manualOpen, desk]);
+  }, [chat, confirm, manualOpen, desk]);
 
   function openSheet() {
     setSheetOpen(true);
@@ -132,9 +175,7 @@ export default function ChatPage() {
     e.preventDefault();
     const trimmed = input.trim();
     if (!trimmed || chat.isBusy) return;
-    setDropRecoveredOrder(null);
-    setCancelRefusal(null);
-    void chat.sendText(trimmed);
+    send(trimmed);
     setInput('');
   }
 
@@ -159,7 +200,6 @@ export default function ChatPage() {
       return;
     }
     setLiveOrders((prev) => ({ ...prev, [orderId]: res }));
-    if (streamOrder?.order_id === orderId) setStreamOrder(res);
   }
 
   const cartProps = {
@@ -195,10 +235,13 @@ export default function ChatPage() {
           <button
             type="button"
             onClick={() => {
+              if (chat.isBusy) handleConnectionDrop();
               chat.startNewChat();
+              desk.forgetChatRules();
               setDropRecoveredOrder(null);
-              setStreamOrder(null);
+              setLiveOrders({});
               setCancelRefusal(null);
+              setRetryNote(null);
             }}
             className="btn-quiet min-h-10 px-[var(--space-sm)] text-sm"
           >
@@ -236,8 +279,16 @@ export default function ChatPage() {
                 className="field-input flex-1"
               />
               {chat.isBusy ? (
-                <button type="button" onClick={() => void chat.stop()} className="btn-quiet">
-                  Stop
+                <button
+                  type="button"
+                  disabled={chat.yesBusyReceiptId !== null}
+                  onClick={() => {
+                    void chat.stop();
+                    handleConnectionDrop();
+                  }}
+                  className="btn-quiet"
+                >
+                  {chat.yesBusyReceiptId ? 'Placing order…' : 'Stop'}
                 </button>
               ) : (
                 <button type="submit" disabled={!input.trim()} className="btn-primary">
@@ -265,7 +316,7 @@ export default function ChatPage() {
                 <button
                   type="button"
                   disabled={chat.isBusy}
-                  onClick={() => void chat.retryLast()}
+                  onClick={() => void retryAfterDrop()}
                   className="btn-quiet mt-[var(--space-sm)] min-h-10 px-[var(--space-md)] text-sm"
                 >
                   Try again
@@ -274,9 +325,24 @@ export default function ChatPage() {
             </div>
           )}
 
+          {retryNote && <p role="status" className="ledger-well p-[var(--space-md)] text-base text-[var(--color-ink)]">{retryNote}</p>}
+
+          {desk.refusal && (
+            // It can come from a button far down in the results, so it stays in view.
+            <div className="sticky top-[var(--space-sm)] z-20">
+              <RefusalBanner
+                refusal={desk.refusal}
+                replacing={desk.replacingCart}
+                onReplaceCart={desk.pendingDishId ? () => void desk.addDish(desk.pendingDishId!, true) : undefined}
+              />
+            </div>
+          )}
+
+          {Object.values(liveOrders).map((order) => <LiveOrder key={order.order_id} order={order} onUpdate={handleOrderUpdate} />)}
+
           {cancelRefusal && <RefusalBanner refusal={cancelRefusal} />}
 
-          {dropRecoveredOrder && !chat.messages.some((m) => m.parts.some((p) => p.type === 'data-order')) && (
+          {dropRecoveredOrder && !chat.messages.some((m) => m.parts.some((p) => p.type === 'data-order' && (p.data as Order).order_id === dropRecoveredOrder.order_id)) && (
             <OrderTracker
               order={liveOrders[dropRecoveredOrder.order_id] ?? dropRecoveredOrder}
               cancelling={cancellingOrderId === dropRecoveredOrder.order_id}
@@ -295,8 +361,8 @@ export default function ChatPage() {
               addingDishId={desk.addingDishId}
               liveOrders={liveOrders}
               cancellingOrderId={cancellingOrderId}
-              onSendOption={(text) => void chat.sendText(text)}
-              onConfirmReceipt={(receiptId) => void chat.confirmReceipt(receiptId)}
+              onSendOption={send}
+              onConfirmReceipt={confirm}
               onRetry={() => void chat.retryLast()}
               onOpenManual={() => setManualOpen(true)}
               onAddDish={(dishId) => void desk.addDish(dishId, false)}
@@ -329,12 +395,10 @@ export default function ChatPage() {
 
               <ToolStepTrace steps={desk.steps} />
 
-              {desk.refusal && (
-                <RefusalBanner
-                  refusal={desk.refusal}
-                  replacing={desk.replacingCart}
-                  onReplaceCart={desk.pendingDishId ? () => void desk.addDish(desk.pendingDishId!, true) : undefined}
-                />
+              {(desk.rules.diet || desk.rules.exclude_allergens) && (
+                <p className="text-sm text-[var(--color-ink-2)]">
+                  Asked for in this order: {[desk.rules.diet, desk.rules.exclude_allergens && `no ${desk.rules.exclude_allergens.join(', ')}`].filter(Boolean).join(', ')}
+                </p>
               )}
 
               {desk.placedOrder && (

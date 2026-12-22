@@ -42,8 +42,8 @@ const BEFORE = new RegExp(`\\b(?:no|without|avoid|allergic to|allergy to)\\s+(${
 const AFTER = new RegExp(`\\b(${LIST})[\\s-]+(?:allergy|allergies|free)\\b`, 'g');
 
 const ETA_RE = /\b(?:(?:in|within|under|below|less\s+than|at\s+most|not\s+more\s+than|no\s+more\s+than|max(?:imum)?|up\s+to)\s+)?(\d{1,3})\s*(?:min|mins|minute|minutes)\b/i;
-const PRICE_LEAD_RE = /(?:under|below|less\s+than|at\s+most|not\s+more\s+than|no\s+more\s+than|max(?:imum)?(?:\s+budget)?|budget(?:\s+of)?|within|<=|up\s+to)\s*(?:₹|rs\.?|inr)?\s*(\d{1,6})(?!\s*(?:min|mins|minute|minutes)\b)/i;
-const PRICE_SYM_RE = /(?:₹|rs\.?|inr)\s*(\d{1,6})(?!\s*(?:min|mins|minute|minutes)\b)/i;
+const PRICE_LEAD_RE = /\b(?:under|below|less\s+than|at\s+most|not\s+more\s+than|no\s+more\s+than|max(?:imum)?(?:\s+budget)?|budget(?:\s+of)?|within|up\s+to)\s*(?:₹|rs\.?|inr)?\s*(\d{2,6})(?!\d|\s*(?:min|mins|minute|minutes|km|dishes|items|people|plates|portions|servings)\b)/i;
+const PRICE_SYM_RE = /(?:₹|\brs\.?|\binr)\s*(\d{1,6})(?!\d|\s*(?:min|mins|minute|minutes)\b)/i;
 const PRICE_TRAIL_RE = /(\d{1,6})\s*(?:rupees|rs\.?|inr)\b/i;
 const MILD_SPICE_RE = /\b(?:not|no|non|less|without|not\s+too)[\s-]+(?:very\s+)?spicy\b|\bmild\b/i;
 
@@ -77,7 +77,7 @@ export function mergeRules(a: AskInput, b: AskInput): AskInput {
 
 /** Parses deterministic search filters from a plain food request for /api/restaurants. */
 export function parseChatSearch(text: string): ParsedChatSearch {
-  const lower = text.toLowerCase().replace(/(\d),(?=\d)/g, '$1');
+  const lower = text.toLowerCase().replace(/(\d),(?=\d{3}(?!\d))/g, '$1');
   const input: Partial<SearchInput> = { open_only: true };
 
   const etaMatch = lower.match(ETA_RE);

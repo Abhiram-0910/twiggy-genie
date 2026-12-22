@@ -3,12 +3,15 @@
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Cart, ChatError, GenieMessage, Order, Refusal } from '@/contract';
+import type { AskInput, Cart, ChatError, ChatStep, GenieMessage, Order, Refusal } from '@/contract';
 import { getGuestToken } from './auth-client';
 
 type UseStreamingChatOptions = {
   onCartPart: (cart: Cart) => void;
   onOrderPart: (order: Order) => void;
+  onReceiptPart: () => void;
+  /** Diet and foods that the server used in a step, so the buttons of the page can use them too. */
+  onRules: (rules: AskInput) => void;
   onConnectionDrop: () => void;
   onModelUnavailable: () => void;
 };
@@ -29,6 +32,8 @@ export function parseHttpRefusal(error: Error | undefined): Refusal | null {
 export function useStreamingChat({
   onCartPart,
   onOrderPart,
+  onReceiptPart,
+  onRules,
   onConnectionDrop,
   onModelUnavailable,
 }: UseStreamingChatOptions) {
@@ -37,10 +42,10 @@ export function useStreamingChat({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [lastSent, setLastSent] = useState<{ text: string; receiptId?: string } | null>(null);
 
-  const callbacksRef = useRef({ onCartPart, onOrderPart, onConnectionDrop, onModelUnavailable });
+  const callbacksRef = useRef({ onCartPart, onOrderPart, onReceiptPart, onRules, onConnectionDrop, onModelUnavailable });
   useEffect(() => {
-    callbacksRef.current = { onCartPart, onOrderPart, onConnectionDrop, onModelUnavailable };
-  }, [onCartPart, onOrderPart, onConnectionDrop, onModelUnavailable]);
+    callbacksRef.current = { onCartPart, onOrderPart, onReceiptPart, onRules, onConnectionDrop, onModelUnavailable };
+  }, [onCartPart, onOrderPart, onReceiptPart, onRules, onConnectionDrop, onModelUnavailable]);
 
   const transport = useMemo(
     () =>
@@ -68,6 +73,12 @@ export function useStreamingChat({
         callbacksRef.current.onCartPart(part.data as Cart);
       } else if (part.type === 'data-order') {
         callbacksRef.current.onOrderPart(part.data as Order);
+      } else if (part.type === 'data-receipt') {
+        callbacksRef.current.onReceiptPart();
+      } else if (part.type === 'data-step') {
+        const { diet, exclude_allergens } = (part.data as ChatStep).args as AskInput;
+        const foods = Array.isArray(exclude_allergens) ? exclude_allergens : undefined;
+        if (diet || foods?.length) callbacksRef.current.onRules({ diet, exclude_allergens: foods });
       } else if (part.type === 'data-error') {
         const err = part.data as ChatError;
         if (err.code === 'MODEL_UNAVAILABLE' || err.code === 'DAILY_LIMIT') {

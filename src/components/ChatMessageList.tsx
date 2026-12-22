@@ -271,11 +271,13 @@ export function ChatMessageList({
                           This receipt has expired. Ask Genie for a fresh preview.
                         </p>
                       ) : (
-                        <YesButton
-                          total={cr.receipt.total}
-                          submitting={isBusy || yesBusyReceiptId === cr.receipt_id}
-                          onConfirm={() => onConfirmReceipt(cr.receipt_id)}
-                        />
+                        <div className="hidden lg:block">
+                          <YesButton
+                            total={cr.receipt.total}
+                            submitting={isBusy || yesBusyReceiptId === cr.receipt_id}
+                            onConfirm={() => onConfirmReceipt(cr.receipt_id)}
+                          />
+                        </div>
                       )
                     )}
                   </div>
@@ -315,7 +317,7 @@ export function ChatMessageList({
                   `${msg.metadata.ms} ms`,
                   `${msg.metadata.input_tokens + msg.metadata.output_tokens} tokens`,
                   msg.metadata.rupees !== null ? `₹${msg.metadata.rupees.toFixed(2)}` : null,
-                ].filter(Boolean).join(' · ')}
+                ].filter(Boolean).join(', ')}
               </p>
             )}
           </article>

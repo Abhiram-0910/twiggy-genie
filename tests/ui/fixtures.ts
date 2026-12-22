@@ -101,7 +101,6 @@ export function buildBengaluruFiveResult(): SearchResult {
       { rule: 'open', says: 'Open now', dishes_left: 450 },
       { rule: 'diet', says: 'Fits veg diet', dishes_left: 358 },
       { rule: 'allergens', says: 'Without peanut', dishes_left: 291 },
-      { rule: 'veg_only', says: 'Veg only', dishes_left: 291 },
       { rule: 'spice', says: 'Spice 3 or more', dishes_left: 98 },
       { rule: 'price', says: 'Up to ₹300', dishes_left: 60 },
       { rule: 'eta', says: 'Within 30 minutes', dishes_left: 5 },

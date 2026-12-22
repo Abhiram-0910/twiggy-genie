@@ -25,7 +25,7 @@ export function OrderTracker({ order, cancelling = false, onCancel }: OrderTrack
   return (
     <article className="ledger-card p-[var(--space-lg)]">
       <div className="flex flex-wrap items-start justify-between gap-[var(--space-sm)] border-b border-[var(--color-rule)] pb-[var(--space-sm)]">
-        <div>
+        <div className="min-w-0">
           <span className="inline-block rounded-[var(--radius-sm)] bg-[var(--color-warn-soft)] px-[var(--space-sm)] py-[var(--space-2xs)] text-sm font-semibold text-[var(--color-warn)]">
             Order simulator (runs faster than real life)
           </span>
@@ -37,7 +37,7 @@ export function OrderTracker({ order, cancelling = false, onCancel }: OrderTrack
           </p>
         </div>
 
-        <div className="sm:text-right">
+        <div className="shrink-0 sm:text-right">
           <p className="tabular text-xl font-semibold text-[var(--color-ink)]">₹{order.total}</p>
           <p className="tabular text-sm text-[var(--color-ink-2)]">ETA {order.eta_minutes} min</p>
         </div>

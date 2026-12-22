@@ -60,7 +60,7 @@ export function SiteHeader() {
       <div className="container-ledger flex min-h-16 items-center justify-between gap-[var(--space-md)]">
         <Link
           href="/"
-          className="flex items-center gap-[var(--space-xs)] font-serif text-xl font-semibold tracking-tight text-[var(--color-ink)] no-underline whitespace-nowrap"
+          className="flex items-center gap-[var(--space-xs)] font-display text-xl font-bold tracking-tight text-[var(--color-ink)] no-underline whitespace-nowrap"
           aria-label="Twiggy Genie home"
         >
           <span
@@ -144,8 +144,8 @@ export function SiteHeader() {
           <div className="mt-[var(--space-sm)] pt-[var(--space-sm)] border-t border-[var(--color-rule)] flex flex-wrap items-center gap-[var(--space-sm)]">
             {userLabel ? (
               <>
-                <span className="text-sm text-[var(--color-ink-2)]">{userLabel}</span>
-                <button type="button" disabled={signingOut} aria-busy={signingOut} onClick={handleSignOut} className="btn-quiet min-h-11 px-[var(--space-md)] text-sm">
+                <span className="text-sm text-[var(--color-ink-2)] min-w-0 break-all">{userLabel}</span>
+                <button type="button" disabled={signingOut} aria-busy={signingOut} onClick={handleSignOut} className="btn-quiet min-h-11 px-[var(--space-md)] text-sm shrink-0">
                   {signingOut ? 'Signing out…' : 'Sign out'}
                 </button>
               </>

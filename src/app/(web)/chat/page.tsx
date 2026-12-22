@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { type FormEvent, useCallback, useRef, useState } from 'react';
-import { MAX_MESSAGE_CHARS, type Order } from '@/contract';
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ChatError, type ChatReceipt, MAX_MESSAGE_CHARS, type Order } from '@/contract';
 import { CartPanel } from '@/components/CartPanel';
 import { ChatMessageList } from '@/components/ChatMessageList';
 import { ChatResults } from '@/components/ChatResults';
 import { SecondQuestionPrompt, YesButton } from '@/components/ConfirmActions';
+import { PENDING_CHAT_PROMPT_KEY } from '@/components/GuestStartButton';
 import { OrderTracker } from '@/components/OrderTracker';
 import { ProofReceipt } from '@/components/ProofReceipt';
 import { RefusalBanner } from '@/components/RefusalBanner';
@@ -28,6 +29,7 @@ export default function ChatPage() {
   const [dropRecoveredOrder, setDropRecoveredOrder] = useState<Order | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheetRef = useRef<HTMLDialogElement>(null);
+  const autoRanRef = useRef(false);
 
   const handleOrderUpdate = useCallback((next: Order) => {
     setLiveOrders((prev) => ({ ...prev, [next.order_id]: next }));
@@ -59,6 +61,62 @@ export default function ChatPage() {
   });
 
   useOrderStream(streamOrder, handleOrderUpdate);
+
+  useEffect(() => {
+    if (autoRanRef.current) return;
+    autoRanRef.current = true;
+    try {
+      const pending = window.sessionStorage.getItem(PENDING_CHAT_PROMPT_KEY);
+      if (pending && pending.trim()) {
+        window.sessionStorage.removeItem(PENDING_CHAT_PROMPT_KEY);
+        const timer = setTimeout(() => {
+          setInput('');
+          void chat.sendText(pending.trim());
+        }, 0);
+        return () => clearTimeout(timer);
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [chat]);
+
+  const activePhoneYes = useMemo(() => {
+    const lastMsg = chat.messages.at(-1);
+    if (lastMsg && lastMsg.role === 'assistant') {
+      const hasOutdated = lastMsg.parts.some(
+        (p) => p.type === 'data-error' && (p.data as ChatError).code === 'RECEIPT_OUTDATED',
+      );
+      if (!hasOutdated) {
+        let lastReceiptIdx = -1;
+        let lastReceipt: ChatReceipt | null = null;
+        lastMsg.parts.forEach((p, idx) => {
+          if (p.type === 'data-receipt') {
+            lastReceiptIdx = idx;
+            lastReceipt = p.data as ChatReceipt;
+          }
+        });
+        const hasOrderAfter =
+          lastReceiptIdx >= 0 && lastMsg.parts.slice(lastReceiptIdx + 1).some((p) => p.type === 'data-order');
+        if (lastReceipt && !hasOrderAfter && new Date((lastReceipt as ChatReceipt).expires_at).getTime() > chat.nowMs) {
+          const rcpt = lastReceipt as ChatReceipt;
+          return {
+            total: rcpt.receipt.total,
+            busy: chat.isBusy || chat.yesBusyReceiptId === rcpt.receipt_id,
+            onConfirm: () => void chat.confirmReceipt(rcpt.receipt_id),
+          };
+        }
+      }
+    }
+    if (manualOpen && desk.preview && !desk.placedOrder && !desk.secondQuestion) {
+      const preview = desk.preview;
+      return {
+        total: preview.receipt.total,
+        busy: desk.placing,
+        onConfirm: () => void desk.confirmOrder(preview.confirmation_id),
+      };
+    }
+    return null;
+  }, [chat, manualOpen, desk]);
 
   function openSheet() {
     setSheetOpen(true);
@@ -111,6 +169,7 @@ export default function ChatPage() {
     onRetry: () => void desk.retryCart(),
     updatingDishId: desk.updatingDishId,
     previewing: desk.previewing,
+    quietPreview: Boolean(activePhoneYes) || !manualOpen,
     maxTotal: desk.maxTotal,
     maxEta: desk.maxEta,
     onMaxTotalChange: desk.setMaxTotal,
@@ -120,10 +179,10 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="container-ledger py-[var(--space-lg)] pb-[var(--space-3xl)] lg:pb-[var(--space-xl)]">
+    <div className="container-ledger py-[var(--space-lg)] pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] lg:pb-[var(--space-xl)]">
       <div className="flex flex-wrap items-baseline justify-between gap-[var(--space-sm)] border-b border-[var(--color-rule)] pb-[var(--space-sm)]">
         <div>
-          <h1 className="text-2xl font-semibold text-[var(--color-ink)]">Order desk</h1>
+          <h1 className="text-2xl font-bold text-[var(--color-ink)]">Order desk</h1>
           {desk.profile && (
             <p className="mt-[var(--space-2xs)] text-sm text-[var(--color-ink-2)]">
               Active rules: {desk.profile.city}, {desk.profile.diet}
@@ -160,7 +219,7 @@ export default function ChatPage() {
       </div>
 
       <div className="mt-[var(--space-lg)] grid grid-cols-1 gap-[var(--space-xl)] lg:grid-cols-12 items-start">
-        <div className="lg:col-span-8 flex flex-col gap-[var(--space-md)]">
+        <div className="lg:col-span-8 flex flex-col gap-[var(--space-md)] min-w-0">
           <form onSubmit={handleChatSubmit} className="ledger-card p-[var(--space-md)]">
             <label htmlFor="chat-prompt" className="block text-sm font-semibold text-[var(--color-ink)]">
               Ask Genie to order for you
@@ -170,9 +229,10 @@ export default function ChatPage() {
                 id="chat-prompt"
                 type="text"
                 maxLength={MAX_MESSAGE_CHARS}
+                enterKeyHint="send"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Order something spicy under ₹300, no peanuts..."
+                placeholder="Order something spicy under ₹300, no peanuts…"
                 className="field-input flex-1"
               />
               {chat.isBusy ? (
@@ -186,7 +246,7 @@ export default function ChatPage() {
               )}
             </div>
             <p className="mt-[var(--space-xs)] text-xs text-[var(--color-muted)]">
-              Streams replies, tool checks, proof receipt, and live order tracking over MCP.
+              Streams replies, tool checks, bill-book receipt, and live order tracking over MCP.
             </p>
           </form>
 
@@ -256,6 +316,7 @@ export default function ChatPage() {
                   <input
                     id="manual-prompt"
                     type="text"
+                    enterKeyHint="search"
                     value={desk.prompt}
                     onChange={(e) => desk.setPrompt(e.target.value)}
                     className="field-input flex-1"
@@ -305,11 +366,13 @@ export default function ChatPage() {
                 <div className="flex flex-col gap-[var(--space-sm)]">
                   <ProofReceipt preview={desk.preview} />
                   {!desk.secondQuestion && (
-                    <YesButton
-                      total={desk.preview.receipt.total}
-                      submitting={desk.placing}
-                      onConfirm={() => void desk.confirmOrder(desk.preview!.confirmation_id)}
-                    />
+                    <div className="hidden lg:block">
+                      <YesButton
+                        total={desk.preview.receipt.total}
+                        submitting={desk.placing}
+                        onConfirm={() => void desk.confirmOrder(desk.preview!.confirmation_id)}
+                      />
+                    </div>
                   )}
                 </div>
               )}
@@ -329,13 +392,13 @@ export default function ChatPage() {
           )}
         </div>
 
-        <aside aria-label="Live cart" className="hidden lg:block lg:col-span-4 lg:sticky lg:top-[var(--space-md)]">
+        <aside aria-label="Live cart" className="hidden lg:block lg:col-span-4 lg:sticky lg:top-[var(--space-md)] min-w-0">
           <CartPanel {...cartProps} idPrefix="desktop-cart" />
         </aside>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-rule)] bg-[var(--color-surface)] p-[var(--space-sm)] lg:hidden">
-        <div className="container-ledger flex items-center justify-between gap-[var(--space-sm)] px-0">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-rule)] bg-[var(--color-surface)] px-[var(--space-md)] pt-[var(--space-sm)] pb-[calc(var(--space-sm)+env(safe-area-inset-bottom,0px))] lg:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-[var(--space-xs)]">
           <div className="flex items-baseline gap-[var(--space-xs)] text-sm">
             <span className="font-semibold text-[var(--color-ink)]">
               Cart: {desk.cart?.item_count ?? 0} {(desk.cart?.item_count ?? 0) === 1 ? 'item' : 'items'}
@@ -344,21 +407,38 @@ export default function ChatPage() {
               ₹{desk.cart?.total ?? 0}
             </span>
           </div>
-          <button type="button" onClick={openSheet} className="btn-primary min-h-11 px-[var(--space-md)] text-sm">
-            Open cart sheet
-          </button>
+          <div className="flex items-center gap-[var(--space-xs)]">
+            <button
+              type="button"
+              onClick={openSheet}
+              className={`${activePhoneYes ? 'btn-quiet' : 'btn-primary'} min-h-11 px-[var(--space-sm)] text-sm`}
+            >
+              Open cart sheet
+            </button>
+            {activePhoneYes && (
+              <button
+                type="button"
+                disabled={activePhoneYes.busy}
+                aria-busy={activePhoneYes.busy}
+                onClick={activePhoneYes.onConfirm}
+                className="btn-primary min-h-11 px-[var(--space-md)] text-sm"
+              >
+                {activePhoneYes.busy ? 'Placing order…' : `Yes, place order (₹${activePhoneYes.total})`}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
       <dialog ref={sheetRef} onClose={() => setSheetOpen(false)} className="sheet-dialog" aria-label="Cart sheet">
         <div className="flex items-center justify-between border-b border-[var(--color-rule)] pb-[var(--space-sm)] mb-[var(--space-sm)]">
-          <span className="font-serif text-lg font-semibold text-[var(--color-ink)]">Cart sheet</span>
+          <span className="font-display text-lg font-bold text-[var(--color-ink)]">Cart sheet</span>
           <button type="button" onClick={closeSheet} className="btn-quiet min-h-10 px-[var(--space-sm)] text-sm">
             Close
           </button>
         </div>
         {sheetOpen && (
-          <div className="overflow-y-auto max-h-[70dvh]">
+          <div className="overflow-y-auto overscroll-contain max-h-[70dvh]">
             <CartPanel {...cartProps} idPrefix="sheet-cart" />
           </div>
         )}

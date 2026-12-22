@@ -27,7 +27,7 @@ export function DishCard({
       <div>
         <div className="flex items-start justify-between gap-[var(--space-sm)]">
           <VegMark vegType={dish.veg_type} jainFriendly={dish.jain_friendly} />
-          <span className="mono-id text-sm text-[var(--color-muted)]">{dish.dish_id}</span>
+          <span className="tabular font-semibold text-base text-[var(--color-ink)]">₹{dish.price}</span>
         </div>
 
         <h3 className="mt-[var(--space-xs)] font-sans text-lg font-semibold text-[var(--color-ink)]">
@@ -38,13 +38,9 @@ export function DishCard({
           <p className="mt-[var(--space-3xs)] text-sm text-[var(--color-ink-2)]">{restaurantName}</p>
         )}
 
-        <dl className="mt-[var(--space-sm)] grid grid-cols-2 gap-x-[var(--space-md)] gap-y-[var(--space-2xs)] border-t border-[var(--color-rule)] pt-[var(--space-xs)] text-sm">
+        <dl className="mt-[var(--space-sm)] grid grid-cols-3 gap-x-[var(--space-sm)] gap-y-[var(--space-2xs)] border-t border-[var(--color-rule)] pt-[var(--space-xs)] text-sm">
           <div>
-            <dt className="text-[var(--color-muted)]">Price</dt>
-            <dd className="tabular font-semibold text-[var(--color-ink)]">₹{dish.price}</dd>
-          </div>
-          <div>
-            <dt className="text-[var(--color-muted)]">{etaMinutes !== undefined ? 'Arrival' : 'Prep time'}</dt>
+            <dt className="text-[var(--color-muted)]">{etaMinutes !== undefined ? 'Arrival' : 'Prep'}</dt>
             <dd className="tabular font-semibold text-[var(--color-ink)]">
               {etaMinutes !== undefined ? `${etaMinutes} min` : `${dish.prep_minutes} min`}
             </dd>
@@ -62,6 +58,15 @@ export function DishCard({
         <p className="mt-[var(--space-xs)] text-sm text-[var(--color-ink-2)]">
           Allergens listed: {dish.allergens.length > 0 ? dish.allergens.join(', ') : 'none listed'}
         </p>
+
+        <details className="mt-[var(--space-xs)] text-xs text-[var(--color-muted)]">
+          <summary className="cursor-pointer select-none inline-block py-[var(--space-3xs)]">
+            Details
+          </summary>
+          <p className="mono-id pt-[var(--space-3xs)] text-[var(--color-ink-2)]">
+            Dish ID: {dish.dish_id}
+          </p>
+        </details>
 
         {!allowed && why && (
           <p className="mt-[var(--space-xs)] rounded-[var(--radius-sm)] bg-[var(--color-error-soft)] px-[var(--space-sm)] py-[var(--space-xs)] text-sm font-semibold text-[var(--color-error)]">

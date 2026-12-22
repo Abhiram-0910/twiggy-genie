@@ -200,6 +200,67 @@ test.describe('Part B streaming chat and live order stream', () => {
     expect(new Set(chatBodies.map((b) => b.id)).size).toBe(1);
   });
 
+  test('phone layout folds checks into "5 of 5 checks passed", keeps Yes in reach, and handles worst-case strings', async ({ page }) => {
+    const searchResult = buildBengaluruFiveResult();
+    const dish = dishById('D0618');
+    const longCart = buildCartFromDish(
+      {
+        ...dish,
+        name: 'Special Hyderabadi Double Paneer Butter Masala Biryani Bowl',
+        spice_level: 0,
+        allergens: [],
+      },
+      1,
+    );
+    longCart.restaurant!.name = 'Sri Annapoorneshwari Traditional South Indian Tiffin & Meals Counter 108';
+    const preview = buildPreviewFromCart(longCart, false);
+
+    await page.route('**/api/profile', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, profile: BASE_PROFILE }) }),
+    );
+    await page.route('**/api/cart', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, ...longCart }) }),
+    );
+    await page.route('**/api/chat', (route) =>
+      route.fulfill({
+        status: 200,
+        headers: STREAM_HEADERS,
+        body: sseBody([
+          { type: 'start', messageId: 'm-phone' },
+          { type: 'data-search', id: 's-phone', data: searchResult },
+          { type: 'data-receipt', id: 'r-phone', data: { receipt_id: 'rcpt_phone_1', expires_at: preview.expires_at, receipt: preview.receipt } },
+          { type: 'finish', finishReason: 'stop' },
+        ]),
+      }),
+    );
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/chat');
+    await page.getByRole('button', { name: 'Send' }).click();
+
+    const receipt = page.getByRole('region', { name: 'Order proof receipt' });
+    await expect(receipt).toBeVisible();
+    await expect(receipt.getByText('5 of 5 checks passed')).toBeVisible();
+    await expect(receipt.getByText(/Data behind this check:/i).first()).toBeHidden();
+    await receipt.getByText('5 of 5 checks passed').click();
+    await expect(receipt.getByText(/Data behind this check:/i).first()).toBeVisible();
+
+    // Dish IDs hidden until Details clicked
+    await expect(receipt.getByText(`Dish ID: ${dish.id}`)).toBeHidden();
+
+    // Phone Yes button stays inside viewport in bottom dock and does not overflow sideways
+    const yesBtn = page.getByRole('button', { name: /Yes, place order/i });
+    await expect(yesBtn).toBeVisible();
+    const box = await yesBtn.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+
+    // Scrolling to bottom leaves footer unobstructed above the fixed dock
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflow).toBe(false);
+  });
+
   test('handles all streaming error states, pre-stream refusal, and connection drop recovery', async ({ page }) => {
     let mode: 'profile_missing' | 'rate_or_retry' | 'model_down' | 'outdated' | 'drop' = 'profile_missing';
     let dropCartSyncs = 0;

@@ -9,6 +9,7 @@ type CartPanelProps = {
   onRetry?: () => void;
   updatingDishId: string | null;
   previewing: boolean;
+  quietPreview?: boolean;
   maxTotal: string;
   maxEta: string;
   onMaxTotalChange: (value: string) => void;
@@ -25,6 +26,7 @@ export function CartPanel({
   onRetry,
   updatingDishId,
   previewing,
+  quietPreview = false,
   maxTotal,
   maxEta,
   onMaxTotalChange,
@@ -94,8 +96,8 @@ export function CartPanel({
               return (
                 <li key={item.dish_id} className="py-[var(--space-sm)] flex flex-col gap-[var(--space-xs)]">
                   <div className="flex items-baseline justify-between gap-[var(--space-sm)]">
-                    <span className="text-sm font-semibold text-[var(--color-ink)]">{item.name}</span>
-                    <span className="tabular text-sm font-semibold text-[var(--color-ink)]">
+                    <span className="min-w-0 text-sm font-semibold text-[var(--color-ink)]">{item.name}</span>
+                    <span className="tabular shrink-0 text-sm font-semibold text-[var(--color-ink)]">
                       ₹{item.line_total}
                     </span>
                   </div>
@@ -188,7 +190,7 @@ export function CartPanel({
             disabled={previewing}
             aria-busy={previewing}
             onClick={onPreview}
-            className="btn-primary mt-[var(--space-md)] w-full"
+            className={`${quietPreview ? 'btn-quiet' : 'btn-primary'} mt-[var(--space-md)] w-full`}
           >
             {previewing ? 'Checking receipt…' : 'Preview order'}
           </button>

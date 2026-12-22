@@ -102,3 +102,12 @@ No package or contract changes were needed in this round.
 - Added `src/components/lib/order-stream.ts` to subscribe to `GET /api/orders/{id}/stream` via `fetch` with guest/cookie auth, auto-reconnecting every 2 seconds until `DELIVERED` or `CANCELLED`.
 - Kept manual search and cart controls accessible as fallback (and auto-opened on `MODEL_UNAVAILABLE` or `DAILY_LIMIT`).
 - Added `tests/ui/chat-stream.spec.ts`; all 14 Playwright UI tests, 172 Vitest tests, lint, typecheck, and build pass.
+
+## Part C: Hallmark custom redesign, mobile-native, and break-ui checks
+
+- Redesigned with `/hallmark redesign`, custom: replaced the cream, green, and slab-serif look with a chalk-stone counter, carbon-cobalt ink, `Albert Sans`, `IBM Plex Sans`, and `IBM Plex Mono` (`src/app/(web)/globals.css`, `src/app/(web)/layout.tsx`), plus `src/app/(web)/icon.svg`.
+- Styled `ProofReceipt.tsx` as an Indian restaurant bill-book slip (`bill-book` border, serial header, double-rule total, dashed uncertainty box) while keeping all content and order unchanged and keeping the surrounding cart, trace, and header quiet.
+- Updated Home (`src/app/(web)/page.tsx`, `GuestStartButton.tsx`) with the real request box pre-filled with the brief's sentence so one click starts a Bengaluru guest session (no diet/allergy limits, ₹500 budget) and immediately runs the request on `/chat`.
+- Rebuilt `RuleCountRow.tsx` as a proportional horizontal narrowing picture from live `SearchResult['counts']` (500, 450, 358, 291, 98, 60, 5) and aligned `tests/ui/fixtures.ts` to the 7-step rule sequence.
+- Folded mobile receipt checks into `"5 of 5 checks passed"` (`<details>`), moved dish IDs into `Details` (`DishCard.tsx`, `ProofReceipt.tsx`), and placed the phone `Yes` button in the reachable bottom dock with safe-area padding and bottom clearance so nothing is covered.
+- Applied `mobile-native` fixes (`viewportFit: 'cover'`, `16px` input minimum, `@media (hover: hover) and (pointer: fine)` hover gating, `touch-action: manipulation`, `overscroll-behavior: none`, `env(safe-area-inset-bottom)`) and `break-ui` wrapping/overflow guards (`min-width: 0`, `overflow-wrap: anywhere` on `.mono-id`). Verified 0 Hallmark Floor failures, 0 sideways scrolling at 390 px, keyboard navigation, and screenshots at 1440 px and 390 px.

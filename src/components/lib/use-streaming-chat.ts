@@ -3,15 +3,16 @@
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AskInput, Cart, ChatError, ChatStep, GenieMessage, Order, Refusal } from '@/contract';
+import type { AskInput, Cart, ChatError, ChatReceipt, ChatStep, GenieMessage, Order, Refusal } from '@/contract';
 import { getGuestToken } from './auth-client';
 
 type UseStreamingChatOptions = {
   onCartPart: (cart: Cart) => void;
   onOrderPart: (order: Order) => void;
-  onReceiptPart: () => void;
+  onReceiptPart: (receipt: ChatReceipt) => void;
   /** Diet and foods that the server used in a step, so the buttons of the page can use them too. */
   onRules: (rules: AskInput) => void;
+  onStepPart?: (step: ChatStep) => void;
   onConnectionDrop: () => void;
   onModelUnavailable: () => void;
 };
@@ -34,6 +35,7 @@ export function useStreamingChat({
   onOrderPart,
   onReceiptPart,
   onRules,
+  onStepPart,
   onConnectionDrop,
   onModelUnavailable,
 }: UseStreamingChatOptions) {
@@ -42,10 +44,10 @@ export function useStreamingChat({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [lastSent, setLastSent] = useState<{ text: string; receiptId?: string } | null>(null);
 
-  const callbacksRef = useRef({ onCartPart, onOrderPart, onReceiptPart, onRules, onConnectionDrop, onModelUnavailable });
+  const callbacksRef = useRef({ onCartPart, onOrderPart, onReceiptPart, onRules, onStepPart, onConnectionDrop, onModelUnavailable });
   useEffect(() => {
-    callbacksRef.current = { onCartPart, onOrderPart, onReceiptPart, onRules, onConnectionDrop, onModelUnavailable };
-  }, [onCartPart, onOrderPart, onReceiptPart, onRules, onConnectionDrop, onModelUnavailable]);
+    callbacksRef.current = { onCartPart, onOrderPart, onReceiptPart, onRules, onStepPart, onConnectionDrop, onModelUnavailable };
+  }, [onCartPart, onOrderPart, onReceiptPart, onRules, onStepPart, onConnectionDrop, onModelUnavailable]);
 
   const transport = useMemo(
     () =>
@@ -74,9 +76,11 @@ export function useStreamingChat({
       } else if (part.type === 'data-order') {
         callbacksRef.current.onOrderPart(part.data as Order);
       } else if (part.type === 'data-receipt') {
-        callbacksRef.current.onReceiptPart();
+        callbacksRef.current.onReceiptPart(part.data as ChatReceipt);
       } else if (part.type === 'data-step') {
-        const { diet, exclude_allergens } = (part.data as ChatStep).args as AskInput;
+        const step = part.data as ChatStep;
+        callbacksRef.current.onStepPart?.(step);
+        const { diet, exclude_allergens } = step.args as AskInput;
         const foods = Array.isArray(exclude_allergens) ? exclude_allergens : undefined;
         if (diet || foods?.length) callbacksRef.current.onRules({ diet, exclude_allergens: foods });
       } else if (part.type === 'data-error') {

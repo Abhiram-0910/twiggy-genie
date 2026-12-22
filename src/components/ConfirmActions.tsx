@@ -10,19 +10,19 @@ type YesButtonProps = {
 
 export function YesButton({ total, submitting, onConfirm }: YesButtonProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-[var(--space-sm)] pt-[var(--space-sm)]">
-      <p className="text-sm text-[var(--color-ink-2)]">
-        Clicking yes locks this exact cart and places the order.
-      </p>
+    <div className="flex flex-wrap items-center justify-between gap-[var(--space-xs)] pt-[var(--space-2xs)]">
       <button
         type="button"
         disabled={submitting}
         aria-busy={submitting}
         onClick={onConfirm}
-        className="btn-primary"
+        className="btn-primary sm:order-2"
       >
         {submitting ? 'Placing order…' : `Yes, place order (₹${total})`}
       </button>
+      <p className="text-xs sm:text-sm text-[var(--color-ink-2)] sm:order-1">
+        Locks this exact cart and places the order.
+      </p>
     </div>
   );
 }

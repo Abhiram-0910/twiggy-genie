@@ -57,7 +57,7 @@ export function SiteHeader() {
 
   return (
     <header className="border-b border-[var(--color-rule)] bg-[var(--color-paper)]">
-      <div className="container-ledger flex min-h-16 items-center justify-between gap-[var(--space-md)]">
+      <div className="container-ledger flex min-h-12 sm:min-h-14 items-center justify-between gap-[var(--space-md)]">
         <Link
           href="/"
           className="flex items-center gap-[var(--space-xs)] font-display text-xl font-bold tracking-tight text-[var(--color-ink)] no-underline whitespace-nowrap"

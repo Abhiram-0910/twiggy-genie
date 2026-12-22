@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
 import { MAX_MESSAGE_CHARS } from '@/contract';
-import { createGuestToken } from './lib/api';
+import { createGuestToken, fetchCart } from './lib/api';
 import { authClient, clearGuestToken, getGuestToken, setGuestToken } from './lib/auth-client';
 import { DEFAULT_CHAT_PROMPT } from './lib/parse-request';
 
@@ -86,7 +86,24 @@ export function GuestStartButton({ showPromptBox = false }: GuestStartButtonProp
     if (busy) return;
     setBusy(true);
     const signedIn = Boolean(isPending ? (await authClient.getSession().catch(() => null))?.data?.user : session?.user);
-    if ((signedIn || hasGuest) && !confirmReplace) {
+    if (signedIn && !confirmReplace) {
+      setConfirmReplace(true);
+      setBusy(false);
+      return;
+    }
+    if (!signedIn && hasGuest && !confirmReplace) {
+      const cartRes = await fetchCart();
+      if (cartRes.ok && cartRes.item_count === 0) {
+        savePendingPrompt();
+        setBusy(false);
+        router.push('/chat');
+        router.refresh();
+        return;
+      }
+      if (!cartRes.ok && cartRes.refusal.code === 'UNAUTHENTICATED') {
+        await startGuestSession(false);
+        return;
+      }
       setConfirmReplace(true);
       setBusy(false);
       return;

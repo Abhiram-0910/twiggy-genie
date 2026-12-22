@@ -9,6 +9,8 @@ type ChatResultsProps = {
   activeMenu: Menu | null;
   menuLoadingId: string | null;
   addingDishId: string | null;
+  hideCounts?: boolean;
+  excludeDishIds?: string[];
   onAddDish: (dishId: string) => void;
   onOpenMenu: (restaurantId: string) => void;
   onCloseMenu: () => void;
@@ -19,13 +21,25 @@ export function ChatResults({
   activeMenu,
   menuLoadingId,
   addingDishId,
+  hideCounts = false,
+  excludeDishIds = [],
   onAddDish,
   onOpenMenu,
   onCloseMenu,
 }: ChatResultsProps) {
+  const excluded = new Set(excludeDishIds);
+  const restaurants = excluded.size
+    ? result.restaurants
+        .map((rest) => ({
+          ...rest,
+          dishes: rest.dishes.filter((d) => !excluded.has(d.dish_id)),
+        }))
+        .filter((rest) => rest.dishes.length > 0)
+    : result.restaurants;
+
   return (
     <div className="flex flex-col gap-[var(--space-md)]">
-      <RuleCountRow counts={result.counts} removedLastDishes={result.removed_last_dishes} />
+      {!hideCounts && <RuleCountRow counts={result.counts} removedLastDishes={result.removed_last_dishes} />}
 
       {result.restaurants.length === 0 ? (
         <section className="ledger-well p-[var(--space-md)]">
@@ -71,7 +85,7 @@ export function ChatResults({
             {result.city}. {result.ranking}
           </p>
 
-          {result.restaurants.map((rest) => {
+          {restaurants.map((rest) => {
             const menuOpen = activeMenu?.restaurant.restaurant_id === rest.restaurant_id;
             const loadingThisMenu = menuLoadingId === rest.restaurant_id;
 

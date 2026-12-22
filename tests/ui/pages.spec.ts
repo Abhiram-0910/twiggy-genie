@@ -149,7 +149,7 @@ test.describe('Twiggy Genie web app', () => {
     await page.getByRole('button', { name: 'Manual search' }).click();
     await page.getByRole('button', { name: 'Find dishes' }).click();
     // The message stands above the results and stays in view, also when it comes from a button far below.
-    await expect(page.getByRole('alert').filter({ hasText: /Something went wrong on our side|unavailable/i })).toBeInViewport();
+    await expect(page.getByRole('alert').filter({ hasText: /Something went wrong on our side/i })).toBeInViewport();
   });
 
   test('chat flow with real twiggy_genie_v1 rows: counts, veg marks, receipt, yes, second question, and cart sheet', async ({ page }) => {

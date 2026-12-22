@@ -170,7 +170,8 @@ test.describe('Part B streaming chat and live order stream', () => {
     await page.goto('/chat');
 
     await page.getByRole('button', { name: 'Send' }).click();
-    await expect(page.getByText(/Searching: spice 3 or more/i)).toBeVisible();
+    await expect(page.getByText(/1 tool step:.*Searching: spice 3 or more/i)).toBeVisible();
+    await page.getByText(/1 tool step:/i).click();
     await expect(page.getByText(/Added from your words: exclude_allergens/i)).toBeVisible();
     await expect(page.getByText(/anthropic\/claude-haiku-5\.5/i)).toBeVisible();
 
@@ -240,6 +241,13 @@ test.describe('Part B streaming chat and live order stream', () => {
 
     const receipt = page.getByRole('region', { name: 'Order proof receipt' });
     await expect(receipt).toBeVisible();
+    // Phone Yes button stays inside viewport without scrolling before expanding checks
+    const yesBtn = page.getByRole('button', { name: /Yes, place order/i });
+    await expect(yesBtn).toBeVisible();
+    const box = await yesBtn.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+
     await expect(receipt.getByText('5 of 5 checks passed')).toBeVisible();
     await expect(receipt.getByText(/Data behind this check:/i).first()).toBeHidden();
     await receipt.getByText('5 of 5 checks passed').click();
@@ -247,13 +255,6 @@ test.describe('Part B streaming chat and live order stream', () => {
 
     // Dish IDs hidden until Details clicked
     await expect(receipt.getByText(`Dish ID: ${dish.id}`)).toBeHidden();
-
-    // Phone Yes button stays inside viewport in bottom dock and does not overflow sideways
-    const yesBtn = page.getByRole('button', { name: /Yes, place order/i });
-    await expect(yesBtn).toBeVisible();
-    const box = await yesBtn.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.y + box!.height).toBeLessThanOrEqual(844);
 
     // Scrolling to bottom leaves footer unobstructed above the fixed dock
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));

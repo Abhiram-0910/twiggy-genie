@@ -1,0 +1,27 @@
+import type { ChatErrorCode, ChatInput, Profile, refuse } from '@/contract';
+import type { Brain } from './models';
+import { closeChat, openChat } from './store';
+import type { Emit } from './toolbox';
+import { type GenieTurn, NO_USAGE, playTurn } from './turn';
+
+type Question = { userId: string; profile: Profile; input: ChatInput; brain: Brain | null };
+type Taken = { ok: true; play: (emit: Emit) => Promise<GenieTurn> } | { ok: false; error: ChatErrorCode } | ReturnType<typeof refuse>;
+
+/** Takes the chat, and returns the function that answers in it. Whatever happens, the chat is stored and free again. */
+export async function answerIn({ userId, profile, input, brain }: Question): Promise<Taken> {
+  const opened = await openChat(userId, input.id);
+  if (!opened.ok) return opened;
+  return {
+    ok: true,
+    async play(emit) {
+      try {
+        const { turn, chat } = await playTurn({ userId, profile, chat: opened.chat, input, brain, emit });
+        await closeChat(chat, turn.usage);
+        return turn;
+      } catch (error) {
+        await closeChat(opened.chat, NO_USAGE);
+        throw error;
+      }
+    },
+  };
+}

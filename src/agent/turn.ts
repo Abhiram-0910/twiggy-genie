@@ -1,0 +1,141 @@
+import { isStepCount, type ModelMessage, streamText } from 'ai';
+import type { ChatError, ChatErrorCode, ChatInput, ChatUsage, Profile } from '@/contract';
+import { viewCart } from '@/server/cart';
+import { withShortToken } from '@/server/tokens';
+import { isClearYes } from './clear-yes';
+import { type Brain, costInRupees } from './models';
+import { PROMPT, recent, situation } from './prompt';
+import { hearMessage } from './state';
+import type { OpenChat } from './store';
+import { type Emit, openToolbox, type TurnLog } from './toolbox';
+
+export const MAX_STEPS = 8;
+export const MAX_ANSWER_MS = 45_000;
+const MAX_OUTPUT_TOKENS = 700;
+
+const ERRORS: Record<ChatErrorCode, [message: string, can_retry: boolean]> = {
+  DAILY_LIMIT: ['You have used your 60 messages for today. Search, cart and order still work by hand.', false],
+  CHAT_BUSY: ['Genie is still working on your last message. Please wait a moment.', true],
+  RECEIPT_OUTDATED: ['That receipt is no longer the newest one, so nothing was ordered. Look at the last receipt, or ask for a new one.', false],
+  MODEL_UNAVAILABLE: ['Genie cannot answer right now. Search, cart and order still work by hand.', true],
+  TIME_LIMIT: ['That took too long, so Genie stopped. Your cart may have changed. Please try again.', true],
+  STEP_LIMIT: ['Genie did not finish within its steps. Your cart may have changed. Please try again.', true],
+  TEMPORARY_ERROR: ['Something went wrong on our side. Please try again.', true],
+};
+export const chatError = (code: ChatErrorCode): ChatError => ({ code, message: ERRORS[code][0], can_retry: ERRORS[code][1] });
+
+export const NO_USAGE: ChatUsage = { model: null, input_tokens: 0, cached_tokens: 0, output_tokens: 0, rupees: 0, ms: 0 };
+
+export type Outcome = 'ordered' | 'second_question' | 'receipt' | 'question' | 'error' | 'talk';
+export type GenieTurn = Omit<TurnLog, 'state'> & { text: string; outcome: Outcome; error: ChatError | null; usage: ChatUsage };
+
+type Turn = { userId: string; profile: Profile; chat: OpenChat; input: Omit<ChatInput, 'id'>; brain: Brain | null; emit: Emit };
+
+/** One message in, one answer out. Returns what happened and the chat as it must be stored. */
+export async function playTurn({ userId, profile, chat, input, brain, emit }: Turn): Promise<{ turn: GenieTurn; chat: OpenChat }> {
+  const started = Date.now();
+  const clearYes = isClearYes(input.message);
+  const state = hearMessage(chat.state, input.message, clearYes);
+  const usage: ChatUsage = { ...NO_USAGE };
+  const finish = (log: TurnLog, text: string, error: ChatError | null, answer: ModelMessage[]) => {
+    if (error) emit({ type: 'data-error', data: error });
+    const asked = Boolean(log.question) || (!log.receipt && !log.order && /[?？]\s*$/.test(text));
+    const outcome: Outcome = error ? 'error' : log.order ? 'ordered' : log.question?.kind === 'second_yes' ? 'second_question'
+      : log.receipt ? 'receipt' : asked ? 'question' : 'talk';
+    const { state: after, ...facts } = log;
+    return {
+      turn: { ...facts, text, outcome, error, usage: { ...usage, ms: Date.now() - started } },
+      chat: { ...chat, state: { ...after, asked, just_shown: Boolean(log.receipt) }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
+    };
+  };
+  const say = (text: string): ModelMessage[] => (text ? [{ role: 'assistant', content: text }] : []);
+
+  if (clearYes && input.receipt_id && input.receipt_id !== state.receipt?.receipt_id) {
+    const nothing: TurnLog = { state, tool_calls: [], searches: [], question: null, receipt: null, order: null };
+    const error = chatError('RECEIPT_OUTDATED');
+    return finish(nothing, '', error, say(error.message));
+  }
+
+  return withShortToken(userId, async (token) => {
+    const cart = await viewCart(userId);
+    if (!cart.ok) throw new Error(cart.refusal.message);
+    const box = await openToolbox({ token, state, clearYes, itemsInCart: cart.item_count, emit });
+    try {
+      // The button, or a yes right after the receipt, has only one meaning. No model is needed, so none can get it wrong.
+      if (clearYes && state.receipt && (input.receipt_id || state.just_shown)) {
+        const text = await orderNow(box);
+        emitText(emit, 'answer', text);
+        return finish(box.log, text, null, say(text));
+      }
+      if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE'), []);
+      const messages: ModelMessage[] = [...recent(chat.messages), { role: 'user', content: `Situation (from the server): ${situation(profile, cart, state)}\n\nMessage: ${input.message}` }];
+      const { text, error, answer } = await think({ brain, box, messages, usage, emit });
+      return finish(box.log, text, error && chatError(error), answer);
+    } finally {
+      await box.close();
+    }
+  });
+}
+
+type Box = Awaited<ReturnType<typeof openToolbox>>;
+
+const emitText = (emit: Emit, id: string, text: string) => {
+  emit({ type: 'text-start', id });
+  emit({ type: 'text-delta', id, delta: text });
+  emit({ type: 'text-end', id });
+};
+
+/** Places the order of the receipt. When it can no longer be ordered as shown, it orders nothing and shows a new receipt. */
+async function orderNow(box: Box): Promise<string> {
+  const placed = await box.call('place_order', {});
+  if (placed.ok) return 'Your order is placed. You can follow it here, and cancel it until the kitchen starts.';
+  if (box.log.question) return 'Nothing is ordered yet. Please look at the total once more.';
+  if (placed.refusal.code === 'TEMPORARY_ERROR') return `${placed.refusal.message} Check your orders before you try again.`;
+  const again = await box.call('preview_order', {});
+  return again.ok ? `${placed.refusal.message} Here is the new receipt. Shall I place it?` : `${placed.refusal.message} ${again.refusal.message}`;
+}
+
+type Thinking = { brain: Brain; box: Box; messages: ModelMessage[]; usage: ChatUsage; emit: Emit };
+
+/** The loop of the model: at most 8 steps, one tool at a time, and a question ends it. */
+async function think({ brain, box, messages, usage, emit }: Thinking) {
+  const texts: string[] = [];
+  const answer: ModelMessage[] = [];
+  let step = 0;
+  let error: ChatErrorCode | null = null;
+  const result = streamText({
+    model: brain.model, instructions: PROMPT, messages, tools: await box.forModel(),
+    toolCallConcurrency: 1, maxOutputTokens: MAX_OUTPUT_TOKENS, maxRetries: 0, timeout: { totalMs: MAX_ANSWER_MS },
+    stopWhen: [isStepCount(MAX_STEPS), () => box.log.question !== null],
+    onError: ({ error: cause }) => console.error('Genie stopped:', cause instanceof Error ? cause.message : cause),
+    onStepEnd: ({ usage: used, response }) => {
+      step += 1;
+      answer.push(...response.messages); // only those of this step
+      const tokens = { input: used.inputTokens ?? 0, cached: used.inputTokenDetails.cacheReadTokens ?? 0, output: used.outputTokens ?? 0 };
+      const rupees = costInRupees(brain.used(), tokens);
+      usage.model = brain.used();
+      usage.input_tokens += tokens.input;
+      usage.cached_tokens += tokens.cached;
+      usage.output_tokens += tokens.output;
+      usage.rupees = usage.rupees === null || rupees === null ? null : usage.rupees + rupees;
+    },
+  });
+  for await (const part of result.stream) {
+    if (part.type === 'text-start') {
+      texts.push('');
+      emit({ type: 'text-start', id: `text-${texts.length}` });
+    } else if (part.type === 'text-delta') {
+      texts[texts.length - 1] += part.text;
+      emit({ type: 'text-delta', id: `text-${texts.length}`, delta: part.text });
+    } else if (part.type === 'text-end') emit({ type: 'text-end', id: `text-${texts.length}` });
+    else if (part.type === 'abort') error = 'TIME_LIMIT';
+    else if (part.type === 'error') error = 'MODEL_UNAVAILABLE';
+  }
+  const text = texts.map((piece) => piece.trim()).filter(Boolean).join('\n');
+  const { question, receipt, order } = box.log;
+  if (!error && !question && !receipt && !order) {
+    if (step >= MAX_STEPS) error = 'STEP_LIMIT';
+    else if (!text) error = 'TEMPORARY_ERROR';
+  }
+  return { text, error, answer };
+}

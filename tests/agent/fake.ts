@@ -1,0 +1,61 @@
+import { randomUUID } from 'node:crypto';
+import type { LanguageModelV4CallOptions, LanguageModelV4StreamPart } from '@ai-sdk/provider';
+import { MockLanguageModelV4 } from 'ai/test';
+import { answerIn } from '@/agent/answer';
+import { type Brain, single } from '@/agent/models';
+import type { Emit } from '@/agent/toolbox';
+import type { ProfileInput } from '@/contract';
+import { loadProfile } from '@/server/users';
+import { newUser } from '../server/helpers';
+
+/** One step of a fake model: it says a text, or calls tools. A function sees the call and decides. */
+type Step = string | [tool: string, args?: object][] | Error;
+export type Script = (Step | ((options: LanguageModelV4CallOptions) => Step))[];
+
+const usage = { inputTokens: { total: 1000, noCache: 600, cacheRead: 400, cacheWrite: undefined }, outputTokens: { total: 100, text: 100, reasoning: undefined } };
+
+function partsOf(step: Exclude<Step, Error>): LanguageModelV4StreamPart[] {
+  if (typeof step === 'string') {
+    return [
+      { type: 'text-start', id: '0' }, { type: 'text-delta', id: '0', delta: step }, { type: 'text-end', id: '0' },
+      { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage },
+    ];
+  }
+  return [
+    ...step.map(([toolName, args = {}]) => ({ type: 'tool-call' as const, toolCallId: randomUUID(), toolName, input: JSON.stringify(args) })),
+    { type: 'finish', finishReason: { unified: 'tool-calls', raw: undefined }, usage },
+  ];
+}
+
+/** Plays the script step by step. The rest of the agent, /mcp and the database are real. */
+export function fakeModel(script: Script, modelId = 'anthropic/claude-haiku-5.5') {
+  const steps = [...script];
+  return new MockLanguageModelV4({
+    modelId,
+    doStream: async (options) => {
+      const next = steps.shift();
+      if (next === undefined) throw new Error('The script of the fake model is over');
+      const step = typeof next === 'function' ? next(options) : next;
+      if (step instanceof Error) throw step;
+      return { stream: new ReadableStream({ start(controller) { partsOf(step).forEach((part) => controller.enqueue(part)); controller.close(); } }) };
+    },
+  });
+}
+
+export type Part = Parameters<Emit>[0];
+
+/** A conversation of one fresh user. */
+export async function talk(over: Partial<ProfileInput> = {}) {
+  const user = await newUser(over);
+  const id = randomUUID();
+  const parts: Part[] = [];
+  async function send(message: string, script: Script | Brain | null = [], receipt_id?: string) {
+    const profile = (await loadProfile(user.id))!;
+    const brain = Array.isArray(script) ? single(fakeModel(script)) : script;
+    const taken = await answerIn({ userId: user.id, profile, input: { id, message, receipt_id }, brain });
+    if (!taken.ok) throw new Error(JSON.stringify(taken));
+    parts.length = 0;
+    return taken.play((part) => parts.push(part));
+  }
+  return { user, id, parts, send };
+}

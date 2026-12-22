@@ -4,10 +4,11 @@ import { betterAuth } from 'better-auth';
 import { db, isLocal } from '@/db/client';
 import * as schema from '@/db/schema';
 
-/** Local runs need no key: they get a random secret per process. Anywhere else a missing secret is an error. */
+/** Local runs and the build need no key: they get a random secret per process. A live server without one must not start. */
 function readSecret(): string {
   if (process.env.BETTER_AUTH_SECRET) return process.env.BETTER_AUTH_SECRET;
-  if (!isLocal) throw new Error('BETTER_AUTH_SECRET is not set');
+  const isBuild = process.env.NEXT_PHASE === 'phase-production-build';
+  if (!isLocal && !isBuild) throw new Error('BETTER_AUTH_SECRET is not set');
   const cache = globalThis as { twiggySecret?: string };
   return (cache.twiggySecret ??= randomBytes(32).toString('hex'));
 }

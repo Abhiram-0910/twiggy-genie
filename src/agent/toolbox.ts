@@ -2,12 +2,14 @@ import { createMCPClient } from '@ai-sdk/mcp';
 import { type InferUIMessageChunk, jsonSchema, tool, type ToolSet } from 'ai';
 import { z } from 'zod';
 import {
-  type Cart, type ChatQuestion, type ChatReceipt, type ChatStep, type GenieMessage, type Order, type Preview, type Refusal, refuse,
+  type AskedFor, type Cart, type ChatQuestion, type ChatReceipt, type ChatRules, type ChatStep, type GenieMessage, type Order, type Preview, type Profile, type Refusal, refuse,
   type SearchResult, type ToolName, TOOLS,
 } from '@/contract';
+import { mergeAsked, rulesInForce } from '@/domain/guard';
 import { serveMcp } from '@/server/mcp';
 import { brief, describeCall } from './describe';
-import { type ChatState, tighten } from './state';
+import { sentencesIn } from './sentences';
+import { type ChatState, tighten, totalLimit } from './state';
 
 export type Emit = (part: InferUIMessageChunk<GenieMessage>) => void;
 export type CallLog = { name: ToolName; args: Record<string, unknown>; added: string[]; ok: boolean; refusal_code?: Refusal['code'] };
@@ -36,17 +38,34 @@ const connect = (token: string) => createMCPClient({
   },
 });
 
-type Start = { token: string; state: ChatState; clearYes: boolean; itemsInCart: number; emit: Emit };
+/** `mayOrder`: the newest message is a clear yes that was typed or tapped. */
+type Start = { token: string; profile: Profile; state: ChatState; mayOrder: boolean; cart: Cart; emit: Emit };
 
 /** All tools of one answer. Every call goes through `call`: rules of the user added, place_order guarded, the page told. */
-export async function openToolbox({ token, state: before, clearYes, itemsInCart, emit }: Start) {
+export async function openToolbox({ token, profile, state: before, mayOrder, cart: cartBefore, emit }: Start) {
   const mcp = await connect(token);
   const log: TurnLog = { state: { ...before, offered: [] }, tool_calls: [], searches: [], question: null, receipt: null, order: null };
   // Only a receipt from an earlier answer can be ordered, and only while this answer has not changed the cart.
-  let orderable = clearYes ? before.receipt : null;
-  let items = itemsInCart;
+  let orderable = mayOrder ? before.receipt : null;
+  let items = cartBefore.item_count;
   // Dishes added in this answer. When the spare model takes over it may repeat the call, and the user asked only once.
   const justAdded = new Set<unknown>();
+
+  const say = sentencesIn(before.language ?? 'English');
+
+  let told = '';
+  /** What holds for this order, for the page. Sent first, and again when a call has changed it. */
+  const tellRules = (onCart: AskedFor | undefined) => {
+    const { max_price, max_eta_minutes } = log.state.limits;
+    const max_total = totalLimit(log.state.limits, items);
+    const data: ChatRules = {
+      ...rulesInForce(profile, mergeAsked(onCart ?? null, log.state.bans)),
+      limits: { ...(max_price && { max_price }), ...(max_total && { max_total }), ...(max_eta_minutes && { max_eta_minutes }) },
+    };
+    if (told === (told = JSON.stringify(data))) return;
+    emit({ type: 'data-rules', id: 'rules', data });
+  };
+  tellRules(cartBefore.asked_for);
 
   const forgetReceipt = () => { orderable = null; log.receipt = null; log.state.receipt = null; };
   const showReceipt = (receipt: Preview['receipt'], confirmation_id: string, expires_at: string) => {
@@ -85,7 +104,7 @@ export async function openToolbox({ token, state: before, clearYes, itemsInCart,
       const { confirmation_id, expires_at } = facts.refusal;
       if (name === 'place_order' && facts.refusal.code === 'SECOND_CONFIRMATION_NEEDED' && confirmation_id && expires_at && orderable) {
         const { receipt } = orderable;
-        ask({ kind: 'second_yes', question: `Nothing is ordered yet. ${receipt.second_question.reasons.join(' ')} Order it anyway?`, options: ['Yes', 'No'] });
+        ask(say.second_yes(receipt.total, receipt.second_question.reasons));
         showReceipt(receipt, confirmation_id, expires_at);
       }
       return;
@@ -102,11 +121,13 @@ export async function openToolbox({ token, state: before, clearYes, itemsInCart,
       const cart = facts as unknown as Cart;
       items = cart.item_count;
       forgetReceipt();
+      tellRules(cart.asked_for);
       emit({ type: 'data-cart', id: 'cart', data: cart });
     } else if (name === 'preview_order') {
       const { receipt, confirmation_id, expires_at } = facts as unknown as Preview;
       state.offered = [];
       if (args.max_total !== undefined) state.limits.portions ??= items;
+      tellRules(receipt.asked_for);
       showReceipt(receipt, confirmation_id, expires_at);
     } else if (name === 'place_order') {
       log.order = facts as unknown as Order;
@@ -122,7 +143,7 @@ export async function openToolbox({ token, state: before, clearYes, itemsInCart,
     if (CHANGES.includes(name)) {
       const { to_ask } = log.state;
       if (to_ask.length && !before.asked && !log.question && name !== 'place_order') {
-        ask({ kind: 'clarify', question: `The data does not label ${to_ask.join(' or ')}, so I cannot check any dish for it. Shall I go on anyway?`, options: ['Go on', 'Stop'] });
+        ask(say.unlabelled(to_ask));
       }
       if (log.question) return refuse('INVALID_INPUT', OPEN_QUESTION);
     }
@@ -158,5 +179,11 @@ export async function openToolbox({ token, state: before, clearYes, itemsInCart,
     return set;
   }
 
-  return { log, call, forModel, close: () => mcp.close() };
+  /** The receipt from before once more, with the same id. Nothing about it changes, so a tap on its button still counts. */
+  const showAgain = ({ confirmation_id: _secret, ...receipt }: NonNullable<ChatState['receipt']>) => {
+    log.receipt = receipt;
+    emit({ type: 'data-receipt', id: 'receipt', data: receipt });
+  };
+
+  return { log, call, forModel, showAgain, close: () => mcp.close() };
 }

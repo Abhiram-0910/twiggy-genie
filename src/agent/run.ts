@@ -5,7 +5,8 @@ import { createTestUser, findToken } from '@/server/tokens';
 import { loadProfile } from '@/server/users';
 import { answerIn } from './answer';
 import { MAIN_MODEL, modelById, single } from './models';
-import { chatError, type GenieTurn } from './turn';
+import { chatError } from './sentences';
+import type { GenieTurn } from './turn';
 
 export type { GenieTurn };
 type Conversation = {

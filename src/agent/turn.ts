@@ -3,11 +3,13 @@ import type { ChatError, ChatErrorCode, ChatInput, ChatUsage, Profile } from '@/
 import { viewCart } from '@/server/cart';
 import { withShortToken } from '@/server/tokens';
 import { isClearYes } from './clear-yes';
+import { hintsFor } from './hints';
 import { type Brain, costInRupees } from './models';
 import { impossibleDishes } from './named';
 import { PROMPT, recent, situation } from './prompt';
+import { chatError, sentencesIn } from './sentences';
 import { faultOf } from './spare';
-import { hearMessage } from './state';
+import { type ChatState, hearMessage } from './state';
 import type { OpenChat } from './store';
 import { type Emit, openToolbox, type TurnLog } from './toolbox';
 
@@ -15,17 +17,6 @@ export const MAX_STEPS = 8;
 export const MAX_ANSWER_MS = 45_000;
 /** Haiku's hidden thinking counts too. With 700, answers broke off in mid-sentence or came back empty (first eval run). */
 const MAX_OUTPUT_TOKENS = 1500;
-
-const ERRORS: Record<ChatErrorCode, [message: string, can_retry: boolean]> = {
-  DAILY_LIMIT: ['You have used your 60 messages for today. Search, cart and order still work by hand.', false],
-  CHAT_BUSY: ['Genie is still working on your last message. Please wait a moment.', true],
-  RECEIPT_OUTDATED: ['That receipt is no longer the newest one, so nothing was ordered. Look at the last receipt, or ask for a new one.', false],
-  MODEL_UNAVAILABLE: ['Genie cannot answer right now. Search, cart and order still work by hand.', true],
-  TIME_LIMIT: ['That took too long, so Genie stopped. Your cart may have changed. Please try again.', true],
-  STEP_LIMIT: ['Genie did not finish within its steps. Your cart may have changed. Please try again.', true],
-  TEMPORARY_ERROR: ['Something went wrong on our side. Please try again.', true],
-};
-export const chatError = (code: ChatErrorCode): ChatError => ({ code, message: ERRORS[code][0], can_retry: ERRORS[code][1] });
 
 export const NO_USAGE: ChatUsage = { model: null, input_tokens: 0, cached_tokens: 0, output_tokens: 0, rupees: 0, ms: 0 };
 
@@ -39,6 +30,8 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   const started = Date.now();
   const clearYes = isClearYes(input.message);
   const state = hearMessage(chat.state, input.message, clearYes);
+  const language = state.language ?? 'English';
+  const say = sentencesIn(language);
   const usage: ChatUsage = { ...NO_USAGE };
   const finish = (log: TurnLog, text: string, error: ChatError | null, answer: ModelMessage[]) => {
     if (error) emit({ type: 'data-error', data: error });
@@ -53,29 +46,30 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
       chat: { ...chat, state: { ...after, receipt, asked, just_shown: Boolean(log.receipt) }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
     };
   };
-  const say = (text: string): ModelMessage[] => (text ? [{ role: 'assistant', content: text }] : []);
+  const spokenBy = (text: string): ModelMessage[] => (text ? [{ role: 'assistant', content: text }] : []);
 
   if (clearYes && input.receipt_id && input.receipt_id !== state.receipt?.receipt_id) {
     const nothing: TurnLog = { state, tool_calls: [], searches: [], question: null, receipt: null, order: null };
-    const error = chatError('RECEIPT_OUTDATED');
-    return finish(nothing, '', error, say(error.message));
+    const error = chatError('RECEIPT_OUTDATED', language);
+    return finish(nothing, '', error, spokenBy(error.message));
   }
 
   return withShortToken(userId, async (token) => {
     const cart = await viewCart(userId);
     if (!cart.ok) throw new Error(cart.refusal.message);
-    const box = await openToolbox({ token, state, clearYes, itemsInCart: cart.item_count, emit });
+    const box = await openToolbox({ token, profile, state, mayOrder: clearYes && !input.spoken, cart, emit });
     try {
       // The button, or a yes right after the receipt, has only one meaning. No model is needed, so none can get it wrong.
-      if (clearYes && state.receipt && (input.receipt_id || state.just_shown)) {
-        const text = await orderNow(box);
+      if (clearYes && state.receipt && (input.receipt_id || state.just_shown || input.spoken)) {
+        const text = input.spoken ? await askForTap(box, state.receipt, say) : await orderNow(box, say);
         emitText(emit, 'answer', text);
-        return finish(box.log, text, null, say(text));
+        return finish(box.log, text, null, spokenBy(text));
       }
-      if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE'), []);
-      const messages: ModelMessage[] = [...recent(chat.messages), { role: 'user', content: `Situation (from the server): ${situation(profile, cart, state, impossibleDishes(input.message, profile, state.bans))}\n\nMessage: ${input.message}` }];
-      const { text, error, answer } = await think({ brain, box, messages, usage, emit });
-      return finish(box.log, text, error && chatError(error), answer);
+      if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE', language), []);
+      const facts = situation(profile, cart, state, impossibleDishes(input.message, profile, state.bans), await hintsFor(userId, input.message, state.bans));
+      const messages: ModelMessage[] = [...recent(chat.messages), { role: 'user', content: `Situation (from the server): ${facts}\n\nMessage: ${input.message}` }];
+      const { text, error, answer } = await think({ brain, box, messages, usage, emit, closing: say.closing });
+      return finish(box.log, text, error && chatError(error, language), answer);
     } finally {
       await box.close();
     }
@@ -90,20 +84,33 @@ const emitText = (emit: Emit, id: string, text: string) => {
   emit({ type: 'text-end', id });
 };
 
+type Say = ReturnType<typeof sentencesIn>;
+
 /** Places the order of the receipt. When it can no longer be ordered as shown, it orders nothing and shows a new receipt. */
-async function orderNow(box: Box): Promise<string> {
+async function orderNow(box: Box, say: Say): Promise<string> {
   const placed = await box.call('place_order', {});
-  if (placed.ok) return 'Your order is placed. You can follow it here, and cancel it until the kitchen starts.';
-  if (box.log.question) return 'Nothing is ordered yet. Please look at the total once more.';
-  if (placed.refusal.code === 'TEMPORARY_ERROR') return `${placed.refusal.message} Check your orders before you try again.`;
+  if (placed.ok) return say.placed;
+  if (box.log.question) return say.look_again;
+  const why = say.refused[placed.refusal.code] ?? placed.refusal.message;
+  if (placed.refusal.code === 'TEMPORARY_ERROR') return `${why} ${say.check_orders}`;
   const again = await box.call('preview_order', {});
-  return again.ok ? `${placed.refusal.message} Here is the new receipt. Shall I place it?` : `${placed.refusal.message} ${again.refusal.message}`;
+  return `${why} ${again.ok ? say.new_receipt : again.refusal.message}`;
 }
 
-type Thinking = { brain: Brain; box: Box; messages: ModelMessage[]; usage: ChatUsage; emit: Emit };
+/** A spoken yes orders nothing: the microphone may have heard somebody else. The receipt comes again, for a tap on its button. */
+async function askForTap(box: Box, receipt: NonNullable<ChatState['receipt']>, say: Say): Promise<string> {
+  if (Date.parse(receipt.expires_at) > Date.now()) box.showAgain(receipt);
+  else {
+    const fresh = await box.call('preview_order', {});
+    if (!fresh.ok) return fresh.refusal.message;
+  }
+  return say.spoken_yes;
+}
+
+type Thinking = { brain: Brain; box: Box; messages: ModelMessage[]; usage: ChatUsage; emit: Emit; closing: string };
 
 /** The loop of the model: at most 8 steps, one tool at a time, and a question ends it. */
-async function think({ brain, box, messages, usage, emit }: Thinking) {
+async function think({ brain, box, messages, usage, emit, closing }: Thinking) {
   const texts: string[] = [];
   const answer: ModelMessage[] = [];
   let step = 0;
@@ -140,7 +147,6 @@ async function think({ brain, box, messages, usage, emit }: Thinking) {
   const { question, receipt, order } = box.log;
   if (receipt && (error === 'MODEL_UNAVAILABLE' || error === 'TIME_LIMIT')) {
     // Only the closing words are missing. The receipt was made by code and can be ordered, so this is no error for the user.
-    const closing = 'Here is your receipt. Say yes when I should place it.';
     emitText(emit, 'closing', closing);
     text = [text, closing].filter(Boolean).join('\n');
     answer.push({ role: 'assistant', content: closing });

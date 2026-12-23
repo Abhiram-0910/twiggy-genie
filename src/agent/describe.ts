@@ -1,6 +1,13 @@
 import type { Cart, FoundDish, Menu, Order, Preview, Refusal, RestaurantCard, SearchResult, ToolName } from '@/contract';
+import { catalog } from '@/server/catalog';
 
 type Args = Record<string, unknown>;
+
+/** The name with its id, because names repeat within one restaurant. An id that does not exist stays alone. */
+const named = (rows: { id: string; name: string }[], id: unknown) => {
+  const found = rows.find((row) => row.id === id);
+  return found ? `${found.name} (${found.id})` : String(id);
+};
 
 /** What a tool call does, in one sentence for the page. Written by code, so it says what is really sent. */
 export function describeCall(tool: ToolName, args: Args): string {
@@ -12,11 +19,12 @@ export function describeCall(tool: ToolName, args: Args): string {
     Array.isArray(args.exclude_allergens) && args.exclude_allergens.length && `without ${args.exclude_allergens.join(', ')}`,
   ].filter(Boolean).join(', ');
   const withRules = (text: string) => (rules ? `${text}: ${rules}` : text);
+  const dishName = named(catalog.dishes, args.dish_id);
   switch (tool) {
     case 'search_restaurants': return withRules('Searching');
-    case 'get_menu': return `Reading the menu of ${args.restaurant_id}`;
-    case 'add_to_cart': return withRules(`Adding ${args.quantity ?? 1} x ${args.dish_id}`);
-    case 'update_cart_item': return args.quantity === 0 ? `Removing ${args.dish_id}` : `Changing ${args.dish_id} to ${args.quantity}`;
+    case 'get_menu': return `Reading the menu of ${named(catalog.restaurants, args.restaurant_id)}`;
+    case 'add_to_cart': return withRules(`Adding ${args.quantity ?? 1} x ${dishName}`);
+    case 'update_cart_item': return args.quantity === 0 ? `Removing ${dishName}` : `Changing ${dishName} to ${args.quantity}`;
     case 'view_cart': return 'Looking at the cart';
     case 'preview_order': return withRules('Checking the cart for a receipt');
     case 'place_order': return 'Placing the order you said yes to';

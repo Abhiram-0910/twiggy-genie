@@ -3,6 +3,7 @@ import type { AskedFor, ChatReceipt, ToolName } from '@/contract';
 import { mergeAsked, readAsk, stricter } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
 import { readBans } from './bans';
+import { type Language, languageOf } from './language';
 import { type Limits, readLifted, readLimits } from './limits';
 
 /** What the server remembers of a conversation besides its messages. Nothing in here comes from the browser or the model. */
@@ -20,6 +21,8 @@ export type ChatState = {
   offered: ('price' | 'eta')[];
   /** Allergies that the data does not label and that Genie has not asked about yet. */
   to_ask: string[];
+  /** Missing in chats from before 23 Dec. */
+  language?: Language;
 };
 export const NEW_CHAT: ChatState = { receipt: null, just_shown: false, asked: false, bans: null, limits: {}, offered: [], to_ask: [] };
 
@@ -47,11 +50,12 @@ export function hearMessage(state: ChatState, message: string, clearYes: boolean
   const to_ask = [...new Set([...(state.to_ask ?? []), ...unlabelled.filter((food) => !state.bans?.unlabelled_allergies.includes(food))])];
   // A receipt from before a new rule was never checked against it, so a yes to it no longer counts.
   const same = isDeepStrictEqual(rules, { bans: mergeAsked(state.bans, state.bans), limits: state.limits });
-  return { ...state, ...rules, to_ask, receipt: same ? state.receipt : null };
+  const language = languageOf(message, state.language);
+  return { ...state, ...rules, to_ask, language, receipt: same ? state.receipt : null };
 }
 
 /** The price limit was for a smaller order. When the user asks for more dishes later, only a limit on the whole order stays. */
-const totalLimit = ({ max_total, whole_order, portions }: ChatState['limits'], items: number) => (
+export const totalLimit = ({ max_total, whole_order, portions }: ChatState['limits'], items: number) => (
   whole_order || portions === undefined || items <= portions ? max_total : undefined
 );
 

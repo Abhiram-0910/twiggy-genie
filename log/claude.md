@@ -433,3 +433,11 @@ Run once, after the fixes of the review, because his "ready" was already there w
 
 Port 3001 belongs to the server of Codex, so the last two scripts ran as copies with port 3005. Nothing else in them was changed.
 The code is frozen from here until the eval is finished.
+
+### E. The 40 intents and 8 conversations with free Gemini
+`AICREDITS_API_KEY= npm run evals -- --model gemini-3.5-flash-lite --parallel 1 --message-interval-ms 25000`, once, 17:45 to 18:26 UTC, on 0227202. The complete report in the copy of Codex is on f723ab2, before the changes of this round, so it did not count as a report on the present code.
+- 40 of 40 and 8 of 8 cases ran. 30 of 40 and 8 of 8 passed. 1 violation (33), 0 orders without a yes. No case is missing.
+- A script of my own over the raw report and the catalogue: 38 receipts, 30 orders, no broken diet, allergen, city or budget.
+- Not changed: graders, prompt, code. Compared case by case in docs/evals.md, with what I would change.
+- `evals/regrade.ts` over all four reports: 24 to 31, 24 to 34, 28 to 31 as before, and 30 to 30 for the new one.
+- One combined command (commit, stop my servers, remove a scratch folder) was denied. I did the commit alone and stopped my four servers by their process ids. A small scratch folder outside the repo stays.

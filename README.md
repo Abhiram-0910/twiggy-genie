@@ -20,7 +20,7 @@ The settings and their names are in [.env.example](.env.example). Set `GEMINI_AP
 
 ## Test logins
 
-No shared test login exists for the live app yet. Until one is listed here, choose **Try as guest**, sign up with any address, or take a token from the next section. Guest and signup accounts start empty.
+No shared test login exists for the live app yet. Until one is listed here, choose **Try as guest**, sign up with any address, or take a token from the next section. Guest and signup accounts start empty. Against a running local app, `DEMO_PASSWORD='<your choice>' npm run demo:accounts` makes three accounts through the normal sign-up: one veg with a peanut allergy, one Jain, and one that eats everything on a small budget. A second run puts their food rules back.
 
 ## Get a test token
 
@@ -74,7 +74,7 @@ bash tests/hidden/inspector.sh
 | --- | --- | --- |
 | Signup, profile, restaurant filters, per-user cart, checkout and tracking | works | Seeded database and simulated delivery. Automated checks use PGlite. |
 | Nine authenticated MCP tools and one-time confirmation | works | Verified through Inspector with and without the initialize handshake. |
-| Genie chat and multi-turn edits | partly | The receipt and approval rules run in code. So do two rules for the model's choices: a quantity the user names stays, and a cuisine nobody named is dropped from the search. See the measured model results and remaining eval work below. |
+| Genie chat and multi-turn edits | partly | The receipt and approval rules run in code. So do two rules for the model's choices: a quantity the user names stays, and a cuisine nobody named is dropped from the search. See the measured model results below. |
 | Group link, per-person food rules and bill | works | The host approves. A friend's cart edit invalidates the earlier receipt. |
 | Menus that know the chat | works | A menu opened from the chat marks the foods and the diet named there before a tap. |
 | Usual orders and time-of-day dishes | works | Suggestions apply current rules and use prior orders or the hour in India. |
@@ -83,7 +83,7 @@ bash tests/hidden/inspector.sh
 
 ## Evals
 
-Each case creates a test user, runs the real agent and tools, and reads the saved cart and orders independently. The archived scores below include every source intent. Six source requests conflict with the seed catalogue, and the original grade could reject a refusal that ended with a useful offer or pass a substitute without a receipt. Revised scores come from the previously committed audit, with the same underlying replies and measurements.
+Each case creates a test user, runs the real agent and tools, and reads the saved cart and orders independently. The scores below include every source intent. Six source requests conflict with the seed catalogue, and the original grade could reject a refusal that ended with a useful offer or pass a substitute without a receipt. Revised scores come from the previously committed audit, with the same underlying replies and measurements.
 
 | Model and archived commit | Suite | Original → revised | Violations | Orders without yes | Mean tools | Median / P95 | Model cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -93,6 +93,8 @@ Each case creates a test user, runs the real agent and tools, and reads the save
 | Haiku 5.5 `8321a0e` | scripted | 7/8 → 7/8 | 0 | 0 | 6.1 | 9.9 s / 13.7 s | ₹3.42 |
 | Gemini 3.5 Flash-Lite `9403015` | sample | 28/40 → 31/40 | 1 | 0 | 3.5 | 4.4 s / 17.5 s | ₹0 |
 | Gemini 3.5 Flash-Lite `9403015` | scripted | 6/8 → 6/8 | 1 | 0 | 4.6 | 29.7 s / 43.6 s | ₹0 |
+| Gemini 3.5 Flash-Lite `0227202`, 23 Dec 2026 | sample | 30/40, new graders | 1 | 0 | 3.3 | 9.9 s / 20.9 s | ₹0 |
+| Gemini 3.5 Flash-Lite `0227202`, 23 Dec 2026 | scripted | 8/8, new graders | 0 | 0 | 5.3 | 10.9 s / 24.5 s | ₹0 |
 
 [Archived reports](evals/runs/) · [Independent grading audit and failures](evals/regrade.md)
 
@@ -100,16 +102,17 @@ Each case creates a test user, runs the real agent and tools, and reads the save
 node_modules/.bin/tsx evals/regrade.ts evals/runs/*/report.json
 ```
 
-TODO Run the 40 sample intents on free Gemini once the shared project has an exclusive window. Record the post-change result beside the archived Gemini score, including cases that regress. New reports save raw cart and order snapshots.
+The newest run is on the present code and was not repeated. No diet, allergy or budget rule was broken. The one violation is intent 33: Genie put a substitute into the cart and showed its receipt before asking. Of the ten failures, six are the requests that contradict the catalogue, and one more (19) is an answer that broke off at Google. Against the archived Gemini run, intents 4 and 26 and two scripted conversations got better, and 3, 19 and 38 got worse. [Case by case](docs/evals.md#the-second-run-with-the-free-model)
+
+Its times leave out the 25 second pauses between messages that keep the free limit. The raw report includes them, so its own median reads 44.1 s.
 
 ```sh
-AICREDITS_API_KEY= npm run evals -- --model gemini-3.5-flash-lite --intents "$(seq -s, 1 40)" \
-  --parallel 1 --message-interval-ms 12000 --calls-per-minute 10
+AICREDITS_API_KEY= npm run evals -- --model gemini-3.5-flash-lite --parallel 1 --message-interval-ms 25000
 ```
 
 ## Verification
 
-With the built app on port 3001, run the HTTP suite and the browser suite. The expiry test of the HTTP suite takes ten minutes. The browser suite needs a Chromium of Playwright (`npx playwright install chromium`). The quick independent suite and protocol evidence are in the contest score check.
+With the built app on port 3001, run the HTTP suite and the browser suite. The expiry test of the HTTP suite takes ten minutes; `BLACKBOX_QUICK=1` leaves it out. The browser suite needs a Chromium of Playwright (`npx playwright install chromium`). The quick independent suite and protocol evidence are in the contest score check.
 
 ```sh
 npm run lint

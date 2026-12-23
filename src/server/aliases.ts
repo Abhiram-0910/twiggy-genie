@@ -12,7 +12,7 @@ const OTHER_NAMES: Record<string, string[]> = {
   confirmation_id: [],
   order_id: [],
   max_total: ['budget', 'max_budget', 'budget_limit', 'max_price', 'price_limit', 'price_max', 'max_amount', 'max_cost',
-    'max_spend', 'spending_limit', 'total_limit', 'total_max', 'max_order_total', 'max_order_value'],
+    'max_spend', 'spending_limit', 'total_limit', 'total_max', 'max_total_price', 'max_order_total', 'max_order_value'],
   max_price: ['budget', 'max_budget', 'budget_limit', 'max_total', 'price_limit', 'price_max', 'max_amount', 'max_cost'],
   max_eta_minutes: ['eta', 'max_eta', 'eta_minutes', 'eta_limit', 'max_time', 'max_minutes', 'max_time_minutes', 'time_limit',
     'time_limit_minutes', 'delivery_time', 'delivery_time_minutes', 'max_delivery_time', 'max_delivery_minutes',

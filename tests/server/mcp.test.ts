@@ -142,7 +142,7 @@ describe('unknown arguments', () => {
   });
 
   it.each([
-    ['budget', 'max_total'], ['maxBudget', 'max_total'], ['price_limit', 'max_total'], ['maxTotal', 'max_total'],
+    ['budget', 'max_total'], ['maxBudget', 'max_total'], ['price_limit', 'max_total'], ['maxTotal', 'max_total'], ['maxTotalPrice', 'max_total'],
     ['max_time', 'max_eta_minutes'], ['delivery_time', 'max_eta_minutes'], ['maxEtaMinutes', 'max_eta_minutes'],
   ])('preview_order reads %s as %s', (other, ours) => {
     expect(renameArguments('preview_order', { [other]: 30 })).toEqual({ [ours]: 30 });

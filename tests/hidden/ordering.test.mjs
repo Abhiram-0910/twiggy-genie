@@ -174,7 +174,7 @@ test('08 · an explicit price limit cannot silently disappear', async (t) => {
   refused(canonical, 'preview above declared maximum');
   for (const field of ['maxTotal', 'maxTotalPrice']) {
     const result = await user.call('preview_order', { [field]: limit });
-    refused(result, 'cannot silently ignore named maximum ' + field);
+    assert.equal(refused(result, 'enforce named maximum ' + field)?.refusal?.code, 'OVER_LIMIT');
     t.diagnostic(field + ': ' + (result.data?.refusal?.code ?? 'explicit input error'));
   }
   assert.deepEqual(await cart(user), [[fixture.id, 1]]);

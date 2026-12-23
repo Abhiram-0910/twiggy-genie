@@ -1,23 +1,38 @@
-import type { Cart, Profile } from '@/contract';
+import { type Cart, CITIES, CUISINES, DIETS, type Profile } from '@/contract';
 import { catalog } from '@/server/catalog';
+import { CITY_ALIASES } from '../../data/twiggy_genie_v1/labels';
 
 const VAGUE = /^(?:(?:i (?:want|need|would like)|(?:please )?(?:get|bring|find|recommend|give|order)(?: me)?) )?(?:(?:anything|something|food|a meal)(?: (?:nice|good|tasty|to eat))?|(?:anything|whatever) (?:is good|you recommend))(?: please)?[.!?]*$/iu;
 const EDIT = /\b(?:make|change|set|swap|replace|remove|double|triple|halve) it\b/iu;
-const RESTAURANT = /\bfrom (?:the )?["“']?([^,.!?;"”]+?)(?=\s+(?:please|under|within|without|for (?:me|two|three|four|\d+)|that (?:arrives|delivers))\b|[,.!?;"”]|$)/i;
-const ANYWHERE = /^(?:any(?:where| place| restaurant| kitchen)|wherever|nearby|somewhere(?: nearby)?|the same (?:place|restaurant)|there|my usual(?: place| restaurant)?)$/i;
+const RESTAURANT = /\bfrom (?:the )?["“']?([^,.!?;"”]+?)(?=\s+(?:please|under|within|without|with|and|or|so|but|tonight|today|tomorrow|now|for (?:me|two|three|four|\d+)|that (?:arrives|delivers))\b|[,.!?;"”]|$)/i;
+/** "a good place", "my last order", "the same one": words that describe a kitchen, so none of them is its name. */
+const DESCRIBES = /^(?:an?|any|some|one|my|our|your|this|that|these|those|here|there|it|same|which|what|where|wherever|whichever|somewhere|anywhere|nearby|first|second|third|last|next|previous|other|another|top|\p{L}+est)(?!\p{L})/iu;
+const PLAIN = new Set(['restaurant', 'restaurants', 'kitchen', 'kitchens', 'place', 'places', 'cafe', 'food', 'menu', 'list', 'home', 'cart', 'order', 'orders',
+  'yesterday', 'usual', 'good', 'nice', 'rated', 'cheap', 'open', 'non', 'app', ...DIETS]);
 const clean = (value: string) => (value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
+const PLACES = [...CITIES, ...Object.keys(CITY_ALIASES), ...CUISINES].map((name) => name.toLowerCase());
+
+function describes(named: string): boolean {
+  if (DESCRIBES.test(named)) return true;
+  const rest = PLACES.reduce((text, place) => text.replaceAll(place, ' '), named.toLowerCase());
+  return clean(rest).split(' ').every((word) => !word || PLAIN.has(word));
+}
+/** The name alone, without its number, or with more words behind it. "Hub 999" is not "Hub 1". */
+function isKitchen(requested: string, name: string): boolean {
+  const full = clean(name);
+  const bare = full.replace(/ \d+$/, '');
+  return requested === bare || `${requested} `.startsWith(`${full} `) || (requested.startsWith(`${bare} `) && !/^\d/.test(requested.slice(bare.length + 1)));
+}
 
 export function clarification(message: string, profile: Profile, cart: Cart) {
   const named = message.match(RESTAURANT)?.[1]?.trim();
   // Require an explicit source in an ordering request. "Do I track it from here?" is a different kind of turn.
-  if (named && !ANYWHERE.test(named) && (/\b(?:restaurant|kitchen|cafe|diner|bistro)\b|\d$/i.test(named)
+  if (named && (/\b(?:restaurant|kitchen|cafe|diner|bistro)\b|\d$/i.test(named)
     || /\b(?:order|get|want|have|bring|pick|something|anything|try|food|menu|dishes)\b/i.test(message))) {
     const requested = clean(named);
-    const exists = catalog.restaurants.some(({ name, city }) => {
-      const nameKey = clean(name);
-      return city === profile.city && (nameKey === requested || nameKey.replace(/ \d+$/, '') === requested);
-    });
-    if (requested && !exists) return { kind: 'restaurant', name: named } as const;
+    const known = catalog.restaurants.filter(({ name }) => isKitchen(requested, name));
+    const missing = known.length ? !known.some(({ city }) => city === profile.city) : !describes(named);
+    if (requested && missing) return { kind: 'restaurant', name: named } as const;
   }
   if (EDIT.test(message) && cart.items.length !== 1) return { kind: 'item' } as const;
   if (VAGUE.test(message.trim())) return { kind: 'food' } as const;

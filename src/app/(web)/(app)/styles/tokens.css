@@ -1,7 +1,7 @@
 /* Hallmark · checked: 2026-12-23 · genre: playful (inferred) · shape: app screen
  * built: the project, after docs/frontend-target.html · the report stands in docs/design-check.md */
 /* Hallmark · waive 80 · one figure, drawn once in Genie.tsx, the same on every page · the Genie figure is the face of this product and the owner keeps it */
-/* Hallmark · dismissed 40 · body text is chalk on night, 16 to 1 as the browser measures it; the script reads the values of the paper surface */
+/* Hallmark · dismissed 40 · body text is chalk on night, 17 to 1 as the browser measures it; the script reads the values of the paper surface */
 /* Hallmark · dismissed 41 · a chosen card takes its text colour from .card and .card.in .txt, both light on the tint */
 /* Hallmark · answered F3 · every display head carries .big, which has text-wrap: balance in base.css */
 /* Every colour, curve and radius of the app. One warm dark in steps; bright paper only for the bill and the running order. */

@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { catalog, buildCartFromDish, buildMenuFor, buildOrderFromCart, buildPreviewFromCart } from './fixtures';
 import { faults, inView, recorded, replay, setup, shoot, stream } from './helpers';
 
-// The worst that real people and the limits of the server allow: names of 40 letters in six scripts, ten friends,
+// The worst that real people and the limits of the server allow: names of 40 letters in five scripts, ten friends,
 // 20 of one dish, the longest dish names, an address of 200 letters, 50 orders. Every size must hold it.
 test.use({ ...setup, viewport: { width: 1536, height: 775 } });
 test.describe.configure({ mode: 'parallel' });

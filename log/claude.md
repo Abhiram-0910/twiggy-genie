@@ -286,3 +286,28 @@ Web files of Antigravity changed by the lead after the review (D53). Fifteen fin
 
 **scripts/neon-check.ts**
 - New race: a friend changes a dish while the host says yes to the older bill. Exactly one of them may win.
+
+## Round "the whole web app", 23 Dec (D124 to D129)
+
+**src/components/frame**: `Frame` holds navigation, stage, message box and sheet. `DeskProvider` holds what every page shares (who, cart, rules, orders, group). `use-gate` is the one place for "no network", "login ended" and "still loading".
+**src/components/order**: the Order page. `use-order-view` decides which of the states is on. `BillSheet`, `Checks` and `Lines` draw the bill, `Notices` every message with a way on.
+**src/components/browse, group, orders, profile, account**: one folder for each page. **parts**: button, field, icon, figure, dish drawing. **lib**: calls to the server and words, no drawing.
+**src/app/api/chips, choices**: two new routes that only read. The first offers wishes that find something, the second gives cities, cuisines and allergens of the data.
+**data/dish-kinds.json**: every dish name and its kind of drawing. A test fails when a name is missing.
+**styles/frame.css**: the only file that knows window shapes.
+- Why no second parser: while somebody types, "Your rules" uses `readBans`, `readLimits` and `readAsk` of the agent itself.
+- Broke: a page waited for ever without a network and without a known user; "Ask Genie" said "no server" while the login still loaded; the page was 339 px wide on a phone of 320 px.
+- Question: how do you know that nothing is hardcoded? `tests/web/dataset-names.test.ts` searches the code for every dish, kitchen and city of the data.
+- Question: how do you know that the yes is always in view? `tests/ui/ratios.spec.ts` asks the browser at 13 window sizes what lies on top of it.
+
+Safer choices that I took without asking:
+- Reviews that want extra agents were done in one context and say so (docs/design-check.md).
+- The figure of Genie stays, although the checker of hallmark dislikes drawings: D121.
+- The toggle with sample data of break-ui is a test and not a button in the app.
+
+Requests to the server side (Codex), nothing changed there by me:
+1. "make it three" above the budget: once of three runs Genie went back to one piece by himself. The server would have asked a second time, so he should keep the three. src/agent.
+2. The brief's sentence found 1 dish in some runs and 5 in others, because Gemini adds the cuisine "South Indian" by itself. src/agent.
+3. The cart and orders of a guest do not move into a new account; only the rules do.
+4. No route lists the keys of an account. The page can make one and end all, not show how many there are.
+5. Better Auth says at the start that no base address is set, on the local built app only.

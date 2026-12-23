@@ -416,3 +416,20 @@ Every fault ran as a test on the present code before anything was changed.
 | Password change in a shared account | no longer, closed by part C | closed |
 
 Taken over: tests/review/antigravity/part-a.test.ts (fixed cases, and six more of mine), part-b.test.ts (friends and foreign chats), the Browse test in tests/ui/kept.spec.ts. The tests of the open points stay on his branch.
+
+### All checks on one build (code of 0227202, PGlite, no model key), before the eval
+Run once, after the fixes of the review, because his "ready" was already there when D was finished.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `TWIGGY_DB=pglite npm run build` | exit 0, 0, 0 |
+| `npx vitest run --maxWorkers=4` | 44 files, 660 passed |
+| `npx playwright test --workers=5` | 86 passed, 3 skipped (they only take pictures and need SHOTS). First run: 85 passed, 1 failed. The number in the taken over Browse test was wrong: 291 counts open kitchens only, the page also lists closed ones. The test now counts the raw data (315); no app code changed |
+| Black box, quick (`BLACKBOX_QUICK=1`) | 59 passed, 1 skipped: the real ten-minute expiry |
+| `tests/hidden` ordering and commerce, stepped clock | 27 of 27 |
+| `tests/hidden/inspector.sh`, legacy and modern | both list nine tools and place, then track one order |
+| `tests/hidden/account-smoke.mjs` | all six lines as expected |
+| Tool definitions | the same byte for byte: SHA-256 f47806a6623a00b5881410debd2fb5660cc721d8b940fb1333e0772a737fb216 |
+
+Port 3001 belongs to the server of Codex, so the last two scripts ran as copies with port 3005. Nothing else in them was changed.
+The code is frozen from here until the eval is finished.

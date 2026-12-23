@@ -290,6 +290,8 @@ test('a diet and a food named in the talk also count on the list of kitchens, wh
   await expect(page.locator('.it')).toContainText('?');
 
   await page.getByRole('link', { name: 'Browse' }).click();
-  // In Bengaluru, nonveg+peanut = 450 open dishes; veg + no peanut = 291 open dishes.
-  await expect(page.locator('.stage [role="status"]')).toContainText('291 dishes fit you');
+  // The page also lists closed kitchens, so their dishes count.
+  const here = catalog.restaurants.filter(({ city }) => city === 'Bengaluru').map(({ id }) => id);
+  const fitting = catalog.dishes.filter((row) => here.includes(row.restaurant_id) && row.veg_type === 'veg' && !row.allergens.includes('peanut')).length;
+  await expect(page.locator('.stage [role="status"]')).toContainText(`${fitting} dishes fit you`);
 });

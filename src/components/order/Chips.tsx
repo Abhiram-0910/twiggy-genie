@@ -7,11 +7,11 @@ import { many } from '@/components/lib/words';
 import type { City } from '@/contract';
 
 /** For somebody new: the city is all that Genie must know. */
-export function CityChips({ busy, onPick }: { busy: boolean; onPick: (city: City) => void }) {
+export function CityChips({ busy, wrap = false, onPick }: { busy: boolean; wrap?: boolean; onPick: (city: City) => void }) {
   const { facts, failed, retry } = useChoices();
   if (failed) return <p className="hint" role="alert">I cannot reach the server. <button type="button" className="btn bare" onClick={retry}>Try again</button></p>;
   return (
-    <div className="chips" role="group" aria-label="Your city">
+    <div className={`chips ${wrap ? 'wrap' : ''}`} role="group" aria-label="Your city">
       {facts?.cities.filter(({ open }) => open > 0).map(({ name, open }) => (
         <button key={name} type="button" className="chip" disabled={busy} onClick={() => onPick(name as City)}>{name} <small>{many(open, 'open kitchen')}</small></button>
       ))}

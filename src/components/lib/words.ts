@@ -1,7 +1,7 @@
 import type { Allergen, Diet, Meal, OrderStatus } from '@/contract';
 
 export const DIET_WORDS: Record<Diet, string> = { veg: 'Veg', jain: 'Jain', eggetarian: 'Veg and egg', nonveg: 'Any diet' };
-export const MEAL_WORDS: Record<Meal, string> = { breakfast: 'breakfast', lunch: 'lunch', snack: 'a snack', dinner: 'dinner', late_night: 'late at night' };
+export const MEAL_WORDS: Record<Meal, string> = { breakfast: 'breakfast', lunch: 'lunch', snack: 'a snack', dinner: 'dinner', late_night: 'a late bite' };
 export const plain = (food: string) => food.replaceAll('_', ' ');
 export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export const foodName = (food: Allergen | string) => upperFirst(plain(food));

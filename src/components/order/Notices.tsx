@@ -41,12 +41,27 @@ export function LoginEnded() {
   );
 }
 
+/** What the server refused, and the one question before a cart is replaced. */
+export function CartProblems() {
+  const { cart, hand } = useTheDesk();
+  const { swap, refusal } = cart;
+  return (swap ? (
+        <Notice title="One kitchen for each order" alert>
+          <p>Your cart holds dishes from {cart.cart?.restaurant?.name ?? 'another kitchen'}. {swap.name} comes from a different one.</p>
+          <div className="actions">
+            <Button className="firm" busy={cart.busy?.what === 'add'} onClick={() => void hand.add(swap, { quantity: swap.quantity, replace: true })}>Replace the cart</Button>
+            <Button onClick={cart.dismiss}>Keep it</Button>
+          </div>
+        </Notice>
+      ) : refusal && <Notice title="Not possible" alert><p>{refusalWords(refusal)}</p><div className="actions"><Button onClick={cart.dismiss}>All right</Button></div></Notice>);
+}
+
 /** Everything that can go wrong on this page, each with one next step. */
 export function Problems() {
   const { chat, cart, hand, account, turns, dropNote, retry, gone } = useTheDesk();
   const failed = turns.at(-1)?.answer?.errors.at(-1);
   const http = chat.parsedHttpError;
-  const { refusal, swap, problem } = cart;
+  const { refusal, problem } = cart;
   if ([account.problem?.code, problem?.code, http?.code, refusal?.code].includes('UNAUTHENTICATED')) return <LoginEnded />;
   return (
     <>
@@ -69,15 +84,7 @@ export function Problems() {
           </div>
         </Notice>
       )}
-      {swap ? (
-        <Notice title="One kitchen for each order" alert>
-          <p>Your cart holds dishes from {cart.cart?.restaurant?.name ?? 'another kitchen'}. {swap.name} comes from a different one.</p>
-          <div className="actions">
-            <Button className="firm" busy={cart.busy?.what === 'add'} onClick={() => void hand.add(swap, { quantity: swap.quantity, replace: true })}>Replace the cart</Button>
-            <Button onClick={cart.dismiss}>Keep it</Button>
-          </div>
-        </Notice>
-      ) : refusal && <Notice title="Not possible" alert><p>{refusalWords(refusal)}</p><div className="actions"><Button onClick={cart.dismiss}>All right</Button></div></Notice>}
+      <CartProblems />
       {gone && !refusal && !chat.isBusy && cart.cart && cart.cart.items.length > 0 && !hand.held && (
         <Notice title={gone === 'expired' ? 'That bill is too old' : 'The cart has changed'}><p>{gone === 'expired' ? 'Prices and kitchens can change, so a bill counts only for a short time.' : 'The bill no longer shows what is in the cart.'} Get a new one, nothing is ordered yet.</p></Notice>
       )}

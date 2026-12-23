@@ -59,14 +59,15 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
     return res.ok;
   }
 
-  async function change({ dish_id, name }: PickedDish, quantity: number) {
+  async function change({ dish_id, name }: PickedDish, quantity: number, { bill: withBill = true } = {}) {
     // shortcut: a tap while the last one is on its way is dropped, queue them when the network is slow for many
     if (cart.busy) return;
     begin();
     const res = await cart.change(dish_id, quantity);
     if (!res.ok) return setHeld(null);
     setSays(quantity ? `${quantity} ${name} now, ${rupees(res.total)} in all. The bill is new, so please look at it again.` : `${name} is off the bill.`);
-    await newBill(res);
+    if (withBill) await newBill(res);
+    else setHeld(null);
   }
 
   const lookAgain = () => {

@@ -44,7 +44,28 @@
 .code { display: flex; align-items: center; gap: .5rem; background: var(--well); border-radius: 1rem; padding: .35rem .35rem .35rem 1.1rem; }
 .code code { font: 600 1rem/1.35 var(--font-archivo), sans-serif; flex: 1; min-width: 0; overflow-wrap: anywhere; padding: .5rem 0; }
 .code .btn { background: var(--well-2); }
-.steps-list { display: grid; gap: .75rem; counter-reset: step; }
+.steps-list { display: grid; align-content: start; gap: 1rem; font-size: clamp(1.0625rem, 2.2cqw, 1.5rem); line-height: 1.35; max-width: 34em; counter-reset: step; }
 .steps-list li { display: flex; gap: .9rem; align-items: center; counter-increment: step; }
 .steps-list li::before { content: counter(step); width: 2.25rem; height: 2.25rem; border-radius: 50%; display: grid; place-items: center; background: var(--well); font-weight: 700; flex: none; }
 .empty-genie { height: 12rem; align-self: flex-start; }
+
+/* Filters */
+.filters { display: grid; gap: .6rem; }
+.search { height: 3.25rem; width: 100%; border: 1px solid var(--edge); border-radius: 99rem; background: var(--night-1); padding: 0 1.25rem; font-size: 1.0625rem; font-weight: 600; }
+.search::placeholder { color: #a0958e; opacity: 1; }
+.search:focus { outline: 0; box-shadow: 0 0 0 2px var(--sand); }
+.pick { position: relative; flex: none; }
+.pick select { appearance: none; height: 3rem; border: 0; border-radius: 99rem; padding: 0 2.6rem 0 1.1rem; background: var(--well); font-weight: 600; }
+.pick select option { background: var(--night-2); color: var(--chalk); }
+.pick[data-on=true] select { background: var(--tint); color: var(--tint-text); }
+.pick .icon { position: absolute; right: 1rem; top: 1rem; width: 1rem; height: 1rem; pointer-events: none; }
+.pick-row .pic { flex: 0 0 3.75rem; height: 3.75rem; border-radius: 1rem; }
+.pick-row > span { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.pick-row { text-decoration: none; }
+.pick-row small { font-size: .9375rem; }
+.pick-row.closed .pic { opacity: .4; }
+.pick-row.closed b { color: var(--fg-soft); }
+.rows.columns > li + li { border-top: 0; }
+.rows.columns > li { border-bottom: 1px solid var(--edge); }
+.back { align-self: flex-start; margin-bottom: .75rem; }
+.bill-foot { grid-template-columns: 1fr auto; align-items: center; }

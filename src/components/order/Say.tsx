@@ -2,9 +2,7 @@
 
 import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
-import { saveProfile } from '@/components/lib/api';
-import { enterAsGuest, FIRST_RULES } from '@/components/lib/enter';
-import { refusalWords } from '@/components/lib/refusal-words';
+import { needsCity, useEnter } from '@/components/frame/use-enter';
 import { isSpokenYes, type useVoice, VOICE_LANGUAGES, type VoiceLang } from '@/components/lib/use-voice';
 import { LiveButton } from '@/components/parts/Button';
 import { Icon } from '@/components/parts/Icon';
@@ -18,23 +16,11 @@ const cityIn = (text: string) => CITIES.find((city) => new RegExp(`\\b${city}\\b
 export function Say({ menu, small, voice, hasBill }: SayProps) {
   const { identity, draft, chat, account, send } = useTheDesk();
   const [hint, setHint] = useState<string | null>(null);
-  const [entering, setEntering] = useState(false);
+  const { enter, entering } = useEnter();
   const text = draft.text.trim();
-  const nobody = identity.kind === 'nobody' || account.problem?.code === 'PROFILE_MISSING';
+  const nobody = needsCity({ identity, account });
 
-  async function enter(city: City) {
-    setEntering(true);
-    if (identity.kind === 'user') {
-      const res = await saveProfile({ ...FIRST_RULES, city, address: null });
-      if (res.ok) account.hear(res.profile);
-      else setHint(refusalWords(res.refusal));
-    } else {
-      const problem = await enterAsGuest(city, text, draft.spoken);
-      if (problem) setHint(refusalWords(problem));
-      else draft.set('');
-    }
-    setEntering(false);
-  }
+  const start = async (city: City) => setHint(await enter(city));
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!text || chat.isBusy || entering) return;
@@ -47,7 +33,7 @@ export function Say({ menu, small, voice, hasBill }: SayProps) {
     }
     if (nobody) {
       const city = cityIn(text);
-      return city ? void enter(city) : setHint('One thing first: where are you? Tap your city and I start.');
+      return city ? void start(city) : setHint('One thing first: where are you? Tap your city and I start.');
     }
     if (identity.kind !== 'guest' && identity.kind !== 'user') return setHint('I cannot reach the server right now. Please try again in a moment.');
     setHint(null);
@@ -68,7 +54,7 @@ export function Say({ menu, small, voice, hasBill }: SayProps) {
 
   return (
     <section className="say" aria-label="Your message" data-small={small || undefined}>
-      {!small && (nobody ? <CityChips busy={entering} onPick={(city) => void enter(city)} /> : <WishChips />)}
+      {!small && (nobody ? <CityChips busy={entering} onPick={(city) => void start(city)} /> : <WishChips />)}
       {note && <p className="hint" role="status">{note}</p>}
       <form onSubmit={submit}>
         {menu}

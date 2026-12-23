@@ -12,7 +12,7 @@ export type OrderView = {
 };
 
 /** What the order page shows now, worked out from the facts of the desk. */
-export function orderView({ cart, hand, bill: live, orders, turns, chat }: Desk): OrderView {
+export function orderView({ cart, hand, bill: live, gone, orders, turns, chat }: Desk): OrderView {
   const answer = turns.at(-1)?.answer;
   const bill = live ?? hand.held;
   const checking = !live && Boolean(hand.held);
@@ -24,6 +24,8 @@ export function orderView({ cart, hand, bill: live, orders, turns, chat }: Desk)
   if (bill) return { ...base, state: asksAgain ? 'over' : 'fit' };
   if (order) return { ...base, state: 'placed' };
   if (chat.isBusy && !answer?.settled) return { ...base, sheet: 'rules', state: 'work' };
-  if (turns.length || chat.error || hand.says) return { ...base, state: filled ? 'fit' : 'talk' };
+  // A bill that went away or a refusal needs its reason on the stage, also before the first message.
+  const news = (gone && filled) || cart.refusal || cart.swap;
+  if (turns.length || chat.error || hand.says || news) return { ...base, state: filled ? 'fit' : 'talk' };
   return { ...base, state: 'ask' };
 }

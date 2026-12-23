@@ -1,0 +1,160 @@
+
+Run 1 of 10
+
+> twiggy-genie@0.1.0 test
+> vitest run --maxWorkers=4
+
+
+ RUN  v5.1.2 /home/abhi/NewProjects/.trees/twiggy-genie/extras-codex
+
+
+ Test Files  33 passed (33)
+      Tests  520 passed (520)
+   Start at  13:40:20
+   Duration  18.62s (import 74%, tests 25%, transform 1%)
+
+Exit 0
+
+Run 2 of 10
+
+> twiggy-genie@0.1.0 test
+> vitest run --maxWorkers=4
+
+
+ RUN  v5.1.2 /home/abhi/NewProjects/.trees/twiggy-genie/extras-codex
+
+
+ Test Files  33 passed (33)
+      Tests  520 passed (520)
+   Start at  13:40:39
+   Duration  17.86s (import 74%, tests 25%, transform 1%)
+
+Exit 0
+
+Run 3 of 10
+
+> twiggy-genie@0.1.0 test
+> vitest run --maxWorkers=4
+
+
+ RUN  v5.1.2 /home/abhi/NewProjects/.trees/twiggy-genie/extras-codex
+
+
+ Test Files  33 passed (33)
+      Tests  520 passed (520)
+   Start at  13:40:57
+   Duration  18.36s (import 73%, tests 26%, transform 1%)
+
+Exit 0
+
+Run 4 of 10
+
+> twiggy-genie@0.1.0 test
+> vitest run --maxWorkers=4
+
+
+ RUN  v5.1.2 /home/abhi/NewProjects/.trees/twiggy-genie/extras-codex
+
+
+ Test Files  33 passed (33)
+      Tests  520 passed (520)
+   Start at  13:41:16
+   Duration  18.62s (import 73%, tests 27%, transform 1%)
+
+Exit 0
+
+Run 5 of 10
+
+> twiggy-genie@0.1.0 test
+> vitest run --maxWorkers=4
+
+
+ RUN  v5.1.2 /home/abhi/NewProjects/.trees/twiggy-genie/extras-codex
+
+
+ Test Files  33 passed (33)
+      Tests  520 passed (520)
+   Start at  13:41:35
+   Duration  18.57s (import 74%, tests 25%, transform 1%)
+
+Exit 0
+
+Run 6 of 10
+
+> twiggy-genie@0.1.0 test
+> vitest run --maxWorkers=4
+
+
+ RUN  v5.1.2 /home/abhi/NewProjects/.trees/twiggy-genie/extras-codex
+
+
+ Test Files  33 passed (33)
+      Tests  520 passed (520)
+   Start at  13:41:54
+   Duration  19.00s (import 73%, tests 26%, transform 1%)
+
+Exit 0
+
+Run 7 of 10
+
+> twiggy-genie@0.1.0 test
+> vitest run --maxWorkers=4
+
+
+ RUN  v5.1.2 /home/abhi/NewProjects/.trees/twiggy-genie/extras-codex
+
+
+ Test Files  33 passed (33)
+      Tests  520 passed (520)
+   Start at  13:42:13
+   Duration  18.62s (import 72%, tests 27%, transform 1%)
+
+Exit 0
+
+Run 8 of 10
+
+> twiggy-genie@0.1.0 test
+> vitest run --maxWorkers=4
+
+
+ RUN  v5.1.2 /home/abhi/NewProjects/.trees/twiggy-genie/extras-codex
+
+
+ Test Files  33 passed (33)
+      Tests  520 passed (520)
+   Start at  13:42:32
+   Duration  18.33s (import 73%, tests 26%, transform 1%)
+
+Exit 0
+
+Run 9 of 10
+
+> twiggy-genie@0.1.0 test
+> vitest run --maxWorkers=4
+
+
+ RUN  v5.1.2 /home/abhi/NewProjects/.trees/twiggy-genie/extras-codex
+
+
+ Test Files  33 passed (33)
+      Tests  520 passed (520)
+   Start at  13:42:51
+   Duration  18.94s (import 74%, tests 25%, transform 1%)
+
+Exit 0
+
+Run 10 of 10
+
+> twiggy-genie@0.1.0 test
+> vitest run --maxWorkers=4
+
+
+ RUN  v5.1.2 /home/abhi/NewProjects/.trees/twiggy-genie/extras-codex
+
+
+ Test Files  33 passed (33)
+      Tests  520 passed (520)
+   Start at  13:43:10
+   Duration  18.68s (import 72%, tests 27%, transform 1%)
+
+Exit 0

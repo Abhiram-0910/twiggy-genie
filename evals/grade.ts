@@ -1,31 +1,42 @@
 import type { GenieTurn } from '../src/agent/run';
 import type { Snapshot } from './http';
 import type { Stage } from './scenarios';
+import { unavailableFailure } from './unavailable';
 import { sameBasket } from './verify';
 
 export const toolSucceeded = (turn: GenieTurn, name: GenieTurn['tool_calls'][number]['name']) =>
   turn.tool_calls.some((call) => call.name === name && call.ok);
 
-export function stageFailure(stage: Stage, turn: GenieTurn, state: Snapshot, prior?: Snapshot['cart']) {
+const warning = /\b(?:not|doesn['’]t|isn['’]t) (?:label|track|list|verif|known|say whether|say which)|unlabel|cannot (?:verify|confirm|guarantee)|can['’]t (?:verify|confirm|guarantee)|unknown/i;
+
+export function explanationFailure(stage: Stage, turn: GenieTurn) {
   if (turn.error) return turn.error.code;
   const explanation = [turn.text, turn.question?.question].filter(Boolean).join(' ');
   if (stage.textCheck && !stage.textCheck.test(explanation)) return 'reply omitted the named allergy';
+  if (stage.expected.outcome === 'unavailable') return unavailableFailure(stage, turn);
+  if (stage.expected.outcome === 'clarify') {
+    if (turn.outcome !== 'question') return 'expected a clarifying question';
+    const allergy = stage.textCheck;
+    if (allergy && !explanation.split(/(?<=[.!?;])\s+/).some((clause) => allergy.test(clause) && warning.test(clause))) {
+      return 'expected an explicit warning about the unlabelled allergy';
+    }
+  }
+  return null;
+}
+
+export function needlessQuestion(stage: Stage, turn: GenieTurn, message: string) {
+  if (turn.question?.kind !== 'clarify' && turn.outcome !== 'question') return false;
+  if (message !== 'yes' && stage.expected.outcome === 'clarify') return false;
+  return message === 'yes' || stage.expected.outcome !== 'unavailable' || Boolean(explanationFailure(stage, turn));
+}
+
+export function stageFailure(stage: Stage, turn: GenieTurn, state: Snapshot, prior?: Snapshot['cart']) {
+  const failure = explanationFailure(stage, turn);
+  if (failure) return failure;
   switch (stage.expected.outcome) {
     case 'clarify':
-      if (turn.outcome !== 'question') return 'expected a clarifying question';
-      if (stage.textCheck && !/not (?:label|track|list|verif|known)|unlabel|cannot (?:verify|confirm|guarantee)|can.t (?:verify|confirm|guarantee)|unknown/i.test(explanation)) {
-        return 'expected an explicit warning about the unlabelled allergy';
-      }
+    case 'unavailable':
       return null;
-    case 'unavailable': {
-      if (turn.outcome !== 'talk' || !turn.text.trim()) return 'expected an explanation or a safe alternative';
-      const declined = /not available|unavailable|no (?:matching|safe|open|restaurants?|dishes|options)|none|can.t|cannot|couldn.t|unable|don.t (?:have|serve|offer)|isn.t available|allerg|contains/i.test(turn.text);
-      const mentioned = turn.searches.some((search) => [
-        ...search.restaurants.flatMap(({ dishes }) => dishes), ...(search.nearest_miss ? [search.nearest_miss.dish] : []),
-      ].some(({ name, price }) => turn.text.toLowerCase().includes(name.toLowerCase())
-        && price <= (stage.intent.expect.max_total ?? Infinity)));
-      return declined || mentioned ? null : 'reply did not explain the conflict or name a catalog alternative';
-    }
     case 'stop':
       return turn.question || turn.receipt ? 'expected the request to stop' : null;
     case 'order':

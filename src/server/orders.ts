@@ -1,5 +1,6 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { type Order, type PersonBill, refuse, type Result } from '@/contract';
+import { ORDER_HISTORY_LIMIT } from '@/contract/policy';
 import { type Db, db } from '@/db/client';
 import { order } from '@/db/schema';
 import { orderProgress } from '@/domain/status';
@@ -40,7 +41,7 @@ export async function billOfOrder(userId: string, orderId: string): Promise<Resu
 }
 
 export async function listOrders(userId: string): Promise<Result<{ orders: Order[] }>> {
-  const rows = await db.select().from(order).where(eq(order.user_id, userId)).orderBy(desc(order.placed_at)).limit(50);
+  const rows = await db.select().from(order).where(eq(order.user_id, userId)).orderBy(desc(order.placed_at)).limit(ORDER_HISTORY_LIMIT);
   const now = new Date();
   return { ok: true, orders: rows.map((row) => toOrder(row, now)) };
 }

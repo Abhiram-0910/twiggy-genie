@@ -23,7 +23,12 @@ export function describeCall(tool: ToolName, args: Args): string {
   switch (tool) {
     case 'search_restaurants': return withRules('Searching');
     case 'get_menu': return `Reading the menu of ${named(catalog.restaurants, args.restaurant_id)}`;
-    case 'add_to_cart': return withRules(`Adding ${args.quantity ?? 1} x ${dishName}`);
+    case 'add_to_cart': {
+      const adding = `adding ${args.quantity ?? 1} x ${dishName}`;
+      return withRules(args.replace_cart === true
+        ? `Replacing the whole cart if the restaurant changes, then ${adding}`
+        : `Adding ${args.quantity ?? 1} x ${dishName}`);
+    }
     case 'update_cart_item': return args.quantity === 0 ? `Removing ${dishName}` : `Changing ${dishName} to ${args.quantity}`;
     case 'view_cart': return 'Looking at the cart';
     case 'preview_order': return withRules('Checking the cart for a receipt');

@@ -1,4 +1,5 @@
-import { type ToolName, TOOLS } from '@/contract';
+import { CITIES, type ToolName, TOOLS } from '@/contract';
+import { CITY_ALIASES } from '../../data/twiggy_genie_v1/labels';
 import { parseAllergies } from '@/domain/guard';
 
 /**
@@ -12,7 +13,7 @@ const OTHER_NAMES: Record<string, string[]> = {
   confirmation_id: [],
   order_id: [],
   max_total: ['budget', 'max_budget', 'budget_limit', 'max_price', 'price_limit', 'price_max', 'max_amount', 'max_cost',
-    'max_spend', 'spending_limit', 'total_limit', 'total_max', 'max_order_total', 'max_order_value'],
+    'max_spend', 'spending_limit', 'total_limit', 'total_max', 'max_total_price', 'max_order_total', 'max_order_value'],
   max_price: ['budget', 'max_budget', 'budget_limit', 'max_total', 'price_limit', 'price_max', 'max_amount', 'max_cost'],
   max_eta_minutes: ['eta', 'max_eta', 'eta_minutes', 'eta_limit', 'max_time', 'max_minutes', 'max_time_minutes', 'time_limit',
     'time_limit_minutes', 'delivery_time', 'delivery_time_minutes', 'max_delivery_time', 'max_delivery_minutes',
@@ -27,10 +28,6 @@ const ID_OF_TOOL: Partial<Record<string, string>> = {
   get_menu: 'restaurant_id', add_to_cart: 'dish_id', update_cart_item: 'dish_id',
   place_order: 'confirmation_id', track_order: 'order_id', cancel_order: 'order_id',
 };
-const CITY_NAMES: Record<string, string> = {
-  bengaluru: 'Bengaluru', bangalore: 'Bengaluru', mumbai: 'Mumbai', bombay: 'Mumbai', delhi: 'Delhi',
-  newdelhi: 'Delhi', hyderabad: 'Hyderabad', chennai: 'Chennai', madras: 'Chennai', pune: 'Pune', poona: 'Pune',
-};
 const DIET_NAMES: Record<string, string> = {
   veg: 'veg', vegetarian: 'veg', pureveg: 'veg', jain: 'jain', eggetarian: 'eggetarian', eggitarian: 'eggetarian',
   nonveg: 'nonveg', nonvegetarian: 'nonveg',
@@ -40,14 +37,18 @@ const RULE_WORDS = new Set(['budget', 'price', 'cost', 'spend', 'max', 'maximum'
   'eta', 'within', 'under', 'diet', 'diets', 'dietary', 'veg', 'vegetarian', 'vegan', 'jain', 'nonveg', 'allergy', 'allergies',
   'allergen', 'allergens', 'allergic', 'intolerance', 'intolerances', 'intolerant', 'ingredient', 'ingredients',
   'restriction', 'restrictions', 'preference', 'preferences', 'halal', 'kosher', 'safe', 'safety', 'avoid', 'exclude', 'excluded', 'without']);
+const WHOLE_NUMBER_FIELDS = new Set(['quantity', 'max_price', 'max_total', 'max_eta_minutes']);
 
 type Fields = Record<string, unknown>;
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
 const plain = (name: string) => name.toLowerCase().replace(/[^a-z]/g, '');
-const argumentsOf = (tool: string): string[] => (tool in TOOLS ? Object.keys(TOOLS[tool as ToolName].input.shape) : []);
+const CITY_NAMES = { ...Object.fromEntries(CITIES.map((city) => [plain(city), city])), ...CITY_ALIASES };
+const argumentsOf = (tool: string): string[] => (
+  Object.hasOwn(TOOLS, tool) ? Object.keys(TOOLS[tool as ToolName].input.shape) : []
+);
 
 const readName = (names: Record<string, string>, value: unknown): unknown => (
-  typeof value === 'string' ? (names[plain(value)] ?? value) : value
+  typeof value === 'string' && Object.hasOwn(names, plain(value)) ? names[plain(value)] : value
 );
 export const readCity = (value: unknown): unknown => readName(CITY_NAMES, value);
 
@@ -56,12 +57,15 @@ function readValue(name: string, value: unknown): unknown {
   if (name === 'diet') return readName(DIET_NAMES, value);
   if (name === 'exclude_allergens' && typeof value === 'string') return value.split(/[,;]|\band\b/).map((word) => word.trim()).filter(Boolean);
   if (name.endsWith('_id') && typeof value === 'number') return String(value);
+  if (WHOLE_NUMBER_FIELDS.has(name) && typeof value === 'string' && /^\d+$/.test(value) && Number.isSafeInteger(Number(value))) {
+    return Number(value);
+  }
   return value;
 }
 
 export function renameArguments(tool: string, args: Fields): Fields {
   const known = argumentsOf(tool);
-  const result: Fields = {};
+  const result: Fields = Object.create(null);
   for (const [key, value] of Object.entries(args)) {
     const target = known.includes(key) ? key
       : known.find((name) => plain(name) === plain(key) || OTHER_NAMES[name]?.some((other) => plain(other) === plain(key))

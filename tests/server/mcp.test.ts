@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { POST } from '@/app/mcp/route';
 import { TOOLS } from '@/contract';
 import { renameArguments, sortArguments } from '@/server/aliases';
+import { addToCart } from '@/server/cart';
 import { catalog } from '@/server/catalog';
-import { newUser, pick } from './helpers';
+import { placeOrder, previewOrder } from '@/server/checkout';
+import { must, newUser, pick } from './helpers';
 
 const URL_ = new URL('http://localhost/mcp');
 const here = pick((_dish, open, city) => open && city === 'Bengaluru');
@@ -75,6 +77,48 @@ describe('/mcp', () => {
     expect((await call(client, 'add_to_cart', { dishId: here.id, qty: 2, restaurantId: here.restaurant_id })).facts).toMatchObject({ ok: true, item_count: 2 });
     expect((await call(client, 'get_menu', { id: 'R001' })).facts.ok).toBe(true);
   });
+
+  it('reads whole numbers sent as text through the MCP transport', async () => {
+    const client = await connect((await newUser()).token, 'legacy');
+    const added = await call(client, 'add_to_cart', { dish_id: here.id, qty: '2' });
+    expect(added.facts).toMatchObject({ ok: true, item_count: 2 });
+    const capped = await call(client, 'preview_order', { max_total: String(here.price * 2 - 1) });
+    expect(capped.facts).toMatchObject({ ok: false, refusal: { code: 'OVER_LIMIT' } });
+    expect((await call(client, 'update_cart_item', { dish_id: here.id, quantity: '0' })).facts.item_count).toBe(0);
+  });
+
+  it('adds a separate MCP sentence to explain the next action on two checkout refusals', async () => {
+    const user = await newUser({ budget: 1 });
+    const client = await connect(user.token, 'legacy');
+    const other = pick((dish, open, city) => open && city === 'Bengaluru' && dish.restaurant_id !== here.restaurant_id);
+    must(await addToCart(user.id, { dish_id: here.id, quantity: 1, replace_cart: false }));
+
+    const replacement = await addToCart(user.id, { dish_id: other.id, quantity: 1, replace_cart: false });
+    expect(JSON.stringify(replacement)).not.toContain('replace_cart');
+    const viaMcp = await call(client, 'add_to_cart', { dish_id: other.id });
+    expect(viaMcp.text).toMatch(/Your cart already holds dishes from .+\. Ask whether to replace the cart, then use replace_cart/);
+
+    const first = must(await previewOrder(user.id, {}));
+    const secondQuestion = await placeOrder(user.id, first.confirmation_id);
+    expect(JSON.stringify(secondQuestion)).not.toContain('call place_order');
+    const another = must(await previewOrder(user.id, {}));
+    const asked = await call(client, 'place_order', { confirmation_id: another.confirmation_id });
+    expect(asked.text).toMatch(/Please confirm the total of ₹\d+ again before placing the order\. Ask for another yes and only then call place_order/);
+  });
+});
+
+it.each(['two', '2.5', '-1', '', '9007199254740993'])('leaves invalid whole-number text %j for schema validation', (value) => {
+  for (const [tool, field] of [['add_to_cart', 'quantity'], ['preview_order', 'max_total'],
+    ['search_restaurants', 'max_price'], ['search_restaurants', 'max_eta_minutes']] as const) {
+    const args = renameArguments(tool, { ...(field === 'quantity' && { dish_id: here.id }), [field]: value });
+    expect(TOOLS[tool].input.safeParse(args).success).toBe(false);
+    expect(args[field]).toBe(value);
+  }
+});
+
+it('reads price and ETA aliases as whole numbers', () => {
+  expect(renameArguments('search_restaurants', { maxPrice: '200', maxMinutes: '25' }))
+    .toEqual({ max_price: 200, max_eta_minutes: 25 });
 });
 
 describe('unknown arguments', () => {
@@ -98,7 +142,7 @@ describe('unknown arguments', () => {
   });
 
   it.each([
-    ['budget', 'max_total'], ['maxBudget', 'max_total'], ['price_limit', 'max_total'], ['maxTotal', 'max_total'],
+    ['budget', 'max_total'], ['maxBudget', 'max_total'], ['price_limit', 'max_total'], ['maxTotal', 'max_total'], ['maxTotalPrice', 'max_total'],
     ['max_time', 'max_eta_minutes'], ['delivery_time', 'max_eta_minutes'], ['maxEtaMinutes', 'max_eta_minutes'],
   ])('preview_order reads %s as %s', (other, ours) => {
     expect(renameArguments('preview_order', { [other]: 30 })).toEqual({ [ours]: 30 });

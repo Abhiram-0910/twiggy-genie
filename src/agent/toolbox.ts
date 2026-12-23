@@ -90,8 +90,8 @@ export async function openToolbox({ token, profile, state: before, mayOrder, car
       if (result.structuredContent) return result.structuredContent as Facts;
       const text = Array.isArray(result.content) && result.content[0]?.type === 'text' ? String(result.content[0].text) : 'Wrong arguments';
       return refuse('INVALID_INPUT', text);
-    } catch (error) {
-      console.error(`Genie could not call ${name}:`, error instanceof Error ? error.message : error);
+    } catch {
+      console.error(`Genie could not call ${name}.`);
       return refuse('TEMPORARY_ERROR', 'The tool did not answer. Its effect is not known: look at the cart before you go on.');
     }
   }

@@ -8,8 +8,11 @@ const UNKNOWN = { inputTokens: { total: undefined, noCache: undefined, cacheRead
 
 /** What may stand in a log: the kind of fault. The text of a provider can hold parts of the request. */
 export function faultOf(error: unknown): string {
-  if (!(error instanceof Error)) return 'unknown fault';
-  return 'statusCode' in error ? `${error.name} ${String(error.statusCode)}` : error.name;
+  if (error instanceof Error && 'statusCode' in error && typeof error.statusCode === 'number'
+    && Number.isInteger(error.statusCode) && error.statusCode >= 400 && error.statusCode <= 599) {
+    return `HTTP ${error.statusCode}`;
+  }
+  return error instanceof DOMException && error.name === 'TimeoutError' ? 'timeout' : 'provider error';
 }
 
 /** The main model answers. When it fails, before its first word or in the middle, the spare takes the rest of this message. */

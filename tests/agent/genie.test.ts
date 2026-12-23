@@ -185,17 +185,35 @@ describe('limits and offers', () => {
 });
 
 describe('questions', () => {
-  it('ends the answer with the question and does not offer a second one', async () => {
-    const { send, parts } = await talk();
-    const model = fakeModel([[['ask_user', { question: 'What do you feel like?', options: ['Spicy', 'Sweet'] }]], 'never said']);
-    expect(await send('something nice', single(model))).toMatchObject({ outcome: 'question', question: { kind: 'clarify', options: ['Spicy', 'Sweet'] } });
-    expect(model.doStreamCalls).toHaveLength(1);
+  it('intercepts a vague order before the model and does not offer a second question', async () => {
+    const { send, parts, user } = await talk();
+    const model = fakeModel(order1());
+    expect(await send('something nice', single(model))).toMatchObject({ outcome: 'question', question: { kind: 'clarify' }, receipt: null });
+    expect(model.doStreamCalls).toHaveLength(0);
+    expect(must(await viewCart(user.id)).items).toEqual([]);
     expect(parts.filter((part) => part.type === 'data-question')).toHaveLength(1);
     const next = fakeModel(['Then I take a dosa.']);
     await send('whatever', single(next));
     const names = (call: (typeof next.doStreamCalls)[number]) => call.tools?.map((tool) => tool.name);
-    expect(names(model.doStreamCalls[0]!)).toContain('ask_user');
     expect(names(next.doStreamCalls[0]!)).not.toContain('ask_user');
+  });
+
+  it.each([
+    ['I want a Mysore Masala Dosa from Moon Restaurant 999.', 'Which restaurant'],
+    ['order from Spice House 7, whatever they recommend', 'Which restaurant'],
+    ['make it two', 'Which dish'],
+  ])('asks in code for %s', async (message, question) => {
+    const { send, user } = await talk();
+    expect(await send(message, null)).toMatchObject({ outcome: 'question', question: { question: expect.stringContaining(question) } });
+    expect(must(await viewCart(user.id)).items).toEqual([]);
+  });
+
+  it('continues directly for a specific food, taste and limit', async () => {
+    const { send } = await talk();
+    const model = fakeModel([[['search_restaurants', { query: 'dosa', min_spice: 3 }]], 'I searched for spicy dosa.']);
+    expect(await send('Spicy dosa under 200', single(model))).toMatchObject({
+      outcome: 'talk', question: null, tool_calls: [{ ok: true, args: { query: 'dosa', min_spice: 3, max_price: 200 } }],
+    });
   });
 });
 

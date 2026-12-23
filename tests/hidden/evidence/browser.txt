@@ -1,0 +1,15 @@
+
+> twiggy-genie@0.1.0 test:ui
+> playwright test --workers=1 tests/ui/part-c.spec.ts tests/ui/chat-stream.spec.ts
+
+
+Running 6 tests using 1 worker
+
+  ✓  1 tests/ui/chat-stream.spec.ts:37:3 › Part B streaming chat and live order stream › streams messages, tool steps, clarifying question, live cart, receipt, second yes, and live order SSE (5.4s)
+  ✓  2 tests/ui/chat-stream.spec.ts:204:3 › Part B streaming chat and live order stream › phone layout folds checks into "5 of 5 checks passed", keeps Yes in reach, and handles worst-case strings (2.6s)
+  ✓  3 tests/ui/chat-stream.spec.ts:265:3 › Part B streaming chat and live order stream › handles all streaming error states, pre-stream refusal, and connection drop recovery (525ms)
+  ✓  4 tests/ui/part-c.spec.ts:38:1 › Part C voice: English/Hindi/Telugu, transcript in box before send, read aloud, spoken yes points to Yes button, and unsupported fallback (539ms)
+  ✓  5 tests/ui/part-c.spec.ts:165:1 › Part C suggestions: Your usual and time-of-day buttons sit above the box and add to cart (236ms)
+  ✓  6 tests/ui/part-c.spec.ts:236:1 › Part C group order: host creates link, friend joins via #hash with own diet/allergens, adds dish, and both see who ordered what (1.3s)
+
+  6 passed (11.5s)

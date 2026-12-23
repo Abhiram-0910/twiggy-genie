@@ -28,6 +28,7 @@ describe('a tool step names the dish', () => {
   const { name } = catalog.dishes.find(({ id }) => id === spicy)!;
   it.each([
     ['add_to_cart', { dish_id: spicy }, `Adding 1 x ${name} (${spicy})`],
+    ['add_to_cart', { dish_id: spicy, replace_cart: true }, `Replacing the whole cart if the restaurant changes, then adding 1 x ${name} (${spicy})`],
     ['update_cart_item', { dish_id: spicy, quantity: 0 }, `Removing ${name} (${spicy})`],
     ['update_cart_item', { dish_id: spicy, quantity: 3 }, `Changing ${name} (${spicy}) to 3`],
     ['get_menu', { restaurant_id: 'R007' }, 'Reading the menu of Dosa Junction 7 (R007)'],
@@ -143,7 +144,8 @@ describe('usual and time of day in the chat', () => {
     expect(await ask('order my usual')).toMatch(/usual.*D0618.*ordered_times[^,]*1.*last_quantity[^,]*2/);
     expect(await ask('wahi wala phir se')).toContain(spicy);
     expect(await ask('what is good now?')).toMatch(/now_in_india.*hour/);
-    for (const message of ['something nice', 'order from Spice House 7, whatever they recommend', 'make it two']) {
+    const local = catalog.restaurants.find(({ city, is_open }) => city === 'Bengaluru' && is_open)!;
+    for (const message of ['spicy dosa', `order from ${local.name}, whatever they recommend`, 'compare these dishes']) {
       expect(await ask(message), message).not.toMatch(/ordered_times|now_in_india/);
     }
     // A rule of this chat that is not on a cart yet holds here too: Kadai Paneer lists dairy.

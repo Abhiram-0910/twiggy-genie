@@ -25,7 +25,7 @@ const BEFORE = "(?:no|without|avoid|exclud(?:e|ing)|(?:do not|don't|dont|can't|c
 const ALLERGIC = "(?<!not |n't |no longer )(?:allergic|intolerant) (?:to|of)|(?<!no |not an |any )(?:allergy|intolerance) (?:to|of|from)";
 const NOT_AFTER = "(?:ke bina|के बिना|(?:nahi+n?|nai|नहीं|नही|mat|मत)(?! (?:hai|h|hain|mila|aaya|है|हैं|मिला))|vadd?h?u|voddu|వద్దు|lekunda|లేకుండా|[- ]?free)";
 const ALLERGY_AFTER = '(?:(?:se |ki |की |से )?(?:allergy|allergies|allergic|intolerant|intolerance|एलर्जी|అలర్జీ|ఎలర్జీ))';
-/** After a soft food these make a dish: "no butter chicken" is not a ban on all dairy. A nut stays banned in every dish. */
+/** Words that can make a restriction refer to one dish. A nut stays banned in every dish. */
 const DISH = 'masala|curry|rice|fried|biryani|bhaji|pav|puri|dosa|tikka|roll|fry|noodles|makhani|paratha|naan|kulcha|sandwich|burger|pizza|shake|salad|soup|bowl|chilli|65';
 const ALWAYS = new Set(['peanuts', 'nuts', 'tree_nuts', 'shellfish', 'gluten']);
 const OR = '(?:or|nor|and no|ya|या|లేదా|leda)';

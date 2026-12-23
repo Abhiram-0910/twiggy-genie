@@ -1,16 +1,15 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { and, count, eq, gt } from 'drizzle-orm';
 import { type ProfileInput, refuse, type Result } from '@/contract';
+import { TEST_TOKEN_LIFETIME_END, TEST_TOKEN_WINDOW_MINUTES, TEST_TOKENS_PER_WINDOW } from '@/contract/policy';
 import { db } from '@/db/client';
 import { apiToken, user } from '@/db/schema';
 import { authSecret } from './auth';
 import { saveProfile } from './users';
 
 /** The live link must work until 31 January 2027; one week is spare. */
-const TOKENS_END = new Date('2027-02-07T23:59:59+05:30');
-/** A test run makes one token per task, 15 to 40. This allows several runs in a row. */
-const TEST_TOKENS_PER_WINDOW = 120;
-const WINDOW_MS = 10 * 60 * 1000;
+const TOKENS_END = new Date(TEST_TOKEN_LIFETIME_END);
+const WINDOW_MS = TEST_TOKEN_WINDOW_MINUTES * 60 * 1000;
 
 export const newSecret = (prefix: string) => `${prefix}_${randomBytes(24).toString('base64url')}`;
 export const hashSecret = (secret: string) => createHash('sha256').update(secret).digest('hex');
@@ -51,7 +50,7 @@ export async function createTestUser(input: ProfileInput, address: string): Prom
   const [made] = await db.select({ tokens: count() }).from(apiToken)
     .where(and(eq(apiToken.made_from, madeFrom), gt(apiToken.created_at, new Date(Date.now() - WINDOW_MS))));
   if (made && made.tokens >= TEST_TOKENS_PER_WINDOW) {
-    return refuse('RATE_LIMITED', `At most ${TEST_TOKENS_PER_WINDOW} test tokens in 10 minutes. Try again later.`);
+    return refuse('RATE_LIMITED', `At most ${TEST_TOKENS_PER_WINDOW} test tokens in ${TEST_TOKEN_WINDOW_MINUTES} minutes. Try again later.`);
   }
   const id = randomUUID();
   await db.insert(user).values({ id, name: 'Test user', email: `${id}@eval.invalid` });

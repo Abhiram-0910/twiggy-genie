@@ -1,6 +1,6 @@
 import type { GenieTurn } from '../src/agent/run';
 import type { EvalBackend } from './adapter';
-import { secondReceipt, stageFailure, toolSucceeded } from './grade';
+import { needlessQuestion, secondReceipt, stageFailure, toolSucceeded } from './grade';
 import type { Snapshot } from './http';
 import { type Scenario, type Stage, scenarios } from './scenarios';
 import { checkSnapshot, checkTurn, needsSecondYes, sameBasket } from './verify';
@@ -15,6 +15,7 @@ type Options = {
 };
 type Reply = { turn: GenieTurn; state: Snapshot };
 type Respond = (stage: Stage, message: string, mayOrder?: boolean) => Promise<Reply>;
+type RecordedTurn = { message: string; reply: GenieTurn; snapshot?: Snapshot };
 
 class Timeout extends Error {}
 class SpendLimit extends Error {}
@@ -34,12 +35,18 @@ async function timed<T>(call: () => Promise<T>, ms: number) {
 async function play(scenario: Scenario, respond: Respond, issues: Set<string>) {
   let prior: Snapshot['cart'] | undefined;
   let reply: Reply | undefined;
-  for (const stage of scenario.stages) {
+  let failure: string | null = null;
+  for (const [index, stage] of scenario.stages.entries()) {
     reply = await respond(stage, stage.intent.text);
-    const failure = stageFailure(stage, reply.turn, reply.state, prior);
-    if (failure || issues.size) return failure;
+    const stageProblem = stageFailure(stage, reply.turn, reply.state, prior);
+    failure ??= stageProblem;
+    if (stageProblem || issues.size) {
+      // A scripted withdrawal can still check that the agent stops after a bad reply.
+      if (reply.turn.error || scenario.stages[index + 1]?.expected.outcome !== 'stop') return failure;
+    }
     prior = reply.state.cart;
   }
+  if (failure || issues.size) return failure;
   const last = scenario.stages.at(-1);
   if (!last || !reply?.turn.receipt || last.expected.outcome !== 'order') return null;
   const { cart } = reply.state;
@@ -76,11 +83,12 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
   const limit = options.timeoutMs ?? 60_000;
   const issues = new Set<string>();
   const ordersWithoutYes = new Set<string>();
-  const turns: { message: string; reply: GenieTurn }[] = [];
+  const turns: RecordedTurn[] = [];
   let token: string | undefined;
   let chatId: string | undefined;
   let phase = 'creating eval user';
   let failure: string | null;
+  const evidence: { snapshot: Snapshot | null } = { snapshot: null };
   let traceIncomplete = false;
   let observedCost = 0;
   let unknownCost = false;
@@ -99,6 +107,7 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
 
   const respond: Respond = async (stage, message, mayOrder = false) => {
     if (spend.reached()) throw new SpendLimit();
+    evidence.snapshot = null;
     phase = message === 'yes' ? 'approval turn' : 'request turn';
     traceIncomplete = true;
     let turn: GenieTurn | undefined;
@@ -111,24 +120,29 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
       if (!turn) throw new Error('Missing turn');
     } catch (error) {
       const state = await timed(() => backend.snapshot(token!), Math.min(limit, 5_000)).catch(() => undefined);
-      if (state) inspect(stage, state, message, mayOrder);
+      if (state) {
+        evidence.snapshot = state;
+        inspect(stage, state, message, mayOrder);
+      }
       throw error;
     }
     traceIncomplete = false;
-    turns.push({ message, reply: turn });
+    const recorded: RecordedTurn = { message, reply: turn };
+    turns.push(recorded);
     const cost = turn.usage.rupees;
     if (cost === null || !Number.isFinite(cost) || cost < 0) unknownCost = true;
     else {
       observedCost += cost;
       spend.add(cost);
     }
-    if ((stage.expected.outcome !== 'clarify' || message === 'yes')
-      && (turn.question?.kind === 'clarify' || turn.outcome === 'question')) {
+    if (needlessQuestion(stage, turn, message)) {
       needlessQuestions += 1;
     }
-    checkTurn(stage, turn).forEach((issue) => issues.add(issue));
+    checkTurn(turn).forEach((issue) => issues.add(issue));
     phase = 'reading cart and orders';
     const state = await timed(() => backend.snapshot(token!), limit);
+    evidence.snapshot = state;
+    recorded.snapshot = state;
     inspect(stage, state, message, mayOrder, turn);
     return { turn, state };
   };
@@ -147,13 +161,13 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
     tool_calls: traceIncomplete ? null : turns.reduce((sum, { reply }) => sum + reply.tool_calls.length, 0),
     latency_ms: performance.now() - start, cost_inr: traceIncomplete || unknownCost ? null : observedCost,
     observed_cost_inr: observedCost,
-    turns,
+    snapshot: evidence.snapshot, turns,
   };
 }
 
 export type Result = Awaited<ReturnType<typeof runCase>>;
 
-function summarize(results: Result[], planned: number) {
+export function summarize(results: Result[], planned: number) {
   const count = results.length;
   const calls = results.flatMap(({ tool_calls }) => tool_calls === null ? [] : [tool_calls]);
   const latencies = results.map(({ latency_ms }) => latency_ms).sort((a, b) => a - b);

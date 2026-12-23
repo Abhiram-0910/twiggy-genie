@@ -10,6 +10,7 @@ import { buildReceipt, refusalOf } from '@/domain/receipt';
 import { type CartContent, lockCart, raiseVersion, readCart, storeAsk } from './cart';
 import { catalog, toRestaurantCard } from './catalog';
 import { toOrder } from './orders';
+import { withToolHint } from './refusals';
 import { hashSecret, newSecret } from './tokens';
 import { loadProfile, PROFILE_MISSING } from './users';
 
@@ -75,7 +76,6 @@ export async function previewOrder(userId: string, input: PreviewInput): Promise
 
 /** One transaction under the lock of the cart: a second call at the same moment waits and then finds the id used. */
 export async function placeOrder(userId: string, confirmationId: string): Promise<Result<Order>> {
-  const now = new Date();
   return db.transaction(async (tx) => {
     await lockCart(tx, userId);
     const id_hash = hashSecret(confirmationId);
@@ -87,6 +87,7 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
     const rules = addRules(profile, content.asked);
     const receipt = receiptFor(rules, content, stored ?? {});
     const print = printOf(rules, content);
+    const now = new Date();
     const decision = decide(stored, { fingerprint: print, total: receipt?.total ?? 0, budget: profile.budget, now });
     if (!decision.ok) return decision;
     if (!receipt) return CART_EMPTY;
@@ -99,8 +100,10 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
     if (decision.action === 'ask_again') {
       await markUsed(null);
       const second = await newConfirmation(tx, userId, print, stored ?? {}, 2);
-      return refuse('SECOND_CONFIRMATION_NEEDED',
-        `Nothing is ordered yet. ${decision.reasons.join(' ')} Ask the user again. Only after a new yes, call place_order with the new confirmation_id.`, second);
+      return withToolHint(
+        refuse('SECOND_CONFIRMATION_NEEDED', `Please confirm the total of ₹${receipt.total} again before placing the order.`, second),
+        'Ask for another yes and only then call place_order with the new confirmation_id.',
+      );
     }
 
     const row = {

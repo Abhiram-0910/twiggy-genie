@@ -4,7 +4,7 @@ import { catalog } from '@/server/catalog';
 
 const plain = (name: string) => name.replace(/\s*\(.*\)$/, '').toLowerCase();
 const openIn = new Map(catalog.restaurants.filter(({ is_open }) => is_open).map(({ id, city }) => [id, city]));
-/** "hyderabadi chicken biryani" is also asked for as "chicken biryani". The longest name comes first. */
+/** People may omit the first words of a dish name. Check the longest names first. */
 const NAMES = [...new Set(catalog.dishes.flatMap(({ name }) => [plain(name), plain(name).split(' ').slice(-2).join(' ')]))]
   .sort((a, b) => b.length - a.length);
 
@@ -19,7 +19,7 @@ export function impossibleDishes(message: string, profile: Profile, asked: Asked
   for (const name of NAMES) {
     const inMessage = new RegExp(`\\b${name}s?\\b`, 'g');
     if (!inMessage.test(rest)) continue;
-    rest = rest.replace(inMessage, ' | '); // so "fried rice" is not found again inside "egg fried rice"
+    rest = rest.replace(inMessage, ' | '); // the shorter name must not match inside the longer one
     const rows = catalog.dishes.filter((dish) => plain(dish.name).endsWith(name) && openIn.get(dish.restaurant_id) === profile.city);
     if (!rows.length) found.push(`${name}: not sold in ${profile.city}`);
     else if (rows.every((dish) => !checkDish(rules, dish).allowed)) found.push(`${name}: ${checkDish(rules, rows[0]!).why}`);

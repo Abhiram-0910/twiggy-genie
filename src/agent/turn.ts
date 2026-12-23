@@ -2,6 +2,7 @@ import { isStepCount, type ModelMessage, streamText } from 'ai';
 import type { ChatError, ChatErrorCode, ChatInput, ChatUsage, Profile } from '@/contract';
 import { viewCart } from '@/server/cart';
 import { withShortToken } from '@/server/tokens';
+import { clarification } from './clarify';
 import { isClearYes } from './clear-yes';
 import { hintsFor } from './hints';
 import { type Brain, costInRupees } from './models';
@@ -64,6 +65,21 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         const text = input.spoken ? await askForTap(box, state.receipt, say) : await orderNow(box, say);
         emitText(emit, 'answer', text);
         return finish(box.log, text, null, spokenBy(text));
+      }
+      const unclear = clarification(input.message, profile, cart);
+      if (unclear?.kind === 'restaurant' && state.asked) {
+        const text = say.restaurant_missing(unclear.name);
+        box.log.state.receipt = null;
+        emitText(emit, 'answer', text);
+        return finish(box.log, text, null, spokenBy(text));
+      }
+      if (unclear && !state.asked && !state.to_ask.length) {
+        const question = unclear.kind === 'restaurant'
+          ? `${say.restaurant_missing(unclear.name)} ${say.restaurant_question}`
+          : unclear.kind === 'item' ? say.item_question : say.food_question;
+        box.log.question = { kind: 'clarify', question, options: [] };
+        emit({ type: 'data-question', data: box.log.question });
+        return finish(box.log, '', null, spokenBy(question));
       }
       if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE', language), []);
       const facts = situation(profile, cart, state, impossibleDishes(input.message, profile, state.bans), await hintsFor(userId, input.message, state.bans));

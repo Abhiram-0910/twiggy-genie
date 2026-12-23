@@ -3,6 +3,7 @@ import {
   type Catalog, type Dish, type Profile, type RelaxableRule, type Restaurant,
   type SearchInput, type SearchResult, type SearchRule,
 } from '@/contract';
+import { DISHES_PER_RESTAURANT } from '@/contract/policy';
 import { deliveryPoint, distanceKm, etaMinutes, travelMinutes } from './eta';
 import { checkDish, type DishVerdict } from './guard';
 
@@ -80,6 +81,8 @@ function nearestMiss(candidates: Candidate[], rules: Preferences, vegOnly: boole
   for (const candidate of candidates) {
     if (!candidate.restaurant.is_open || !candidate.verdict.allowed) continue;
     if (vegOnly && candidate.dish.veg_type !== 'veg') continue;
+    // A dish from an unrelated cuisine is not a useful substitute just because it ranks highly.
+    if (rules.cuisine && !rules.cuisine.matches(candidate)) continue;
     const breaks = RELAXABLE_RULES.flatMap((rule) => {
       const preference = rules[rule];
       return preference && !preference.matches(candidate)
@@ -125,7 +128,7 @@ function groupByRestaurant(matches: Candidate[], limit: number): SearchResult['r
       groups.set(restaurant.id, group);
     }
     group.fitting_dishes += 1;
-    if (group.dishes.length < 5) group.dishes.push(dishCard(candidate));
+    if (group.dishes.length < DISHES_PER_RESTAURANT) group.dishes.push(dishCard(candidate));
   }
   return [...groups.values()];
 }

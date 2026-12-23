@@ -1,10 +1,11 @@
 import type { OrderStatus, Progress } from '@/contract';
+import { STATUS_SECONDS } from '@/contract/policy';
 
 const STAGES: { status: OrderStatus; next: OrderStatus; until: number }[] = [
-  { status: 'PLACED', next: 'ACCEPTED', until: 60 },
-  { status: 'ACCEPTED', next: 'PREPARING', until: 90 },
-  { status: 'PREPARING', next: 'OUT_FOR_DELIVERY', until: 150 },
-  { status: 'OUT_FOR_DELIVERY', next: 'DELIVERED', until: 240 },
+  { status: 'PLACED', next: 'ACCEPTED', until: STATUS_SECONDS.accepted },
+  { status: 'ACCEPTED', next: 'PREPARING', until: STATUS_SECONDS.preparing },
+  { status: 'PREPARING', next: 'OUT_FOR_DELIVERY', until: STATUS_SECONDS.driving },
+  { status: 'OUT_FOR_DELIVERY', next: 'DELIVERED', until: STATUS_SECONDS.delivered },
 ];
 
 export function orderProgress(placedAt: Date, cancelledAt: Date | null, now: Date): Progress {

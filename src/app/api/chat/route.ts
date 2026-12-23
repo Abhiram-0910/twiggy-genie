@@ -26,8 +26,8 @@ export const POST = userRoute(async (userId, request) => checked(chatInputSchema
           const { usage } = await taken.play(emit);
           emit({ type: 'finish', messageMetadata: usage });
           return;
-        } catch (error) {
-          console.error('POST /api/chat failed:', error);
+        } catch {
+          console.error('Chat response failed.');
           emit({ type: 'data-error', data: chatError('TEMPORARY_ERROR', languageOf(input.message)) });
         }
       }

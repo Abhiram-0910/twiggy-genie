@@ -1,4 +1,5 @@
 import type { City, DeliveryPoint, Point, Profile, Restaurant } from '@/contract';
+import { TRAVEL_DISTANCE_MULTIPLIER, TRAVEL_SPEED_KMH } from '@/contract/policy';
 
 const EARTH_RADIUS_KM = 6371;
 const radians = (degrees: number) => degrees * Math.PI / 180;
@@ -29,7 +30,7 @@ export function deliveryPoint(
 }
 
 export function travelMinutes(km: number): number {
-  return Math.ceil(km * 1.3 / 25 * 60);
+  return Math.ceil(km * TRAVEL_DISTANCE_MULTIPLIER / TRAVEL_SPEED_KMH * 60);
 }
 
 export function etaMinutes(prepMinutes: number[], travel: number): number {

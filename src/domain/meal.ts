@@ -1,13 +1,6 @@
 import type { Meal } from '@/contract';
-
-/** Our own choice of what suits an hour. The words are parts of dish names that exist in the dataset; a test proves it. */
-export const MEAL_DISHES: Record<Meal, { until: number; dishes: string[] }> = {
-  breakfast: { until: 11, dishes: ['idli', 'dosa', 'upma', 'medu vada', 'paratha'] },
-  lunch: { until: 16, dishes: ['thali', 'biryani', 'rice', 'khichdi', 'chole', 'grilled chicken bowl'] },
-  snack: { until: 19, dishes: ['chaat', 'puri', 'pav', 'dabeli', 'medu vada', 'roll'] },
-  dinner: { until: 23, dishes: ['biryani', 'butter', 'makhani', 'kadai', 'rogan josh', 'curry', 'masala dosa', 'thali', 'noodles'] },
-  late_night: { until: 29, dishes: ['noodles', 'fried rice', 'biryani', 'roll', 'brownie', 'gulab jamun'] },
-};
+import { MEAL_DISHES } from '../../data/twiggy_genie_v1/labels';
+export { MEAL_DISHES };
 
 const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' });
 /** The hour in India, wherever the server or the user is. */

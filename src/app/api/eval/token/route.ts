@@ -13,8 +13,8 @@ export async function POST(request: Request): Promise<Response> {
     const address = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
     const result = await checked(evalTokenInputSchema, value, (input) => createTestUser({ ...input, address: null }, address));
     return result.ok ? Response.json({ token: result.token }) : reply(result);
-  } catch (error) {
-    console.error('POST /api/eval/token failed:', error);
+  } catch {
+    console.error('Eval token could not be issued.');
     return reply(refuse('TEMPORARY_ERROR', 'Something went wrong on our side. Please try again.'));
   }
 }

@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { ModelMessage } from 'ai';
 import { and, count, eq, gt } from 'drizzle-orm';
 import { type ChatErrorCode, type ChatUsage, refuse } from '@/contract';
+import { CHAT_MESSAGES_PER_DAY } from '@/contract/policy';
 import { db } from '@/db/client';
 import { chat, chatUsage, user } from '@/db/schema';
 import { type ChatState, NEW_CHAT } from './state';
 
-export const MESSAGES_PER_DAY = 60;
+export { CHAT_MESSAGES_PER_DAY as MESSAGES_PER_DAY };
 /** Longer than one answer may take. A crashed answer blocks its chat until then and no longer. */
 const BUSY_MS = 70_000;
 
@@ -25,7 +26,7 @@ export async function openChat(userId: string, id: string): Promise<Opened> {
     if (row.busy_until && row.busy_until.getTime() > now) return { ok: false as const, error: 'CHAT_BUSY' as const };
     const [today] = await tx.select({ messages: count() }).from(chatUsage)
       .where(and(eq(chatUsage.user_id, userId), gt(chatUsage.created_at, new Date(now - 24 * 60 * 60_000))));
-    if (today && today.messages >= MESSAGES_PER_DAY) return { ok: false as const, error: 'DAILY_LIMIT' as const };
+    if (today && today.messages >= CHAT_MESSAGES_PER_DAY) return { ok: false as const, error: 'DAILY_LIMIT' as const };
     const usage_id = randomUUID();
     await tx.insert(chatUsage).values({ id: usage_id, user_id: userId, chat_id: id });
     await tx.update(chat).set({ busy_until: new Date(now + BUSY_MS) }).where(eq(chat.id, id));

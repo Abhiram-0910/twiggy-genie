@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { CITIES } from '../../data/twiggy_genie_v1/labels';
+import { MAX_PROFILE_BUDGET } from './policy';
 
-export const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'] as const;
+export { CITIES };
 export const DIETS = ['veg', 'jain', 'eggetarian', 'nonveg'] as const;
 export const CUISINES = [
   'Biryani', 'Chinese', 'Desserts', 'Healthy', 'North Indian', 'Seafood', 'South Indian', 'Street Food',
@@ -81,7 +83,7 @@ export const profileInputSchema = z.strictObject({
   city: citySchema,
   diet: dietSchema,
   allergens: allergyWords.default([]),
-  budget: z.number().int().positive().max(100_000).nullable().default(null),
+  budget: z.number().int().positive().max(MAX_PROFILE_BUDGET).nullable().default(null),
   address: addressSchema.nullable().default(null),
 });
 

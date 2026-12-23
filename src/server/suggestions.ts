@@ -1,5 +1,6 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { type AskedFor, type Profile, type Result, searchInputSchema, type Suggestions } from '@/contract';
+import { ORDER_HISTORY_LIMIT } from '@/contract/policy';
 import { db } from '@/db/client';
 import { order } from '@/db/schema';
 import { addRules, checkDish } from '@/domain/guard';
@@ -22,7 +23,7 @@ type Past = { times: number; quantity: number; last: Date };
 
 async function usualOf(userId: string, rules: Profile): Promise<Pick<Suggestions, 'usual' | 'not_today'>> {
   const orders = await db.select({ receipt: order.receipt, bill: order.bill, placed_at: order.placed_at }).from(order)
-    .where(and(eq(order.user_id, userId), isNull(order.cancelled_at))).orderBy(desc(order.placed_at)).limit(50);
+    .where(and(eq(order.user_id, userId), isNull(order.cancelled_at))).orderBy(desc(order.placed_at)).limit(ORDER_HISTORY_LIMIT);
   const past = new Map<string, Past>();
   for (const { receipt, bill, placed_at } of orders) {
     // In a group order only what the host had: the taste of a friend is not the usual of this user.

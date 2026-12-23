@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { POST as authPost } from '@/app/api/auth/[...all]/route';
 import * as cartRoute from '@/app/api/cart/route';
 import { POST as evalToken } from '@/app/api/eval/token/route';
 import * as profileRoute from '@/app/api/profile/route';
 import * as tokensRoute from '@/app/api/tokens/route';
+import { userRoute } from '@/server/http';
 import { newUser } from './helpers';
 
 const none = { params: Promise.resolve({}) };
@@ -41,6 +42,22 @@ describe('sign-up, login and profile', () => {
     const { token } = await (await tokensRoute.POST(request('/api/tokens', 'POST', undefined, bearer), none)).json();
     await tokensRoute.DELETE(request('/api/tokens', 'DELETE', undefined, bearer), none);
     expect((await cartRoute.GET(request('/api/cart', 'GET', undefined, { authorization: `Bearer ${token}` }), none)).status).toBe(401);
+  });
+
+  it('keeps request and database details out of both failures and logs', async () => {
+    const { token } = await newUser();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const handler = userRoute(async () => { throw new Error('Database failure involving test-person@example.invalid'); });
+      const response = await handler(request('/api/orders/private-order-id', 'GET', undefined, { authorization: `Bearer ${token}` }), none);
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({
+        ok: false, refusal: { code: 'TEMPORARY_ERROR', message: 'Something went wrong on our side. Please try again.' },
+      });
+      expect(log.mock.calls).toEqual([['API request failed.']]);
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 

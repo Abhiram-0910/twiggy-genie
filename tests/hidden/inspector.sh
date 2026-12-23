@@ -23,7 +23,11 @@ for era in legacy modern; do
       jq -e '(.result // .).structuredContent | select(.ok == true)'
   }
   printf '\n%s MCP\n' "$era"
-  cli --method tools/list | jq -ec '(.result // .).tools | select(length == 9) | map(.name)'
+  tools=$(cli --method tools/list | jq -ec '(.result // .).tools | select(length == 9)')
+  jq -ec 'map(.name)' <<< "$tools"
+  if [[ "$era" == modern && -n ${TWIGGY_INSPECTOR_SCHEMA_FILE:-} ]]; then
+    printf '%s\n' "$tools" > "$TWIGGY_INSPECTOR_SCHEMA_FILE"
+  fi
   call search_restaurants '{"query":"Chaat Hub 1 Mysore Masala Dosa","cuisine":"South Indian","max_price":343,"max_eta_minutes":38}' |
     jq -ec '[.restaurants[].dishes[] | select(.dish_id == "D0001")][0] | select(.eta_minutes == 38) | {dish_id, price, eta_minutes}'
   call add_to_cart '{"dish_id":"D0001","quantity":1}' | jq -ec '{item_count,total}'

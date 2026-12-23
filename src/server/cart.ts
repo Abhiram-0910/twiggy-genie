@@ -91,11 +91,11 @@ export async function viewCart(userId: string): Promise<Result<Cart>> {
 }
 
 export async function addToCart(userId: string, input: AddInput): Promise<Result<Cart>> {
-  const profile = await loadProfile(userId);
-  if (!profile) return PROFILE_MISSING;
   const found = await findDish(input.dish_id);
   return db.transaction(async (tx) => {
     await lockCart(tx, userId);
+    const profile = await loadProfile(userId, tx);
+    if (!profile) return PROFILE_MISSING;
     let before = await readCart(tx, userId);
     // A cart with dishes keeps a new rule even if this call is refused, so leaving it out next time does not help.
     if (before.lines.length) before = await storeAsk(tx, userId, before, input);

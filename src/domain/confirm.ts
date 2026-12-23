@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { type Profile, refuse } from '@/contract';
+import { ASK_AGAIN_ABOVE, CONFIRMATION_MINUTES } from '@/contract/policy';
 
-export const CONFIRMATION_MINUTES = 10;
-export const ASK_AGAIN_ABOVE = 2000;
+export { ASK_AGAIN_ABOVE, CONFIRMATION_MINUTES };
 
 /** Everything the user said yes to. If one part differs later, the hash differs and the yes no longer counts. */
 export type Previewed = {
@@ -45,7 +45,7 @@ type Current = { fingerprint: string; total: number; budget: number | null; now:
  * empties the cart and the caller must learn that the order exists, not that the cart changed.
  */
 export function decide(stored: StoredConfirmation | undefined, current: Current) {
-  if (!stored) return refuse('CONFIRMATION_INVALID', 'This confirmation id is not known. Call preview_order first.');
+  if (!stored) return refuse('CONFIRMATION_INVALID', 'Open a new receipt before confirming this order.');
   if (stored.used_at) {
     return stored.order_id
       ? refuse('CONFIRMATION_USED', `This confirmation already placed order ${stored.order_id}. No second order was made.`, { order_id: stored.order_id })

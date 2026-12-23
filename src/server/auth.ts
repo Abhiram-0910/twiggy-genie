@@ -20,6 +20,7 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   database: drizzleAdapter(db, { provider: 'pg', schema }),
   emailAndPassword: { enabled: true, minPasswordLength: 8 },
+  logger: { level: 'error', log: () => console.error('Authentication service reported an error.') },
   // In the database, because serverless instances do not share memory. Active in production builds.
   rateLimit: { storage: 'database' },
 });

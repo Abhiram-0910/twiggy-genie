@@ -1,0 +1,5 @@
+GET / → 200, content and frame headers present
+Six guarded reads, including order stream and MCP → 401 without a login
+Sign-up, sign-in, authenticated profile write and cart read → 200
+Session cookie → HttpOnly and SameSite=Lax
+Invalid quantity → 400 INVALID_INPUT with a public refusal

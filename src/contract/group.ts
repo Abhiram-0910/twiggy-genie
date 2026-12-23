@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { allergyWords, type AskedFor, type Diet, dietSchema, dishIdSchema } from './catalog';
+import { MAX_QUANTITY } from './policy';
 import type { Line, RestaurantCard } from './shop';
 
-export const GROUP_HOURS = 2;
-export const MAX_FRIENDS = 10;
+export { GROUP_HOURS, MAX_FRIENDS } from './policy';
 
 /** Letters of any script, digits, space and . ' - only. The two invisible joiners are needed in Hindi and Telugu. */
 const friendNameSchema = z.string().trim().min(1).max(40)
@@ -19,7 +19,7 @@ export const joinInputSchema = z.strictObject({
 /** Body of PUT /api/group/friend/items: the new quantity, not how many more. 0 removes the dish. */
 export const friendItemInputSchema = z.strictObject({
   dish_id: dishIdSchema,
-  quantity: z.number().int().min(0).max(20),
+  quantity: z.number().int().min(0).max(MAX_QUANTITY),
 });
 
 /**

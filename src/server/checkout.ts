@@ -76,7 +76,6 @@ export async function previewOrder(userId: string, input: PreviewInput): Promise
 
 /** One transaction under the lock of the cart: a second call at the same moment waits and then finds the id used. */
 export async function placeOrder(userId: string, confirmationId: string): Promise<Result<Order>> {
-  const now = new Date();
   return db.transaction(async (tx) => {
     await lockCart(tx, userId);
     const id_hash = hashSecret(confirmationId);
@@ -88,6 +87,7 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
     const rules = addRules(profile, content.asked);
     const receipt = receiptFor(rules, content, stored ?? {});
     const print = printOf(rules, content);
+    const now = new Date();
     const decision = decide(stored, { fingerprint: print, total: receipt?.total ?? 0, budget: profile.budget, now });
     if (!decision.ok) return decision;
     if (!receipt) return CART_EMPTY;

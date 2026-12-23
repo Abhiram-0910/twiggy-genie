@@ -3,6 +3,7 @@ import {
   type Catalog, type Dish, type Profile, type RelaxableRule, type Restaurant,
   type SearchInput, type SearchResult, type SearchRule,
 } from '@/contract';
+import { DISHES_PER_RESTAURANT } from '@/contract/policy';
 import { deliveryPoint, distanceKm, etaMinutes, travelMinutes } from './eta';
 import { checkDish, type DishVerdict } from './guard';
 
@@ -127,7 +128,7 @@ function groupByRestaurant(matches: Candidate[], limit: number): SearchResult['r
       groups.set(restaurant.id, group);
     }
     group.fitting_dishes += 1;
-    if (group.dishes.length < 5) group.dishes.push(dishCard(candidate));
+    if (group.dishes.length < DISHES_PER_RESTAURANT) group.dishes.push(dishCard(candidate));
   }
   return [...groups.values()];
 }

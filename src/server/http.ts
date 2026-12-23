@@ -32,8 +32,8 @@ function route(whoIs: (request: Request) => Promise<string | undefined>, nobody:
       if (!who) return reply(refuse('UNAUTHENTICATED', nobody));
       const answer = await handler(who, request, (await context.params) as Params);
       return answer instanceof Response ? answer : reply(answer);
-    } catch (error) {
-      console.error(`${request.method} ${new URL(request.url).pathname} failed:`, error);
+    } catch {
+      console.error('API request failed.');
       return reply(refuse('TEMPORARY_ERROR', 'Something went wrong on our side. Please try again.'));
     }
   };

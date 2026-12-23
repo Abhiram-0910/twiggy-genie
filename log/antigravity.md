@@ -120,4 +120,24 @@ No package or contract changes were needed in this round.
   - Added `src/app/(web)/icon.svg` and `public/favicon.ico` (104-byte PNG-backed `.ico`) so both `<link rel="icon">` and direct `/favicon.ico` requests return `200`.
   - On the built local server (`http://localhost:3002`), `/` and `/chat` as guest (running `POST /api/eval/token`, `GET /api/profile`, `GET /api/cart`, `GET /api/auth/get-session`, and `POST /api/chat`) produced 0 console errors and 0 console warnings. Any remaining live-link difference comes from `main` not yet merging `genie-antigravity`.
 
-WEB READY
+## Round "extras": answer-first chat, Indian cash memo look, voice, group order, and suggestions
+
+### Part A: answer-first chat layout, folded proofs, and empty-cart guest start (commit `720e4da`)
+- Ordered each finished Genie turn as: Genie's sentence, proof bill, and `Yes` button, all visible without scrolling at `1440 x 900` and `390 x 844`.
+- Folded the 5 bill checks behind one tick row (`Diet`, `Allergens`, `Open`, `Total`, `ETA` + `5 of 5 checks passed`), and folded counts (`500 dishes checked, 5 fit`), one-line tool steps, and `4 other dishes that fit` below the `Yes` button while keeping the active running step visible while Genie works.
+- Updated the `Order desk` headline to display the combined rules of the current order (`Rules for this order: ...`) rather than only the stored profile, and allowed returning guests with an empty cart to start directly without the `"Replace your active session?"` prompt.
+- Added `tests/ui/part-a.spec.ts` measuring element order and viewport bounding boxes at `1440 x 900` and `390 x 844`.
+
+### Part B: Indian cash memo slip and Home real-data example bill (commit `4881613`)
+- Redesigned `ProofReceipt.tsx`, `globals.css`, `layout.tsx`, and `icon.svg` using Hallmark `custom`: pale carbon-copy paper (`--color-bill`), perforated tear-off top edge (`.bill-perforation`), maroon letterpress ruled columns (`No.`, `Particulars`, `Qty`, `Rate`, `Amount`), printed serial number (`No. ...`), and carbon-indigo print ink (`--color-ink`), with no invented GSTIN, phone, stamp, or signature.
+- Replaced the 5-claim card on Home (`src/app/(web)/page.tsx`) with the real cash memo built on the server from `twiggy_genie_v1` via `searchCatalog`, `deliveryPoint`, `distanceKm`, `travelMinutes`, `etaMinutes`, and `buildReceipt` for the brief's sentence, marked as an example.
+- Added `tests/ui/part-b.spec.ts`.
+
+### Part C: merged `main` (`7713dce`), voice, `/group`, suggestions, `data-rules`, and 12s stream watchdog
+- Added browser-only voice input/output (`src/components/lib/use-voice.ts`, `ChatMessageList.tsx`, `src/app/(web)/chat/page.tsx`) for English (`en-IN`), Hindi (`hi-IN`), and Telugu (`te-IN`): recognized speech stands in `#chat-prompt` before sending, sends `spoken: true`, Genie's sentence has `Read aloud` / `Stop reading`, a spoken yes never orders and focuses the `Yes` button, and unsupported browsers show an honest notice.
+- Added `/group` (`src/app/(web)/group/page.tsx`), `Group` nav link (`SiteHeader.tsx`), host group cart controls (`CartPanel.tsx`, `use-order-desk.ts`), and `Who ordered what` bill breakdowns (`OrderTracker.tsx`, `orders/page.tsx`) with `#<link_token>` hash links, `sessionStorage` `friend_key`, mandatory host-visibility disclosure, 5-second visibility-gated polling, and composite React keys (`${dish_id}-${idx}`).
+- Added quiet `"Your usual"` and time-of-day suggestion buttons above `#chat-prompt` (`GET /api/suggestions` -> `POST /api/cart`), `data-rules` handling in `use-streaming-chat.ts`, and the 12-second silence abort-and-reconnect watchdog in `order-stream.ts`.
+- Applied `mobile-native` (`@media (pointer: coarse)` 16px input minimum, compact phone spacing so `Yes` clears the bottom dock) and `break-ui` (`min-w-0`, `break-words`, `table-fixed` cash memo) checks, plus `tests/ui/part-c.spec.ts`.
+- Verified on the final build: `eslint .`, `next typegen && tsc --noEmit`, `next build`, 439/439 Vitest tests (`--maxWorkers=2`), 29/29 Playwright UI tests (`--workers=1`), 0 Hallmark Floor failures, 0 sideways overflow at `390px` and `1440px`, keyboard navigation, 0 browser console errors/warnings, and screenshots without scrolling at `1440 x 900` and `390 x 844` copied to `/mnt/c/Users/drona/Downloads`.
+
+EXTRAS WEB READY

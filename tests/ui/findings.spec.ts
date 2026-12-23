@@ -72,9 +72,17 @@ test.describe('Part A regression tests for data and limit safety', () => {
     expect(savedBody).toMatchObject({ city: 'Pune', allergens: ['peanut', 'sesame'], address: { lat: null, lng: null } });
   });
 
-  test('guest cannot revoke all tokens and lose session, and GuestStartButton asks before replacing session', async ({ page }) => {
+  test('guest cannot revoke all tokens and lose session; returning guest skips confirm on empty cart and asks when cart has items', async ({ page }) => {
+    let cartItems: unknown[] = [];
     await page.route('**/api/profile', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, profile: BASE_PROFILE }) }),
+    );
+    await page.route('**/api/cart', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, restaurant: null, items: cartItems, item_count: cartItems.length, total: cartItems.length * 272 }),
+      }),
     );
     await page.route('**/api/eval/token', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ token: 'tok_guest_1' }) }),
@@ -88,6 +96,14 @@ test.describe('Part A regression tests for data and limit safety', () => {
     await expect(page.getByRole('button', { name: 'Revoke all tokens' })).toBeDisabled();
     await expect(page.getByText(/Revoking all tokens is disabled for guests/i)).toBeVisible();
 
+    // Empty cart: returning guest goes straight to chat without "Replace your active session?"
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Try as guest' }).click();
+    await page.waitForURL('**/chat');
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+
+    // Non-empty cart: asks before replacing session
+    cartItems = [{ dish_id: 'D0618', name: 'Mysore Masala Dosa', quantity: 1, unit_price: 272, line_total: 272 }];
     await page.goto('/');
     await page.getByRole('button', { name: 'Try as guest' }).click();
     await expect(page.getByRole('alertdialog')).toContainText(/Replace your active session/i);

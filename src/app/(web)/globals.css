@@ -1,37 +1,38 @@
-/* Hallmark · theme: custom · idea: "An Indian restaurant bill-book counter where every diet, allergy, and rupee rule is proven before yes." · vibe: "chalk stone counter, carbon-cobalt ink, quiet duplicate bill" · posture: Restrained · axes: light/grotesk-sans/chromatic-blue · nav: single-row wordmark, three links, auth actions · footer: single-row counter note · redesign: full · v2.0.0 */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: R, cut decorative chips and folded mobile checks into one summary · finish-review: in-thread */
+/* Hallmark · theme: custom · idea: "An Indian restaurant carbon-copy cash memo book on a quiet stone counter, where every diet, allergy, and rupee rule is proven before yes." · vibe: "carbon-copy duplicate paper, maroon bill-book print, quiet stone counter" · posture: Restrained · axes: light/grotesk-sans/chromatic-red · nav: single-row wordmark, three links, auth actions · footer: single-row counter note · redesign: full · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: S, replaced blue SaaS slip with ruled No./Particulars/Qty/Rate/Amount cash memo on carbon-copy paper with perforated stub · finish-review: in-thread */
 /* Hallmark · answered F3 · display headings set text-wrap: balance globally below */
 
 @import 'tailwindcss';
 
 :root {
-  --color-paper: oklch(97.5% 0.004 250);
-  --color-paper-2: oklch(94.8% 0.006 250);
-  --color-paper-3: oklch(91.5% 0.009 250);
-  --color-surface: oklch(99% 0.002 250);
-  --color-bill: oklch(99.2% 0.003 245);
+  --color-paper: oklch(94.8% 0.008 82);
+  --color-paper-2: oklch(91.8% 0.011 82);
+  --color-paper-3: oklch(88.2% 0.014 82);
+  --color-surface: oklch(97.8% 0.006 84);
+  --color-bill: oklch(96.2% 0.025 90);
+  --color-bill-stub: oklch(93.4% 0.022 88);
 
-  --color-ink: oklch(17.5% 0.015 255);
-  --color-ink-2: oklch(33% 0.014 255);
-  --color-muted: oklch(45% 0.012 252);
-  --color-rule: oklch(84% 0.009 250);
-  --color-bill-rule: oklch(76% 0.025 252);
+  --color-ink: oklch(20.5% 0.032 256);
+  --color-ink-2: oklch(34% 0.026 254);
+  --color-muted: oklch(45% 0.016 250);
+  --color-rule: oklch(82.5% 0.012 82);
+  --color-bill-rule: oklch(64% 0.055 20);
 
-  --color-accent: oklch(42% 0.145 255);
-  --color-accent-hover: oklch(35.5% 0.145 255);
-  --color-accent-ink: oklch(98.5% 0.003 250);
-  --color-accent-soft: oklch(93.5% 0.028 255);
-  --color-focus: oklch(47% 0.18 255);
+  --color-accent: oklch(40% 0.145 18);
+  --color-accent-hover: oklch(34% 0.145 18);
+  --color-accent-ink: oklch(98.2% 0.006 85);
+  --color-accent-soft: oklch(93.5% 0.024 20);
+  --color-focus: oklch(44% 0.17 18);
 
-  --color-veg: oklch(42% 0.14 148);
-  --color-egg: oklch(54% 0.14 72);
-  --color-nonveg: oklch(44% 0.155 24);
-  --color-error: oklch(43% 0.17 24);
-  --color-error-soft: oklch(95% 0.024 24);
-  --color-warn: oklch(45% 0.135 66);
-  --color-warn-soft: oklch(95.5% 0.026 76);
-  --color-ok: oklch(41% 0.13 255);
-  --color-ok-soft: oklch(94% 0.025 255);
+  --color-veg: oklch(40% 0.135 148);
+  --color-egg: oklch(50% 0.13 72);
+  --color-nonveg: oklch(42% 0.155 22);
+  --color-error: oklch(42% 0.165 22);
+  --color-error-soft: oklch(94.8% 0.024 22);
+  --color-warn: oklch(44% 0.13 68);
+  --color-warn-soft: oklch(95% 0.026 78);
+  --color-ok: oklch(39% 0.115 150);
+  --color-ok-soft: oklch(93.5% 0.022 150);
 
   --font-display: var(--font-albert), system-ui, sans-serif;
   --font-body: var(--font-plex-sans), system-ui, sans-serif;
@@ -56,8 +57,8 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   --measure-container: 82rem;
-  --shadow-card: 0 1px 2px oklch(17.5% 0.015 255 / 0.05);
-  --shadow-bill: 0 4px 16px oklch(22% 0.03 255 / 0.07);
+  --shadow-card: 0 1px 2px oklch(20.5% 0.032 256 / 0.05);
+  --shadow-bill: 0 3px 12px oklch(20.5% 0.032 256 / 0.08);
 }
 
 @theme inline {
@@ -66,6 +67,7 @@
   --color-paper-3: var(--color-paper-3);
   --color-surface: var(--color-surface);
   --color-bill: var(--color-bill);
+  --color-bill-stub: var(--color-bill-stub);
   --color-ink: var(--color-ink);
   --color-ink-2: var(--color-ink-2);
   --color-muted: var(--color-muted);
@@ -298,6 +300,14 @@ textarea:focus-visible {
   cursor: not-allowed;
 }
 
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 1rem;
+  }
+}
+
 .field-input[aria-invalid='true'] {
   border-color: var(--color-error);
 }
@@ -315,11 +325,21 @@ textarea:focus-visible {
 }
 
 .bill-book {
+  position: relative;
+  overflow: hidden;
   border: 1px solid var(--color-bill-rule);
-  border-top: 4px solid var(--color-accent);
-  border-radius: var(--radius-sm);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
   background-color: var(--color-bill);
   box-shadow: var(--shadow-bill);
+}
+
+.bill-perforation {
+  height: 0.4375rem;
+  background-color: var(--color-bill-stub);
+  background-image: radial-gradient(circle at 0.3125rem 0.21875rem, var(--color-paper) 1.75px, transparent 2.25px);
+  background-size: 0.625rem 0.4375rem;
+  background-repeat: repeat-x;
+  border-bottom: 1.5px dashed var(--color-bill-rule);
 }
 }
 

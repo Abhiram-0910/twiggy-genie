@@ -102,7 +102,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await open(page, [answer(...search), answer(...talk('The second answer.'))]);
     await say(page, 'spicy, no peanuts');
-    await expect(page.getByText('Dishes left after each rule')).toBeVisible();
+    await expect(page.getByText('500 dishes checked, 5 fit')).toBeVisible();
     await say(page, 'the second message');
     await expect(page.getByText('the second message')).toBeInViewport();
     await expect(page.getByText('The second answer.')).toBeInViewport();

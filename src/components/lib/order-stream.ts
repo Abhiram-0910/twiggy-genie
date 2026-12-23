@@ -5,8 +5,9 @@ import type { Order } from '@/contract';
 import { getGuestToken } from './auth-client';
 
 const TERMINAL_STATUSES = new Set<Order['status']>(['DELIVERED', 'CANCELLED']);
+const STALE_STREAM_MS = 12_000;
 
-/** Subscribes to GET /api/orders/{id}/stream with guest/cookie auth and reconnects until terminal status. */
+/** Subscribes to GET /api/orders/{id}/stream with guest/cookie auth, a 12s silence watchdog, and auto-reconnect. */
 export function useOrderStream(order: Order | null, onUpdate: (next: Order) => void) {
   const onUpdateRef = useRef(onUpdate);
   useEffect(() => {
@@ -27,11 +28,23 @@ export function useOrderStream(order: Order | null, onUpdate: (next: Order) => v
     async function connect() {
       if (cancelled || reachedTerminal) return;
       controller = new AbortController();
+      let timedOutStale = false;
+      let staleTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const resetStaleTimer = () => {
+        if (staleTimer) clearTimeout(staleTimer);
+        staleTimer = setTimeout(() => {
+          timedOutStale = true;
+          controller?.abort();
+        }, STALE_STREAM_MS);
+      };
+
       const headers = new Headers();
       const guestToken = getGuestToken();
       if (guestToken) headers.set('authorization', `Bearer ${guestToken}`);
 
       try {
+        resetStaleTimer();
         const res = await fetch(`/api/orders/${encodeURIComponent(orderId!)}/stream`, {
           headers,
           credentials: 'include',
@@ -39,8 +52,9 @@ export function useOrderStream(order: Order | null, onUpdate: (next: Order) => v
         });
 
         if (!res.ok || !res.body) {
+          if (staleTimer) clearTimeout(staleTimer);
           if (res.status === 404 || res.status === 401 || res.status === 403) return;
-          scheduleReconnect();
+          scheduleReconnect(2000);
           return;
         }
 
@@ -49,8 +63,10 @@ export function useOrderStream(order: Order | null, onUpdate: (next: Order) => v
         let buffer = '';
 
         while (!cancelled && !reachedTerminal) {
+          resetStaleTimer();
           const { value, done } = await reader.read();
           if (done) break;
+          resetStaleTimer();
           buffer += decoder.decode(value, { stream: true });
 
           const lines = buffer.split(/\r?\n/);
@@ -77,18 +93,20 @@ export function useOrderStream(order: Order | null, onUpdate: (next: Order) => v
         }
       } catch {
         if (cancelled) return;
+      } finally {
+        if (staleTimer) clearTimeout(staleTimer);
       }
 
       if (!cancelled && !reachedTerminal) {
-        scheduleReconnect();
+        scheduleReconnect(timedOutStale ? 0 : 2000);
       }
     }
 
-    function scheduleReconnect() {
+    function scheduleReconnect(delayMs: number) {
       if (cancelled || reachedTerminal) return;
       reconnectTimer = setTimeout(() => {
         void connect();
-      }, 2000);
+      }, delayMs);
     }
 
     void connect();

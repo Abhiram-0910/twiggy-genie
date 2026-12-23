@@ -41,7 +41,7 @@ describe('readBans', () => {
 
   it.each(['peanut chutney dosa', 'I want butter chicken', 'egg fried rice please', 'no butter chicken today', 'no egg curry, something else', 'veg biryani and a chicken roll',
     'I love nuts', 'no problem', 'no rush', 'I am not allergic to peanuts', 'no peanut allergy', 'I have no allergy to milk', 'paneer nahi hai kya', 'something nice', 'make it two',
-    'non-vegetarian', "I'm non-veg", 'my wife is vegetarian, chicken for me', 'peanuts are fine'])('reads no rule in %s', (text) => {
+    'non-vegetarian', 'non veg chahiye', '1 veg please and 1 chicken roll', 'veg biryani chahiye', "I'm non-veg", 'my wife is vegetarian, chicken for me', 'peanuts are fine'])('reads no rule in %s', (text) => {
     expect(readBans(text)).toEqual({});
   });
 
@@ -56,6 +56,7 @@ describe('readBans', () => {
     expect(labels('no onion no garlic').other.sort()).toEqual(['garlic', 'onion']);
   });
   it.each([['get me a light jain lunch', 'jain'], ['main shakahari hoon', 'veg'], ['spicy, vegetarian, cheap', 'veg'], ['a vegetarian dinner', 'veg'], ['pure veg', 'veg'],
+    ['mujhe kuch teekha veg chahiye 300 ke andar', 'veg'], ['something spicy, veg under 300', 'veg'], ['naku veg kavali', 'veg'], ['मुझे वेज चाहिए', 'veg'],
     ['non veg nahi', 'veg'], ['no non-veg', 'veg'], ['I am eggetarian', 'eggetarian'], ["I don't eat meat", 'eggetarian'], ['मैं शाकाहारी हूँ', 'veg'], ['నేను శాకాహారి', 'veg']])('diet in %s', (text, diet) => {
     expect(readBans(text)).toEqual({ diet });
   });

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { AskedFor, ChatReceipt, ToolName } from '@/contract';
+import type { AskedFor, ChatReceipt, Order, ToolName } from '@/contract';
 import { mergeAsked, readAsk, stricter } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
 import { readBans } from './bans';
@@ -23,6 +23,8 @@ export type ChatState = {
   to_ask: string[];
   /** Missing in chats from before 23 Dec. */
   language?: Language;
+  /** The newest order of this chat. A yes is mostly carried out by code, so the model did not see it happen. */
+  ordered?: Pick<Order, 'order_id' | 'total'> & { dishes: string[] };
 };
 export const NEW_CHAT: ChatState = { receipt: null, just_shown: false, asked: false, bans: null, limits: {}, offered: [], to_ask: [] };
 

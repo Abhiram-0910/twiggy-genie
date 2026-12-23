@@ -131,6 +131,8 @@ export async function openToolbox({ token, profile, state: before, mayOrder, car
       showReceipt(receipt, confirmation_id, expires_at);
     } else if (name === 'place_order') {
       log.order = facts as unknown as Order;
+      const { order_id, total, items: dishes } = log.order;
+      state.ordered = { order_id, total, dishes: dishes.map(({ name, quantity }) => `${quantity} x ${name}`) };
       items = 0;
       forgetReceipt();
       state.limits = {};

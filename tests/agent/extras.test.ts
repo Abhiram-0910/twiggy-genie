@@ -151,6 +151,19 @@ describe('usual and time of day in the chat', () => {
   });
 });
 
+describe('after an order that the code placed', () => {
+  it('tells the model that the order is real', async () => {
+    const { send } = await talk();
+    await send('kadai paneer', receiptOf());
+    const { order } = await send('yes', null);
+    const model = fakeModel(['ok']);
+    await send('did you order it?', single(model));
+    const told = promptOf(model).split('order_already_placed_in_this_chat')[1];
+    expect(told).toContain(order!.order_id);
+    expect(told).toContain('1 x Kadai Paneer');
+  });
+});
+
 describe('a group order in the chat', () => {
   it('never shows the model or the tools a name or the words of a friend', async () => {
     const { user, send, parts } = await talk({ budget: 2000 });

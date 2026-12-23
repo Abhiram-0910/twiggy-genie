@@ -82,7 +82,7 @@ Every call has `Authorization: Bearer <...>`: the link token for `join`, the fri
 - New part `data-rules` (`ChatRules`, id `rules`), first in each answer (not when the answer
   is only `RECEIPT_OUTDATED`), and again under the same id when a call has changed them: the diet, allergens and limits that hold for this order.
   Show this in place of the profile. Without a chat: `GET /api/profile` now also has `rules` (`Rules`), with what stands on the cart.
-- `step.says` names the dish and the restaurant: "Adding 1 x Kadai Paneer (D0618)".
+- `step.says` names the dish and the restaurant: "Adding 1 x Kadai Paneer (Regular) (D0618)".
 - Genie answers in English, Hinglish, Hindi or Telugu, as the user wrote. Also the sentences made by code, such as
   questions, their `options` and `data-error`. The receipt itself stays in English. So never compare `options` with "Yes": use `kind`.
 

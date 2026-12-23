@@ -10,6 +10,7 @@ import { addRules, checkDish, mergeAsked, readAsk } from '@/domain/guard';
 import { toLine } from '@/domain/receipt';
 import { toRestaurantCard } from './catalog';
 import { type OpenGroup, readGroup } from './group-store';
+import { withToolHint } from './refusals';
 import { loadProfile, PROFILE_MISSING } from './users';
 
 export type CartContent = {
@@ -112,13 +113,15 @@ export async function addToCart(userId: string, input: AddInput): Promise<Result
     if (closed) return closed;
     if (before.group && before.group.restaurant.id !== found.restaurant.id) {
       return refuse('OTHER_RESTAURANT_IN_CART',
-        `Your group order is open at ${before.group.restaurant.name}. End the group order before you choose another restaurant.`);
+        `End your group order at ${before.group.restaurant.name} before choosing another restaurant.`);
     }
 
     const otherRestaurant = before.restaurant && before.restaurant.id !== found.restaurant.id;
     if (otherRestaurant && !input.replace_cart) {
-      return refuse('OTHER_RESTAURANT_IN_CART',
-        `Your cart holds dishes from ${before.restaurant?.name}. One order comes from one restaurant. Start over with replace_cart?`);
+      return withToolHint(
+        refuse('OTHER_RESTAURANT_IN_CART', `Your cart already holds dishes from ${before.restaurant.name}.`),
+        'Ask whether to replace the cart, then use replace_cart only if the user agrees.',
+      );
     }
     const already = before.lines.find((line) => !line.friend && line.dish.id === found.dish.id)?.quantity ?? 0;
     const quantity = already + input.quantity;

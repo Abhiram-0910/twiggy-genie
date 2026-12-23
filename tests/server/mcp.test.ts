@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { POST } from '@/app/mcp/route';
 import { TOOLS } from '@/contract';
 import { renameArguments, sortArguments } from '@/server/aliases';
+import { addToCart } from '@/server/cart';
 import { catalog } from '@/server/catalog';
-import { newUser, pick } from './helpers';
+import { placeOrder, previewOrder } from '@/server/checkout';
+import { must, newUser, pick } from './helpers';
 
 const URL_ = new URL('http://localhost/mcp');
 const here = pick((_dish, open, city) => open && city === 'Bengaluru');
@@ -83,6 +85,25 @@ describe('/mcp', () => {
     const capped = await call(client, 'preview_order', { max_total: String(here.price * 2 - 1) });
     expect(capped.facts).toMatchObject({ ok: false, refusal: { code: 'OVER_LIMIT' } });
     expect((await call(client, 'update_cart_item', { dish_id: here.id, quantity: '0' })).facts.item_count).toBe(0);
+  });
+
+  it('adds a separate MCP sentence to explain the next action on two checkout refusals', async () => {
+    const user = await newUser({ budget: 1 });
+    const client = await connect(user.token, 'legacy');
+    const other = pick((dish, open, city) => open && city === 'Bengaluru' && dish.restaurant_id !== here.restaurant_id);
+    must(await addToCart(user.id, { dish_id: here.id, quantity: 1, replace_cart: false }));
+
+    const replacement = await addToCart(user.id, { dish_id: other.id, quantity: 1, replace_cart: false });
+    expect(JSON.stringify(replacement)).not.toContain('replace_cart');
+    const viaMcp = await call(client, 'add_to_cart', { dish_id: other.id });
+    expect(viaMcp.text).toMatch(/Your cart already holds dishes from .+\. Ask whether to replace the cart, then use replace_cart/);
+
+    const first = must(await previewOrder(user.id, {}));
+    const secondQuestion = await placeOrder(user.id, first.confirmation_id);
+    expect(JSON.stringify(secondQuestion)).not.toContain('call place_order');
+    const another = must(await previewOrder(user.id, {}));
+    const asked = await call(client, 'place_order', { confirmation_id: another.confirmation_id });
+    expect(asked.text).toMatch(/Please confirm the total of ₹\d+ again before placing the order\. Ask for another yes and only then call place_order/);
   });
 });
 

@@ -8,6 +8,7 @@ import { addToCart, updateCartItem, viewCart } from './cart';
 import { getMenu, search } from './catalog';
 import { placeOrder, previewOrder } from './checkout';
 import { cancelOrder, trackOrder } from './orders';
+import { forTool } from './refusals';
 import { findToken } from './tokens';
 
 type Handlers = {
@@ -43,7 +44,7 @@ async function runTool(name: ToolName, userId: string, args: Record<string, unkn
     console.error(`tool ${name} failed:`, error);
     return refuse('TEMPORARY_ERROR', 'Something went wrong on our side. Please try again.');
   });
-  const result = { ...answer, ...(ignored.length && { ignored_arguments: ignored }) };
+  const result = { ...forTool(answer), ...(ignored.length && { ignored_arguments: ignored }) };
   return {
     content: [{ type: 'text' as const, text: JSON.stringify(result) }],
     structuredContent: result,

@@ -28,6 +28,7 @@ describe('a tool step names the dish', () => {
   const { name } = catalog.dishes.find(({ id }) => id === spicy)!;
   it.each([
     ['add_to_cart', { dish_id: spicy }, `Adding 1 x ${name} (${spicy})`],
+    ['add_to_cart', { dish_id: spicy, replace_cart: true }, `Replacing the whole cart if the restaurant changes, then adding 1 x ${name} (${spicy})`],
     ['update_cart_item', { dish_id: spicy, quantity: 0 }, `Removing ${name} (${spicy})`],
     ['update_cart_item', { dish_id: spicy, quantity: 3 }, `Changing ${name} (${spicy}) to 3`],
     ['get_menu', { restaurant_id: 'R007' }, 'Reading the menu of Dosa Junction 7 (R007)'],

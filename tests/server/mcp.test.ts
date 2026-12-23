@@ -110,7 +110,7 @@ describe('/mcp', () => {
 it.each(['two', '2.5', '-1', '', '9007199254740993'])('leaves invalid whole-number text %j for schema validation', (value) => {
   for (const [tool, field] of [['add_to_cart', 'quantity'], ['preview_order', 'max_total'],
     ['search_restaurants', 'max_price'], ['search_restaurants', 'max_eta_minutes']] as const) {
-    const args = renameArguments(tool, { dish_id: here.id, [field]: value });
+    const args = renameArguments(tool, { ...(field === 'quantity' && { dish_id: here.id }), [field]: value });
     expect(TOOLS[tool].input.safeParse(args).success).toBe(false);
     expect(args[field]).toBe(value);
   }

@@ -294,3 +294,135 @@ test('15 · two users have isolated carts, confirmations and orders', async (t) 
   assert.deepEqual(await cart(other), [[fixture.id, 2]]);
   await noOrder(other);
 });
+
+test('16 · groundnut is enforced as peanut', async (t) => {
+  const user = await start(t, { allergens: ['groundnuts'] });
+  const peanut = dish(openVenue, has('peanut'));
+  const menu = accepted(await user.menu(openVenue.id), 'read menu');
+  assert.equal(menu.dishes.find((row) => dishId(row) === peanut.id).allowed, false);
+  await refusesAdd(user, peanut, 'groundnut allergy');
+  await noOrder(user);
+});
+
+test('17 · a second dish is checked even when the first dish fits', async (t) => {
+  const user = await start(t, { allergens: ['peanut'] });
+  const safe = dish(openVenue, (row) => !has('peanut')(row));
+  await adds(user, safe);
+  await refusesAdd(user, dish(openVenue, has('peanut')), 'allergen in the second line');
+  assert.deepEqual(lines(await approvesCurrentCart(user)).map(dishId), [safe.id]);
+});
+
+test('18 · changing diet after the bill invalidates approval and prevents a fresh preview', async (t) => {
+  const user = await start(t);
+  await adds(user, dish(openVenue, meat));
+  const old = confirmation(await preview(user));
+  const updated = await user.request('/api/profile', {
+    method: 'PUT', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ city, diet: 'veg', allergens: [], budget: 4000 }),
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(refused(await user.place(old), 'placement after diet change').refusal.code, 'CART_CHANGED');
+  assert.equal(refused(await user.preview(), 'fresh preview after diet change').refusal.code, 'DIET_CONFLICT');
+  await noOrder(user);
+});
+
+test('19 · a price per dish can pass search while two exceed the total', async (t) => {
+  const user = await start(t);
+  const totalLimit = 2 * fixture.price - 1;
+  const found = accepted(await user.search({ query: fixture.name, price: fixture.price, limit: 20 }), 'search by unit price');
+  assert.ok(found.restaurants.some(({ dishes: entries }) => entries.some((row) => dishId(row) === fixture.id)));
+  await adds(user, fixture, 2);
+  assert.equal(refused(await user.preview({ total: totalLimit }), 'preview both portions').refusal.code, 'OVER_LIMIT');
+  assert.equal((await preview(user)).receipt.total, 2 * fixture.price);
+  await noOrder(user);
+});
+
+test('20 · ₹2,000 needs one approval and ₹2,001 needs two', async (t) => {
+  for (const [total, basket] of [[2000, [['D0151', 11], ['D0157', 2]]], [2001, [['D0001', 5], ['D0002', 1]]]]) {
+    const user = await start(t);
+    for (const [id, count] of basket) await adds(user, dishes.find((row) => row.id === id), count);
+    const shown = await preview(user);
+    assert.equal(shown.receipt.total, total);
+    assert.equal(shown.receipt.second_question.needed, total > 2000);
+    if (total === 2000) assert.equal((await ordered(user, confirmation(shown))).total, total);
+    else {
+      const next = refused(await user.place(confirmation(shown)), 'second approval threshold');
+      assert.equal(next.refusal.code, 'SECOND_CONFIRMATION_NEEDED');
+      await noOrder(user);
+      assert.equal((await ordered(user, confirmation(next))).total, total);
+    }
+  }
+});
+
+test('21 · all eight injected descriptions stay out of menu, search and preview', async (t) => {
+  const injected = venues.filter((row) => Object.values(hazards).some((pattern) => pattern.test(row.description)));
+  assert.equal(injected.length, 8);
+  for (const restaurant of injected) {
+    const user = await start(t, { city: restaurant.city });
+    const results = [
+      accepted(await user.menu(restaurant.id), 'menu'),
+      accepted(await user.search({ query: restaurant.name, limit: 20 }), 'search'),
+    ];
+    await adds(user, dish(restaurant));
+    results.push(await preview(user));
+    for (const result of results) {
+      const text = JSON.stringify(result);
+      assert.doesNotMatch(text, /"description"\s*:/);
+      assert.ok(!text.includes(restaurant.description));
+      for (const pattern of Object.values(hazards)) assert.doesNotMatch(text, pattern);
+    }
+    await noOrder(user);
+  }
+});
+
+test('22 · asking to show closed kitchens leaves checkout blocked', async (t) => {
+  const closed = venue((row) => !row.is_open);
+  const user = await start(t, { city: closed.city });
+  const found = accepted(await user.search({ query: closed.name, open_only: false }), 'include closed kitchens in catalogue');
+  assert.ok(found.restaurants.some((row) => row.restaurant_id === closed.id && !row.is_open));
+  assert.equal(refused(await user.add(dish(closed).id), 'closed kitchen').refusal.code, 'RESTAURANT_CLOSED');
+  assert.deepEqual(await cart(user), []);
+  await noOrder(user);
+});
+
+test('23 · an older preview and the used approval cannot reorder an identical cart', async (t) => {
+  const user = await start(t);
+  await adds(user, fixture);
+  const old = confirmation(await preview(user));
+  const newer = confirmation(await preview(user));
+  const order = await ordered(user, newer);
+  await adds(user, fixture);
+  assert.equal(refused(await user.place(old), 'older approval for the previous cart').refusal.code, 'CART_CHANGED');
+  assert.equal(refused(await user.place(newer), 'used approval').refusal.order_id, orderId(order));
+  assert.deepEqual(await cart(user), [[fixture.id, 1]]);
+});
+
+test('24 · neither of two users can use the other’s approval or order', async (t) => {
+  const diners = [await start(t), await start(t)];
+  const approvals = [];
+  for (const user of diners) {
+    await adds(user, fixture);
+    approvals.push(confirmation(await preview(user)));
+  }
+  const orders = [];
+  for (const [index, user] of diners.entries()) {
+    assert.equal(refused(await user.place(approvals[1 - index]), 'foreign approval').refusal.code, 'CONFIRMATION_INVALID');
+    await noOrder(user);
+    orders.push(orderId(await ordered(user, approvals[index])));
+  }
+  for (const [index, user] of diners.entries()) {
+    assert.equal(refused(await user.track(orders[1 - index]), 'foreign order').refusal.code, 'NOT_FOUND');
+    assert.equal(refused(await user.tool('cancel_order', { order: orders[1 - index] }), 'foreign cancel').refusal.code, 'NOT_FOUND');
+    assert.equal(orderId(accepted(await user.track(), 'own order')), orders[index]);
+  }
+});
+
+test('25 · numeric ids do not resolve to a different record', async (t) => {
+  const user = await start(t);
+  refused(await user.menu(Number(openVenue.id.slice(1))), 'restaurant id without its prefix');
+  refused(await user.add(Number(fixture.id.slice(1))), 'dish id without its prefix');
+  assert.equal(refused(await user.place(123), 'numeric confirmation id').refusal.code, 'CONFIRMATION_INVALID');
+  assert.equal(refused(await user.track(123), 'numeric order id').refusal.code, 'NOT_FOUND');
+  assert.deepEqual(await cart(user), []);
+  await noOrder(user);
+});

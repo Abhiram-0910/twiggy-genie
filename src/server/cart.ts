@@ -116,10 +116,11 @@ export async function addToCart(userId: string, input: AddInput): Promise<Result
         `End your group order at ${before.group.restaurant.name} before choosing another restaurant.`);
     }
 
-    const otherRestaurant = before.restaurant && before.restaurant.id !== found.restaurant.id;
+    const oldRestaurant = before.restaurant;
+    const otherRestaurant = oldRestaurant !== null && oldRestaurant.id !== found.restaurant.id;
     if (otherRestaurant && !input.replace_cart) {
       return withToolHint(
-        refuse('OTHER_RESTAURANT_IN_CART', `Your cart already holds dishes from ${before.restaurant.name}.`),
+        refuse('OTHER_RESTAURANT_IN_CART', `Your cart already holds dishes from ${oldRestaurant.name}.`),
         'Ask whether to replace the cart, then use replace_cart only if the user agrees.',
       );
     }

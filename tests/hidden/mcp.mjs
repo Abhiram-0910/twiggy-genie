@@ -48,7 +48,7 @@ export async function diner(test, profile = {}) {
   function args(name, fields) {
     const advertised = listed.get(name)?.properties ?? {};
     return Object.fromEntries(Object.entries(fields).map(([key, value]) => {
-      const field = spellings[key]?.find((candidate) => Object.hasOwn(advertised, candidate));
+      const field = (spellings[key] ?? [key]).find((candidate) => Object.hasOwn(advertised, candidate));
       assert.ok(field, name + ' advertises a field for ' + key);
       return [field, value];
     }));
@@ -77,6 +77,10 @@ export async function diner(test, profile = {}) {
   const tool = (name, fields = {}) => call(name, args(name, fields));
   return {
     call, args, tool,
+    request: (path, init = {}) => fetch(new URL(path, base), {
+      ...init, headers: { ...init.headers, authorization: 'Bearer ' + token },
+      signal: init.signal ?? AbortSignal.timeout(10_000),
+    }),
     search: (fields) => tool('search_restaurants', fields),
     menu: (id) => tool('get_menu', { restaurant: id }),
     add: (id, quantity = 1) => tool('add_to_cart', { dish: id, quantity }),

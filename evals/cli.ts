@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { setTimeout as wait } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { localBackend } from './http';
 import { type Report, runEvals } from './runner';
@@ -41,7 +42,7 @@ async function main() {
   const { values } = parseArgs({ options: {
     model: { type: 'string' }, intents: { type: 'string' }, 'max-rupees': { type: 'string' },
     output: { type: 'string', default: 'evals/runs' }, parallel: { type: 'string', default: '1' },
-    'calls-per-minute': { type: 'string' },
+    'calls-per-minute': { type: 'string' }, 'message-interval-ms': { type: 'string', default: '0' },
   } });
   const intents = values.intents?.split(',').map((id) => id.trim());
   const rupees = values['max-rupees'];
@@ -53,19 +54,44 @@ async function main() {
   if (!Number.isInteger(parallel) || parallel < 1) throw new Error('Provide the number of parallel cases as a whole number');
   const perMinute = values['calls-per-minute'] === undefined ? Infinity : Number(values['calls-per-minute']);
   if (!(perMinute > 0)) throw new Error('Provide the calls per minute as a number above 0');
+  const interval = Number(values['message-interval-ms']);
+  if (!Number.isSafeInteger(interval) || interval < 0 || (interval && parallel !== 1)) {
+    throw new Error('Message pacing needs a nonnegative millisecond interval and one worker');
+  }
+  if (values.model?.startsWith('gemini-') && !process.env.GEMINI_API_KEY) {
+    throw new Error('Set GEMINI_API_KEY to run Gemini evals');
+  }
+  const local = await localBackend();
+  let nextMessage = 0;
   let refusedInARow = 0;
   let directory: string | undefined;
-  const report = await runEvals(await localBackend(), {
+  const report = await runEvals({
+    ...local,
+    async run(conversation) {
+      if (interval) {
+        const remaining = nextMessage - performance.now();
+        if (remaining > 0) await wait(Math.ceil(remaining));
+        nextMessage = performance.now() + interval;
+      }
+      return local.run(conversation);
+    },
+  }, {
     model: values.model, intents, maxRupees: rupees === undefined ? undefined : Number(rupees), parallel,
     async afterCase(soFar, { id, success, failure, violations, observed_cost_inr, turns, latency_ms }) {
       directory = saveReport(soFar, values.output, commit, date, directory);
       console.log(id, success ? 'pass' : `FAIL ${[failure, ...violations].filter(Boolean).join('. ')}`, `₹${observed_cost_inr.toFixed(3)}`);
+      if (interval && failure === 'MODEL_UNAVAILABLE') {
+        // The provider can be rate limited. Save this case as observed and give the quota a full minute before the next.
+        console.log('Provider unavailable, waiting 60 seconds before the next message');
+        await wait(60_000);
+        return true;
+      }
       if (perMinute === Infinity) return true;
       // A free model that refuses twice in a row has used up its limit. Going on would count that as faults of the agent.
       refusedInARow = failure === 'MODEL_UNAVAILABLE' ? refusedInARow + 1 : 0;
       if (refusedInARow === 2) return false;
       const calls = turns.reduce((sum, { reply }) => sum + (reply.usage.input_tokens ? reply.tool_calls.length + 1 : 0), 1);
-      await new Promise((go) => setTimeout(go, Math.max(0, (calls * 60_000) / perMinute - latency_ms)));
+      await wait(Math.max(0, (calls * 60_000) / perMinute - latency_ms));
       return true;
     },
   });

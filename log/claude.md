@@ -377,3 +377,22 @@ Tried once with free Gemini: "something nice", "you decide" and "kuch accha khil
 **src/server/auth.ts**: only the four routes that the pages use are open. As a stranger with the veg login on the built app: change-password, change-email, delete-user, update-user, revoke-sessions, verify-password, request-password-reset and list-sessions all 404, and the login still works afterwards. Before, the library offered changing the password and ending the sessions of others.
 - What a stranger with such a login can still do: change the food rules, city and address, use up the 60 messages of the day, end the keys for /mcp, leave dishes in the cart. That is what a shared account is. The script puts the rules back.
 - Question: why a list of open routes and not of closed ones? A new version of the library may bring a new route, and that one is then closed too.
+
+### D. security-check
+Script `check.py` over the code and live against the built app with PGlite: 0 points FAIL, 13 PASS, 3 LOOK. The three, looked at:
+- 3 Env variables: BASE_URL, BLACKBOX_URL, NEXT_PHASE and TWIGGY_DB are set by npm scripts, tests or Next.js itself. No fault.
+- 9 API endpoints "without a visible login check": the check sits in `userRoute` and `friendRoute`. All 27 calls without a login, /mcp included, answered 401.
+- 13 Dependencies: the four known advisories below drizzle-kit, not in the built app (D143).
+
+By request, two fresh accounts A and B: A with B's confirmation id 409; A on B's order, its stream, bill and cancel 404; A opens a menu with B's chat 404; A writes into B's chat 404; quantity -1, 0, 1.5, a billion and a word 400.
+
+| Fault | Proof | Fix |
+| --- | --- | --- |
+| REAL, also on the live link. One chat message can hold up the server: `isClearYes` was one pattern in which "haan ji" is one phrase or two, so 500 characters of "haan ji haan ji ... x" tried every mix | stopped by hand after two minutes at full load, and again after 20 s | src/agent/clear-yes.ts walks over the words. Worst case now 0.6 ms. 300,000 random texts: the old and the new reader agree on every one, 121,775 of them a yes. tests/agent/words.test.ts |
+| REAL, small. An id in the path that is written in an encoded form reached the server log instead of `[id]` | new cases in tests/server/fault.test.ts | src/server/http.ts compares the decoded text |
+
+All other readers of a message, timed with 45 hostile texts of 500 characters, each with five ends: the slowest needs 31 ms.
+- Not a fault of ours: a lone `%` in the path makes Next.js itself answer "Internal Server Error" (500) without a detail, before our code runs.
+- Known and accepted: guests can become new users, so the daily budget of the key guards the money (D41).
+- Not tested: the live link, Neon. This is no professional test.
+- docs/release-steps.md: no migration and no new variable on Vercel since f160893, and the order of the steps.

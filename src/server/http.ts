@@ -25,14 +25,13 @@ type Params = { id: string };
 /** `who` is the user id, or in a friend route the secret of the friend. A route that streams returns its own response. */
 type Handler = (who: string, request: Request, params: Params) => Promise<Result<object> | Response>;
 
+function decoded(text: string): string {
+  try { return decodeURIComponent(text); } catch { return text; }
+}
 /** `GET /api/orders/[id]`: the pattern of the route, because an id in the path belongs to a user. */
-function patternOf(request: Request, params: Params | undefined) {
+function patternOf(request: Request, { id }: Partial<Params> = {}) {
   const path = new URL(request.url).pathname.split('/');
-  const values = Object.entries(params ?? {});
-  return `${request.method} ${path.map((part) => {
-    const known = values.find(([, value]) => value === decodeURIComponent(part));
-    return known ? `[${known[0]}]` : part;
-  }).join('/')}`;
+  return `${request.method} ${path.map((part) => (id !== undefined && decoded(part) === decoded(id) ? '[id]' : part)).join('/')}`;
 }
 
 /** Wraps an API route: first who is calling, then the service, and never a stack trace to the caller. */

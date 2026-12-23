@@ -39,6 +39,13 @@ describe('a fault of ours', () => {
     expect(logged()).not.toMatch(new RegExp(`ord_private|${token}`));
   });
 
+  it.each(['ord%20private', '%E0%A4%A', '%'])('in an API route hides an id however it is written: %s', async (id) => {
+    const { token } = await newUser();
+    const request = new Request(`http://localhost/api/orders/${id}`, { headers: { authorization: `Bearer ${token}` } });
+    await userRoute(async () => { throw broken(); })(request, { params: Promise.resolve({ id }) });
+    expect(logged()).toContain('GET /api/orders/[id] failed.');
+  });
+
   it('in an MCP tool names the tool', async () => {
     const { token } = await newUser();
     vi.spyOn(db, 'transaction').mockRejectedValue(broken());

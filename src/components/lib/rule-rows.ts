@@ -22,6 +22,12 @@ export function askOf(text: string) {
   return { ...readBans(text), ...(max_price && { max_price }), ...(max_eta_minutes && { max_eta_minutes }) };
 }
 
+/** What was named in the talk, as a request to the server takes it. */
+export const asInput = (asked: AskedFor | null) => ({
+  ...(asked?.diet && { diet: asked.diet }),
+  ...(asked && asked.allergens.length + asked.unlabelled_allergies.length > 0 && { exclude_allergens: [...asked.allergens, ...asked.unlabelled_allergies] }),
+});
+
 /** The five rules that every dish has to pass, in words. */
 export function ruleRows({ profile, asked, fromGenie, typed, askAgainAbove }: Facts): RuleRow[] {
   const said = mergeAsked(fromGenie?.asked_for ?? asked, readAsk(readBans(typed)));

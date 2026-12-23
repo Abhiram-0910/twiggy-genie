@@ -276,3 +276,20 @@ test('a veg host and a friend who eats chicken: the bill says whose diet each di
   await expect(checks.first()).toContainText('fits each diet');
   await expect(sheet(page)).not.toContainText(/fits a veg diet/);
 });
+
+// Found by Antigravity in the review of f723ab2.
+test('a diet and a food named in the talk also count on the list of kitchens, while the cart is empty', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1536, height: 775 });
+  const { token } = (await (await request.post('/api/eval/token', {
+    data: { city: 'Bengaluru', diet: 'nonveg', allergens: [], budget: 500 },
+  })).json()) as { token: string };
+  await page.addInitScript((key) => localStorage.setItem('twiggy_guest_token', key), token);
+  await page.goto('/');
+  await page.locator('textarea').fill('make it two, no peanuts, I am vegetarian');
+  await page.locator('.say form button[type=submit]').click();
+  await expect(page.locator('.it')).toContainText('?');
+
+  await page.getByRole('link', { name: 'Browse' }).click();
+  // In Bengaluru, nonveg+peanut = 450 open dishes; veg + no peanut = 291 open dishes.
+  await expect(page.locator('.stage [role="status"]')).toContainText('291 dishes fit you');
+});

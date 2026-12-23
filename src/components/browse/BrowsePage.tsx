@@ -15,12 +15,12 @@ import { type Filters as Values, useBrowse } from './use-browse';
 
 /** The city by hand: kitchens on the stage, one menu in the sheet. On a phone they take turns. */
 export function BrowsePage() {
-  const { account } = useTheDesk();
+  const { account, asked } = useTheDesk();
   const gate = useGate('Look around');
   const place = useSearchParams().get('place');
   const [filters, setFilters] = useState<Values>({});
   const city = account.profile?.city;
-  const { result, limits, problem, retry } = useBrowse(Boolean(city), filters);
+  const { result, limits, problem, retry } = useBrowse(Boolean(city), filters, asked);
   if (gate) return gate;
 
   const rows = result?.restaurants ?? [];

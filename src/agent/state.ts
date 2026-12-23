@@ -10,7 +10,7 @@ import { type Limits, readLifted, readLimits } from './limits';
 /** What the server remembers of a conversation besides its messages. Nothing in here comes from the browser or the model. */
 export type ChatState = {
   receipt: (ChatReceipt & { confirmation_id: string }) | null;
-  /** The receipt was shown in the last answer, so a bare "yes" can only mean this receipt. */
+  /** The receipt was shown in the last answer and no other question stood beside it, so a bare "yes" can only mean this receipt. */
   just_shown: boolean;
   /** The last answer was a question. Then the next one must act. */
   asked: boolean;

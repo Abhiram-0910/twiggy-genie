@@ -396,3 +396,23 @@ All other readers of a message, timed with 45 hostile texts of 500 characters, e
 - Known and accepted: guests can become new users, so the daily budget of the key guards the money (D41).
 - Not tested: the live link, Neon. This is no professional test.
 - docs/release-steps.md: no migration and no new variable on Vercel since f160893, and the order of the steps.
+
+### Review by Antigravity (extras-antigravity, "review: antigravity ready", on f723ab2)
+Every fault ran as a test on the present code before anything was changed.
+
+| Finding | Seen by me | What became of it |
+| --- | --- | --- |
+| A yes to "Should I add a dessert too?" placed the bill beside that question | yes, orders wrongly | fixed, src/agent/turn.ts: beside another question a typed or spoken yes never orders, the button of the bill still does |
+| "make it 10 cheaper" set 10 pieces | yes, orders wrongly | fixed, src/agent/quantity.ts, also for "7 pm", "50 off", "20 percent", "bucks" |
+| "less spicy" and "3, or swap to dosa" switched the lock on the named quantity off | yes, orders wrongly | fixed, same file |
+| Out of the cart and back in with fewer got around the same lock | yes, orders wrongly | fixed, src/agent/toolbox.ts: the dish comes back as it was |
+| "biryanis" lost the cuisine that was named | yes, other dishes are offered | fixed, src/agent/cuisines.ts, also "sea foods" and "street foods" |
+| Browse counted and listed dishes against the foods named in the talk | yes, breaks a food rule on that page; the menu and the cart did block them | fixed, src/components/browse/use-browse.ts |
+| "from Bengaluru in 30 minutes" is taken for a missing restaurant | yes, a needless question | STATE.md, Bugs |
+| "make it two" in a group asks which dish although the host has one | yes, a needless question | STATE.md, Bugs |
+| After "Show the bill for everyone" Genie's sentence names the old total | yes; the bill and its button show the right one | STATE.md, Bugs |
+| "The bill is new" although the new bill was refused | yes | STATE.md, Bugs |
+| Empty sentence beside a bill | no longer, closed by part B | closed |
+| Password change in a shared account | no longer, closed by part C | closed |
+
+Taken over: tests/review/antigravity/part-a.test.ts (fixed cases, and six more of mine), part-b.test.ts (friends and foreign chats), the Browse test in tests/ui/kept.spec.ts. The tests of the open points stay on his branch.

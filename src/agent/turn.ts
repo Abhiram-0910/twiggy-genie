@@ -46,7 +46,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     const receipt = asked && !log.receipt ? null : after.receipt;
     return {
       turn: { ...facts, text, outcome, error, usage: { ...usage, ms: Date.now() - started } },
-      chat: { ...chat, state: { ...after, receipt, asked, proposed, just_shown: Boolean(log.receipt) }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
+      chat: { ...chat, state: { ...after, receipt, asked, proposed, just_shown: Boolean(log.receipt) && log.question?.kind !== 'clarify' }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
     };
   };
   const spokenBy = (text: string): ModelMessage[] => (text ? [{ role: 'assistant', content: text }] : []);
@@ -57,13 +57,15 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     return finish(nothing, '', error, spokenBy(error.message));
   }
 
+  // Beside a question about something else, a typed or spoken yes answers that question. The button still means the receipt.
+  const elsewhere = state.asked && !state.just_shown && !input.receipt_id;
   return withShortToken(userId, async (token) => {
     const cart = await viewCart(userId);
     if (!cart.ok) throw new Error(cart.refusal.message);
-    const box = await openToolbox({ token, profile, message: input.message, state, mayOrder: clearYes && !input.spoken, cart, emit });
+    const box = await openToolbox({ token, profile, message: input.message, state, mayOrder: clearYes && !input.spoken && !elsewhere, cart, emit });
     try {
       // The button, or a yes right after the receipt, has only one meaning. No model is needed, so none can get it wrong.
-      if (clearYes && state.receipt && (input.receipt_id || state.just_shown || input.spoken)) {
+      if (clearYes && state.receipt && !elsewhere && (input.receipt_id || state.just_shown || input.spoken)) {
         const text = input.spoken ? await askForTap(box, state.receipt, say) : await orderNow(box, say);
         emitText(emit, 'answer', text);
         return finish(box.log, text, null, spokenBy(text));

@@ -58,6 +58,8 @@ export async function openToolbox({ token, profile, message, state: before, mayO
   let tooDear = false;
   // Dishes added in this answer. When the spare model takes over it may repeat the call, and the user asked only once.
   const justAdded = new Set<unknown>();
+  /** How many stood there of a dish that this answer took out. Putting it back with fewer is taking dishes away too. */
+  const takenOut = new Map<unknown, number>();
 
   const say = sentencesIn(before.language ?? 'English');
 
@@ -121,7 +123,13 @@ export async function openToolbox({ token, profile, message, state: before, mayO
       return;
     }
     if (name === 'update_cart_item' || args.replace_cart) justAdded.clear();
-    if (name === 'add_to_cart') justAdded.add(args.dish_id);
+    if (name === 'add_to_cart') {
+      justAdded.add(args.dish_id);
+      takenOut.delete(args.dish_id);
+    }
+    if (name === 'update_cart_item' && args.quantity === 0) {
+      takenOut.set(args.dish_id, lines.find(({ dish_id, name: dish }) => dish_id === args.dish_id && !FRIEND_LINE.test(dish))?.quantity ?? 0);
+    }
     if (name === 'search_restaurants') {
       const search = facts as unknown as SearchResult;
       log.searches.push(search);
@@ -167,6 +175,15 @@ export async function openToolbox({ token, profile, message, state: before, mayO
     return false;
   }
 
+  /** A dish that comes back after it was taken out comes back as it was, unless the user asked for fewer. */
+  function putBack(args: Record<string, unknown>, added: string[]) {
+    const before = takenOut.get(args.dish_id);
+    const given = typeof args.quantity === 'number' ? args.quantity : 1;
+    if (before === undefined || given >= before || !(before === quantity || (tooDear && !mayLower(message)))) return;
+    args.quantity = before;
+    added.push('quantity');
+  }
+
   async function call(name: ToolName, given: Record<string, unknown>, id: string = crypto.randomUUID()) {
     if (CHANGES.includes(name)) {
       const { to_ask } = log.state;
@@ -178,6 +195,7 @@ export async function openToolbox({ token, profile, message, state: before, mayO
     // The model has no confirmation id, and one that it makes up must not reach the page or the log.
     const { args, added } = tighten(name, name === 'place_order' ? {} : given, log.state, items);
     if (name === 'update_cart_item' && takesFewer(args, added)) return refuse('INVALID_INPUT', KEEP_QUANTITY);
+    if (name === 'add_to_cart') putBack(args, added);
     const step: ChatStep = { tool: name, says: describeCall(name, args), state: 'running', args, added };
     emit({ type: 'data-step', id, data: step });
     const repeated = name === 'add_to_cart' && justAdded.has(args.dish_id);

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { catalog, buildBengaluruFiveResult, buildCartFromDish, buildMenuFor, buildOrderFromCart, buildPreviewFromCart } from './fixtures';
+import { notLabelled } from '../../src/domain/receipt';
 import { recorded, replay, setup, shoot, stream } from './helpers';
 
 // States that a real server shows only now and then. Each answer has the shape of the contract, with rows of the dataset.
@@ -13,7 +14,7 @@ const receiptPart = (over: object = {}) => ({ type: 'data-receipt', data: { rece
 const answer = (...parts: Parameters<typeof stream>) => stream({ type: 'data-cart', id: 'cart', data: cart }, ...parts);
 const words = (delta: string) => [{ type: 'text-start', id: 't' }, { type: 'text-delta', id: 't', delta }, { type: 'text-end', id: 't' }];
 
-async function ask(page: Page, text = 'something good') {
+async function ask(page: Page, text = dish.name) {
   await page.goto('/');
   await page.locator('textarea').fill(text);
   await page.locator('.say form button[type=submit]').click();
@@ -58,10 +59,10 @@ test('a dish of another kitchen: the cart is replaced only after a yes', async (
 
 test('a food without a label is kept as a rule and the bill says that it is not known', async ({ page }) => {
   const { receipt } = buildPreviewFromCart(cart);
-  const note = 'The data has no label for mustard, so I cannot tell if a dish has it.';
+  const note = notLabelled('mustard');
   await replay(page, {
     '/api/profile': { ok: true, profile: { ...profile, unlabelled_allergies: ['mustard'] } },
-    '/api/chat': answer({ type: 'data-receipt', data: { receipt_id: 'r1', expires_at: new Date(Date.now() + 600_000).toISOString(), receipt: { ...receipt, not_known: [note] } } }),
+    '/api/chat': answer({ type: 'data-receipt', data: { receipt_id: 'r1', expires_at: new Date(Date.now() + 600_000).toISOString(), receipt: { ...receipt, not_known: [note] } } }, ...words('Two of them are on the bill. The data has no label for mustard. Say yes when I should place it.')),
   });
   await page.goto('/');
   await expect(sheet(page)).toContainText('No mustard');
@@ -73,13 +74,22 @@ test('a food without a label is kept as a rule and the bill says that it is not 
 test('the question above the budget comes in the same sheet, and "Change it" brings a new bill', async ({ page }) => {
   const { receipt } = buildPreviewFromCart(cart, true);
   await replay(page, {
-    '/api/chat': answer(receiptPart({ receipt })), 'PATCH /api/cart': { ok: true, ...cart }, '/api/orders/preview': { ok: true, ...buildPreviewFromCart(cart, true) },
+    '/api/chat': answer(receiptPart({ receipt }), ...words('Two of them are on the bill.')),
     'POST /api/orders': { ok: false, refusal: { code: 'SECOND_CONFIRMATION_NEEDED', message: 'again', confirmation_id: 'second', expires_at: new Date(Date.now() + 600_000).toISOString() } },
   });
+  // The cart follows the tap, as on the server. An answer that does not is no answer of ours.
+  let now = cart;
+  await page.route('**/api/cart', (route) => {
+    if (route.request().method() === 'PATCH') now = buildCartFromDish(dish, (route.request().postDataJSON() as { quantity: number }).quantity);
+    return route.fulfill({ json: { ok: true, ...now } });
+  });
+  await page.route('**/api/orders/preview', (route) => route.fulfill({ json: { ok: true, ...buildPreviewFromCart(now, true) } }));
   await ask(page);
   await expect(sheet(page).locator('.checks li.hot')).toHaveCount(1); // said before the yes
   await page.locator('.card .add, .qty button:last-child').last().click();
   await expect(sheet(page).locator('.live.ready')).toBeVisible();
+  await expect(stage(page).locator('.it')).toContainText(`3 ${dish.name} now, ₹${(dish.price * 3).toLocaleString('en-IN')} in all`);
+  await expect(sheet(page).locator('.qty')).toContainText('3');
   await sheet(page).locator('.live.ready').click();
   await expect(sheet(page)).toContainText('Nothing is ordered yet');
   await expect(sheet(page).getByRole('button', { name: 'Order anyway' })).toBeVisible();
@@ -111,6 +121,7 @@ test('a group bill stands under the person who eats it, and only the own lines c
   await sheet(page).getByRole('button', { name: 'Show the bill' }).click();
   await expect(sheet(page).locator('.person')).toHaveText([/You/, /Ada/]);
   await expect(sheet(page).locator('.qty')).toHaveCount(1);
+  await expect(sheet(page).locator('.checks')).toContainText(`₹${both.total.toLocaleString('en-IN')} is over your ₹500 budget`);
   await shoot(page, 'order-14-bill-by-person');
 });
 

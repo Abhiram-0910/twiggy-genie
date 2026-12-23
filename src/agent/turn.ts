@@ -3,7 +3,7 @@ import type { ChatError, ChatErrorCode, ChatInput, ChatUsage, Profile } from '@/
 import { viewCart } from '@/server/cart';
 import { logFault } from '@/server/fault';
 import { withShortToken } from '@/server/tokens';
-import { clarification } from './clarify';
+import { clarification, leavesTheChoice } from './clarify';
 import { isClearYes } from './clear-yes';
 import { readCuisines } from './cuisines';
 import { hintsFor } from './hints';
@@ -84,9 +84,10 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         return finish(box.log, '', null, spokenBy(question));
       }
       if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE', language, logFault('Genie without a model key', undefined)), []);
-      const facts = situation(profile, cart, state, impossibleDishes(input.message, profile, state.bans), await hintsFor(userId, input.message, state.bans));
+      const facts = situation(profile, cart, state, impossibleDishes(input.message, profile, state.bans), 
+        await hintsFor(userId, input.message, state.bans, state.asked && leavesTheChoice(input.message)));
       const messages: ModelMessage[] = [...recent(chat.messages), { role: 'user', content: `Situation (from the server): ${facts}\n\nMessage: ${input.message}` }];
-      const { text, error, request, answer } = await think({ brain, box, messages, usage, emit, closing: say.closing });
+      const { text, error, request, answer } = await think({ brain, box, messages, usage, emit, say });
       return finish(box.log, text, error && chatError(error, language, request), answer);
     } finally {
       await box.close();
@@ -125,13 +126,15 @@ async function askForTap(box: Box, receipt: NonNullable<ChatState['receipt']>, s
   return say.spoken_yes;
 }
 
-type Thinking = { brain: Brain; box: Box; messages: ModelMessage[]; usage: ChatUsage; emit: Emit; closing: string };
+type Thinking = { brain: Brain; box: Box; messages: ModelMessage[]; usage: ChatUsage; emit: Emit; say: Say };
 
 /** The loop of the model: at most 8 steps, one tool at a time, and a question ends it. */
-async function think({ brain, box, messages, usage, emit, closing }: Thinking) {
+async function think({ brain, box, messages, usage, emit, say }: Thinking) {
   const texts: string[] = [];
   const answer: ModelMessage[] = [];
   let step = 0;
+  /** The model has said something since its last tool call. */
+  let spoke = false;
   let error: ChatErrorCode | null = null;
   let request: string | undefined;
   const result = streamText({
@@ -157,15 +160,18 @@ async function think({ brain, box, messages, usage, emit, closing }: Thinking) {
       emit({ type: 'text-start', id: `text-${texts.length}` });
     } else if (part.type === 'text-delta') {
       texts[texts.length - 1] += part.text;
+      if (part.text.trim()) spoke = true;
       emit({ type: 'text-delta', id: `text-${texts.length}`, delta: part.text });
     } else if (part.type === 'text-end') emit({ type: 'text-end', id: `text-${texts.length}` });
+    else if (part.type === 'tool-call') spoke = false;
     else if (part.type === 'abort') error = 'TIME_LIMIT';
     else if (part.type === 'error') error = 'MODEL_UNAVAILABLE';
   }
   let text = texts.map((piece) => piece.trim()).filter(Boolean).join('\n');
   const { question, receipt, order } = box.log;
-  if (receipt && (error === 'MODEL_UNAVAILABLE' || error === 'TIME_LIMIT')) {
-    // Only the closing words are missing. The receipt was made by code and can be ordered, so this is no error for the user.
+  const closing = question?.kind === 'second_yes' ? say.look_again : question ? null : receipt ? say.closing : order ? say.placed : null;
+  if (closing && (error || !spoke)) {
+    // Only the closing words are missing. Receipt and order were made by code and are real, so this is no error for the user.
     emitText(emit, 'closing', closing);
     text = [text, closing].filter(Boolean).join('\n');
     answer.push({ role: 'assistant', content: closing });

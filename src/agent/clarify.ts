@@ -2,7 +2,24 @@ import { type Cart, CITIES, CUISINES, DIETS, type Profile } from '@/contract';
 import { catalog } from '@/server/catalog';
 import { CITY_ALIASES } from '../../data/twiggy_genie_v1/labels';
 
-const VAGUE = /^(?:(?:i (?:want|need|would like)|(?:please )?(?:get|bring|find|recommend|give|order)(?: me)?) )?(?:(?:anything|something|food|a meal)(?: (?:nice|good|tasty|to eat))?|(?:anything|whatever) (?:is good|you recommend))(?: please)?[.!?]*$/iu;
+const only = (...wishes: string[]) => new RegExp(`^(?:${wishes.join('|')})[\\s.!?।]*$`, 'iu');
+/** A wish that names no food, no taste and no limit, in the four languages. */
+const VAGUE = only(
+  '(?:(?:i (?:want|need|would like)|(?:please )?(?:get|bring|find|recommend|give|order)(?: me)?) )?(?:(?:anything|something|food|a meal)(?: (?:nice|good|tasty|to eat))?|(?:anything|whatever) (?:is good|you recommend))(?: please)?',
+  "surprise me(?: please)?|feed me|i(?:['’]m| am) (?:so |very )?hungry",
+  '(?:mujhe )?(?:kuchh?|kuch bhi) (?:bhi|acch?a|achh?a|badh?iya|mast)(?: sa)?(?: (?:khana|khila ?o|khila ?do|chahiye|chalega|de ?do|mangwa ?o|bata ?o))*|(?:mujhe )?(?:bahut )?bhoo?kh? lagi hai',
+  '(?:मुझे )?कुछ (?:भी|अच्छा|बढ़िया)(?: सा)?(?: (?:खाना|खिलाओ|खिला दो|चाहिए|चलेगा|दे दो|मँगवाओ|मंगवाओ|बताओ))*|(?:मुझे )?(?:बहुत )?भूख लगी है',
+  '(?:నాకు )?ఏదైనా(?: (?:మంచిది|మంచి|భోజనం|ఇవ్వు|ఇవ్వండి|కావాలి|పర్వాలేదు|చెప్పండి))*|(?:నాకు )?ఆకలి(?:గా ఉంది|వేస్తోంది)|ఆకలేస్తోంది',
+  '(?:naa?ku )?emaina(?: (?:manchidi|manchi|bhojanam|ivvu|ivvandi|kaa?vali|parledu|parvaledu))*|(?:naa?ku )?aa?kali(?:ga undi| vestondi)',
+);
+/** Said to a question it means "choose for me". Alone it can belong to a receipt, so it is no wish. */
+const YOUR_CHOICE = only(
+  "(?:you|genie)(?: can)? (?:decide|choose|pick)|(?:it['’]?s )?up to you|your (?:choice|call)|whatever|no idea|(?:i )?(?:don['’]?t|do not) (?:know|mind|care)|(?:i['’]?m )?not sure",
+  '(?:jo )?(?:aap|tum) (?:hi )?(?:chaho|chahe|kaho|batao|bata do|decide karo|choose karo)|pata nahi(?:n)?',
+  '(?:जो )?(?:आप|तुम) (?:ही )?(?:चाहो|चाहें|कहो|बताओ|बता दो|तय करो)|पता नहीं',
+  'మీ ఇష్టం|మీరే (?:చెప్పండి|ఎంచుకోండి)|తెలియదు|m(?:ee|i) ishtam|meere cheppandi|teliyadu',
+);
+export const leavesTheChoice = (reply: string) => VAGUE.test(reply.trim()) || YOUR_CHOICE.test(reply.trim());
 /** Only when the message starts with it. In "a curry, and make it spicy" the dish is named. */
 const EDIT = /^(?:(?:please|ok(?:ay)?|now|then|and|no|yes|can you|could you)[,.]? )*(?:make|change|set|swap|replace|remove|double|triple|halve) it\b/iu;
 const RESTAURANT = /\bfrom (?:the )?["“']?([^,.!?;"”]+?)(?=\s+(?:please|under|within|without|with|and|or|so|but|tonight|today|tomorrow|now|for (?:me|two|three|four|\d+)|that (?:arrives|delivers))\b|[,.!?;"”]|$)/i;

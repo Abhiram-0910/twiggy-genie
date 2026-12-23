@@ -359,3 +359,15 @@ The brief's sentence 7 times: 6 found five dishes and one dosa for 272 rupees, 1
 **src/server/fault.ts**: one line for each fault of ours: route or tool, a random request id, class and code. The answer carries the same id, in the chat too.
 - Found on the way: the login library printed the whole error of a failed query, with its values, into the log. Now `serveAuth` catches it. The lost database connection was logged with its text too.
 - Question: why is the text of an error never logged? A database error holds the query and its values, for example an email address.
+
+### B. Contradictions in the pictures
+| Picture | Real server or test data | Proof and fix |
+|---|---|---|
+| order-07, "3 pieces, 686" beside a bill with 2 | test data: the invented server ignored the tap | On the real server sentence, bill and cart agree after each tap (tests/ui/contradictions.spec.ts). The sentence now reads number and total from the cart of the answer and not from the tap. The invented server follows the tap |
+| order-12, bill without a sentence | REAL. When the model stopped after preview_order without a word, the answer was empty (scripted model on the real server, 5 red tests) | Code now writes the closing words in the language of the user, also after an order, after the second question and when the only words came before the bill. The page has a sentence of its own for every bill and for an answer that broke off |
+| order-12 and 14, green tick over the budget | test data: the invented bill hid the budget of the profile | The real server says it, alone and by person (contradictions.spec.ts, tests/server/group.test.ts). Invented bills now have the 500 of the recorded profile |
+| order-19, two questions | test data; the server's own question was already one. REAL beside it: vague wishes in Hinglish, Hindi and Telugu did not reach that question | "What do you feel like eating?" in four languages, asked by code. After "you decide" or "kuch bhi" the model has no way to ask and gets dishes to choose from |
+
+Tried once with free Gemini: "something nice", "you decide" and "kuch accha khilao", "kuch bhi": one question, then a bill, both times.
+**src/agent/clarify.ts**: `VAGUE` is a wish that names nothing, `YOUR_CHOICE` counts only as an answer to a question.
+- Question: why can the model not ask twice? After a question the tool ask_user is missing, and code asks its own question only when the last answer was none.

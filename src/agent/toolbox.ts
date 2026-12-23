@@ -198,7 +198,7 @@ export async function openToolbox({ token, profile, message, state: before, mayO
       execute: async (args, { toolCallId }) => brief(name as ToolName, await call(name as ToolName, args as Record<string, unknown>, toolCallId)),
     })]));
     if (!before.asked) set.ask_user = tool({
-      description: 'Ask the user one short question and end this answer. Only when you cannot act without the answer.',
+      description: 'Ask the user one short question about one thing and end this answer. Only when you cannot act without the answer.',
       inputSchema: z.object({
         question: z.string().min(1).max(300).describe('One question, in the language of the user'),
         options: z.array(z.string().max(60)).max(4).default([]).describe('Up to 4 short answers to click'),

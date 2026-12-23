@@ -4,12 +4,16 @@ import { suggest } from '@/server/suggestions';
 const USUAL = /\b(?:my usual|the usual|usual (?:order|one|dish|food)|same as (?:last time|before|always|usual)|last time|(?:my )?last order|order again|reorder|hamesha|wahi wala|phir se wahi|pichh?l[aei]|eppudu|mamulu(?:ga)?|malli ade)\b|हमेशा|वही|पिछल|ఎప్పట|ఎప్పుడూ|మామూలు|మళ్లీ అదే/iu;
 const NOW = /\b(?:good (?:right )?now|(?:at|for) this (?:time|hour)|this time of (?:the )?day|(?:suggest|recommend) (?:me )?(?:something|anything|a dish|some food)|what (?:do|would|can) you (?:suggest|recommend)|what should i (?:eat|have|order)|abhi kya|is time kya|kya kha(?:oo|u|oon|un|na chahiye)|ippudu em|em tin(?:ali|amantav))|अभी क्या|क्या खा|ఇప్పుడు ఏ|ఏం తిన/iu;
 
-/** The same facts as GET /api/suggestions, but only when the message asks for them, because every fact costs tokens. */
-export async function hintsFor(userId: string, message: string, bans: AskedFor | null): Promise<object | null> {
+/**
+ * The same facts as GET /api/suggestions, but only when the message asks for them, because every fact costs tokens.
+ * `choose`: the user answered a question with "anything".
+ */
+export async function hintsFor(userId: string, message: string, bans: AskedFor | null, choose: boolean): Promise<object | null> {
   const [usual, now] = [USUAL.test(message), NOW.test(message)];
-  if (!usual && !now) return null;
+  if (!usual && !now && !choose) return null;
   const facts = await suggest(userId, bans);
   if (!facts.ok) return null;
+  const suits = facts.now.dishes.map(({ dish, restaurant }) => ({ dish_id: dish.dish_id, name: dish.name, restaurant: restaurant.name, price: dish.price, eta_minutes: dish.eta_minutes }));
   return {
     ...(usual && {
       usual: facts.usual.map(({ dish, restaurant, times, quantity }) => ({
@@ -19,9 +23,9 @@ export async function hintsFor(userId: string, message: string, bans: AskedFor |
     }),
     ...(now && {
       now_in_india: {
-        hour: facts.now.hour, meal: facts.now.meal,
-        suits: facts.now.dishes.map(({ dish, restaurant }) => ({ dish_id: dish.dish_id, name: dish.name, restaurant: restaurant.name, price: dish.price, eta_minutes: dish.eta_minutes })),
+        hour: facts.now.hour, meal: facts.now.meal, suits,
       },
     }),
+    ...(choose && { user_leaves_the_choice_to_you: { suits } }),
   };
 }

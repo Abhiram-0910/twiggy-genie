@@ -72,7 +72,9 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
     const res = await cart.change(dish_id, quantity);
     if (!res.ok) return setHeld(null);
     onCart();
-    setSays(quantity ? `${quantity} ${name} now, ${rupees(res.total)} in all. The bill is new, so please look at it again.` : `${name} is off the bill.`);
+    // Number and total come from the cart that the server answered with, as the bill does.
+    const now = res.items.find((line) => line.dish_id === dish_id && !isFriendLine(line.name))?.quantity;
+    setSays(now ? `${now} ${name} now, ${rupees(res.total)} in all. The bill is new, so please look at it again.` : `${name} is off the bill.`);
     if (withBill) await newBill(res);
     else setHeld(null);
   }

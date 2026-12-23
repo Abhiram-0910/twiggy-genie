@@ -268,3 +268,21 @@ The lead changes no grader. Please fix these in evals, each with a test, before 
 
 **src/server/order-stream.ts, src/db/client.ts**
 - Time limits for a database that stops answering. See docs/what-broke.md, 18.
+
+## Merge of extras-antigravity (071f7b8), 23 Dec
+
+Web files of Antigravity changed by the lead after the review (D53). Fifteen findings:
+- `group/page.tsx`: a failed request, a failed "Leave" or a failed menu no longer loses the friend's key. The link of a second group asks first.
+- `use-order-desk.ts`: the group stays when Genie takes the last dish out; a bill that no longer matches the cart loses its yes button; a group link is shown only while it is the newest one.
+- `chat/page.tsx`: a spoken yes without a bill is sent; the rules line forgets the last chat after a manual order or search; "Try again" compares only the host's own dishes; the bill by person also after a manual order.
+- `use-voice.ts`: sending ends listening; "Stop reading" is no error.
+- `ChatMessageList.tsx`, `ConfirmActions.tsx`: sentences stay apart; bill and yes button scroll into view when the answer is there.
+- `OrderTracker.tsx`: names also when only one person has dishes.
+- Question: why is the end time of the link compared? Each new link gets a new end time, so it tells the page whether its link is still the newest, without another request.
+
+**src/db/fingerprint.ts, setup.ts**
+- `npm run db:setup` hashes the content of every table before and after a migration and prints which tables changed. New columns are left out, so only the old content counts.
+- Question: how do you know that the migration changed nothing? One hash over all rows of a table, taken before and after.
+
+**scripts/neon-check.ts**
+- New race: a friend changes a dish while the host says yes to the older bill. Exactly one of them may win.

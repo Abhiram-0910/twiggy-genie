@@ -41,6 +41,12 @@ Codex wrote a failing test for each. All seven tests are in `tests/review/` and 
 21. **In Hindi, Gemini said that a dosa "has no peanut".** The data only does not list it. Fix: the rule in the prompt names this wording and holds for every language. This is a request to the model and no lock.
 22. **A test that could not fail.** I broke nine rules on purpose. Seven were noticed. One test looked for "dairy" anywhere in the facts and found it in another line. Fix: it looks in the right list. The other one is a second lock behind a first, which no test can reach.
 
+23. **The bill slipped out of view from the second message on.** The page scrolled to the new message at the moment of sending, when nothing stood below it yet. So it could not scroll far enough, and the answer then grew downwards. The UI tests used one message only. A real browser with a real model showed it. Fix: it scrolls again when the bill comes and when the answer ends.
+24. **Genie said "the data lists no dairy or gluten" about a gulab jamun whose data lists both.** Nobody had asked. My own rule in the prompt told it to say "the data lists no peanut" and did not say when. Measured with Gemini: 1 false claim in 7 answers. Fix: it speaks of allergens only when the user avoids one or asks. After that 0 of 7. This is a request to the model and no lock; the bill was right all the time.
+25. **One lost request threw a friend out of the group for good.** The page deleted the friend's key at any error, and the server gives that key only once. The dishes stayed on the bill of the host. Fix: only "this group is over" deletes it.
+26. **A spoken yes could not answer a question.** The page stopped every spoken yes and pointed to a button that was not always there. Fix: it stops it only when a bill is on the page. The server still never orders on a spoken yes.
+27. **Eleven more findings of the review of the web branch**, all fixed: an old group link shown as if it worked, a bill that stayed after a friend left, a voice result that came back into the box after sending, and others. The list stands in log/claude.md.
+
 ## My words
 
 (Abhi)

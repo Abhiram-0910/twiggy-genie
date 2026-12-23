@@ -27,7 +27,7 @@ async function newUser() {
     await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', BASE), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
     return async (name: string, args = {}) => (await client.callTool({ name, arguments: args })).structuredContent as Facts;
   };
-  return { id: row.id, one: await connect(), two: await connect() };
+  return { id: row.id, token, one: await connect(), two: await connect() };
 }
 
 /** Two place_order calls at the same moment, with the same id or with two ids of the same cart. */
@@ -46,6 +46,39 @@ async function race(sameId: boolean) {
   console.log(sameId ? 'same id twice:' : 'two ids, one cart:', outcomes);
 }
 
+async function api(key: string, method: string, path: string, body?: object) {
+  const response = await fetch(BASE + path, {
+    method, headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body),
+  });
+  return await response.json() as Facts & { link_token?: string; friend_key?: string; total?: number };
+}
+
+/** A friend changes a dish while the host says yes to the bill from before. Never both: an order must be the bill that the host saw. */
+async function groupRace() {
+  const outcomes: Record<string, number> = {};
+  let wrong = 0;
+  for (let round = 0; round < ROUNDS; round++) {
+    const { id, token } = await newUser();
+    await api(token, 'POST', '/api/cart', { dish_id: 'D0001', quantity: 1 });
+    const { link_token } = await api(token, 'POST', '/api/group');
+    const { friend_key } = await api(link_token!, 'POST', '/api/group/join', { name: 'Neon check', diet: 'veg' });
+    const add = (quantity: number) => api(friend_key!, 'PUT', '/api/group/friend/items', { dish_id: 'D0001', quantity });
+    await add(1);
+    const seen = await api(token, 'POST', '/api/orders/preview', {}) as Facts & { receipt: { total: number } };
+    // Every second round the yes leaves a little later, so that both sides win sometimes.
+    const yes = new Promise((done) => setTimeout(done, (round % 2) * 40))
+      .then(() => api(token, 'POST', '/api/orders', { confirmation_id: seen.confirmation_id }));
+    const [change, placed] = await Promise.all([add(2), yes]);
+    const orders = await db.select({ id: order.id }).from(order).where(eq(order.user_id, id));
+    const fits = placed.ok ? !change.ok && orders.length === 1 && placed.total === seen.receipt.total : change.ok && orders.length === 0;
+    if (!fits) wrong++;
+    const key = `${orders.length} order(s): friend ${change.ok ? 'ok' : change.refusal?.code}, host ${placed.ok ? 'ok' : placed.refusal?.code}`;
+    outcomes[key] = (outcomes[key] ?? 0) + 1;
+  }
+  console.log('friend changes, host says yes:', outcomes, wrong ? `${wrong} WRONG` : 'never both');
+  if (wrong) process.exitCode = 1;
+}
+
 async function timed(call: () => Promise<Facts>) {
   const start = performance.now();
   const { ok } = await call();
@@ -55,6 +88,7 @@ async function timed(call: () => Promise<Facts>) {
 try {
   await race(true);
   await race(false);
+  await groupRace();
   if (IDLE_MINUTES > 0) {
     const { one } = await newUser();
     console.log('warm calls:', await timed(() => one('view_cart')), await timed(() => one('view_cart')), await timed(() => one('view_cart')));
@@ -68,4 +102,4 @@ try {
   const gone = made.length ? await db.delete(user).where(inArray(user.id, made)).returning({ id: user.id }) : [];
   console.log(`made ${made.length} test users, deleted ${gone.length}`);
 }
-process.exit(0);
+process.exit();

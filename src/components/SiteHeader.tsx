@@ -2,44 +2,33 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { authClient, clearGuestToken, getGuestToken } from './lib/auth-client';
+import { useState } from 'react';
+import { authClient, clearGuestToken } from './lib/auth-client';
+import { useHasGuest } from './lib/use-guest';
 
-const NAV_ITEMS = [
-  { href: '/chat', label: 'Chat' },
-  { href: '/group', label: 'Group' },
-  { href: '/orders', label: 'Orders' },
-  { href: '/profile', label: 'Profile' },
-];
+/** The chat page listens for this and starts an empty conversation. */
+export const NEW_ORDER_EVENT = 'twiggy-new-order';
 
 export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const { data: session } = authClient.useSession();
-  const [hasGuest, setHasGuest] = useState(false);
+  const hasGuest = useHasGuest();
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const sync = () => setHasGuest(Boolean(getGuestToken()));
-    sync();
-    window.addEventListener('twiggy-auth-change', sync);
-    window.addEventListener('storage', sync);
-    return () => {
-      window.removeEventListener('twiggy-auth-change', sync);
-      window.removeEventListener('storage', sync);
-    };
-  }, [pathname]);
+  const userName = session?.user?.name || session?.user?.email;
+  const onHome = pathname === '/';
+  const onChat = pathname === '/chat';
 
   async function handleSignOut() {
     setSigningOut(true);
     setSignOutError(null);
     try {
       if (session?.user) {
-        const res = await authClient.signOut();
-        if (res && typeof res === 'object' && 'error' in res && res.error) {
-          setSignOutError((res.error as { message?: string }).message || 'Could not sign out. Try again.');
+        const { error } = await authClient.signOut();
+        if (error) {
+          setSignOutError(error.message || 'Could not sign out. Try again.');
           return;
         }
       }
@@ -54,126 +43,68 @@ export function SiteHeader() {
     }
   }
 
-  const userLabel = session?.user?.name || session?.user?.email || (hasGuest ? 'Guest session' : null);
+  const link = (href: string, label: string, extra = '') => (
+    <Link
+      href={href}
+      aria-current={pathname === href ? 'page' : undefined}
+      onClick={() => setMenuOpen(false)}
+      className={`nav-link ${extra}`}
+    >
+      {label}
+    </Link>
+  );
+  // A guest leaves on the profile page, so that the bar of the order stays short.
+  const account = (extra = '') => (userName || (hasGuest && pathname === '/profile') ? (
+    <button type="button" disabled={signingOut} aria-busy={signingOut} onClick={() => void handleSignOut()} className={`nav-link ${extra}`}>
+      {signingOut ? 'Signing out…' : 'Sign out'}
+    </button>
+  ) : null);
+  const known = Boolean(userName || hasGuest);
 
   return (
-    <header className="border-b border-[var(--color-rule)] bg-[var(--color-paper)]">
-      <div className="container-ledger flex min-h-11 sm:min-h-14 items-center justify-between gap-[var(--space-md)]">
-        <Link
-          href="/"
-          className="flex items-center gap-[var(--space-xs)] font-display text-xl font-bold tracking-tight text-[var(--color-ink)] no-underline whitespace-nowrap"
-          aria-label="Twiggy Genie home"
-        >
-          <span
-            className="inline-block h-3 w-3 rounded-xs bg-[var(--color-accent)]"
-            aria-hidden="true"
-          />
-          Twiggy Genie
-        </Link>
-
-        <nav aria-label="Primary" className="hidden md:flex items-center gap-[var(--space-lg)]">
-          {NAV_ITEMS.map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`py-[var(--space-xs)] text-base no-underline whitespace-nowrap transition-colors ${
-                  active
-                    ? 'font-semibold text-[var(--color-accent)] underline underline-offset-4 decoration-2'
-                    : 'text-[var(--color-ink-2)] hover:text-[var(--color-ink)]'
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="hidden md:flex items-center gap-[var(--space-sm)]">
-          {userLabel ? (
-            <>
-              <span className="text-sm text-[var(--color-ink-2)] max-w-44 truncate">{userLabel}</span>
-              <button type="button" disabled={signingOut} aria-busy={signingOut} onClick={handleSignOut} className="btn-quiet min-h-10 px-[var(--space-sm)] text-sm">
-                {signingOut ? 'Signing out…' : 'Sign out'}
-              </button>
-            </>
-          ) : (
-            <>
-              <Link href="/login" className="text-sm font-semibold text-[var(--color-ink-2)] hover:text-[var(--color-ink)] no-underline whitespace-nowrap px-[var(--space-xs)] py-[var(--space-xs)]">
-                Log in
-              </Link>
-              <Link href="/signup" className="btn-quiet min-h-10 px-[var(--space-sm)] text-sm">
-                Sign up
-              </Link>
-            </>
-          )}
-        </div>
-
+    <header className={`site-head ${onHome ? 'over' : 'band'}`}>
+      <nav aria-label="Primary" className="site-nav wrap">
+        <Link href="/" className="brand" aria-label="Twiggy Genie home">Twiggy Genie</Link>
+        {userName && <span className="nav-who wide">{userName}</span>}
+        {link('/group', 'Group order', 'wide')}
+        {link('/orders', 'Orders', 'wide')}
+        {known && link('/profile', 'Profile', 'wide')}
+        {account('wide')}
+        {!known && link('/login', 'Log in', onHome ? '' : 'wide')}
+        {onChat && (
+          <button type="button" className="nav-link" onClick={() => window.dispatchEvent(new Event(NEW_ORDER_EVENT))}>
+            New order
+          </button>
+        )}
+        {!onChat && !onHome && link('/chat', 'Order food', 'wide')}
         <button
           type="button"
-          className="btn-quiet md:hidden min-h-11 px-[var(--space-sm)] text-sm"
+          className="nav-burger"
+          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={menuOpen}
           aria-controls="mobile-nav"
-          onClick={() => setMenuOpen((prev) => !prev)}
+          onClick={() => setMenuOpen((open) => !open)}
         >
-          {menuOpen ? 'Close' : 'Menu'}
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+            <path d={menuOpen ? 'M5 5l14 14M19 5L5 19' : 'M3 6h18M3 12h18M3 18h18'} />
+          </svg>
         </button>
-      </div>
+      </nav>
 
       {menuOpen && (
-        <nav
-          id="mobile-nav"
-          aria-label="Mobile navigation"
-          className="md:hidden border-t border-[var(--color-rule)] bg-[var(--color-surface)] px-[var(--space-md)] py-[var(--space-md)]"
-        >
-          <ul className="flex flex-col gap-[var(--space-xs)] list-none p-0 m-0">
-            {NAV_ITEMS.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  onClick={() => setMenuOpen(false)}
-                  className={`block py-[var(--space-xs)] text-base no-underline ${
-                    pathname === item.href ? 'font-semibold text-[var(--color-accent)]' : 'text-[var(--color-ink)]'
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-[var(--space-sm)] pt-[var(--space-sm)] border-t border-[var(--color-rule)] flex flex-wrap items-center gap-[var(--space-sm)]">
-            {userLabel ? (
-              <>
-                <span className="text-sm text-[var(--color-ink-2)] min-w-0 break-all">{userLabel}</span>
-                <button type="button" disabled={signingOut} aria-busy={signingOut} onClick={handleSignOut} className="btn-quiet min-h-11 px-[var(--space-md)] text-sm shrink-0">
-                  {signingOut ? 'Signing out…' : 'Sign out'}
-                </button>
-              </>
-            ) : (
-              <>
-                <Link href="/login" onClick={() => setMenuOpen(false)} className="btn-quiet min-h-11 px-[var(--space-md)] text-sm">
-                  Log in
-                </Link>
-                <Link href="/signup" onClick={() => setMenuOpen(false)} className="btn-quiet min-h-11 px-[var(--space-md)] text-sm">
-                  Sign up
-                </Link>
-              </>
-            )}
-          </div>
-          {signOutError && (
-            <p role="alert" className="mt-[var(--space-xs)] text-sm font-semibold text-[var(--color-error)]">
-              {signOutError}
-            </p>
-          )}
+        <nav id="mobile-nav" aria-label="Mobile navigation" className="nav-sheet">
+          {link('/chat', 'Order food')}
+          {link('/group', 'Group order')}
+          {link('/orders', 'Orders')}
+          {known && link('/profile', 'Profile')}
+          {!known && link('/login', 'Log in')}
+          {!known && link('/signup', 'Sign up')}
+          {userName && <span className="min-w-0 break-all pt-2 text-sm">Signed in as {userName}</span>}
+          {account()}
         </nav>
       )}
-      {signOutError && !menuOpen && (
-        <div className="border-t border-[var(--color-error)] bg-[var(--color-error-soft)] py-[var(--space-xs)]">
-          <p role="alert" className="container-ledger text-sm font-semibold text-[var(--color-error)]">
-            {signOutError}
-          </p>
-        </div>
+      {signOutError && (
+        <p role="alert" className="wrap pb-2 font-semibold text-[var(--color-error)]">{signOutError}</p>
       )}
     </header>
   );

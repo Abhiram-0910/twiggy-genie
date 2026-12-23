@@ -89,7 +89,7 @@ test.describe('Part A regression tests for data and limit safety', () => {
     );
 
     await page.goto('/');
-    await page.getByRole('button', { name: 'Try as guest' }).click();
+    await page.getByRole('button', { name: 'Ask Genie' }).click();
     await page.waitForURL('**/chat');
 
     await page.goto('/profile');
@@ -98,14 +98,14 @@ test.describe('Part A regression tests for data and limit safety', () => {
 
     // Empty cart: returning guest goes straight to chat without "Replace your active session?"
     await page.goto('/');
-    await page.getByRole('button', { name: 'Try as guest' }).click();
+    await page.getByRole('button', { name: 'Ask Genie' }).click();
     await page.waitForURL('**/chat');
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
     // Non-empty cart: asks before replacing session
     cartItems = [{ dish_id: 'D0618', name: 'Mysore Masala Dosa', quantity: 1, unit_price: 272, line_total: 272 }];
     await page.goto('/');
-    await page.getByRole('button', { name: 'Try as guest' }).click();
+    await page.getByRole('button', { name: 'Ask Genie' }).click();
     await expect(page.getByRole('alertdialog')).toContainText(/Replace your active session/i);
     await expect(page.getByRole('link', { name: 'Keep current session' })).toBeVisible();
   });
@@ -186,18 +186,19 @@ test.describe('Part A regression tests for data and limit safety', () => {
     await desktopCart.getByLabel('Max rupees').fill('900');
     await desktopCart.getByRole('button', { name: 'Preview order' }).click();
     await expect(page.getByRole('region', { name: 'Order proof receipt' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Yes, place order/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Yes, order for/ })).toBeVisible();
 
+    await desktopCart.getByText('Limits and group order').click();
     await desktopCart.getByLabel('Max rupees').fill('800');
     await expect(page.getByRole('region', { name: 'Order proof receipt' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Yes, place order/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Yes, order for/ })).toHaveCount(0);
 
     // Hold on after second question does not bring back the used Yes button
     await desktopCart.getByRole('button', { name: 'Preview order' }).click();
-    await page.getByRole('button', { name: /Yes, place order/i }).click();
+    await page.getByRole('button', { name: /Yes, order for/ }).click();
     await expect(page.getByRole('alertdialog')).toBeVisible();
     await page.getByRole('button', { name: /Hold on/i }).click();
-    await expect(page.getByRole('button', { name: /Yes, place order/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Yes, order for/ })).toHaveCount(0);
   });
 
   test('failed cart load shows retry error, second order receipt appears after order, and tracker refreshes in chat', async ({ page }) => {
@@ -245,12 +246,12 @@ test.describe('Part A regression tests for data and limit safety', () => {
         body: JSON.stringify({ ok: true, ...buildOrderFromCart(currentCart as ReturnType<typeof buildCartFromDish>, 'PLACED'), order_id: `ord_${placedCount}` }),
       });
     });
-    await page.route('**/api/orders/ord_*', (route) => {
+    await page.route('**/api/orders/ord_*/stream', (route) => {
       trackCount += 1;
       return route.fulfill({
         status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ ok: true, ...buildOrderFromCart(currentCart as ReturnType<typeof buildCartFromDish>, 'ACCEPTED'), order_id: `ord_${placedCount}` }),
+        contentType: 'text/event-stream',
+        body: `data: ${JSON.stringify({ ...buildOrderFromCart(currentCart as ReturnType<typeof buildCartFromDish>, 'ACCEPTED'), order_id: `ord_${placedCount}` })}\n\n`,
       });
     });
 
@@ -266,11 +267,11 @@ test.describe('Part A regression tests for data and limit safety', () => {
     await page.getByRole('button', { name: 'Find dishes' }).click();
     await page.getByRole('button', { name: 'Add to cart' }).first().click();
     await desktopCart.getByRole('button', { name: 'Preview order' }).click();
-    await page.getByRole('button', { name: /Yes, place order/i }).click();
-    await expect(page.getByText(/Order simulator \(runs faster than real life\)/i)).toBeVisible();
-    await expect(page.locator('article').filter({ hasText: 'ord_1' }).getByText('ord_1')).toBeVisible();
+    await page.getByRole('button', { name: /Yes, order for/ }).click();
+    await expect(page.getByText(/Simulated kitchen, faster than real life/i)).toBeVisible();
+    await expect(desktopCart.getByText('ord_1')).toBeVisible();
 
-    // Tracker polls in chat (wait up to 7s for 5s poll)
+    // The tracker follows the order stream, also for an order placed by hand
     await expect.poll(() => trackCount, { timeout: 7000 }).toBeGreaterThan(0);
     await expect(page.locator('li[aria-current="step"]')).toHaveText('Accepted');
 

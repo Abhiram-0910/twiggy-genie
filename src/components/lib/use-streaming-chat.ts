@@ -134,16 +134,11 @@ export function useStreamingChat({
 
   const isBusy = chat.status === 'submitted' || chat.status === 'streaming';
 
-  const hasReceipt = useMemo(
-    () => chat.messages.some((m) => m.parts.some((p) => p.type === 'data-receipt')),
-    [chat.messages],
-  );
-
+  // A bill ends by the clock.
   useEffect(() => {
-    if (!hasReceipt) return;
     const timer = setInterval(() => setNowMs(Date.now()), 10_000);
     return () => clearInterval(timer);
-  }, [hasReceipt]);
+  }, []);
 
   const sendText = useCallback(
     async (text: string, options?: { spoken?: boolean }) => {

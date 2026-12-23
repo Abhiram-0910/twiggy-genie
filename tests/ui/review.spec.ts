@@ -86,7 +86,7 @@ test('after a lost connection a second order is found, although the chat holds a
   await expect(page.getByText(first.order_id)).toBeVisible();
   await say(page, 'the same again');
   server.orders = [second, first];
-  await page.getByRole('button', { name: /Yes, place order/ }).click();
+  await page.getByRole('button', { name: /Yes, order for/ }).click();
   await expect(page.getByText('ord_second')).toBeVisible();
 });
 

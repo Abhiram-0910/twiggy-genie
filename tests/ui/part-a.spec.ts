@@ -84,7 +84,7 @@ for (const viewport of [
 
     const sentence = page.getByTestId('genie-sentence');
     const bill = page.getByRole('region', { name: 'Order proof receipt' });
-    const yesBtn = page.getByRole('button', { name: /Yes, place order/i });
+    const yesBtn = page.getByRole('button', { name: /Yes, order for/ });
 
     await expect(sentence).toBeVisible();
     await expect(bill).toBeVisible();
@@ -98,38 +98,41 @@ for (const viewport of [
     await expect(headline).toContainText('up to ₹300');
     await expect(headline).toContainText('within 30 min');
 
-    // Measure positions without scrolling
-    const scrollY = await page.evaluate(() => window.scrollY);
-    expect(scrollY).toBe(0);
+    // On a laptop nothing scrolls. A phone may move by itself, just far enough to show the checks.
+    if (viewport.width > 900) expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(yesBtn).toBeEnabled();
+    await page.waitForTimeout(700); // the end of that movement
 
     const sentenceBox = await sentence.boundingBox();
     const billBox = await bill.boundingBox();
+    const checksBox = await bill.getByText('Arrival', { exact: true }).boundingBox();
     const yesBox = await yesBtn.boundingBox();
     expect(sentenceBox).not.toBeNull();
     expect(billBox).not.toBeNull();
     expect(yesBox).not.toBeNull();
 
-    // Order: Genie's sentence -> the bill -> the yes button
-    expect(sentenceBox!.y + sentenceBox!.height).toBeLessThanOrEqual(billBox!.y + 1);
-    expect(billBox!.y + billBox!.height).toBeLessThanOrEqual(yesBox!.y + 1);
+    // Order: Genie's sentence, then the bill below it on a phone and at its right on a laptop, and the yes button covers no check
+    if (viewport.width > 900) expect(sentenceBox!.x + sentenceBox!.width).toBeLessThanOrEqual(billBox!.x + 1);
+    else expect(sentenceBox!.y + sentenceBox!.height).toBeLessThanOrEqual(billBox!.y + 1);
+    expect(checksBox!.y + checksBox!.height).toBeLessThanOrEqual(yesBox!.y + 1);
 
     // All three fit inside viewport without scrolling
-    const bottomLimit = viewport.width < 1024 ? viewport.height - 56 : viewport.height;
     expect(sentenceBox!.y).toBeGreaterThanOrEqual(0);
-    expect(yesBox!.y + yesBox!.height).toBeLessThanOrEqual(bottomLimit);
+    expect(yesBox!.y + yesBox!.height).toBeLessThanOrEqual(viewport.height);
 
-    // Checks appear as one row of five ticks and open on click
-    for (const tick of ['Diet', 'Allergens', 'Open', 'Total', 'ETA']) {
+    // Five ticks are always there, what they rest on opens on click
+    for (const tick of ['Diet', 'Allergens', 'Kitchen', 'Price', 'Arrival']) {
       await expect(bill.getByText(tick, { exact: true })).toBeVisible();
     }
     await expect(bill.getByText(/Data behind this check:/i).first()).toBeHidden();
     await bill.getByText('5 of 5 checks passed').click();
     await expect(bill.getByText(/Data behind this check:/i).first()).toBeVisible();
 
-    // Folded disclosures below: counts, tool steps in one line, and other dishes that fit
-    await expect(page.getByText('Dishes left after each rule')).toBeHidden();
-    await page.getByText('500 dishes checked, 5 fit').click();
-    await expect(page.getByText('Dishes left after each rule')).toBeVisible();
+    // The counts stand open on the counter. Folded below: tool steps in one line, and other dishes that fit
+    const counts = page.getByRole('region', { name: 'Dishes remaining after each rule' });
+    for (const count of ['500', '450', '358', '291', '98', '60', '5']) {
+      await expect(counts.getByText(count, { exact: true })).toBeVisible();
+    }
 
     await expect(page.getByText(/Added from your words: diet, exclude_allergens/i)).toBeHidden();
     await page.getByText(/3 tool steps:/i).click();
@@ -210,7 +213,7 @@ test('Part A shows the current step while Genie is still working and guest with 
 
   // First visit as guest -> verify running step is visible WHILE Genie works
   await page.goto('/');
-  await page.getByRole('button', { name: 'Try as guest' }).click();
+  await page.getByRole('button', { name: 'Ask Genie' }).click();
   await page.waitForURL('**/chat');
   await expect(page.getByRole('status').filter({ hasText: 'Searching Bengaluru veg dishes under ₹300' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
@@ -219,7 +222,7 @@ test('Part A shows the current step while Genie is still working and guest with 
 
   // Guest comes back to home with an empty cart -> gets answer without "Replace your active session?"
   await page.goto('/');
-  await page.getByRole('button', { name: 'Try as guest' }).click();
+  await page.getByRole('button', { name: 'Ask Genie' }).click();
   await page.waitForURL('**/chat');
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await page.evaluate(() => (window as unknown as { __finishChatStream?: () => void }).__finishChatStream?.());

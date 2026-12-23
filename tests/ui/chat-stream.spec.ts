@@ -182,13 +182,13 @@ test.describe('Part B streaming chat and live order stream', () => {
     await expect(page.getByRole('region', { name: 'Order proof receipt' })).toBeVisible();
 
     // Click Yes -> sends receipt_id -> triggers second_yes + new receipt
-    await page.getByRole('button', { name: /Yes, place order/i }).click();
+    await page.getByRole('button', { name: /Yes, order for/ }).click();
     expect(chatBodies[2]?.message).toBe('Yes');
     expect(chatBodies[2]?.receipt_id).toBe('rcpt_first_1');
     await expect(page.getByText(/Confirm once more\?/i)).toBeVisible();
 
     // Click new Yes -> sends second receipt_id -> places order and streams SSE to Delivered
-    await page.getByRole('button', { name: /Yes, place order/i }).click();
+    await page.getByRole('button', { name: /Yes, order for/ }).click();
     expect(chatBodies[3]?.receipt_id).toBe('rcpt_second_2');
     await expect(page.getByText(orderPlaced.order_id)).toBeVisible();
     await expect(page.locator('li[aria-current="step"]')).toHaveText('Delivered', { timeout: 5000 });
@@ -242,7 +242,7 @@ test.describe('Part B streaming chat and live order stream', () => {
     const receipt = page.getByRole('region', { name: 'Order proof receipt' });
     await expect(receipt).toBeVisible();
     // Phone Yes button stays inside viewport without scrolling before expanding checks
-    const yesBtn = page.getByRole('button', { name: /Yes, place order/i });
+    const yesBtn = page.getByRole('button', { name: /Yes, order for/ });
     await expect(yesBtn).toBeVisible();
     const box = await yesBtn.boundingBox();
     expect(box).not.toBeNull();

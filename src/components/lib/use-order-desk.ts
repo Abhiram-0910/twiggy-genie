@@ -6,7 +6,6 @@ import type {
   Cart,
   HostGroup,
   Menu,
-  Order,
   Preview,
   PreviewInput,
   Profile,
@@ -17,7 +16,6 @@ import type {
 import type { ToolStep } from '@/components/ToolStepTrace';
 import {
   addToCart,
-  cancelOrder,
   endHostGroup,
   fetchCart,
   fetchHostGroup,
@@ -29,12 +27,10 @@ import {
   removeGroupFriend,
   searchRestaurants,
   startHostGroup,
-  trackOrder,
   updateCartItem,
 } from './api';
 import { DEFAULT_CHAT_PROMPT, mergeRules, parseChatSearch } from './parse-request';
 
-const ACTIVE_ORDER_STATUSES = new Set(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY']);
 const GROUP_LINK_STORAGE_KEY = 'twiggy_host_group_link';
 
 /** The end time says which link this is: a newer link of the same group has another one. */
@@ -56,8 +52,6 @@ function storeGroupLink(link: GroupLink) {
     // Ignore storage errors.
   }
 }
-
-const linesOf = (items: Cart['items']) => items.map(({ name, quantity }) => `${name}:${quantity}`).sort().join();
 
 export function useOrderDesk() {
   const [prompt, setPrompt] = useState(DEFAULT_CHAT_PROMPT);
@@ -90,8 +84,6 @@ export function useOrderDesk() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [placing, setPlacing] = useState(false);
   const [secondQuestion, setSecondQuestion] = useState<Refusal | null>(null);
-  const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
-  const [cancellingOrder, setCancellingOrder] = useState(false);
   /** Diet and foods named in a manual search. They end with the order, as on the server. */
   const [ownRules, setRules] = useState<AskInput>({});
   /** The same from the chat with Genie. They hold for the whole conversation, because its dishes stay clickable. */
@@ -184,23 +176,6 @@ export function useOrderDesk() {
     };
   }, [hasOpenGroup]);
 
-  const placedOrderId = placedOrder?.order_id ?? null;
-  const placedOrderActive = placedOrder ? ACTIVE_ORDER_STATUSES.has(placedOrder.status) : false;
-
-  useEffect(() => {
-    if (!placedOrderId || !placedOrderActive) return;
-    let stopped = false;
-    const timer = setInterval(() => {
-      void trackOrder(placedOrderId).then((res) => {
-        if (res.ok && !stopped) setPlacedOrder((now) => (now?.order_id === res.order_id ? res : now));
-      });
-    }, 5000);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
-  }, [placedOrderId, placedOrderActive]);
-
   function setMaxTotal(value: string) {
     setMaxTotalState(value);
     setPreview(null);
@@ -226,7 +201,6 @@ export function useOrderDesk() {
     setRefusal(null);
     setPreview(null);
     setSecondQuestion(null);
-    setPlacedOrder(null);
     setActiveMenu(null);
 
     const parsed = parseChatSearch(trimmed);
@@ -275,6 +249,7 @@ export function useOrderDesk() {
     pushStep({ id: stepId, tool: 'get_menu', args: restaurantId, status: 'ok', summary: `${res.dishes.length} dishes loaded` });
   }
 
+  /** True when the cart changed. A bill from before is worth nothing then. */
   async function addDish(dishId: string, replaceCart = false) {
     const stepId = `add-${Date.now()}`;
     setRefusal(null);
@@ -292,14 +267,14 @@ export function useOrderDesk() {
       setPendingDishId(res.refusal.code === 'OTHER_RESTAURANT_IN_CART' ? dishId : null);
       setRefusal(res.refusal);
       pushStep({ id: stepId, tool: 'add_to_cart', args: dishId, status: 'refused', summary: res.refusal.code });
-      return;
+      return false;
     }
     setPendingDishId(null);
-    setPlacedOrder(null);
     setCartError(null);
     setCart(res);
     if (hostGroup) void refreshHostGroup();
     pushStep({ id: stepId, tool: 'add_to_cart', args: dishId, status: 'ok', summary: `Cart now ${res.item_count} item(s), ₹${res.total}` });
+    return true;
   }
 
   async function updateQty(dishId: string, quantity: number) {
@@ -313,14 +288,14 @@ export function useOrderDesk() {
     if (!res.ok) {
       setRefusal(res.refusal);
       pushStep({ id: stepId, tool: 'update_cart_item', args: `${dishId} -> ${quantity}`, status: 'refused', summary: res.refusal.code });
-      return;
+      return false;
     }
-    setPlacedOrder(null);
     setCartError(null);
     setCart(res);
     if (!res.items.length) setRules({});
     if (hostGroup) void refreshHostGroup();
     pushStep({ id: stepId, tool: 'update_cart_item', args: `${dishId} -> ${quantity}`, status: 'ok', summary: `Total ₹${res.total}` });
+    return true;
   }
 
   async function startGroup() {
@@ -389,7 +364,6 @@ export function useOrderDesk() {
 
     const stepId = `preview-${Date.now()}`;
     setPreviewing(true);
-    setPlacedOrder(null);
     const input: Partial<PreviewInput> = { ...rules };
     if (trimmedTotal) input.max_total = Number(trimmedTotal);
     if (trimmedEta) input.max_eta_minutes = Number(trimmedEta);
@@ -430,7 +404,6 @@ export function useOrderDesk() {
     }
     setSecondQuestion(null);
     setPreview(null);
-    setPlacedOrder(res);
     setRules({});
     setHostGroup(null);
     setCartError(null);
@@ -438,19 +411,6 @@ export function useOrderDesk() {
     void refreshSuggestions();
     pushStep({ id: stepId, tool: 'place_order', args: res.order_id, status: 'ok', summary: `Order ${res.order_id} placed` });
     return res;
-  }
-
-  async function cancelPlacedOrder(orderId: string) {
-    setCancellingOrder(true);
-    setRefusal(null);
-    const res = await cancelOrder(orderId);
-    setCancellingOrder(false);
-    if (!res.ok) {
-      setRefusal(res.refusal);
-      return;
-    }
-    setPlacedOrder(res);
-    void refreshSuggestions();
   }
 
   const setCartFromStream = useCallback((nextCart: Cart) => {
@@ -478,17 +438,16 @@ export function useOrderDesk() {
     return null;
   }, []);
 
-  // The server refuses a yes after a friend's change, so a bill that no longer matches the cart must not offer one.
-  const previewOutdated = Boolean(hostGroup && preview && cart && linesOf(preview.receipt.items) !== linesOf(cart.items));
-
   return {
     prompt, setPrompt, submittedPrompt, profile, cart, cartLoading, cartError, retryCart,
     suggestions, refreshSuggestions, hostGroup, groupLinkToken: groupLink?.expires_at === hostGroup?.expires_at ? groupLink?.token : null, groupBusy, refreshHostGroup, startGroup, endGroup, removeFriend,
     setCartFromStream, syncAfterDrop, clearPreview, hearChatRules, forgetChatRules,
     searching, searchResult, activeMenu, setActiveMenu, menuLoadingId,
-    steps, refusal, pendingDishId, addingDishId, updatingDishId, replacingCart,
-    maxTotal, setMaxTotal, maxEta, setMaxEta, previewing, preview: previewOutdated ? null : preview, previewOutdated, placing,
-    secondQuestion, cancelSecondQuestion, placedOrder, cancellingOrder, cancelPlacedOrder, rules,
+    steps, refusal, dismissRefusal: () => setRefusal(null), pendingDishId, addingDishId, updatingDishId, replacingCart,
+    maxTotal, setMaxTotal, maxEta, setMaxEta, previewing, preview, placing,
+    secondQuestion, cancelSecondQuestion, rules,
     submitSearch, openMenu, addDish, updateQty, runPreview, confirmOrder,
   };
 }
+
+export type OrderDesk = ReturnType<typeof useOrderDesk>;

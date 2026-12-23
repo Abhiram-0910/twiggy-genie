@@ -159,7 +159,7 @@ test('Part C voice: English/Hindi/Telugu, transcript in box before send, read al
   await page.getByRole('button', { name: 'Send' }).click();
   expect(sentBodies.length).toBe(1);
   await expect(page.getByText(/A spoken yes never places an order/i)).toBeVisible();
-  await expect(page.getByRole('button', { name: /Yes, place order/i })).toBeFocused();
+  await expect(page.getByRole('button', { name: /Yes, order for/ })).toBeFocused();
 });
 
 test('Part C suggestions: Your usual and time-of-day buttons sit above the box and add to cart', async ({ page }) => {
@@ -247,7 +247,7 @@ test('Part C group order: host creates link, friend joins via #hash with own die
   await hostPage.route('**/api/chat', (route) =>
     route.fulfill({ status: 200, headers: STREAM_HEADERS, body: sseBody([{ type: 'start', messageId: 'm-g' }, { type: 'finish' }]) }),
   );
-  await hostPage.getByRole('button', { name: 'Try as guest' }).click();
+  await hostPage.getByRole('button', { name: 'Ask Genie' }).click();
   await hostPage.waitForURL('**/chat');
 
   await hostPage.getByRole('button', { name: 'Manual search' }).click();
@@ -259,7 +259,7 @@ test('Part C group order: host creates link, friend joins via #hash with own die
   await expect(startGroupBtn).toBeVisible();
   await startGroupBtn.click();
 
-  const linkInput = hostPage.locator('#desktop-cart-group-link');
+  const linkInput = hostPage.locator('#group-link');
   await expect(linkInput).toBeVisible();
   const groupUrl = await linkInput.inputValue();
   expect(groupUrl).toContain('/group#');

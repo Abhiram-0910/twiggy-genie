@@ -2,7 +2,7 @@
 
 import type { Menu, SearchResult } from '@/contract';
 import { DishCard } from './DishCard';
-import { RuleCountRow } from './RuleCountRow';
+import { RuleStrip } from './RuleStrip';
 
 type ChatResultsProps = {
   result: SearchResult;
@@ -39,7 +39,7 @@ export function ChatResults({
 
   return (
     <div className="flex flex-col gap-[var(--space-md)]">
-      {!hideCounts && <RuleCountRow counts={result.counts} removedLastDishes={result.removed_last_dishes} />}
+      {!hideCounts && result.counts.length > 0 && <div className="counter"><RuleStrip counts={result.counts} /></div>}
 
       {result.restaurants.length === 0 ? (
         <section className="ledger-well p-[var(--space-md)]">

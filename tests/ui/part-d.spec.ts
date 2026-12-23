@@ -60,7 +60,7 @@ test('a bill is withdrawn when a friend leaves the cart, and a replaced link is 
   await expect(cart.getByLabel(/Share this link/)).toBeHidden({ timeout: 8000 });
 
   await cart.getByRole('button', { name: 'Preview order' }).click();
-  const yes = page.getByRole('button', { name: /Yes, place order/ });
+  const yes = page.getByRole('button', { name: /Yes, order for/ });
   await expect(yes).toBeVisible();
   await request.put('/api/group/friend/items', { headers: friend, data: { dish_id: 'D0618', quantity: 0 } });
   await expect(yes).toBeHidden({ timeout: 8000 });

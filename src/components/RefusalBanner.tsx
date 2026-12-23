@@ -5,6 +5,7 @@ type RefusalBannerProps = {
   refusal: Refusal;
   onReplaceCart?: () => void;
   replacing?: boolean;
+  onClose?: () => void;
 };
 
 const CODE_LABELS: Record<string, string> = {
@@ -30,49 +31,25 @@ const CODE_LABELS: Record<string, string> = {
   RATE_LIMITED: 'Too many requests',
 };
 
-export function RefusalBanner({ refusal, onReplaceCart, replacing = false }: RefusalBannerProps) {
-  const label = CODE_LABELS[refusal.code] ?? refusal.code;
+export function RefusalBanner({ refusal, onReplaceCart, replacing = false, onClose }: RefusalBannerProps) {
+  const { code, message } = refusal;
+  const actions = [
+    code === 'PROFILE_MISSING' && <Link key="profile" href="/profile" className="btn-quiet">Complete profile</Link>,
+    code === 'UNAUTHENTICATED' && <Link key="guest" href="/" className="btn-quiet">Try as guest</Link>,
+    code === 'UNAUTHENTICATED' && <Link key="login" href="/login" className="btn-quiet">Log in</Link>,
+    code === 'OTHER_RESTAURANT_IN_CART' && onReplaceCart && (
+      <button key="replace" type="button" onClick={onReplaceCart} disabled={replacing} aria-busy={replacing} className="btn-quiet">
+        {replacing ? 'Replacing cart…' : 'Start fresh with this restaurant'}
+      </button>
+    ),
+    onClose && <button key="close" type="button" onClick={onClose} className="link-btn">Close</button>,
+  ].filter(Boolean);
 
   return (
-    <div
-      role="alert"
-      className="rounded-[var(--radius-card)] border border-[var(--color-error)] bg-[var(--color-error-soft)] p-[var(--space-md)] text-[var(--color-ink)]"
-    >
-      <p className="text-sm font-semibold text-[var(--color-error)]">{label}</p>
-      <p className="mt-[var(--space-2xs)] text-base text-[var(--color-ink)]">{refusal.message}</p>
-
-      {refusal.code === 'PROFILE_MISSING' && (
-        <div className="mt-[var(--space-sm)]">
-          <Link href="/profile" className="btn-quiet min-h-11 px-[var(--space-md)] text-sm">
-            Complete profile
-          </Link>
-        </div>
-      )}
-
-      {refusal.code === 'UNAUTHENTICATED' && (
-        <div className="mt-[var(--space-sm)] flex flex-wrap gap-[var(--space-sm)]">
-          <Link href="/" className="btn-quiet min-h-11 px-[var(--space-md)] text-sm">
-            Try as guest
-          </Link>
-          <Link href="/login" className="btn-quiet min-h-11 px-[var(--space-md)] text-sm">
-            Log in
-          </Link>
-        </div>
-      )}
-
-      {refusal.code === 'OTHER_RESTAURANT_IN_CART' && onReplaceCart && (
-        <div className="mt-[var(--space-sm)]">
-          <button
-            type="button"
-            onClick={onReplaceCart}
-            disabled={replacing}
-            aria-busy={replacing}
-            className="btn-quiet min-h-11 px-[var(--space-md)] text-sm"
-          >
-            {replacing ? 'Replacing cart…' : 'Start fresh with this restaurant'}
-          </button>
-        </div>
-      )}
+    <div role="alert" className="notice">
+      <b>{CODE_LABELS[code] ?? code}</b>
+      <p>{message}</p>
+      {actions.length > 0 && <div>{actions}</div>}
     </div>
   );
 }

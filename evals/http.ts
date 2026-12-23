@@ -31,10 +31,11 @@ export async function localBackend(): Promise<EvalBackend> {
       const [cartResponse, orderResponse] = await Promise.all([
         cart(request('cart'), context), orders(request('orders'), context),
       ]);
-      return {
-        cart: cartResult.parse(await cartResponse.json()),
-        orders: orderList.parse(await orderResponse.json()).orders,
-      };
+      const [rawCart, rawOrderList]: [unknown, unknown] = await Promise.all([cartResponse.json(), orderResponse.json()]);
+      // Validate the fields the grader uses and preserve any additional evidence in the HTTP responses.
+      cartResult.parse(rawCart);
+      orderList.parse(rawOrderList);
+      return { cart: rawCart as Snapshot['cart'], orders: (rawOrderList as z.infer<typeof orderList>).orders };
     },
   };
 }

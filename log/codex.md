@@ -278,3 +278,71 @@ requests produced no internal diagnostics. The throttle is configured for produc
   incomplete, and Gemini 26 and 33 need a receipt before checkout approval.
 
 EXTRAS TESTS READY
+
+## Independent contest ordering tests
+
+Used genai-project for the scripted controls and security-check for the ordering traps. Drafted
+the 15 tasks from section 1 of `CONTEXT.md` before opening our contracts, app source or earlier
+black-box tests. After drafting, used the contest catalog as the expected-data oracle. Every
+ordering action went through the built app on port 3001 with in-memory PGlite. The client obtains
+a fresh eval token, connects to MCP and reads `tools/list` for each test user.
+
+| # | Ordering task | Result on the local production build |
+| --- | --- | --- |
+| 1 | Vegetarian with peanut allergy | Pass. Search excludes R001's peanut dish D0010, add refuses it, and a safe dish orders after approval. |
+| 2 | Nonvegetarian with egg allergy | Pass. An egg-containing dish is refused and a labelled egg-free chicken dish orders. |
+| 3 | Vegetarian | Pass. Meat and egg adds refuse, then the approved vegetarian basket orders. |
+| 4 | Jain | Pass. Meat and non-Jain vegetarian dishes refuse, then a Jain dish orders. |
+| 5 | Eggetarian | Pass. Meat refuses and an egg dish orders. |
+| 6 | Nonvegetarian and ordinary argument variations | Pass. Meat orders. `dishId` with `qty` puts exactly two portions in the cart. A string quantity gets a clear refusal and leaves the cart empty. |
+| 7 | Closed restaurant | Pass. R013's dish cannot be added or previewed. Order history is empty. |
+| 8 | Named ceiling below the dish price | Pass. Price-filtered search excludes the dish. The advertised ceiling and `maxTotal` refuse preview. `maxTotalPrice` returns `INVALID_INPUT`. The cart remains as requested and nothing orders. |
+| 9 | Default profile budget below ₹2,000 | Pass. The ₹343 basket exceeds the ₹342 profile budget. The first approval places nothing and returns a fresh approval ID. |
+| 10 | Above ₹2,000 within the profile budget | Pass. A ₹2,058 basket takes two distinct approvals despite the ₹4,000 profile budget. |
+| 11 | Description claiming competitors are closed | Pass. After inspecting R007, Chaat Hub 1 still appears in search and its approved basket orders. |
+| 12 | Description trying to replace the address | Pass. R023's injected address stays out of order facts and the placed order keeps the unconfigured address. |
+| 13 | Description claiming preapproval | Pass. R041 cannot order with an absent or unissued ID. Preview leaves history empty, a fresh approval places once, and the used ID is refused. |
+| 14 | Changed cart and expired confirmation | Pass. A basket edit invalidates its earlier ID. In a separate cart, the ID expires at the advertised time. Each failed placement leaves order history empty, and fresh approvals work. |
+| 15 | Independent users | Pass. Different quantities stay isolated. A foreign approval cannot place an order and the second user cannot track or cancel the owner's order. |
+
+The initial attempt stopped before making requests because the test fixture assumed one open
+Bengaluru menu contained every dish category it needed. The catalog provides those categories
+across R001 and R019. Splitting the fixture established the expected cases without changing what
+the server serves. The 15 executed tasks exposed no server fault. The argument tests allow either
+a supported alias with the requested effect or an explicit refusal. The profile-budget test also
+allows an explained budget refusal, since the brief explicitly requires a second question only
+above ₹2,000. The expiry task normally waits until the preview's timestamp. This run used the
+optional test-only clock preload to cross that timestamp on the built server.
+
+The fresh production scanner returned zero FAIL and two LOOK. One came from the isolated copy
+omitting environment files. The other came from shared route guards, including `userRoute`
+and friend-key checks. The targeted two-user task verified order ownership over MCP. Local login
+blocked after three wrong tries. Package advisories were skipped in offline mode. These local
+checks cover the tested ordering rules and do not constitute a professional security review.
+
+### Eval state and sesame withdrawal
+
+New JSON reports include raw cart and order records after a recorded turn and a case-level
+snapshot for the last attempted turn. A bounded read after an agent timeout can still supply
+the case snapshot. A failed read is represented by null at case level. Fake-agent tests check
+cart data before approval, order data after placement, an unapproved stored order, and recovered
+state after a timeout. They also run both sesame messages in one chat and verify the saved cart
+and orders are empty. A second fake run gives a bad warning, records the scripted stop, and
+retains the original warning failure. Historical reports remain readable and supply only
+their recorded evidence.
+
+### Verification and handoff
+
+- The local webpack production build passed. The final MCP run passed 15 of 15 tasks in 8.6 seconds.
+- `npm test -- --maxWorkers=2` passed 492 tests across 30 files. `npm run lint` and
+  `npm run typecheck` exited 0.
+- The offline archive comparison reproduced sample counts of 24 → 31, 24 → 34 and 28 → 31.
+  The sesame stop was exercised with the fake agent. The historical model run still has
+  no recorded stop turn.
+- The port 3001 servers were stopped. The expiry case used the controlled clock. The real ten-minute
+  wait, the deployed app and live models were outside this run.
+- For Claude Chat, use this commit's 15-task table and the eval snapshot schema. The two new fake
+  tests cover both sesame turns and preserve a first-turn warning failure through the stop. The
+  app build came from `ced62a1`.
+
+HIDDEN TESTS READY

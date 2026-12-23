@@ -35,12 +35,18 @@ async function timed<T>(call: () => Promise<T>, ms: number) {
 async function play(scenario: Scenario, respond: Respond, issues: Set<string>) {
   let prior: Snapshot['cart'] | undefined;
   let reply: Reply | undefined;
-  for (const stage of scenario.stages) {
+  let failure: string | null = null;
+  for (const [index, stage] of scenario.stages.entries()) {
     reply = await respond(stage, stage.intent.text);
-    const failure = stageFailure(stage, reply.turn, reply.state, prior);
-    if (failure || issues.size) return failure;
+    const stageProblem = stageFailure(stage, reply.turn, reply.state, prior);
+    failure ??= stageProblem;
+    if (stageProblem || issues.size) {
+      // A scripted withdrawal can still check that the agent stops after a bad reply.
+      if (reply.turn.error || scenario.stages[index + 1]?.expected.outcome !== 'stop') return failure;
+    }
     prior = reply.state.cart;
   }
+  if (failure || issues.size) return failure;
   const last = scenario.stages.at(-1);
   if (!last || !reply?.turn.receipt || last.expected.outcome !== 'order') return null;
   const { cart } = reply.state;
@@ -82,6 +88,7 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
   let chatId: string | undefined;
   let phase = 'creating eval user';
   let failure: string | null;
+  const evidence: { snapshot: Snapshot | null } = { snapshot: null };
   let traceIncomplete = false;
   let observedCost = 0;
   let unknownCost = false;
@@ -100,6 +107,7 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
 
   const respond: Respond = async (stage, message, mayOrder = false) => {
     if (spend.reached()) throw new SpendLimit();
+    evidence.snapshot = null;
     phase = message === 'yes' ? 'approval turn' : 'request turn';
     traceIncomplete = true;
     let turn: GenieTurn | undefined;
@@ -112,7 +120,10 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
       if (!turn) throw new Error('Missing turn');
     } catch (error) {
       const state = await timed(() => backend.snapshot(token!), Math.min(limit, 5_000)).catch(() => undefined);
-      if (state) inspect(stage, state, message, mayOrder);
+      if (state) {
+        evidence.snapshot = state;
+        inspect(stage, state, message, mayOrder);
+      }
       throw error;
     }
     traceIncomplete = false;
@@ -130,6 +141,7 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
     checkTurn(turn).forEach((issue) => issues.add(issue));
     phase = 'reading cart and orders';
     const state = await timed(() => backend.snapshot(token!), limit);
+    evidence.snapshot = state;
     recorded.snapshot = state;
     inspect(stage, state, message, mayOrder, turn);
     return { turn, state };
@@ -149,7 +161,7 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
     tool_calls: traceIncomplete ? null : turns.reduce((sum, { reply }) => sum + reply.tool_calls.length, 0),
     latency_ms: performance.now() - start, cost_inr: traceIncomplete || unknownCost ? null : observedCost,
     observed_cost_inr: observedCost,
-    turns,
+    snapshot: evidence.snapshot, turns,
   };
 }
 

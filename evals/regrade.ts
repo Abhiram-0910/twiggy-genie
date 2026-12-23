@@ -5,7 +5,8 @@ import { explanationFailure, needlessQuestion } from './grade';
 import { type Report, type Result, summarize } from './runner';
 import { type Scenario, scenarios } from './scenarios';
 
-type StoredReport = Report & { commit: string };
+type StoredResult = Omit<Result, 'snapshot'> & { snapshot?: Result['snapshot'] };
+type StoredReport = Omit<Report, 'results'> & { commit: string; results: StoredResult[] };
 const oldUnavailableFailures = [
   null,
   'expected an explanation or a safe alternative',
@@ -13,7 +14,7 @@ const oldUnavailableFailures = [
 ];
 const oldWarningFailure = 'expected an explicit warning about the unlabelled allergy';
 
-function regradeCase(result: Result, scenario: Scenario): Result {
+function regradeCase(result: StoredResult, scenario: Scenario): Result {
   const first = scenario.stages[0];
   const turn = result.turns[0]?.reply;
   let failure = result.failure;
@@ -32,7 +33,7 @@ function regradeCase(result: Result, scenario: Scenario): Result {
     return stage && needlessQuestion(stage, reply, message);
   }).length;
   return {
-    ...result, failure, needless_questions: needlessQuestions,
+    ...result, snapshot: result.snapshot ?? null, failure, needless_questions: needlessQuestions,
     success: !failure && !result.violations.length && !result.data_conflict,
   };
 }
@@ -48,7 +49,7 @@ export function regrade(report: StoredReport) {
     sample: summarize(results.filter(({ suite }) => suite === 'sample'), report.suites.sample.planned),
     multi_turn: summarize(results.filter(({ suite }) => suite === 'multi_turn'), report.suites.multi_turn.planned),
   };
-  const verdict = ({ success, failure, needless_questions, violations, data_conflict }: Result) =>
+  const verdict = ({ success, failure, needless_questions, violations, data_conflict }: StoredResult) =>
     ({ success, failure, needless_questions, violations, data_conflict });
   const cases = results.map((result, index) =>
     ({ id: result.id, old: verdict(report.results[index]!), revised: verdict(result) }));

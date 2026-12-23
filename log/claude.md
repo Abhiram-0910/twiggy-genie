@@ -311,3 +311,38 @@ Requests to the server side (Codex), nothing changed there by me:
 3. The cart and orders of a guest do not move into a new account; only the rules do.
 4. No route lists the keys of an account. The page can make one and end all, not show how many there are.
 5. Better Auth says at the start that no base address is set, on the local built app only.
+
+## Round "merge and connect", 23 Dec (merge-claude-code-31.md)
+
+**Merge**: extras-codex into foundation, 7a619be. The tool definitions did not change.
+**src/components/browse/use-own-menu.ts**: a menu opened during a chat sends the chat's id, so foods named there are marked before a tap.
+**src/agent/quantity.ts, cuisines.ts**: read the number and the cuisine that the user names. `toolbox.ts` and `state.ts` hold the model to them.
+- Question: why code and not a sentence in the prompt? The model did not follow the sentence every time.
+**src/agent/clarify.ts**: asks for a missing kitchen only when the words can be a name.
+**src/components/lib/rule-words.ts**: short sentences for passed checks when several people eat.
+**src/components/lib/use-hand.ts**: price limits as on the server, "again" brings one order and nothing else, a group follows each change.
+**src/server/auth.ts**: "who is logged in?" is not limited; a local run trusts localhost and 127.0.0.1.
+**tests/ui/details.spec.ts, review.spec.ts**: measure what the owner saw in the pictures, and one test for each finding of the review.
+
+### Gemini, free, 20 s between messages
+The brief's sentence 7 times: 6 found five dishes and one dosa for 272 rupees, 1 stopped by an error 503 of Google. "make it three" after the 6 good ones: 6 of 6 kept three, 816 rupees, second question. The model never added a cuisine by itself in these runs.
+
+### /code-review, main against foundation
+15 findings, all checked against the code, all real, all fixed (cefdab1, 2faf435). 13 of the 14 new UI tests failed on the build before; the 14th guards a rule that was right already.
+1 question of Genie not shown. 2 "from a good restaurant". 3 "a curry, and make it spicy" asked which dish to change. 4 a friend's page asked the server without a pause when the menu failed. 5 "Replace the cart" could not work while a group was open. 6 old lines above a new total in a group. 7 rules of a guest lost at sign-up. 8 a failed log-out looked done. 9 "again" counted on top. 10 price limit lost on a bill made by hand. 11 "Stop" hid what the server still did. 12 one number for two dishes. 13 "again" emptied a cart without a question. 14 group page waited for ever. 15 no "Start new" on a phone.
+
+### Found by the final checks
+- Sign-up at 127.0.0.1 was refused (20a0fe6).
+- The login limiter counted harmless reads (2faf435).
+
+### Final checks
+| Check on 20a0fe6 (app code; the test file and documents came after) | Result |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `npm run build` | exit 0 each |
+| `npm test -- --maxWorkers=4` | 609 passed in 40 files |
+| `npx playwright test --workers=4` with `SHOTS`, port 3000 | 84 passed, 1.4 minutes, 111 pictures. The run before had 83 of 84: one test found an empty element of Next.js beside the message it looked for. Only the test was changed. |
+| `npm run blackbox -- --maxWorkers=1`, port 3003 | 60 passed in 608.78s, with the real ten-minute expiry |
+| `tests/hidden` ordering and commerce with the stepped clock, port 3001 | 27 of 27 |
+| `tests/hidden/inspector.sh`, port 3001 | legacy and modern: nine tools, one order of 343 rupees placed and tracked in each, 0 schema errors, 13 portability warnings |
+| `tests/hidden/account-smoke.mjs`, port 3001 | passed. On the build before it failed with 403, see "Found by the final checks". |
+| Tool definitions before the merge and now | the same byte for byte, SHA-256 7da35533... of my dump, f47806a6... of the Inspector's list, which is the value that Codex recorded |

@@ -115,7 +115,24 @@
 | Group link and per-person rules | `src/server/group.ts`, `src/domain/bill.ts` | `tests/blackbox/group.test.ts`, Part C browser suite | Browser and black-box tests passed. | TODO Open the link on a second phone, add a dish and compare both views. |
 | Dishes for the time in India | `src/domain/meal.ts`, `src/server/suggestions.ts` | Unit: `tests/server/suggestions.test.ts`. Part C browser suite passed. | Seed-based suggestions and filter checks covered. | TODO Check the time-of-day suggestion on the final live page. |
 
+## Merged code, 23 December, evening
+
+The lead ran every suite again on one build of the merged code with PGlite. These numbers replace the ones of the single branches below.
+
+| Check on 20a0fe6 (app code; the test file and documents came after) | Result |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `npm run build` | exit 0 each |
+| `npm test -- --maxWorkers=4` | 609 passed in 40 files |
+| `npx playwright test --workers=4` with `SHOTS`, port 3000 | 84 passed, 1.4 minutes, 111 pictures. The run before had 83 of 84: one test found an empty element of Next.js beside the message it looked for. Only the test was changed. |
+| `npm run blackbox -- --maxWorkers=1`, port 3003 | 60 passed in 608.78s, with the real ten-minute expiry |
+| `tests/hidden` ordering and commerce with the stepped clock, port 3001 | 27 of 27 |
+| `tests/hidden/inspector.sh`, port 3001 | legacy and modern: nine tools, one order of 343 rupees placed and tracked in each, 0 schema errors, 13 portability warnings |
+| `tests/hidden/account-smoke.mjs`, port 3001 | passed. On the build before it failed with 403, see "Found by the final checks". |
+| Tool definitions before the merge and now | the same byte for byte, SHA-256 7da35533... of my dump, f47806a6... of the Inspector's list, which is the value that Codex recorded |
+
 ## Commands and observations
+
+The runs of this table belong to the branch of Codex before the merge.
 
 | Run | Command | Output |
 | --- | --- | --- |

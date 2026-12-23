@@ -47,6 +47,17 @@ Codex wrote a failing test for each. All seven tests are in `tests/review/` and 
 26. **A spoken yes could not answer a question.** The page stopped every spoken yes and pointed to a button that was not always there. Fix: it stops it only when a bill is on the page. The server still never orders on a spoken yes.
 27. **Eleven more findings of the review of the web branch**, all fixed: an old group link shown as if it worked, a bill that stayed after a friend left, a voice result that came back into the box after sending, and others. The list stands in log/claude.md.
 
+## Round "merge and connect", 23 December
+
+28. **Genie asked a question and nobody could read it.** Code asks some questions without a model and sends them without text. The new pages drew only the text and the answer buttons, so "something nice" got an empty page. The UI test sent the question as text too and hid the fault. Found by the review. Fix: the question is part of the answer, also when it is read aloud.
+29. **"Get me biryani from a good restaurant" was answered with: I couldn't find "a good restaurant".** Everything after "from" counted as the name of a kitchen. "From the same restaurant" failed too. Fix: words that describe a kitchen are no name.
+30. **Genie went back to one piece to save money.** No code held the number that the user had named. Fix: code holds it, and above the budget the second question comes. My first version put the same number on two dishes when the message named one for each; the review found that.
+31. **"Order this again" could empty a full cart without a question,** and counted on top of the same dish. Fix: it asks first, then brings that order and nothing else.
+32. **The rules of a guest could get lost at sign-up.** The page did not look at the answer of the server and threw the guest away. Fix: the guest stays until the rules have arrived.
+33. **"Log out" looked done when it had failed.** Fix: the page says that you are still logged in.
+34. **Sign-up was refused at 127.0.0.1, the address in our own README.** Next.js calls that address localhost, and the login service refuses a foreign address. My change of the build command in the README brought it out, the last check found it. Fix: a local run trusts both names, the live server does not.
+35. **"I cannot reach the server" although it was there.** The login limiter counted the harmless question "who is logged in?", 100 in ten seconds for one address. Many people in one network would have met it. Fix: that question is not counted, guessing a password still is.
+
 ## My words
 
 (Abhi)

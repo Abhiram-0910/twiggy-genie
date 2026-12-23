@@ -131,7 +131,7 @@ test('host and friend: own rules, one bill by person, one yes', async ({ page, b
   await friend.getByRole('button', { name: /^Jain/ }).click();
   await friend.getByLabel('Your name').fill('<b>Ravi</b>');
   await friend.getByRole('button', { name: 'Join and see the menu' }).click();
-  await expect(friend.getByRole('alert')).toBeVisible(); // a name is a name
+  await expect(friend.locator('.f-problem')).toBeVisible(); // a name is a name
   await friend.getByLabel('Your name').fill('రవి');
   await friend.getByRole('button', { name: 'Join and see the menu' }).click();
   await expect(friend.locator('.d').first()).toBeVisible();

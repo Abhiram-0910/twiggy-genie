@@ -4,10 +4,9 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
-import { needsCity } from '@/components/frame/use-enter';
+import { useGate } from '@/components/frame/use-gate';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { LoginEnded, Notice } from '@/components/order/Notices';
-import { StartWithCity } from '@/components/order/StartWithCity';
 import { Button } from '@/components/parts/Button';
 import { Filters } from './Filters';
 import { Kitchens } from './Kitchens';
@@ -16,12 +15,13 @@ import { type Filters as Values, useBrowse } from './use-browse';
 
 /** The city by hand: kitchens on the stage, one menu in the sheet. On a phone they take turns. */
 export function BrowsePage() {
-  const { account, identity } = useTheDesk();
+  const { account } = useTheDesk();
+  const gate = useGate('Look around');
   const place = useSearchParams().get('place');
   const [filters, setFilters] = useState<Values>({});
   const city = account.profile?.city;
   const { result, limits, problem, retry } = useBrowse(Boolean(city), filters);
-  if (needsCity({ account, identity })) return <StartWithCity title="Look around" />;
+  if (gate) return gate;
 
   const rows = result?.restaurants ?? [];
   const shown = place ?? rows[0]?.restaurant_id ?? null;

@@ -5,11 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
-import { needsCity } from '@/components/frame/use-enter';
+import { useGate } from '@/components/frame/use-gate';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { dayAndTime, isRunning, itemsLine, many, rupees, statusWords } from '@/components/lib/words';
 import { LoginEnded, Notice } from '@/components/order/Notices';
-import { StartWithCity } from '@/components/order/StartWithCity';
 import { Button } from '@/components/parts/Button';
 import { Genie } from '@/components/parts/Genie';
 import type { Order } from '@/contract';
@@ -46,6 +45,7 @@ function Empty() {
 
 export function OrdersPage() {
   const desk = useTheDesk();
+  const gate = useGate('Your orders');
   const { orders: rows, problem, load } = desk.history;
   const { loadPeople, orders: moved } = desk.orders;
   const list = rows?.map((row) => moved[row.order_id] ?? row);
@@ -56,7 +56,7 @@ export function OrdersPage() {
     if (shownId) loadPeople(shownId);
   }, [shownId, loadPeople]);
 
-  if (needsCity(desk)) return <StartWithCity title="No orders yet" />;
+  if (gate) return gate;
   if (list && !shown) return <Empty />;
   const rest = list ?? [];
   const running = rest.filter(isRunning).length;

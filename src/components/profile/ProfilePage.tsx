@@ -5,13 +5,12 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
-import { needsCity } from '@/components/frame/use-enter';
+import { useGate } from '@/components/frame/use-gate';
 import { authClient, clearGuestToken } from '@/components/lib/auth-client';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { useChoices } from '@/components/lib/use-choices';
 import { clockTime, rupees } from '@/components/lib/words';
 import { LoginEnded, Notice } from '@/components/order/Notices';
-import { StartWithCity } from '@/components/order/StartWithCity';
 import { Button } from '@/components/parts/Button';
 import { Field } from '@/components/parts/Field';
 import { Icon } from '@/components/parts/Icon';
@@ -94,7 +93,8 @@ function Form() {
 /** The rules of a person. Everything here is checked again on the server for every dish. */
 export function ProfilePage() {
   const { identity, account } = useTheDesk();
-  if (identity.kind !== 'user' && needsCity({ identity, account })) return <StartWithCity title="What you eat" />;
+  const gate = useGate('What you eat');
+  if (gate && identity.kind !== 'user') return gate;
   if (account.profile || account.problem?.code === 'PROFILE_MISSING') return <Form />;
   return (
     <Frame

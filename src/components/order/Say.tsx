@@ -3,6 +3,7 @@
 import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { needsCity, useEnter } from '@/components/frame/use-enter';
+import { hasAccount } from '@/components/lib/identity';
 import { isSpokenYes, type useVoice, VOICE_LANGUAGES, type VoiceLang } from '@/components/lib/use-voice';
 import { LiveButton } from '@/components/parts/Button';
 import { Icon } from '@/components/parts/Icon';
@@ -35,7 +36,7 @@ export function Say({ menu, small, voice, hasBill }: SayProps) {
       const city = cityIn(text);
       return city ? void start(city) : setHint('One thing first: where are you? Tap your city and I start.');
     }
-    if (identity.kind !== 'guest' && identity.kind !== 'user') return setHint('I cannot reach the server right now. Please try again in a moment.');
+    if (!hasAccount(identity)) return; // still loading, or offline, which stands above the field
     setHint(null);
     draft.set('');
     send(text, draft.spoken);
@@ -55,6 +56,7 @@ export function Say({ menu, small, voice, hasBill }: SayProps) {
   return (
     <section className="say" aria-label="Your message" data-small={small || undefined}>
       {!small && (nobody ? <CityChips busy={entering} onPick={(city) => void start(city)} /> : <WishChips />)}
+      {identity.kind === 'offline' && <p className="hint" role="alert">I cannot reach the server. <button type="button" className="btn bare" onClick={() => window.location.reload()}>Try again</button></p>}
       {note && <p className="hint" role="status">{note}</p>}
       <form onSubmit={submit}>
         {menu}
@@ -76,7 +78,7 @@ export function Say({ menu, small, voice, hasBill }: SayProps) {
             {chat.isBusy
               ? <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={() => void chat.stop()}>Stop</button>
               : small ? <button type="submit" className="btn firm" style={{ marginLeft: 'auto' }} disabled={!text}>Send</button>
-                : <LiveButton type="submit" ready={Boolean(text)} disabled={!text} busy={entering}>Ask Genie</LiveButton>}
+                : <LiveButton type="submit" ready={Boolean(text)} disabled={!text || identity.kind === 'loading'} busy={entering}>Ask Genie</LiveButton>}
           </div>
         </div>
       </form>

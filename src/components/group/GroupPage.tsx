@@ -2,11 +2,10 @@
 
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
-import { needsCity } from '@/components/frame/use-enter';
+import { useGate } from '@/components/frame/use-gate';
 import { useFriend } from '@/components/lib/use-friend';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { LoginEnded, Notice } from '@/components/order/Notices';
-import { StartWithCity } from '@/components/order/StartWithCity';
 import { Button } from '@/components/parts/Button';
 import { FriendMenu, GroupOver, JoinGroup } from './FriendSide';
 import { HostGroup, StartGroup } from './HostGroup';
@@ -19,6 +18,7 @@ const Waiting = ({ children }: { children?: React.ReactNode }) => (
 export function GroupPage() {
   const desk = useTheDesk();
   const friend = useFriend();
+  const gate = useGate('Order together');
   if (!friend.ready) return <Waiting />;
   if (friend.isFriend) {
     if (friend.ended) return <GroupOver why={friend.ended} />;
@@ -26,7 +26,7 @@ export function GroupPage() {
     if (friend.invite) return <JoinGroup friend={friend} />;
     return <Waiting>{friend.refusal && <Notice title="The group did not open" alert><p>{refusalWords(friend.refusal)}</p><div className="actions"><Button className="firm" onClick={() => window.location.reload()}>Try again</Button></div></Notice>}</Waiting>;
   }
-  if (needsCity(desk)) return <StartWithCity title="Order together" />;
+  if (gate) return gate;
   const problem = desk.account.problem ?? desk.cart.problem;
   if (problem) {
     return <Waiting>{problem.code === 'UNAUTHENTICATED' ? <LoginEnded /> : <Notice title="I cannot reach the server" alert><p>{refusalWords(problem)}</p><div className="actions"><Button className="firm" onClick={() => { void desk.account.load(); void desk.cart.load(); void desk.group.load(); }}>Try again</Button></div></Notice>}</Waiting>;

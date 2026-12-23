@@ -30,6 +30,7 @@ export async function replay(page: Page, over: Record<string, object | string | 
     if (other === null || over[`${route.request().method()} ${pathname}`] === null) return route.abort();
     if (typeof other === 'string') return chat(other);
     if (other) return json(other);
+    if (pathname === '/api/auth/get-session') return route.fulfill({ json: null });
     if (pathname === '/api/choices') return route.continue();
     if (pathname === '/api/chat') return chat(recorded.chat[message++]!);
     if (pathname === '/api/chips') return json({ ok: true, chips: [], fitting: 60, dishes: 500 });

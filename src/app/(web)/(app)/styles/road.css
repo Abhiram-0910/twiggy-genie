@@ -8,8 +8,8 @@
 @keyframes flap { from { transform: rotateX(-95deg); opacity: 0; } }
 .prog { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; }
 .prog i { height: .4rem; border-radius: 1rem; background: var(--edge); overflow: hidden; }
-.prog i::after { content: ""; display: block; height: 100%; background: currentColor; translate: -100%; transition: translate .7s var(--out); }
-.prog i.on::after { translate: 0; }
+.prog i::after { content: ""; display: block; height: 100%; background: currentColor; scale: 0 1; transform-origin: 0 50%; transition: scale .7s var(--out); }
+.prog i.on::after { scale: 1; }
 .road { margin-top: .75rem; display: var(--steps-road); }
 .road li { display: flex; align-items: center; gap: .8rem; padding: min(.6rem, 1.2vh) 0; border-bottom: 1px solid var(--edge); color: var(--fg-soft); font-size: 1.0625rem; transition: color .3s; }
 .road li.on { color: var(--fg); font-weight: 650; }

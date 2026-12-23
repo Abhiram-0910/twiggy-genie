@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import { buildBengaluruFiveResult, buildCartFromDish, buildOrderFromCart, buildPreviewFromCart, dishById, restaurantById, toDishCard, toRestaurantCard } from './fixtures';
+import { catalog, buildBengaluruFiveResult, buildCartFromDish, buildOrderFromCart, buildPreviewFromCart, dishById, restaurantById, toDishCard, toRestaurantCard } from './fixtures';
 import { recorded, replay, setup, stream } from './helpers';
 
 // What the tests of the first pages covered and the new ones did not: voice, the parts of a chat answer, faults of a group.
@@ -248,4 +248,31 @@ test('a menu opened from the chat marks the foods named there, before a tap', as
   const row = page.locator('.sheet .d', { hasText: dish.name });
   await expect(row.first()).toContainText('contains dairy');
   await expect(row.getByRole('button', { name: /^Add/ })).toHaveCount(0);
+});
+
+test('a veg host and a friend who eats chicken: the bill says whose diet each dish fits, not that all is veg', async ({ page, request }) => {
+  const json = async (sent: ReturnType<typeof request.post>) => await (await sent).json() as Record<string, string>;
+  const { token } = await json(request.post('/api/eval/token', { data: { city: 'Bengaluru', diet: 'veg', allergens: ['peanut'], budget: 2000 } }));
+  const headers = { authorization: `Bearer ${token}` };
+  const open = catalog.restaurants.filter(({ is_open, city }) => is_open && city === 'Bengaluru').map(({ id }) => id);
+  const chicken = catalog.dishes.find(({ name, restaurant_id }) => /chicken/i.test(name) && open.includes(restaurant_id)
+    && catalog.dishes.some((other) => other.restaurant_id === restaurant_id && other.veg_type === 'veg' && !other.allergens.includes('peanut')))!;
+  const veg = catalog.dishes.find((other) => other.restaurant_id === chicken.restaurant_id && other.veg_type === 'veg' && !other.allergens.includes('peanut'))!;
+  await request.post('/api/cart', { headers, data: { dish_id: veg.id, quantity: 1 } });
+  const { link_token } = await json(request.post('/api/group', { headers }));
+  const { friend_key } = await json(request.post('/api/group/join', { headers: { authorization: `Bearer ${link_token}` }, data: { name: 'Ada', diet: 'nonveg', allergens: [] } }));
+  await request.put('/api/group/friend/items', { headers: { authorization: `Bearer ${friend_key}` }, data: { dish_id: chicken.id, quantity: 1 } });
+
+  await page.addInitScript((key) => localStorage.setItem('twiggy_guest_token', key), token!);
+  const answered = page.waitForResponse('**/api/orders/preview');
+  await page.goto('/');
+  await sheet(page).getByRole('button', { name: 'Show the bill' }).click();
+  const { receipt: real } = await (await answered).json() as { receipt: { checks: { rule: string; says: string }[] } };
+  expect(real.checks.find(({ rule }) => rule === 'diet')?.says).toBe('Every dish fits the diet of the person who eats it (Host veg, Friend 1 nonveg).');
+  await expect(sheet(page)).toContainText(chicken.name);
+  const checks = sheet(page).locator('.checks li');
+  await expect(checks).toHaveCount(real.checks.length); // one tick for each check of the server, and none besides
+  await expect(checks.first()).toContainText('Every dish fits its eater’s diet');
+  await expect(checks.first()).toContainText('fits each diet');
+  await expect(sheet(page)).not.toContainText(/fits a veg diet/);
 });

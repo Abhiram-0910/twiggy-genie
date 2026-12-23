@@ -38,8 +38,10 @@ form.part > .foot { margin-top: .5rem; }
 .line b { font-weight: 650; }
 .line .price { flex: none; }
 .person { display: flex; justify-content: space-between; gap: .75rem; font-weight: 650; padding-top: .75rem; }
-.total { display: flex; align-items: flex-end; justify-content: space-between; gap: .75rem; padding: var(--total-pad); flex: none; }
-.total b { font-size: var(--total-size); }
+/* A total of many digits first narrows its label, then puts it above. */
+.total { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0 .75rem; padding: var(--total-pad); flex: none; }
+.total > span { flex: 1 1 4rem; }
+.total b { font-size: min(var(--total-size), 23cqw); }
 .checks { display: var(--checks); flex-wrap: wrap; gap: .1rem .35rem; flex: none; }
 .checks li { display: flex; gap: .55rem; align-items: center; padding: var(--check-pad); background: var(--check-bg); border-radius: 99rem; line-height: 1.25; }
 .checks .long { display: var(--check-long); }

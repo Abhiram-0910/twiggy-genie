@@ -62,9 +62,9 @@ export function shortCheck({ rule, passed, says }: ReceiptCheck, receipt: Receip
   if (!passed) return says;
   const limit = first(says, /your limit of (\d+)/);
   switch (rule) {
-    case 'diet': return first(says, /fits an? (\w+) diet/)?.replace('nonveg', 'no limits') ?? 'fits each person';
+    case 'diet': return first(says, /fits an? (\w+) diet/)?.replace('nonveg', 'no limits') ?? 'fits each diet';
     case 'allergens':
-      if (says.includes('person who eats it')) return 'fits each person';
+      if (says.includes('person who eats it')) return 'no avoided food listed';
       return says.startsWith('No allergen') ? 'none named' : `no ${plain(first(says, /^No dish lists ([^.]+)\./) ?? 'match')} listed`;
     case 'open': return 'open now';
     case 'total': return needsSecondYes(receipt) ? `${rupees(total)}, over` : limit ? `${rupees(total)} of your ${rupees(Number(limit))}` : rupees(total);
@@ -78,7 +78,10 @@ export function longCheck(check: ReceiptCheck, receipt: Receipt): string {
   const limit = first(says, /your limit of (\d+)/);
   if (rule === 'total' && passed) return needsSecondYes(receipt) ?? (limit ? `${rupees(receipt.total)}, within your ${rupees(Number(limit))}` : `${rupees(receipt.total)} for all dishes`);
   if (rule === 'eta' && passed) return `About ${receipt.delivery.eta_minutes} minutes${limit ? `, within your ${limit}` : ''}`;
-  return says.split('. ')[0]!.replace(/\.$/, '').replace('a nonveg diet', 'your diet').replaceAll('tree_nut', 'tree nut');
+  const sentence = says.split('. ')[0]!.replace(/\.$/, '');
+  // With ten friends the list of their rules is longer than the bill. The group page shows it person by person.
+  const short = passed ? sentence.replace(/ \((?:Host|Friend \d+) .*\)$/, '') : sentence;
+  return short.replace('the diet of the person who eats it', 'its eater’s diet').replace('the person who eats it avoids', 'its eater avoids').replace('a nonveg diet', 'your diet').replaceAll('tree_nut', 'tree nut');
 }
 
 /** "₹544 is over your ₹500 budget", from the reasons of the server. Null when one yes is enough. */

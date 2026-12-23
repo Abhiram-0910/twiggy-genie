@@ -8,8 +8,10 @@ body {
   background: var(--night); color: var(--fg);
   font: 500 1rem/1.4 var(--font-archivo), var(--font-devanagari), var(--font-telugu), system-ui, sans-serif;
   font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+  /* Letters may stand between whole pixels. Without it the narrow word space of Archivo is rounded away in some lines. */
+  text-rendering: geometricPrecision;
 }
-button, input, textarea, select { font: inherit; color: inherit; }
+button, input, textarea, select { font: inherit; color: inherit; text-rendering: inherit; }
 button { border: 0; padding: 0; background: none; cursor: pointer; }
 button:disabled { cursor: default; }
 a { color: inherit; }
@@ -43,11 +45,15 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .mark.nonveg { --mark: var(--meat); background: linear-gradient(var(--mark), var(--mark)) center / 45% 45% no-repeat; }
 
 /* Numbers roll, digit by digit. */
-.roll { display: inline-flex; overflow: hidden; }
-.roll span { display: inline-block; height: 1.1em; line-height: 1.1em; overflow: hidden; }
+/* Only a digit is clipped, to hide its nine neighbours. A comma hangs below the line and must not be. */
+.roll { display: inline-flex; }
+.roll span { display: inline-block; height: 1.1em; line-height: 1.1em; }
+.roll span:has(i) { overflow: hidden; }
 .roll i { display: block; font-style: normal; transition: translate .45s var(--out); }
 .roll em { display: block; font-style: normal; height: 1.1em; line-height: 1.1em; }
-.big.roll span, .big.roll em { height: .8em; line-height: .8em; }
+/* The window is taller than the line, so that rounding shows no edge of the next digit. */
+.big.roll span, .big.roll em { height: 1em; line-height: 1em; }
+.big.roll span { margin-block: -.1em; }
 
 .run { height: 2px; background: var(--edge); overflow: hidden; }
 .run i { display: block; height: 100%; width: 40%; background: var(--masala); animation: run 1s cubic-bezier(.5, 0, .5, 1) infinite alternate; }

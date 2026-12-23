@@ -3,7 +3,8 @@
 .page h1 { font-size: clamp(2.5rem, min(9cqw, 17cqh), 6.5rem); overflow-wrap: anywhere; }
 .page .lead { color: var(--ash); max-width: 42em; font-size: 1.0625rem; }
 /* The end of a list fades, so that it is seen to go on. */
-.page .scroll { flex: 1; padding: .1rem .25rem 1.5rem .1rem; mask-image: linear-gradient(var(--solid) calc(100% - 1.5rem), transparent); }
+.page .scroll { flex: 1; padding: .1rem .25rem 0 .1rem; }
+.page .scroll, .part > .scroll, .lines { padding-bottom: var(--fade); mask-image: linear-gradient(var(--solid) calc(100% - var(--fade)), transparent); }
 .q { font-size: 1.125rem; font-weight: 650; }
 .stack { display: grid; gap: 1.35rem; align-content: start; }
 .stack .chips { margin-top: .35rem; }
@@ -35,7 +36,8 @@
 h2 + .rows, .soft + .rows { margin-top: .75rem; }
 .rows > li + li { border-top: 1px solid var(--edge); }
 
-.who { display: flex; gap: .9rem; align-items: center; padding: .8rem 0; border-bottom: 1px solid var(--edge); }
+/* From the top, so that a row cut by the end of the list still shows who, how much and the way out. */
+.who { display: flex; gap: .9rem; align-items: flex-start; padding: .8rem 0; border-bottom: 1px solid var(--edge); }
 .av { width: 3rem; height: 3rem; border-radius: 50%; background: var(--well-2); display: grid; place-items: center; font-weight: 700; flex: none; }
 .av.you { background: var(--tint); color: var(--tint-text); }
 .who > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }

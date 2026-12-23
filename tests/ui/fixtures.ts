@@ -11,6 +11,7 @@ import type {
   Restaurant,
   SearchResult,
 } from '../../src/contract';
+import { buildReceipt } from '../../src/domain/receipt';
 
 const dataDir = path.resolve(process.cwd(), 'data/twiggy_genie_v1');
 
@@ -155,67 +156,39 @@ export function buildCartFromDish(dish: Dish, quantity = 1): Cart {
   };
 }
 
-export function buildPreviewFromCart(cart: Cart, secondNeeded = false): Preview {
+const FRIEND = / \((Friend (\d+))\)$/;
+type Rules = Pick<Profile, 'diet' | 'allergens'>;
+const ALL = ['dairy', 'gluten', 'soy', 'peanut', 'tree_nut', 'egg', 'shellfish'] as const;
+/** Rules that somebody with these dishes can really have. The server lets no other dish into a cart. */
+export function rulesFor(dishes: Dish[], avoids: readonly Profile['allergens'][number][] = ALL): Rules {
+  const types = new Set(dishes.map(({ veg_type }) => veg_type));
+  return {
+    diet: types.has('nonveg') ? 'nonveg' : types.has('egg') ? 'eggetarian' : 'veg',
+    allergens: avoids.filter((food) => !dishes.some(({ allergens }) => allergens.includes(food))),
+  };
+}
+
+/** The receipt comes from the code of the server, so no sentence on an invented bill can contradict its dishes. */
+export function buildPreviewFromCart(cart: Cart, secondNeeded = false, friends: Record<number, Rules> = {}): Preview {
   if (!cart.restaurant) throw new Error('Cart needs a restaurant');
-  const item = cart.items[0]!;
+  const lines = cart.items.map(({ dish_id, name, quantity }) => {
+    const [, label, number] = name.match(FRIEND) ?? [];
+    const dish = dishById(dish_id);
+    const friend = label ? { label, number: Number(number), named_unlabelled: false, ...(friends[Number(number)] ?? rulesFor([dish])) } : null;
+    return { dish, quantity, friend };
+  });
+  const own = lines.filter(({ friend }) => !friend).map(({ dish }) => dish);
+  const prep = Math.max(...lines.map(({ dish }) => dish.prep_minutes));
+  const budget = secondNeeded ? Math.min(500, cart.total - 1) : null;
   return {
     confirmation_id: 'conf_test_first_id_123456',
     expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
-    receipt: {
-      restaurant: cart.restaurant,
-      items: cart.items,
-      total: cart.total,
-      delivery: {
-        eta_minutes: item.prep_minutes + 7,
-        prep_minutes: item.prep_minutes,
-        travel_minutes: 7,
-        distance_km: 2.1,
-        measured_to: 'city_middle',
-        address: null,
-      },
-      checks: [
-        {
-          rule: 'diet',
-          passed: true,
-          says: 'Every dish fits a veg diet.',
-          based_on: `${item.dish_id}: ${item.veg_type}`,
-        },
-        {
-          rule: 'allergens',
-          passed: true,
-          says: 'No dish lists peanut.',
-          based_on: `${item.dish_id}: ${item.allergens.join(', ') || 'none listed'}`,
-        },
-        {
-          rule: 'open',
-          passed: true,
-          says: `${cart.restaurant.name} takes orders now.`,
-          based_on: `is_open is true; listed hours ${cart.restaurant.open_hours}`,
-        },
-        {
-          rule: 'total',
-          passed: true,
-          says: `Total ${cart.total} rupees, within your limit of 300.`,
-          based_on: `${item.dish_id}: ${item.quantity} x ${item.unit_price}`,
-        },
-        {
-          rule: 'eta',
-          passed: true,
-          says: `Arrives in about ${item.prep_minutes + 7} minutes, within your limit of 30.`,
-          based_on: `longest preparation ${item.prep_minutes} + travel 7 for 2.1 km in a straight line`,
-        },
-      ],
-      not_known: [
-        'Not labelled: the data does not say which dishes contain sesame. Ask the restaurant before you order.',
-        'The data has no delivery fee, tax or discount. The total is the sum of the dishes.',
-      ],
-      second_question: {
-        needed: secondNeeded,
-        reasons: secondNeeded
-          ? [`The total of ${cart.total} rupees is above your budget of 500 rupees.`]
-          : [],
-      },
-    },
+    receipt: buildReceipt({
+      profile: { city: cart.restaurant.city, address: null, ...rulesFor(own, ['peanut']), unlabelled_allergies: ['sesame'], budget },
+      restaurant: cart.restaurant, lines, kitchen: catalog.dishes.filter(({ restaurant_id }) => restaurant_id === cart.restaurant!.restaurant_id),
+      delivery: { eta_minutes: prep + 7, prep_minutes: prep, travel_minutes: 7, distance_km: 2.1, measured_to: 'city_middle', address: null },
+      max_total: cart.total <= 300 ? 300 : null, max_eta_minutes: prep + 7 <= 30 ? 30 : null,
+    }),
   };
 }
 

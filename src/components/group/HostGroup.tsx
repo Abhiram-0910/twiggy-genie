@@ -63,7 +63,7 @@ export function HostGroup({ open }: { open: Group }) {
       sheet={(
         <div className="part">
           <People people={open.people} you={0} total={open.total} busy={group.busy} onRemove={(friend) => void group.remove(friend).then(() => cart.load())} />
-          <div className="foot">
+          <div className="foot side">
             {ending ? (
               <div className="two"><Button onClick={() => setEnding(false)}>Keep it</Button><Button className="firm" busy={group.busy === 'end'} onClick={() => void group.end().then(() => { setEnding(false); void cart.load(); })}>Close the group</Button></div>
             ) : (

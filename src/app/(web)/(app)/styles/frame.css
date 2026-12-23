@@ -11,7 +11,7 @@ html { font-size: clamp(16px, max(min(1.05vw, 2.06vh), min(2vw, 1.2vh)), 38px); 
   --total-pad: .8rem 0 .6rem; --foot-pad: .85rem;
   --field-h: 3.25rem; --field-gap: .75rem; --field-help: block;
   --extra: block; --far: inline; --one-line: normal;
-  --steps-road: block;
+  --steps-road: block; --fade: 1.5rem;
   --rule-list: grid; --rule-off: flex; --rule-name: block; --rule-line: 1px solid var(--night-edge); --rule-well: none; --rule-pad: var(--line-y) 0;
 }
 .app {
@@ -48,11 +48,14 @@ html { font-size: clamp(16px, max(min(1.05vw, 2.06vh), min(2vw, 1.2vh)), 38px); 
 }
 @media (max-height: 560px) and (min-aspect-ratio: 1001/1000) {
   :root { --field-h: 3.25rem; --field-gap: .4rem; --field-help: none;
-    --extra: none; --one-line: nowrap; --far: none; --total-pad: .3rem 0; --foot-pad: .4rem; --total-size: 2.2rem; --part-pad: .8rem 1rem .75rem; --gap: .5rem; --r-sheet: 1.75rem; }
+    --extra: none; --one-line: nowrap; --far: none; --total-pad: .3rem 0; --foot-pad: .4rem; --total-size: 2.2rem; --fade: 1rem; --part-pad: .8rem 1rem .75rem; --gap: .5rem; --r-sheet: 1.75rem; }
   .app { grid-template-columns: 4rem minmax(0, 1fr) minmax(19rem, 46vw); }
   .brand { display: none; }
   .nav a { height: 3rem; }
   .nav a span { display: none; }
+  .foot.side { grid-template-columns: 1.35fr 1fr; }
+  .foot.side > :only-child { grid-column: 1 / -1; }
+  .foot.side .btn { padding-inline: .9rem; }
 }
 
 /* Upright tablets */
@@ -81,7 +84,7 @@ html { font-size: clamp(16px, max(min(1.05vw, 2.06vh), min(2vw, 1.2vh)), 38px); 
   .app[data-long] { display: flex; flex-direction: column; gap: 1.25rem; overflow: hidden auto; }
   .app[data-long] :is(.stage, .view, .view > .scroll) { display: contents; }
   .app[data-long] .sheet { flex: none; max-height: none; order: 1; }
-  .app[data-long] .sheet .scroll { overflow: visible; }
+  .app[data-long] .sheet .scroll { overflow: visible; mask: none; padding-bottom: 0; }
   .app[data-long] .later { order: 2; }
   .app[data-long] .nav { order: 3; flex: none; margin-top: auto; position: sticky; bottom: 0; z-index: 9; }
   .app[data-long] .nav::before { content: ""; position: absolute; z-index: -1; inset: -1.5rem calc(-1 * var(--gap)) calc(-1 * var(--gap)); background: linear-gradient(transparent, var(--night) 2rem); pointer-events: none; }

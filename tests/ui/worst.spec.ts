@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { catalog, buildCartFromDish, buildMenuFor, buildOrderFromCart, buildPreviewFromCart } from './fixtures';
+import { catalog, buildCartFromDish, buildMenuFor, buildOrderFromCart, buildPreviewFromCart, rulesFor } from './fixtures';
 import { faults, inView, recorded, replay, setup, shoot, stream } from './helpers';
 
 // The worst that real people and the limits of the server allow: names of 40 letters in five scripts, ten friends,
@@ -17,7 +17,8 @@ const total = items.reduce((sum, { line_total }) => sum + line_total, 0);
 const cart = { ...buildCartFromDish(longest), items, item_count: items.length * 20, total };
 const people = ['Host', ...FRIENDS].map((name, number) => {
   const lines = items.filter((_, i) => i % 11 === number);
-  return { number, label: number ? `Friend ${number}` : 'Host', name: number ? name : null, lines, total: lines.reduce((sum, { line_total }) => sum + line_total, 0), rules: number ? { diet: 'eggetarian', allergens: ['dairy', 'gluten', 'soy', 'peanut', 'tree_nut', 'egg'], unlabelled_allergies: ['mustard', 'sesame'] } : null };
+  const rules = rulesFor(kitchen.filter((_, i) => i % 11 === number));
+  return { number, label: number ? `Friend ${number}` : 'Host', name: number ? name : null, lines, total: lines.reduce((sum, { line_total }) => sum + line_total, 0), rules: number ? { ...rules, unlabelled_allergies: ['mustard', 'sesame'] } : null };
 });
 const group = { restaurant: cart.restaurant, people, total, expires_at: new Date(Date.now() + 600_000).toISOString() };
 const profile = (recorded.profile as { profile: Parameters<typeof buildMenuFor>[1] }).profile;
@@ -33,23 +34,26 @@ async function holds(page: Page, name: string, ...always: string[]) {
     for (const selector of always) expect.soft(await inView(page, selector), `${name} at ${width}x${height}`).toEqual([]);
   }
 }
-const receipt = { ...buildPreviewFromCart(cart, true).receipt, items, total };
-const bill = stream({ type: 'data-cart', id: 'cart', data: cart }, { type: 'data-receipt', data: { receipt_id: 'r1', expires_at: group.expires_at, receipt } }, { type: 'text-start', id: 't' }, { type: 'text-delta', id: 't', delta: 'Everything your friends chose is in the cart. '.repeat(12) }, { type: 'text-end', id: 't' });
+// With friends the server puts their number behind the name of a dish.
+const shared = { ...cart, items: people.flatMap(({ number, lines }) => lines.map((line) => ({ ...line, name: number ? `${line.name} (Friend ${number})` : line.name }))) };
+const friends = Object.fromEntries(people.flatMap(({ number, rules }) => (rules ? [[number, rules]] : [])));
+const billFor = (cart: typeof shared) => stream({ type: 'data-cart', id: 'cart', data: cart }, { type: 'data-receipt', data: { receipt_id: 'r1', expires_at: group.expires_at, receipt: buildPreviewFromCart(cart, true, friends).receipt } }, { type: 'text-start', id: 't' }, { type: 'text-delta', id: 't', delta: 'Everything your friends chose is in the cart. '.repeat(12) }, { type: 'text-end', id: 't' });
 
-for (const [name, over] of [['alone', {}], ['by-person', { '/api/group': { ok: true, group } }]] as const) {
+for (const [name, filled, over] of [['alone', cart, {}], ['by-person', shared, { '/api/group': { ok: true, group } }]] as const) {
   test(`a bill of ${items.length} dishes, 20 of each, ${name}: total, checks and yes stay`, async ({ page }) => {
-    await replay(page, { '/api/chat': bill, '/api/cart': { ok: true, ...cart }, '/api/profile': { ok: true, profile: wide }, ...over });
+    await replay(page, { '/api/chat': billFor(filled), '/api/cart': { ok: true, ...filled }, '/api/profile': { ok: true, profile: wide }, ...over });
     await page.goto('/');
     await page.locator('textarea').fill('everything, twenty times. '.repeat(8));
     await page.locator('.say form button[type=submit]').click();
     await expect(page.locator('.sheet .foot .live.ready')).toBeVisible();
+    await expect(page.locator('.checks')).not.toContainText(/fits an? veg diet/); // there is chicken on it
     await holds(page, `worst-bill-${name}`, '.sheet .foot .live', '.sheet .total', '.sheet .checks li');
   });
 }
 
 test('a group of ten friends with names of every kind, first without the menu', async ({ page }) => {
   const menu = `/api/restaurants/${longest.restaurant_id}/menu`;
-  const answers: Record<string, object | null> = { '/api/group': { ok: true, group }, '/api/cart': { ok: true, ...cart }, [menu]: null };
+  const answers: Record<string, object | null> = { '/api/group': { ok: true, group }, '/api/cart': { ok: true, ...shared }, [menu]: null };
   await replay(page, answers);
   await page.goto('/group');
   await expect(page.getByText('The menu did not open')).toBeVisible();

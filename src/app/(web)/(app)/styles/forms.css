@@ -1,6 +1,6 @@
 .f { position: relative; margin-top: var(--field-gap); }
 .f input, .f select {
-  width: 100%; height: var(--field-h); border: 1.5px solid var(--well-2); border-radius: var(--r-control); padding: 1.35rem 1.1rem 0; background: var(--well); color: var(--fg);
+  width: 100%; height: var(--field-h); border: 1.5px solid var(--field-edge); border-radius: var(--r-control); padding: 1.35rem 1.1rem 0; background: var(--well); color: var(--fg);
   font-size: 1.0625rem; font-weight: 600; appearance: none; transition: border-color .2s, box-shadow .2s;
 }
 .f select option { background: var(--night-2); color: var(--chalk); }

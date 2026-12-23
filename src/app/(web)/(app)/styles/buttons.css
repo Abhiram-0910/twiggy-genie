@@ -8,7 +8,7 @@
 .btn:disabled { color: var(--fg-soft); }
 .btn.firm { background: var(--sand); color: var(--ink); }
 .btn.firm:disabled { background: var(--off); color: var(--off-text); }
-.paper .btn.firm { background: var(--ink); color: #fff; }
+.paper .btn.firm { background: var(--ink); color: var(--chalk); }
 .btn.bare { background: none; padding: 0 .25rem; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: .3em; }
 .btn.wide { width: 100%; }
 .btn .spin, .live .spin {
@@ -27,7 +27,7 @@
   background: var(--masala) 0 0 / 150% 100%; clip-path: inset(0 100% 0 0 round 99rem);
   transition: clip-path .45s var(--out), background-position .6s var(--out);
 }
-.live::after { background: radial-gradient(circle 7rem at var(--x, 50%) var(--y, 50%), #fff9, #fff0); opacity: 0; transition: opacity .25s; }
+.live::after { background: radial-gradient(circle 7rem at var(--x, 50%) var(--y, 50%), var(--shine), transparent); opacity: 0; transition: opacity .25s; }
 .live.ready, .live.ready:disabled { color: var(--ink); }
 .live.ready::before { clip-path: inset(0 0 0 0 round 99rem); }
 
@@ -37,10 +37,10 @@
   transition: background-color .2s, color .2s, scale .16s var(--out);
 }
 .add:active { scale: .92; }
-.add.in { background: var(--leaf); color: #fff; }
+.add.in { background: var(--leaf); color: var(--chalk); }
 .add[aria-busy=true] .icon { animation: turn .7s linear infinite; }
 
-.chips { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; padding: .25rem 2.5rem .25rem .25rem; margin: -.25rem; overscroll-behavior-x: contain; mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), #0000); }
+.chips { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; padding: .25rem 2.5rem .25rem .25rem; margin: -.25rem; overscroll-behavior-x: contain; mask-image: linear-gradient(90deg, var(--solid) calc(100% - 2.5rem), transparent); }
 .chips.wrap { flex-wrap: wrap; overflow: visible; mask: none; padding-right: .25rem; }
 .chip {
   min-height: 3rem; padding: 0 1.1rem; border-radius: 99rem; flex: none; display: inline-flex; align-items: center; gap: .45rem; font-weight: 600;
@@ -55,7 +55,7 @@
 .qty { display: flex; align-items: center; background: var(--well); border-radius: 99rem; flex: none; }
 .qty button { width: 3rem; height: 3rem; border-radius: 50%; display: grid; place-items: center; transition: background-color .2s, scale .16s var(--out); }
 .qty button:active { scale: .9; }
-.qty button:disabled { color: var(--fg-soft); opacity: .5; }
+.qty button:disabled { color: var(--fg-soft); background: none; }
 .qty b { min-width: 1.4rem; justify-content: center; }
 
 @media (hover: hover) and (pointer: fine) {

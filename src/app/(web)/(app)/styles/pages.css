@@ -3,7 +3,7 @@
 .page h1 { font-size: clamp(2.5rem, min(9cqw, 17cqh), 6.5rem); overflow-wrap: anywhere; }
 .page .lead { color: var(--ash); max-width: 42em; font-size: 1.0625rem; }
 /* The end of a list fades, so that it is seen to go on. */
-.page .scroll { flex: 1; padding: .1rem .25rem 1.5rem .1rem; mask-image: linear-gradient(#000 calc(100% - 1.5rem), #0000); }
+.page .scroll { flex: 1; padding: .1rem .25rem 1.5rem .1rem; mask-image: linear-gradient(var(--solid) calc(100% - 1.5rem), transparent); }
 .q { font-size: 1.125rem; font-weight: 650; }
 .stack { display: grid; gap: 1.35rem; align-content: start; }
 .stack .chips { margin-top: .35rem; }
@@ -54,20 +54,12 @@ h2 + .rows, .soft + .rows { margin-top: .75rem; }
 .steps-list li::before { content: counter(step); width: 2.25rem; height: 2.25rem; border-radius: 50%; display: grid; place-items: center; background: var(--well); font-weight: 700; flex: none; }
 
 /* Filters */
-/* With room: search and the two switches in one line, the four lists below it. */
-@container stage (min-width: 34rem) {
-  .filters { display: flex; flex-wrap: wrap; gap: .5rem; }
-  .filters .chips { display: contents; }
-  .filters .search { flex: 1 0 calc(100% - 14.5rem); width: auto; }
-  .filters .pick { flex: 1; }
-  .filters .pick select { width: 100%; }
-}
 .filters { display: grid; gap: .6rem; }
-.search { height: 3.25rem; width: 100%; border: 1px solid var(--edge); border-radius: 99rem; background: var(--night-1); padding: 0 1.25rem; font-size: 1.0625rem; font-weight: 600; }
+.search { height: 3.25rem; width: 100%; border: 1px solid var(--field-edge); border-radius: 99rem; background: var(--night-1); padding: 0 1.25rem; font-size: 1.0625rem; font-weight: 600; }
 .search::placeholder { color: var(--hint); opacity: 1; }
 .search:focus { outline: 0; box-shadow: 0 0 0 2px var(--sand); }
 .pick { position: relative; flex: none; }
-.pick select { appearance: none; height: 3rem; border: 0; border-radius: 99rem; padding: 0 2.6rem 0 1.1rem; background: var(--well); font-weight: 600; }
+.pick select { appearance: none; height: 3rem; border: 1px solid var(--field-edge); border-radius: 99rem; padding: 0 2.6rem 0 1.1rem; background: var(--well); font-weight: 600; }
 .pick select option { background: var(--night-2); color: var(--chalk); }
 .pick[data-on=true] select { background: var(--tint); color: var(--tint-text); }
 .pick select { text-overflow: ellipsis; }
@@ -82,3 +74,12 @@ h2 + .rows, .soft + .rows { margin-top: .75rem; }
 .rows.columns > li { border-bottom: 1px solid var(--edge); }
 .back { align-self: flex-start; margin-bottom: .75rem; }
 .bill-foot { grid-template-columns: 1fr auto; align-items: center; }
+
+/* With room: search and the two switches in one line, the four lists below it. */
+@container stage (min-width: 34rem) {
+  .filters { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .filters .chips { display: contents; }
+  .filters .search { flex: 1 0 calc(100% - 14.5rem); width: auto; }
+  .filters .pick { flex: 1; }
+  .filters .pick select { width: 100%; }
+}

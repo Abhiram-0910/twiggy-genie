@@ -3,18 +3,7 @@ import { Archivo, Noto_Sans_Devanagari, Noto_Sans_Telugu } from 'next/font/googl
 import type { ReactNode } from 'react';
 import { DeskProvider } from '@/components/frame/DeskProvider';
 import { ASK_AGAIN_ABOVE, CONFIRMATION_MINUTES } from '@/domain/confirm';
-import './styles/tokens.css';
-import './styles/base.css';
-import './styles/buttons.css';
-import './styles/nav.css';
-import './styles/say.css';
-import './styles/ask.css';
-import './styles/fit.css';
-import './styles/sheet.css';
-import './styles/road.css';
-import './styles/pages.css';
-import './styles/forms.css';
-import './styles/frame.css';
+import './app.css';
 
 // latin-ext brings the rupee sign. The width axis gives the condensed headlines without a second font.
 const archivo = Archivo({ subsets: ['latin', 'latin-ext'], axes: ['wdth'], variable: '--font-archivo', display: 'swap' });

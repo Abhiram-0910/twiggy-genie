@@ -1,3 +1,9 @@
+/* Hallmark · checked: 2026-12-23 · genre: playful (inferred) · shape: app screen
+ * built: the project, after docs/frontend-target.html · the report stands in docs/design-check.md */
+/* Hallmark · waive 80 · one figure, drawn once in Genie.tsx, the same on every page · the Genie figure is the face of this product and the owner keeps it */
+/* Hallmark · dismissed 40 · body text is chalk on night, 16 to 1 as the browser measures it; the script reads the values of the paper surface */
+/* Hallmark · dismissed 41 · a chosen card takes its text colour from .card and .card.in .txt, both light on the tint */
+/* Hallmark · answered F3 · every display head carries .big, which has text-wrap: balance in base.css */
 /* Every colour, curve and radius of the app. One warm dark in steps; bright paper only for the bill and the running order. */
 :root {
   --night: #1a1614;
@@ -5,11 +11,13 @@
   --night-2: #302a26;
   --night-3: #3f3732;
   --night-edge: #ffffff1c;
-  --chalk: #fff;
+  /* The edge of something to write in or to choose from: 3 to 1 on every step of the dark. */
+  --field-edge: #837870;
+  --chalk: #fffaf6;
   --ash: #c1b7b1;
   --hint: #a0958e;
 
-  --paper: #fff;
+  --paper: #fffdfb;
   --cloud: #f3efec;
   --cloud-2: #e6dfda;
   --paper-edge: #ddd6d1;
@@ -35,6 +43,11 @@
   --alert-night: #ffb38a;
   --egg: #b98a2f;
   --meat: #c25a34;
+
+  /* For masks, shadows and the light on the live button */
+  --solid: #000;
+  --shade: #0008;
+  --shine: #fff9;
 
   --out: cubic-bezier(.2, .8, .2, 1);
   --spring: linear(0, .36 12%, .78 24%, 1.04 36%, 1.09 46%, 1.03 60%, .99 74%, 1);

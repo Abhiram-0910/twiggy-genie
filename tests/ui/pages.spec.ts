@@ -73,19 +73,19 @@ test.describe('Twiggy Genie web app', () => {
     });
 
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: /Order food with proof before yes/i })).toBeVisible();
-    await expect(page.getByText(/checked on a bill before you say yes/i)).toBeVisible();
-    await expect(page.getByText(/Starts in Bengaluru with no diet or allergy limits and a ₹500 budget/i)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Proof before yes' })).toBeVisible();
+    await expect(page.getByText(/shows you the bill\. Nothing is ordered until you say yes/i)).toBeVisible();
+    await expect(page.getByText('No account needed. Bengaluru, ₹500 budget.')).toBeVisible();
     await expect(page.locator('#home-prompt')).toHaveValue(
       "order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian",
     );
-    await expect(page.getByRole('button', { name: 'Try as guest' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ask Genie' })).toBeVisible();
 
     await checkNoHorizontalOverflow(page, 1440);
     await checkHallmarkFloor(page);
     await checkNoHorizontalOverflow(page, 390);
 
-    await page.getByRole('button', { name: 'Try as guest' }).click();
+    await page.getByRole('button', { name: 'Ask Genie' }).click();
     await page.waitForURL('**/chat');
     await expect.poll(() => chatRequests[0]).toBe(
       "order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian",
@@ -143,16 +143,16 @@ test.describe('Twiggy Genie web app', () => {
       }),
     );
     await page.goto('/');
-    await page.getByRole('button', { name: 'Try as guest' }).click();
+    await page.getByRole('button', { name: 'Ask Genie' }).click();
     await page.waitForURL('**/chat');
 
     await page.getByRole('button', { name: 'Manual search' }).click();
     await page.getByRole('button', { name: 'Find dishes' }).click();
     // The message stands above the results and stays in view, also when it comes from a button far below.
-    await expect(page.getByRole('alert').filter({ hasText: /Something went wrong on our side|unavailable/i })).toBeInViewport();
+    await expect(page.getByRole('alert').filter({ hasText: /Something went wrong on our side/i })).toBeInViewport();
   });
 
-  test('chat flow with real twiggy_genie_v1 rows: counts, veg marks, receipt, yes, second question, and cart sheet', async ({ page }) => {
+  test('chat flow with real twiggy_genie_v1 rows: counts, veg marks, receipt, yes, second question, and phone till', async ({ page }) => {
     const searchResult = buildBengaluruFiveResult();
     const targetDish = dishById('D0618');
     const menu = buildMenuFor(targetDish.restaurant_id, BASE_PROFILE);
@@ -262,7 +262,7 @@ test.describe('Twiggy Genie web app', () => {
 
     await page.getByRole('button', { name: 'Add to cart' }).first().click();
     const desktopCart = page.getByRole('complementary', { name: 'Live cart' });
-    await expect(desktopCart.getByText(`From ${menu.restaurant.name}`)).toBeVisible();
+    await expect(desktopCart.getByRole('heading', { name: menu.restaurant.name })).toBeVisible();
 
     // Update quantity so total exceeds ₹500 budget and triggers second question
     const plusBtn = desktopCart.getByRole('button', { name: /^Increase / });
@@ -280,21 +280,20 @@ test.describe('Twiggy Genie web app', () => {
     expect(receiptText.toLowerCase()).not.toContain('safe');
 
     // First Yes triggers SECOND_CONFIRMATION_NEEDED
-    await page.getByRole('button', { name: /Yes, place order/i }).click();
+    await page.getByRole('button', { name: /Yes, order for/ }).click();
     const dialog = page.getByRole('alertdialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText(/above your budget of 500 rupees/i)).toBeVisible();
 
     // Second confirmation places the order
     await page.getByRole('button', { name: /Yes, confirm ₹/i }).click();
-    await expect(page.getByText(/Order simulator \(runs faster than real life\)/i)).toBeVisible();
+    await expect(page.getByText(/Simulated kitchen, faster than real life/i)).toBeVisible();
     expect(placedCalls).toBe(2);
 
-    // Phone viewport opens cart sheet cleanly
+    // On a phone the same till stands in the page, so there is no sheet to open
     await checkNoHorizontalOverflow(page, 390);
-    await page.getByRole('button', { name: 'Open cart sheet' }).click();
-    await expect(page.getByRole('dialog', { name: 'Cart sheet' })).toBeVisible();
-    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(desktopCart.getByRole('heading', { name: menu.restaurant.name })).toBeVisible();
+    await expect(desktopCart.getByRole('button', { name: 'Cancel order' })).toBeVisible();
     await checkHallmarkFloor(page);
     expect(otherDish.id).toBeTruthy();
   });

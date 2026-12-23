@@ -1,0 +1,283 @@
+{
+ "note": "Real answers of our own server, recorded on 23 Dec 2026 for three messages, a change by hand and the yes. The token is replaced.",
+ "cart": {
+  "ok": true,
+  "restaurant": null,
+  "items": [],
+  "item_count": 0,
+  "total": 0
+ },
+ "profile": {
+  "ok": true,
+  "profile": {
+   "city": "Bengaluru",
+   "diet": "nonveg",
+   "allergens": [],
+   "unlabelled_allergies": [],
+   "budget": 500,
+   "address": null
+  },
+  "rules": {
+   "city": "Bengaluru",
+   "diet": "nonveg",
+   "allergens": [],
+   "unlabelled_allergies": [],
+   "budget": 500,
+   "asked_for": null
+  }
+ },
+ "suggestions": {
+  "ok": true,
+  "usual": [],
+  "not_today": [],
+  "now": {
+   "hour": 12,
+   "meal": "lunch",
+   "dishes": [
+    {
+     "dish": {
+      "name": "Chole Bhature (Combo)",
+      "veg_type": "veg",
+      "jain_friendly": false,
+      "spice_level": 2,
+      "allergens": [
+       "gluten"
+      ],
+      "price": 286,
+      "prep_minutes": 15,
+      "rating": 4.9,
+      "dish_id": "D1066",
+      "eta_minutes": 35
+     },
+     "restaurant": {
+      "restaurant_id": "R043",
+      "name": "Grill Co 43",
+      "city": "Bengaluru",
+      "cuisine": "North Indian",
+      "rating": 3.5,
+      "open_hours": "10:00-23:00",
+      "is_open": true,
+      "price_band": 2
+     }
+    },
+    {
+     "dish": {
+      "name": "Egg Fried Rice",
+      "veg_type": "egg",
+      "jain_friendly": false,
+      "spice_level": 1,
+      "allergens": [
+       "egg",
+       "soy"
+      ],
+      "price": 409,
+      "prep_minutes": 25,
+      "rating": 4.9,
+      "dish_id": "D1653",
+      "eta_minutes": 50
+     },
+     "restaurant": {
+      "restaurant_id": "R067",
+      "name": "Dragon Hub 67",
+      "city": "Bengaluru",
+      "cuisine": "Chinese",
+      "rating": 3.6,
+      "open_hours": "10:00-23:00",
+      "is_open": true,
+      "price_band": 3
+     }
+    },
+    {
+     "dish": {
+      "name": "Egg Fried Rice (Large)",
+      "veg_type": "egg",
+      "jain_friendly": false,
+      "spice_level": 2,
+      "allergens": [
+       "egg",
+       "soy"
+      ],
+      "price": 286,
+      "prep_minutes": 15,
+      "rating": 4.8,
+      "dish_id": "D0464",
+      "eta_minutes": 42
+     },
+     "restaurant": {
+      "restaurant_id": "R019",
+      "name": "Royal Co 19",
+      "city": "Bengaluru",
+      "cuisine": "Chinese",
+      "rating": 4.4,
+      "open_hours": "10:00-23:00",
+      "is_open": true,
+      "price_band": 2
+     }
+    }
+   ],
+   "says": "It is 12 pm in India. These suit lunch and fit your rules."
+  }
+ },
+ "group": {
+  "ok": true,
+  "group": null
+ },
+ "chat": [
+  "data: {\"type\":\"start\",\"messageId\":\"a6a9535d-0259-4e3a-a7f0-73c5cb89cb90\"}\n\ndata: {\"type\":\"data-rules\",\"id\":\"rules\",\"data\":{\"city\":\"Bengaluru\",\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"unlabelled_allergies\":[],\"budget\":500,\"asked_for\":{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"unlabelled_allergies\":[]},\"limits\":{\"max_price\":300,\"max_total\":300,\"max_eta_minutes\":30}}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_11159219316079996782\",\"data\":{\"tool\":\"search_restaurants\",\"says\":\"Searching: \\\"spicy\\\", diet veg, spice 3 or more, up to ₹300 a dish, within 30 minutes, without peanut\",\"state\":\"running\",\"args\":{\"diet\":\"veg\",\"max_eta_minutes\":30,\"max_price\":300,\"min_spice\":3,\"query\":\"spicy\",\"exclude_allergens\":[\"peanut\"]},\"added\":[]}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_11159219316079996782\",\"data\":{\"tool\":\"search_restaurants\",\"says\":\"Searching: \\\"spicy\\\", diet veg, spice 3 or more, up to ₹300 a dish, within 30 minutes, without peanut\",\"state\":\"done\",\"args\":{\"diet\":\"veg\",\"max_eta_minutes\":30,\"max_price\":300,\"min_spice\":3,\"query\":\"spicy\",\"exclude_allergens\":[\"peanut\"]},\"added\":[]}}\n\ndata: {\"type\":\"data-search\",\"id\":\"call_11159219316079996782\",\"data\":{\"ok\":true,\"city\":\"Bengaluru\",\"counts\":[{\"rule\":\"city\",\"says\":\"Bengaluru\",\"dishes_left\":500},{\"rule\":\"open\",\"says\":\"Open restaurants\",\"dishes_left\":450},{\"rule\":\"diet\",\"says\":\"Diet: veg\",\"dishes_left\":358},{\"rule\":\"allergens\",\"says\":\"Without peanut\",\"dishes_left\":291},{\"rule\":\"query\",\"says\":\"spicy\",\"dishes_left\":0},{\"rule\":\"spice\",\"says\":\"Spice from 3 to 5\",\"dishes_left\":0},{\"rule\":\"price\",\"says\":\"Up to ₹300 per dish\",\"dishes_left\":0},{\"rule\":\"eta\",\"says\":\"Delivery within 30 minutes\",\"dishes_left\":0}],\"fitting_dishes\":0,\"restaurants\":[],\"nearest_miss\":{\"restaurant\":{\"name\":\"Sweet Corner 85\",\"city\":\"Bengaluru\",\"cuisine\":\"South Indian\",\"rating\":4.6,\"open_hours\":\"10:00-23:00\",\"is_open\":true,\"price_band\":3,\"restaurant_id\":\"R085\"},\"dish\":{\"name\":\"Mysore Masala Dosa (Regular)\",\"veg_type\":\"veg\",\"jain_friendly\":false,\"spice_level\":4,\"allergens\":[],\"price\":272,\"prep_minutes\":12,\"rating\":4.7,\"dish_id\":\"D2114\",\"eta_minutes\":19},\"breaks\":[{\"rule\":\"query\",\"wanted\":\"spicy\",\"actual\":\"Mysore Masala Dosa (Regular) from Sweet Corner 85 (South Indian)\"}]},\"removed_last_dishes\":\"query\",\"ranking\":\"Higher dish rating comes first, then shorter ETA, lower price, and dish ID in ascending order.\"}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_13536990874123532434\",\"data\":{\"tool\":\"search_restaurants\",\"says\":\"Searching: diet veg, spice 3 or more, up to ₹300 a dish, within 30 minutes, without peanut\",\"state\":\"running\",\"args\":{\"exclude_allergens\":[\"peanut\"],\"max_price\":300,\"diet\":\"veg\",\"min_spice\":3,\"max_eta_minutes\":30},\"added\":[]}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_13536990874123532434\",\"data\":{\"tool\":\"search_restaurants\",\"says\":\"Searching: diet veg, spice 3 or more, up to ₹300 a dish, within 30 minutes, without peanut\",\"state\":\"done\",\"args\":{\"exclude_allergens\":[\"peanut\"],\"max_price\":300,\"diet\":\"veg\",\"min_spice\":3,\"max_eta_minutes\":30},\"added\":[]}}\n\ndata: {\"type\":\"data-search\",\"id\":\"call_13536990874123532434\",\"data\":{\"ok\":true,\"city\":\"Bengaluru\",\"counts\":[{\"rule\":\"city\",\"says\":\"Bengaluru\",\"dishes_left\":500},{\"rule\":\"open\",\"says\":\"Open restaurants\",\"dishes_left\":450},{\"rule\":\"diet\",\"says\":\"Diet: veg\",\"dishes_left\":358},{\"rule\":\"allergens\",\"says\":\"Without peanut\",\"dishes_left\":291},{\"rule\":\"spice\",\"says\":\"Spice from 3 to 5\",\"dishes_left\":98},{\"rule\":\"price\",\"says\":\"Up to ₹300 per dish\",\"dishes_left\":60},{\"rule\":\"eta\",\"says\":\"Delivery within 30 minutes\",\"dishes_left\":5}],\"fitting_dishes\":5,\"restaurants\":[{\"name\":\"Sweet Corner 85\",\"city\":\"Bengaluru\",\"cuisine\":\"South Indian\",\"rating\":4.6,\"open_hours\":\"10:00-23:00\",\"is_open\":true,\"price_band\":3,\"restaurant_id\":\"R085\",\"distance_km\":2.073516486676985,\"fitting_dishes\":1,\"dishes\":[{\"name\":\"Mysore Masala Dosa (Regular)\",\"veg_type\":\"veg\",\"jain_friendly\":false,\"spice_level\":4,\"allergens\":[],\"price\":272,\"prep_minutes\":12,\"rating\":4.7,\"dish_id\":\"D2114\",\"eta_minutes\":19}]},{\"name\":\"Tadka Cafe 73\",\"city\":\"Bengaluru\",\"cuisine\":\"North Indian\",\"rating\":4.6,\"open_hours\":\"10:00-23:00\",\"is_open\":true,\"price_band\":3,\"restaurant_id\":\"R073\",\"distance_km\":5.4584080427887445,\"fitting_dishes\":1,\"dishes\":[{\"name\":\"Kadai Paneer (Regular)\",\"veg_type\":\"veg\",\"jain_friendly\":false,\"spice_level\":4,\"allergens\":[\"dairy\"],\"price\":272,\"prep_minutes\":10,\"rating\":4.5,\"dish_id\":\"D1815\",\"eta_minutes\":28}]},{\"name\":\"Dosa Junction 97\",\"city\":\"Bengaluru\",\"cuisine\":\"North Indian\",\"rating\":3.8,\"open_hours\":\"10:00-23:00\",\"is_open\":true,\"price_band\":2,\"restaurant_id\":\"R097\",\"distance_km\":4.416967255407437,\"fitting_dishes\":1,\"dishes\":[{\"name\":\"Chole Bhature (Special)\",\"veg_type\":\"veg\",\"jain_friendly\":false,\"spice_level\":4,\"allergens\":[\"gluten\"],\"price\":286,\"prep_minutes\":10,\"rating\":4.1,\"dish_id\":\"D2421\",\"eta_minutes\":24}]},{\"name\":\"Urban Junction 109\",\"city\":\"Bengaluru\",\"cuisine\":\"Street Food\",\"rating\":4.4,\"open_hours\":\"10:00-23:00\",\"is_open\":true,\"price_band\":1,\"restaurant_id\":\"R109\",\"distance_km\":4.09923017501935,\"fitting_dishes\":1,\"dishes\":[{\"name\":\"Pani Puri (Regular)\",\"veg_type\":\"veg\",\"jain_friendly\":false,\"spice_level\":3,\"allergens\":[\"gluten\"],\"price\":92,\"prep_minutes\":12,\"rating\":4,\"dish_id\":\"D2707\",\"eta_minutes\":25}]},{\"name\":\"Dosa Co 25\",\"city\":\"Bengaluru\",\"cuisine\":\"North Indian\",\"rating\":3.6,\"open_hours\":\"10:00-23:00\",\"is_open\":true,\"price_band\":3,\"restaurant_id\":\"R025\",\"distance_km\":3.889149912980407,\"fitting_dishes\":1,\"dishes\":[{\"name\":\"Kadai Paneer (Regular)\",\"veg_type\":\"veg\",\"jain_friendly\":false,\"spice_level\":4,\"allergens\":[\"dairy\"],\"price\":272,\"prep_minutes\":15,\"rating\":3.2,\"dish_id\":\"D0618\",\"eta_minutes\":28}]}],\"nearest_miss\":null,\"removed_last_dishes\":null,\"ranking\":\"Higher dish rating comes first, then shorter ETA, lower price, and dish ID in ascending order.\"}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_5869291669260964190\",\"data\":{\"tool\":\"add_to_cart\",\"says\":\"Adding 1 x Mysore Masala Dosa (Regular) (D2114): diet veg, without peanut\",\"state\":\"running\",\"args\":{\"dish_id\":\"D2114\",\"exclude_allergens\":[\"peanut\"],\"diet\":\"veg\"},\"added\":[]}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_5869291669260964190\",\"data\":{\"tool\":\"add_to_cart\",\"says\":\"Adding 1 x Mysore Masala Dosa (Regular) (D2114): diet veg, without peanut\",\"state\":\"done\",\"args\":{\"dish_id\":\"D2114\",\"exclude_allergens\":[\"peanut\"],\"diet\":\"veg\"},\"added\":[]}}\n\ndata: {\"type\":\"data-cart\",\"id\":\"cart\",\"data\":{\"ok\":true,\"restaurant\":{\"restaurant_id\":\"R085\",\"name\":\"Sweet Corner 85\",\"city\":\"Bengaluru\",\"cuisine\":\"South Indian\",\"rating\":4.6,\"open_hours\":\"10:00-23:00\",\"is_open\":true,\"price_band\":3},\"items\":[{\"dish_id\":\"D2114\",\"name\":\"Mysore Masala Dosa (Regular)\",\"quantity\":1,\"unit_price\":272,\"line_total\":272,\"veg_type\":\"veg\",\"jain_friendly\":false,\"spice_level\":4,\"allergens\":[],\"prep_minutes\":12}],\"item_count\":1,\"total\":272,\"asked_for\":{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"unlabelled_allergies\":[]}}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_5869291669260964707\",\"data\":{\"tool\":\"preview_order\",\"says\":\"Checking the cart for a receipt: diet veg, up to ₹300 in total, within 30 minutes, without peanut\",\"state\":\"running\",\"args\":{\"max_eta_minutes\":30,\"exclude_allergens\":[\"peanut\"],\"diet\":\"veg\",\"max_total\":300},\"added\":[]}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_5869291669260964707\",\"data\":{\"tool\":\"preview_order\",\"says\":\"Checking the cart for a receipt: diet veg, up to ₹300 in total, within 30 minutes, without peanut\",\"state\":\"done\",\"args\":{\"max_eta_minutes\":30,\"exclude_allergens\":[\"peanut\"],\"diet\":\"veg\",\"max_total\":300},\"added\":[]}}\n\ndata: {\"type\":\"data-receipt\",\"id\":\"receipt\",\"data\":{\"receipt_id\":\"f9348c91-6301-4db2-8705-8f36aafac468\",\"expires_at\":\"2026-12-23T07:37:28.135Z\",\"receipt\":{\"restaurant\":{\"restaurant_id\":\"R085\",\"name\":\"Sweet Corner 85\",\"city\":\"Bengaluru\",\"cuisine\":\"South Indian\",\"rating\":4.6,\"open_hours\":\"10:00-23:00\",\"is_open\":true,\"price_band\":3},\"items\":[{\"dish_id\":\"D2114\",\"name\":\"Mysore Masala Dosa (Regular)\",\"quantity\":1,\"unit_price\":272,\"line_total\":272,\"veg_type\":\"veg\",\"jain_friendly\":false,\"spice_level\":4,\"allergens\":[],\"prep_minutes\":12}],\"total\":272,\"delivery\":{\"eta_minutes\":19,\"prep_minutes\":12,\"travel_minutes\":7,\"distance_km\":2.1,\"measured_to\":\"city_middle\",\"address\":null},\"asked_for\":{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"unlabelled_allergies\":[]},\"checks\":[{\"rule\":\"diet\",\"passed\":true,\"says\":\"Every dish fits a veg diet. Asked for in this order.\",\"based_on\":\"D2114: veg\"},{\"rule\":\"allergens\",\"passed\":true,\"says\":\"No dish lists peanut. Asked for in this order: no peanut.\",\"based_on\":\"D2114: none listed\"},{\"rule\":\"open\",\"passed\":true,\"says\":\"Sweet Corner 85 takes orders now.\",\"based_on\":\"is_open is true; listed hours 10:00-23:00\"},{\"rule\":\"total\",\"passed\":true,\"says\":\"Total 272 rupees, within your limit of 300.\",\"based_on\":\"D2114: 1 x 272\"},{\"rule\":\"eta\",\"passed\":true,\"says\":\"Arrives in about 19 minutes, within your limit of 30.\",\"based_on\":\"longest preparation 12 + travel 7 for 2.1 km in a straight line\"}],\"not_known\":[\"The same kitchen also cooks dishes with peanut. The data says nothing about traces.\",\"Your address has no map point, so the arrival time is measured to the middle of the city.\",\"The data has no delivery fee, tax or discount. The total is the sum of the dishes.\"],\"second_question\":{\"needed\":false,\"reasons\":[]}}}}\n\ndata: {\"type\":\"text-start\",\"id\":\"text-1\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"text-1\",\"delta\":\"I picked Mysore Mas\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"text-1\",\"delta\":\"ala Dosa from Sweet Corner 85 for ₹272, arriving in 19 minutes. The\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"text-1\",\"delta\":\" same kitchen also cooks dishes with peanut. The data says nothing about traces. Say yes when I should place it.\"}\n\ndata: {\"type\":\"text-end\",\"id\":\"text-1\"}\n\ndata: {\"type\":\"finish\",\"messageMetadata\":{\"model\":\"gemini-3.5-flash-lite\",\"input_tokens\":14467,\"cached_tokens\":0,\"output_tokens\":234,\"rupees\":0,\"ms\":13298}}\n\ndata: [DONE]\n\n",
+  "data: {\"type\":\"start\",\"messageId\":\"7bdff1a0-91db-4ce8-8c5f-0f51efec97dc\"}\n\ndata: {\"type\":\"data-rules\",\"id\":\"rules\",\"data\":{\"city\":\"Bengaluru\",\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"unlabelled_allergies\":[],\"budget\":500,\"asked_for\":{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"unlabelled_allergies\":[]},\"limits\":{\"max_price\":300,\"max_total\":300,\"max_eta_minutes\":30}}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_7252576139035122415\",\"data\":{\"tool\":\"update_cart_item\",\"says\":\"Changing Mysore Masala Dosa (Regular) (D2114) to 2\",\"state\":\"running\",\"args\":{\"dish_id\":\"D2114\",\"quantity\":2},\"added\":[]}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_7252576139035122415\",\"data\":{\"tool\":\"update_cart_item\",\"says\":\"Changing Mysore Masala Dosa (Regular) (D2114) to 2\",\"state\":\"done\",\"args\":{\"dish_id\":\"D2114\",\"quantity\":2},\"added\":[]}}\n\ndata: {\"type\":\"data-rules\",\"id\":\"rules\",\"data\":{\"city\":\"Bengaluru\",\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"unlabelled_allergies\":[],\"budget\":500,\"asked_for\":{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"unlabelled_allergies\":[]},\"limits\":{\"max_price\":300,\"max_eta_minutes\":30}}}\n\ndata: {\"type\":\"data-cart\",\"id\":\"cart\",\"data\":{\"ok\":true,\"restaurant\":{\"restaurant_id\":\"R085\",\"name\":\"Sweet Corner 85\",\"city\":\"Bengaluru\",\"cuisine\":\"South Indian\",\"rating\":4.6,\"open_hours\":\"10:00-23:00\",\"is_open\":true,\"price_band\":3},\"items\":[{\"dish_id\":\"D2114\",\"name\":\"Mysore Masala Dosa (Regular)\",\"quantity\":2,\"unit_price\":272,\"line_total\":544,\"veg_type\":\"veg\",\"jain_friendly\":false,\"spice_level\":4,\"allergens\":[],\"prep_minutes\":12}],\"item_count\":2,\"total\":544,\"asked_for\":{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"unlabelled_allergies\":[]}}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_7252576139035121294\",\"data\":{\"tool\":\"preview_order\",\"says\":\"Checking the cart for a receipt: diet veg, within 30 minutes, without peanut\",\"state\":\"running\",\"args\":{\"max_eta_minutes\":30,\"exclude_allergens\":[\"peanut\"],\"diet\":\"veg\"},\"added\":[]}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_7252576139035121294\",\"data\":{\"tool\":\"preview_order\",\"says\":\"Checking the cart for a receipt: diet veg, within 30 minutes, without peanut\",\"state\":\"done\",\"args\":{\"max_eta_minutes\":30,\"exclude_allergens\":[\"peanut\"],\"diet\":\"veg\"},\"added\":[]}}\n\ndata: {\"type\":\"data-receipt\",\"id\":\"receipt\",\"data\":{\"receipt_id\":\"0dfd76a3-c34d-469e-bd08-146c6f1735ca\",\"expires_at\":\"2026-12-23T07:38:10.543Z\",\"receipt\":{\"restaurant\":{\"restaurant_id\":\"R085\",\"name\":\"Sweet Corner 85\",\"city\":\"Bengaluru\",\"cuisine\":\"South Indian\",\"rating\":4.6,\"open_hours\":\"10:00-23:00\",\"is_open\":true,\"price_band\":3},\"items\":[{\"dish_id\":\"D2114\",\"name\":\"Mysore Masala Dosa (Regular)\",\"quantity\":2,\"unit_price\":272,\"line_total\":544,\"veg_type\":\"veg\",\"jain_friendly\":false,\"spice_level\":4,\"allergens\":[],\"prep_minutes\":12}],\"total\":544,\"delivery\":{\"eta_minutes\":19,\"prep_minutes\":12,\"travel_minutes\":7,\"distance_km\":2.1,\"measured_to\":\"city_middle\",\"address\":null},\"asked_for\":{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"unlabelled_allergies\":[]},\"checks\":[{\"rule\":\"diet\",\"passed\":true,\"says\":\"Every dish fits a veg diet. Asked for in this order.\",\"based_on\":\"D2114: veg\"},{\"rule\":\"allergens\",\"passed\":true,\"says\":\"No dish lists peanut. Asked for in this order: no peanut.\",\"based_on\":\"D2114: none listed\"},{\"rule\":\"open\",\"passed\":true,\"says\":\"Sweet Corner 85 takes orders now.\",\"based_on\":\"is_open is true; listed hours 10:00-23:00\"},{\"rule\":\"total\",\"passed\":true,\"says\":\"Total 544 rupees.\",\"based_on\":\"D2114: 2 x 272\"},{\"rule\":\"eta\",\"passed\":true,\"says\":\"Arrives in about 19 minutes, within your limit of 30.\",\"based_on\":\"longest preparation 12 + travel 7 for 2.1 km in a straight line\"}],\"not_known\":[\"The same kitchen also cooks dishes with peanut. The data says nothing about traces.\",\"Your address has no map point, so the arrival time is measured to the middle of the city.\",\"The data has no delivery fee, tax or discount. The total is the sum of the dishes.\"],\"second_question\":{\"needed\":true,\"reasons\":[\"The total of 544 rupees is above your budget of 500 rupees.\"]}}}}\n\ndata: {\"type\":\"text-start\",\"id\":\"text-1\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"text-1\",\"delta\":\"I updated your order\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"text-1\",\"delta\":\" to two Mysore Masala Dosas, coming to ₹544. This exceeds your budget of ₹\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"text-1\",\"delta\":\"500. Say yes when I should place it.\"}\n\ndata: {\"type\":\"text-end\",\"id\":\"text-1\"}\n\ndata: {\"type\":\"finish\",\"messageMetadata\":{\"model\":\"gemini-3.5-flash-lite\",\"input_tokens\":8764,\"cached_tokens\":2225,\"output_tokens\":99,\"rupees\":0,\"ms\":4002}}\n\ndata: [DONE]\n\n",
+  "data: {\"type\":\"start\",\"messageId\":\"b42c5ddf-3b3b-4ca4-a5f8-984725b51e17\"}\n\ndata: {\"type\":\"data-rules\",\"id\":\"rules\",\"data\":{\"city\":\"Bengaluru\",\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"unlabelled_allergies\":[],\"budget\":500,\"asked_for\":{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"unlabelled_allergies\":[]},\"limits\":{\"max_price\":200,\"max_total\":200,\"max_eta_minutes\":30}}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_18015648486397834969\",\"data\":{\"tool\":\"search_restaurants\",\"says\":\"Searching: diet veg, spice 3 or more, up to ₹200 a dish, within 30 minutes, without peanut\",\"state\":\"running\",\"args\":{\"max_price\":200,\"exclude_allergens\":[\"peanut\"],\"min_spice\":3,\"max_eta_minutes\":30,\"diet\":\"veg\"},\"added\":[]}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_18015648486397834969\",\"data\":{\"tool\":\"search_restaurants\",\"says\":\"Searching: diet veg, spice 3 or more, up to ₹200 a dish, within 30 minutes, without peanut\",\"state\":\"done\",\"args\":{\"max_price\":200,\"exclude_allergens\":[\"peanut\"],\"min_spice\":3,\"max_eta_minutes\":30,\"diet\":\"veg\"},\"added\":[]}}\n\ndata: {\"type\":\"data-search\",\"id\":\"call_18015648486397834969\",\"data\":{\"ok\":true,\"city\":\"Bengaluru\",\"counts\":[{\"rule\":\"city\",\"says\":\"Bengaluru\",\"dishes_left\":500},{\"rule\":\"open\",\"says\":\"Open restaurants\",\"dishes_left\":450},{\"rule\":\"diet\",\"says\":\"Diet: veg\",\"dishes_left\":358},{\"rule\":\"allergens\",\"says\":\"Without peanut\",\"dishes_left\":291},{\"rule\":\"spice\",\"says\":\"Spice from 3 to 5\",\"dishes_left\":98},{\"rule\":\"price\",\"says\":\"Up to ₹200 per dish\",\"dishes_left\":20},{\"rule\":\"eta\",\"says\":\"Delivery within 30 minutes\",\"dishes_left\":1}],\"fitting_dishes\":1,\"restaurants\":[{\"name\":\"Urban Junction 109\",\"city\":\"Bengaluru\",\"cuisine\":\"Street Food\",\"rating\":4.4,\"open_hours\":\"10:00-23:00\",\"is_open\":true,\"price_band\":1,\"restaurant_id\":\"R109\",\"distance_km\":4.09923017501935,\"fitting_dishes\":1,\"dishes\":[{\"name\":\"Pani Puri (Regular)\",\"veg_type\":\"veg\",\"jain_friendly\":false,\"spice_level\":3,\"allergens\":[\"gluten\"],\"price\":92,\"prep_minutes\":12,\"rating\":4,\"dish_id\":\"D2707\",\"eta_minutes\":25}]}],\"nearest_miss\":null,\"removed_last_dishes\":null,\"ranking\":\"Higher dish rating comes first, then shorter ETA, lower price, and dish ID in ascending order.\"}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_3073254447197521507\",\"data\":{\"tool\":\"add_to_cart\",\"says\":\"Adding 2 x Pani Puri (Regular) (D2707): diet veg, without peanut\",\"state\":\"running\",\"args\":{\"diet\":\"veg\",\"replace_cart\":true,\"quantity\":2,\"dish_id\":\"D2707\",\"exclude_allergens\":[\"peanut\"]},\"added\":[\"exclude_allergens\"]}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_3073254447197521507\",\"data\":{\"tool\":\"add_to_cart\",\"says\":\"Adding 2 x Pani Puri (Regular) (D2707): diet veg, without peanut\",\"state\":\"done\",\"args\":{\"diet\":\"veg\",\"replace_cart\":true,\"quantity\":2,\"dish_id\":\"D2707\",\"exclude_allergens\":[\"peanut\"]},\"added\":[\"exclude_allergens\"]}}\n\ndata: {\"type\":\"data-cart\",\"id\":\"cart\",\"data\":{\"ok\":true,\"restaurant\":{\"restaurant_id\":\"R109\",\"name\":\"Urban Junction 109\",\"city\":\"Bengaluru\",\"cuisine\":\"Street Food\",\"rating\":4.4,\"open_hours\":\"10:00-23:00\",\"is_open\":true,\"price_band\":1},\"items\":[{\"dish_id\":\"D2707\",\"name\":\"Pani Puri (Regular)\",\"quantity\":2,\"unit_price\":92,\"line_total\":184,\"veg_type\":\"veg\",\"jain_friendly\":false,\"spice_level\":3,\"allergens\":[\"gluten\"],\"prep_minutes\":12}],\"item_count\":2,\"total\":184,\"asked_for\":{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"unlabelled_allergies\":[]}}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_3073254447197522630\",\"data\":{\"tool\":\"preview_order\",\"says\":\"Checking the cart for a receipt: diet veg, up to ₹200 in total, within 30 minutes, without peanut\",\"state\":\"running\",\"args\":{\"max_total\":200,\"max_eta_minutes\":30,\"exclude_allergens\":[\"peanut\"],\"diet\":\"veg\"},\"added\":[]}}\n\ndata: {\"type\":\"data-step\",\"id\":\"call_3073254447197522630\",\"data\":{\"tool\":\"preview_order\",\"says\":\"Checking the cart for a receipt: diet veg, up to ₹200 in total, within 30 minutes, without peanut\",\"state\":\"done\",\"args\":{\"max_total\":200,\"max_eta_minutes\":30,\"exclude_allergens\":[\"peanut\"],\"diet\":\"veg\"},\"added\":[]}}\n\ndata: {\"type\":\"data-receipt\",\"id\":\"receipt\",\"data\":{\"receipt_id\":\"a689cc75-7897-48de-ac10-239cf36f671f\",\"expires_at\":\"2026-12-23T07:38:28.797Z\",\"receipt\":{\"restaurant\":{\"restaurant_id\":\"R109\",\"name\":\"Urban Junction 109\",\"city\":\"Bengaluru\",\"cuisine\":\"Street Food\",\"rating\":4.4,\"open_hours\":\"10:00-23:00\",\"is_open\":true,\"price_band\":1},\"items\":[{\"dish_id\":\"D2707\",\"name\":\"Pani Puri (Regular)\",\"quantity\":2,\"unit_price\":92,\"line_total\":184,\"veg_type\":\"veg\",\"jain_friendly\":false,\"spice_level\":3,\"allergens\":[\"gluten\"],\"prep_minutes\":12}],\"total\":184,\"delivery\":{\"eta_minutes\":25,\"prep_minutes\":12,\"travel_minutes\":13,\"distance_km\":4.1,\"measured_to\":\"city_middle\",\"address\":null},\"asked_for\":{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"unlabelled_allergies\":[]},\"checks\":[{\"rule\":\"diet\",\"passed\":true,\"says\":\"Every dish fits a veg diet. Asked for in this order.\",\"based_on\":\"D2707: veg\"},{\"rule\":\"allergens\",\"passed\":true,\"says\":\"No dish lists peanut. Asked for in this order: no peanut.\",\"based_on\":\"D2707: gluten\"},{\"rule\":\"open\",\"passed\":true,\"says\":\"Urban Junction 109 takes orders now.\",\"based_on\":\"is_open is true; listed hours 10:00-23:00\"},{\"rule\":\"total\",\"passed\":true,\"says\":\"Total 184 rupees, within your limit of 200.\",\"based_on\":\"D2707: 2 x 92\"},{\"rule\":\"eta\",\"passed\":true,\"says\":\"Arrives in about 25 minutes, within your limit of 30.\",\"based_on\":\"longest preparation 12 + travel 13 for 4.1 km in a straight line\"}],\"not_known\":[\"The same kitchen also cooks dishes with peanut. The data says nothing about traces.\",\"Your address has no map point, so the arrival time is measured to the middle of the city.\",\"The data has no delivery fee, tax or discount. The total is the sum of the dishes.\"],\"second_question\":{\"needed\":false,\"reasons\":[]}}}}\n\ndata: {\"type\":\"text-start\",\"id\":\"text-1\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"text-1\",\"delta\":\"I\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"text-1\",\"delta\":\" swapped to two Pani Puris from Urban Junction 109 for ₹184,\"}\n\ndata: {\"type\":\"text-delta\",\"id\":\"text-1\",\"delta\":\" arriving in 25 minutes. The same kitchen also cooks dishes with peanut. The data says nothing about traces. Say yes when I should place it.\"}\n\ndata: {\"type\":\"text-end\",\"id\":\"text-1\"}\n\ndata: {\"type\":\"finish\",\"messageMetadata\":{\"model\":\"gemini-3.5-flash-lite\",\"input_tokens\":14340,\"cached_tokens\":8141,\"output_tokens\":181,\"rupees\":0,\"ms\":4125}}\n\ndata: [DONE]\n\n"
+ ],
+ "patch": {
+  "ok": true,
+  "restaurant": {
+   "restaurant_id": "R109",
+   "name": "Urban Junction 109",
+   "city": "Bengaluru",
+   "cuisine": "Street Food",
+   "rating": 4.4,
+   "open_hours": "10:00-23:00",
+   "is_open": true,
+   "price_band": 1
+  },
+  "items": [
+   {
+    "dish_id": "D2707",
+    "name": "Pani Puri (Regular)",
+    "quantity": 3,
+    "unit_price": 92,
+    "line_total": 276,
+    "veg_type": "veg",
+    "jain_friendly": false,
+    "spice_level": 3,
+    "allergens": [
+     "gluten"
+    ],
+    "prep_minutes": 12
+   }
+  ],
+  "item_count": 3,
+  "total": 276,
+  "asked_for": {
+   "diet": "veg",
+   "allergens": [
+    "peanut"
+   ],
+   "unlabelled_allergies": []
+  }
+ },
+ "preview": {
+  "ok": true,
+  "confirmation_id": "conf_jl-EXemsz9sf1hgjVBALb3tCc7nwavYa",
+  "expires_at": "2026-12-23T07:38:32.270Z",
+  "receipt": {
+   "restaurant": {
+    "restaurant_id": "R109",
+    "name": "Urban Junction 109",
+    "city": "Bengaluru",
+    "cuisine": "Street Food",
+    "rating": 4.4,
+    "open_hours": "10:00-23:00",
+    "is_open": true,
+    "price_band": 1
+   },
+   "items": [
+    {
+     "dish_id": "D2707",
+     "name": "Pani Puri (Regular)",
+     "quantity": 3,
+     "unit_price": 92,
+     "line_total": 276,
+     "veg_type": "veg",
+     "jain_friendly": false,
+     "spice_level": 3,
+     "allergens": [
+      "gluten"
+     ],
+     "prep_minutes": 12
+    }
+   ],
+   "total": 276,
+   "delivery": {
+    "eta_minutes": 25,
+    "prep_minutes": 12,
+    "travel_minutes": 13,
+    "distance_km": 4.1,
+    "measured_to": "city_middle",
+    "address": null
+   },
+   "asked_for": {
+    "diet": "veg",
+    "allergens": [
+     "peanut"
+    ],
+    "unlabelled_allergies": []
+   },
+   "checks": [
+    {
+     "rule": "diet",
+     "passed": true,
+     "says": "Every dish fits a veg diet. Asked for in this order.",
+     "based_on": "D2707: veg"
+    },
+    {
+     "rule": "allergens",
+     "passed": true,
+     "says": "No dish lists peanut. Asked for in this order: no peanut.",
+     "based_on": "D2707: gluten"
+    },
+    {
+     "rule": "open",
+     "passed": true,
+     "says": "Urban Junction 109 takes orders now.",
+     "based_on": "is_open is true; listed hours 10:00-23:00"
+    },
+    {
+     "rule": "total",
+     "passed": true,
+     "says": "Total 276 rupees.",
+     "based_on": "D2707: 3 x 92"
+    },
+    {
+     "rule": "eta",
+     "passed": true,
+     "says": "Arrives in about 25 minutes.",
+     "based_on": "longest preparation 12 + travel 13 for 4.1 km in a straight line"
+    }
+   ],
+   "not_known": [
+    "The same kitchen also cooks dishes with peanut. The data says nothing about traces.",
+    "Your address has no map point, so the arrival time is measured to the middle of the city.",
+    "The data has no delivery fee, tax or discount. The total is the sum of the dishes."
+   ],
+   "second_question": {
+    "needed": false,
+    "reasons": []
+   }
+  }
+ },
+ "order": {
+  "ok": true,
+  "order_id": "ord_XmU-3fcxXWzLEXW4JtwC8J3SnkCbM4db",
+  "placed_at": "2026-12-23T07:28:35.044Z",
+  "status": "PLACED",
+  "next_status": "ACCEPTED",
+  "seconds_to_next": 60,
+  "can_cancel": true,
+  "restaurant": {
+   "restaurant_id": "R109",
+   "name": "Urban Junction 109"
+  },
+  "items": [
+   {
+    "dish_id": "D2707",
+    "name": "Pani Puri (Regular)",
+    "quantity": 3,
+    "unit_price": 92
+   }
+  ],
+  "total": 276,
+  "eta_minutes": 25,
+  "address": null,
+  "simulated": true
+ }
+}

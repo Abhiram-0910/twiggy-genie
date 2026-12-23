@@ -86,7 +86,7 @@ test('after a lost connection a second order is found, although the chat holds a
   await expect(page.getByText(first.order_id)).toBeVisible();
   await say(page, 'the same again');
   server.orders = [second, first];
-  await page.getByRole('button', { name: /Yes, place order/ }).click();
+  await page.getByRole('button', { name: /Yes, order for/ }).click();
   await expect(page.getByText('ord_second')).toBeVisible();
 });
 
@@ -102,7 +102,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await open(page, [answer(...search), answer(...talk('The second answer.'))]);
     await say(page, 'spicy, no peanuts');
-    await expect(page.getByText('Dishes left after each rule')).toBeVisible();
+    await expect(page.getByText('500 dishes checked, 5 fit')).toBeVisible();
     await say(page, 'the second message');
     await expect(page.getByText('the second message')).toBeInViewport();
     await expect(page.getByText('The second answer.')).toBeInViewport();

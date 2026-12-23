@@ -26,7 +26,7 @@ const SENTENCES: Record<Language, Sentences> = {
     spoken_yes: 'I heard your yes, but I never order by voice alone. Nothing is ordered yet. Please tap the yes button below the receipt.',
     unlabelled: (foods) => ({ kind: 'clarify', question: `The data does not label ${foods.join(' or ')}, so I cannot check any dish for it. Shall I go on anyway?`, options: ['Go on', 'Stop'] }),
     second_yes: (_total, reasons) => ({ kind: 'second_yes', question: `Nothing is ordered yet. ${reasons.join(' ')} Order it anyway?`, options: ['Yes', 'No'] }),
-    refused: {},
+    refused: { CART_CHANGED: 'The cart, a price or the profile changed after the last receipt, so nothing was ordered.' },
     errors: {
       DAILY_LIMIT: 'You have used your 60 messages for today. Search, cart and order still work by hand.',
       CHAT_BUSY: 'Genie is still working on your last message. Please wait a moment.',

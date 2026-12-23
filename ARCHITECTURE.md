@@ -22,6 +22,20 @@ flowchart LR
 
 Genie's MCP client makes protocol requests to the same handler in process via an injected fetch. External clients use HTTPS. The handler builds a fresh MCP server bound to the authenticated user. This makes legacy `initialize` and modern discovery usable without retaining a transport session between requests. The JSON API calls the same services with a Better Auth cookie or a bearer token.
 
+## Web app
+
+| Address | Page | Main folder |
+| --- | --- | --- |
+| `/` | Order: chat, dishes, bill and the order under way | `src/components/order` |
+| `/browse` | Kitchens with filters, and one full menu | `src/components/browse` |
+| `/group` | Host and friend of a group order | `src/components/group` |
+| `/orders`, `/profile` | Past orders, food rules and MCP keys | `src/components/orders`, `src/components/profile` |
+| `/login`, `/signup` | Account | `src/components/account` |
+
+`frame/Frame` holds the navigation, the stage, the message box and the sheet on every page. `frame/DeskProvider` holds what the pages share: user, cart, rules, chat, orders and group. The styles are plain CSS in twelve files under `src/app/(web)/(app)/styles`, without a component library, and only `frame.css` knows window shapes.
+
+The JSON API has routes for the profile, restaurants, menus, cart, preview, orders, group, suggestions and tokens. Two more only read: `GET /api/chips` offers wishes that find a dish for this user, and `GET /api/choices` lists the cities, cuisines and allergens of the data, so that no page repeats them.
+
 ## Stored data
 
 | Records | What they hold |
@@ -38,7 +52,7 @@ Genie's MCP client makes protocol requests to the same handler in process via an
 ## From a sentence to order status
 
 1. The browser sends the newest message and a conversation ID. The server checks its owner, opens the chat, records usage and extracts clear diet, allergy, price and time requests. Searches leave the cart alone.
-2. Code handles covered ambiguity before ordering tools run. It asks for a food preference on “something nice,” asks which restaurant the user meant when an explicit named source is unavailable, and asks which line to edit if “make it two” has no single cart item. A named food, taste and budget such as “spicy dosa under 200” can go to search. An unlabelled allergy can stop cart changes for a clarification. The model selects a dish when the request is actionable, and the tool layer adds restrictions it left out.
+2. Code handles covered ambiguity before ordering tools run. It asks for a food preference on “something nice,” asks which restaurant the user meant when an explicit named source is unavailable, and asks which line to edit if “make it two” has no single cart item. A named food, taste and budget such as “spicy dosa under 200” can go to search. An unlabelled allergy can stop cart changes for a clarification. The model selects a dish when the request is actionable, and the tool layer adds restrictions it left out. The same layer keeps two choices with the user: a quantity such as “make it three” cannot be lowered by the model to save money, and a cuisine that the user neither named nor accepted is dropped from the search, because it would hide dishes that fit.
 3. The cart checks ownership, open status, one restaurant, diet and labelled allergens. When there is no exact cuisine match, the nearest-miss search stays within that cuisine. A full menu queried with the owned `chat_id` applies that conversation's food rules.
 4. Preview calculates the sum of price × quantity and longest prep plus travel. Travel uses straight-line distance × 1.3 at 25 km/h, rounded up to a minute. The address coordinates supply the destination when present. Otherwise it uses the mean location of that city's restaurants. The receipt explains the price, ETA and checks, including gaps in allergen labels and cross-contact information available from the catalogue.
 5. Preview issues a random confirmation ID that expires after ten minutes. Genie sends the browser a separate receipt ID and retains the confirmation ID on the server. A typed or tapped yes can order the prior preview. Spoken yes asks for a tap. Over the profile budget or ₹2,000, the first approval asks again and exchanges its ID for a fresh one.
@@ -65,8 +79,7 @@ In the archived Gemini run, intent 4 returned a receipt after “something nice.
 | Catalogue data projected into public cards | Descriptions stay outside tool results, and the seed ID differentiates duplicate dish names. Browser and assistant clients rely on the accuracy of the supplied labels. |
 | Transactional Postgres and local PGlite | Local tests run without production credentials. PGlite serializes local database operations. Independent concurrent transaction evidence requires Neon. |
 
-- TODO Lead to pass the active `chat_id` from the full-menu view and verify that a blocked friend's dish refers to the friend's group choices.
-- TODO Lead to rerun deployment and Neon checks after the branches merge. Owner to verify an incognito browser and pair Claude Desktop and Cursor.
+- TODO Lead to rerun deployment and Neon checks after the push. Owner to verify an incognito browser and pair Claude Desktop and Cursor.
 - TODO Owner to review spoken and written Hindi, Hinglish and Telugu on real devices, including a two-phone group order.
 - TODO Review model-generated allergen wording separately from the receipt's deterministic labels. Language and named-restaurant matching cover the expressions in the current tests.
 - TODO Establish checkout consent for external hosts if the product needs independent proof of human approval. [Customer launch gaps](docs/startup-gaps.md)

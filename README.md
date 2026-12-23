@@ -10,13 +10,17 @@ Use Node.js 22 or later. A local production build runs the contest seed in PGlit
 
 ```sh
 npm ci
-TWIGGY_DB=pglite npm run build -- --webpack
+TWIGGY_DB=pglite npm run build
 PORT=3001 npm run start -- --hostname 127.0.0.1
 ```
 
 Open http://127.0.0.1:3001 and choose **Try as guest**, or use **Sign up** and create your own test login. The profile accepts an address, diet, allergens and a default budget. A token from the eval endpoint creates a separate account for API and MCP tests. The web sign-in form uses the credentials you chose during signup.
 
 The settings and their names are in [.env.example](.env.example). Set `GEMINI_API_KEY` in the server environment for free-tier chat, or configure the server's approved `AICREDITS_API_KEY` for the paid default with Gemini as fallback. Keep those values private. A hosted instance also needs `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`. The local ordering API and MCP tools work with the model settings empty.
+
+## Test logins
+
+No shared test login exists for the live app yet. Until one is listed here, choose **Try as guest**, sign up with any address, or take a token from the next section. Guest and signup accounts start empty.
 
 ## Get a test token
 
@@ -70,8 +74,9 @@ bash tests/hidden/inspector.sh
 | --- | --- | --- |
 | Signup, profile, restaurant filters, per-user cart, checkout and tracking | works | Seeded database and simulated delivery. Automated checks use PGlite. |
 | Nine authenticated MCP tools and one-time confirmation | works | Verified through Inspector with and without the initialize handshake. |
-| Genie chat and multi-turn edits | partly | The receipt and approval rules run in code. See the measured model results and remaining eval work below. |
+| Genie chat and multi-turn edits | partly | The receipt and approval rules run in code. So do two rules for the model's choices: a quantity the user names stays, and a cuisine nobody named is dropped from the search. See the measured model results and remaining eval work below. |
 | Group link, per-person food rules and bill | works | The host approves. A friend's cart edit invalidates the earlier receipt. |
+| Menus that know the chat | works | A menu opened from the chat marks the foods and the diet named there before a tap. |
 | Usual orders and time-of-day dishes | works | Suggestions apply current rules and use prior orders or the hour in India. |
 | Hinglish and browser voice | partly | Language and voice control tests cover parts of the flow. A spoken yes needs a separate tap. TODO Check real devices and human language quality. |
 | Weather, payment, restaurants going live, courier dispatch | not built | See [customer launch gaps](docs/startup-gaps.md). |
@@ -104,21 +109,24 @@ AICREDITS_API_KEY= npm run evals -- --model gemini-3.5-flash-lite --intents "$(s
 
 ## Verification
 
-With the built app on port 3001, run the HTTP suite. Its expiry test takes ten minutes. The quick independent suite and protocol evidence are in the contest score check.
+With the built app on port 3001, run the HTTP suite and the browser suite. The expiry test of the HTTP suite takes ten minutes. The browser suite needs a Chromium of Playwright (`npx playwright install chromium`). The quick independent suite and protocol evidence are in the contest score check.
 
 ```sh
 npm run lint
 npm run typecheck
 npm test -- --maxWorkers=4
 BASE_URL=http://127.0.0.1:3001 npm run blackbox -- --maxWorkers=1
+UI_URL=http://127.0.0.1:3001 npm run test:ui -- --workers=4
 ```
 
 ## AI usage and known limits
 
-- Claude Code built the commerce services, auth and MCP contract, Genie and subsequent web work, and reviewed deployment and database behavior. [Claude Code log](log/claude.md)
+- Claude Code built the commerce services, auth and MCP contract, Genie and the present web app, merged the branches of the other two, and reviewed deployment and database behavior. [Claude Code log](log/claude.md)
 - Codex implemented search, ETA and lifecycle rules, wrote the independent HTTP and eval checks, audited the archived grades, and reviewed and changed the server and agent for this round. [Codex log](log/codex.md)
-- Antigravity built the earlier storefront and receipt, then added browser voice, group and suggestion interfaces and responsive checks. [Antigravity log](log/antigravity.md)
+- Antigravity built the first storefront and receipt, browser voice, group and suggestion interfaces and responsive checks. The present pages replaced those layouts and kept the voice logic. [Antigravity log](log/antigravity.md)
 
 The catalogue does not cover cross-contact, unknown allergens, real-time stock, delivery fees or taxes. The receipt identifies what the data supports and the ETA uses a straight-line estimate. External assistants must pass rules that the user adds to the conversation and own the approval interaction. The server verifies the ID and the order state. See [the external approval boundary](ARCHITECTURE.md#who-can-approve).
 
-TODO Lead to integrate the chat-menu rules parameter and check the friend-facing blocked label in the new layout. The current homepage rendered in a clean Chromium profile. TODO Owner to verify guest ordering on the merged live link and attach the external clients.
+`npm audit` lists four moderate advisories. All four are one fault in the development server of an old esbuild that `drizzle-kit` brings along to write migrations. The built app does not contain it. The fix exists only in pre-releases of `drizzle-kit`.
+
+TODO Owner to verify guest ordering on the merged live link, attach the external clients and decide on a shared test login.

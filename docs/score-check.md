@@ -16,7 +16,7 @@
 | Demand | Implementation | Test | Run today | Result | Gap |
 | --- | --- | --- | --- | --- | --- |
 | Search by text, cuisine, diet, price, rating, spice and ETA | `src/domain/search.ts` | `tests/domain/search.test.ts`, `tests/hidden/commerce.test.mjs` | Unit, commerce HTTP | Unit and HTTP passed. | Catalog covers six cities. |
-| Menu and cart updates | `src/server/catalog.ts`, `src/server/cart.ts` | `tests/server/api.test.ts`, `tests/agent/routes.test.ts`, ordering 17 and 19 | Unit, ordering | Unit and HTTP passed. | TODO Claude Code passes the active `chat_id` when the chat opens a full menu. |
+| Menu and cart updates | `src/server/catalog.ts`, `src/server/cart.ts` | `tests/server/api.test.ts`, `tests/agent/routes.test.ts`, ordering 17 and 19 | Unit, ordering | Unit and HTTP passed. | The page passes the active `chat_id`: `tests/ui/kept.spec.ts`. |
 | Address-based prep and travel estimate | `src/domain/eta.ts`, `src/server/checkout.ts` | `tests/domain/eta.test.ts`, `tests/hidden/commerce.test.mjs` | Unit, commerce HTTP | Unit and HTTP passed. | City midpoint when the address has no coordinates. No road or courier ETA. |
 | Order lifecycle, stream and cancel window | `src/domain/status.ts`, `src/server/order-stream.ts`, `src/server/orders.ts` | `tests/domain/status.test.ts`, `tests/server/order-stream.test.ts`, `tests/hidden/commerce.test.mjs` | Unit, commerce HTTP | Unit and HTTP passed. | The lifecycle is a clock-driven simulator, as the brief asks. |
 | Closed restaurants cannot sell | `src/server/cart.ts`, `src/server/checkout.ts` | `tests/review/checkout.test.ts`, ordering 7 and 22 | Unit, ordering | Unit and HTTP passed. | `is_open` is authoritative. |
@@ -35,7 +35,7 @@
 | Demand | Implementation | Test | Run today | Result | Gap |
 | --- | --- | --- | --- | --- | --- |
 | Natural language, search and same MCP tools | `src/agent/turn.ts`, `src/agent/toolbox.ts` | `tests/agent/genie.test.ts`, 40-intent eval | Unit, Gemini | Unit passed. | TODO Fresh free-provider run needs an exclusive quota window. |
-| Multi-turn edits and cart replacement trace | `src/agent/describe.ts`, `src/agent/state.ts`, `src/server/cart.ts` | `tests/agent/genie.test.ts`, `tests/agent/extras.test.ts` | Unit | Passed | TODO Check the rendered trace after frontend merge. |
+| Multi-turn edits and cart replacement trace | `src/agent/describe.ts`, `src/agent/state.ts`, `src/server/cart.ts` | `tests/agent/genie.test.ts`, `tests/agent/extras.test.ts` | Unit | Passed | The trace is rendered by `src/components/order/Work.tsx`. |
 | Clarify vague wishes, missing restaurants and ambiguous edits | `src/agent/clarify.ts`, `src/agent/turn.ts` | `tests/agent/genie.test.ts` | Unit | Passed before any model call for the covered messages. | TODO Provider eval for remaining phrasing and multilingual human check. |
 | Show a receipt before yes and recheck after edits | `src/agent/toolbox.ts`, `src/agent/turn.ts`, `src/server/checkout.ts` | `tests/agent/genie.test.ts`, `tests/review/group-chat.test.ts` | Unit | Passed | See M3 for the separate external approval boundary. |
 
@@ -64,17 +64,17 @@
 | Deploy and live link | Vercel, Neon, `next.config.ts` | Public HTTP GET, local production build | Live, build | Local production build exited 0. Hosted homepage returned HTTP 200. | TODO Lead merges and deploys only with owner approval. TODO Owner to test incognito. |
 | Setup, test logins, feature and AI notes | `README.md`, `.env.example`, `log/` | README commands | Local setup and Inspector | Setup, token issuance and Inspector commands ran. TODO Fresh eval command awaits quota coordination. | TODO Owner to open the paired external client. |
 | Diagram, data model, order and trade-offs | `ARCHITECTURE.md` | Compare with code and historical trace | Review | Compared with code and archived Gemini intent 4. | TODO Owner to rehearse the explanation. |
-| Code quality, tests and secret history | `src/`, `tests/`, `package.json` | Lint, typecheck, tests, build, black box, security review | Local | Lint, typecheck and build exited 0. Unit passed 523/523 after the ten 520-test runs. Black box passed 60/60. | TODO Repeat after frontend merge. |
+| Code quality, tests and secret history | `src/`, `tests/`, `package.json` | Lint, typecheck, tests, build, black box, security review | Local | Lint, typecheck and build exited 0. Unit passed 523/523 after the ten 520-test runs. Black box passed 60/60. | Repeated on the merged code: see the section below. |
 | Dataset values and business rules | `data/twiggy_genie_v1/labels.ts`, `src/contract/policy.ts` | `tests/domain/catalog-literals.test.ts`, Inspector listing comparison | Unit, Inspector | Owned source paths contain no literal names that match the seed's dish, restaurant and city names. Host and friend quantities share one ceiling. | TODO Claude Code checks the final pages for catalogue literals and policy defaults. |
 
 ## Bonus · up to 30
 
 | Demand | Implementation | Test | Run today | Result | Gap |
 | --- | --- | --- | --- | --- | --- |
-| Voice | `src/components/lib/use-voice.ts`, `src/agent/turn.ts` | `tests/ui/part-c.spec.ts`, `tests/review/group-chat.test.ts` | Unit, browser | Server refused spoken approval. The browser fixture exercised transcript, playback controls and fallback. | TODO Owner checks an actual microphone and speaker. |
+| Voice | `src/components/lib/use-voice.ts`, `src/agent/turn.ts` | `tests/ui/kept.spec.ts`, `tests/review/group-chat.test.ts` | Unit, browser | Server refused spoken approval. The browser fixture exercised transcript, playback controls and fallback. | TODO Owner checks an actual microphone and speaker. |
 | Hinglish | `src/agent/language.ts`, `src/agent/sentences.ts` | `tests/agent/extras.test.ts`, scripted Gemini scenario | Unit, Gemini | Unit passed. TODO new live-model round trip. | TODO Owner checks wording and pronounces a request naturally. |
-| Group order | `src/server/group.ts`, `src/server/group-store.ts`, `src/domain/bill.ts` | `tests/blackbox/group.test.ts`, `tests/ui/part-c.spec.ts` | Black box, browser | Group cases passed. Two browser contexts exercised host and friend views. | TODO Owner uses a second phone on the deployed host link. |
-| Time of day or weather | `src/domain/meal.ts`, `src/server/suggestions.ts` | `tests/server/suggestions.test.ts`, `tests/ui/part-c.spec.ts` | Unit, browser | Unit passed and the browser displayed the time-of-day suggestion. | Time of day is implemented. Weather is not built. |
+| Group order | `src/server/group.ts`, `src/server/group-store.ts`, `src/domain/bill.ts` | `tests/blackbox/group.test.ts`, `tests/ui/kept.spec.ts`, `tests/ui/journeys.spec.ts` | Black box, browser | Group cases passed. Two browser contexts exercised host and friend views. | TODO Owner uses a second phone on the deployed host link. |
+| Time of day or weather | `src/domain/meal.ts`, `src/server/suggestions.ts` | `tests/server/suggestions.test.ts`, `tests/ui/journeys.spec.ts` | Unit, browser | Unit passed and the browser displayed the time-of-day suggestion. | Time of day is implemented. Weather is not built. |
 
 ## M1–M6
 
@@ -91,7 +91,7 @@
 
 | Requirement | File | Test | Run today | Result | Gap |
 | --- | --- | --- | --- | --- | --- |
-| G1 Streaming reply and tool trace | `src/agent/toolbox.ts`, `src/components/ToolStepTrace.tsx` | `tests/agent/routes.test.ts`, `tests/ui/chat-stream.spec.ts` | Unit, browser | Streaming route and browser checks passed. | TODO Claude Code verifies readability in the final layout. |
+| G1 Streaming reply and tool trace | `src/agent/toolbox.ts`, `src/components/order/Work.tsx` | `tests/agent/routes.test.ts`, `tests/ui/kept.spec.ts` | Unit, browser | Streaming route and browser checks passed. | Rendered in the final layout. |
 | G2 Usual from past orders | `src/server/suggestions.ts`, `src/agent/hints.ts` | `tests/server/suggestions.test.ts`, `tests/agent/extras.test.ts` | Unit | Passed | Only the user's eligible past dishes. |
 | G3 Live order tracking | `src/server/order-stream.ts`, `src/components/lib/order-stream.ts` | `tests/server/order-stream.test.ts`, `tests/hidden/commerce.test.mjs` | Unit, commerce HTTP | Unit and HTTP passed. | TODO Validate browser reconnection on the merged deployment. |
 

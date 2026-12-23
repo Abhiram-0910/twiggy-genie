@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import { POST } from '@/app/api/chat/route';
 import { GET } from '@/app/api/orders/[id]/stream/route';
+import { GET as menu } from '@/app/api/restaurants/[id]/menu/route';
 import { db } from '@/db/client';
 import { order } from '@/db/schema';
 import { addToCart } from '@/server/cart';
@@ -10,6 +11,7 @@ import { placeOrder, previewOrder } from '@/server/checkout';
 import { orderStream } from '@/server/order-stream';
 import { cancelOrder, trackOrder } from '@/server/orders';
 import { must, newUser } from '../server/helpers';
+import { talk } from './fake';
 
 const params = (id = '') => ({ params: Promise.resolve({ id }) });
 const post = (body: unknown, token?: string) => POST(new Request('http://localhost/api/chat', {
@@ -73,4 +75,19 @@ describe('GET /api/orders/{id}/stream', () => {
     const { made } = await placed();
     expect((await get(made.order_id, (await newUser()).token)).status).toBe(404);
   });
+});
+
+it('marks a menu using the named foods of the requested conversation only', async () => {
+  const { user, id, send } = await talk();
+  await send('Kadai paneer please, no dairy', ['I’ll avoid dairy.']);
+  const get = (token: string, chatId?: string) => menu(new Request(
+    `http://localhost/api/restaurants/R025/menu${chatId ? `?chat_id=${chatId}` : ''}`,
+    { headers: { authorization: `Bearer ${token}` } },
+  ), params('R025'));
+
+  expect((await (await get(user.token)).json()).dishes).toContainEqual(expect.objectContaining({ dish_id: 'D0618', allowed: true }));
+  expect((await (await get(user.token, id)).json()).dishes).toContainEqual(expect.objectContaining({
+    dish_id: 'D0618', allowed: false, why: expect.stringContaining('contains dairy'),
+  }));
+  expect((await get((await newUser()).token, id)).status).toBe(404);
 });

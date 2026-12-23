@@ -1,10 +1,14 @@
 import dishes from '../../data/twiggy_genie_v1/dishes.json';
 import restaurants from '../../data/twiggy_genie_v1/restaurants.json';
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
 import {
   type Catalog, type Dish, type DishCard, type Menu, type Profile, type Restaurant, type RestaurantCard, type Result,
   type SearchInput, type SearchResult, refuse,
 } from '@/contract';
-import { checkDish } from '@/domain/guard';
+import { db } from '@/db/client';
+import { chat } from '@/db/schema';
+import { addRules, checkDish } from '@/domain/guard';
 import { notLabelled } from '@/domain/receipt';
 import { searchCatalog } from '@/domain/search';
 import { loadRules, PROFILE_MISSING } from './users';
@@ -41,7 +45,13 @@ export function menuFor(rules: Pick<Profile, 'diet' | 'allergens'>, restaurantId
   return { ok: true, restaurant: toRestaurantCard(restaurant), dishes: menu };
 }
 
-export async function getMenu(userId: string, restaurantId: string): Promise<Result<Menu>> {
+export async function getMenu(userId: string, restaurantId: string, chatId?: string): Promise<Result<Menu>> {
   const rules = await loadRules(userId);
-  return rules ? menuFor(rules, restaurantId) : PROFILE_MISSING;
+  if (!rules) return PROFILE_MISSING;
+  if (chatId === undefined) return menuFor(rules, restaurantId);
+  if (!z.uuid().safeParse(chatId).success) return refuse('INVALID_INPUT', 'Choose a valid conversation for this menu.');
+  const [conversation] = await db.select({ state: chat.state }).from(chat)
+    .where(and(eq(chat.user_id, userId), eq(chat.id, chatId)));
+  if (!conversation) return refuse('NOT_FOUND', 'This conversation could not be found.');
+  return menuFor(addRules(rules, conversation.state.bans), restaurantId);
 }

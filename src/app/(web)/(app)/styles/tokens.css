@@ -1,0 +1,51 @@
+/* Every colour, curve and radius of the app. One warm dark in steps; bright paper only for the bill and the running order. */
+:root {
+  --night: #1a1614;
+  --night-1: #241f1c;
+  --night-2: #302a26;
+  --night-3: #3f3732;
+  --night-edge: #ffffff1c;
+  --chalk: #fff;
+  --ash: #c1b7b1;
+
+  --paper: #fff;
+  --cloud: #f3efec;
+  --cloud-2: #e6dfda;
+  --paper-edge: #ddd6d1;
+  --ink: #171312;
+  --ink-soft: #625b57;
+
+  /* Heat stands only where Genie works or where the next step costs money. */
+  --chilli: #ff5230;
+  --saffron: #ff8a1f;
+  --turmeric: #ffc233;
+  --masala: linear-gradient(100deg, var(--chilli), var(--saffron) 52%, var(--turmeric));
+  /* Chosen, and the second loudest button. The same warm family, without the heat. */
+  --tint: #46301f;
+  --tint-text: #ffcf9f;
+  --sand: #ecd9c6;
+  --sand-2: #f6e8da;
+
+  --leaf: #1a7f45;
+  --leaf-night: #7bd9a0;
+  --alert: #a34700;
+  --alert-night: #ffb38a;
+
+  --out: cubic-bezier(.2, .8, .2, 1);
+  --spring: linear(0, .36 12%, .78 24%, 1.04 36%, 1.09 46%, 1.03 60%, .99 74%, 1);
+  --r-sheet: 2.25rem;
+  --r-card: 1.5rem;
+  --r-control: 1.1rem;
+}
+
+/* A surface says how text, lines and wells look on it. Parts use only these names, so each part works on both. */
+.night, body {
+  --bg: var(--night-1); --fg: var(--chalk); --fg-soft: var(--ash); --edge: var(--night-edge);
+  --well: var(--night-2); --well-2: var(--night-3); --ok: var(--leaf-night); --hot: var(--alert-night);
+  --off: var(--night-3); --off-text: var(--ash);
+}
+.paper {
+  --bg: var(--paper); --fg: var(--ink); --fg-soft: var(--ink-soft); --edge: var(--paper-edge);
+  --well: var(--cloud); --well-2: var(--cloud-2); --ok: var(--leaf); --hot: var(--alert);
+  --off: var(--cloud-2); --off-text: var(--ink-soft);
+}

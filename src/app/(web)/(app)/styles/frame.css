@@ -1,0 +1,100 @@
+/* Stage and sheet. Only this file knows window shapes. It hands the rest of the app a few sizes as variables. */
+/* The page grows with the window. 16px is the floor, so laptop and phone stay readable. */
+html { font-size: clamp(16px, max(min(1.05vw, 2.06vh), min(2vw, 1.2vh)), 38px); }
+:root {
+  --gap: .75rem;
+  --part-pad: 1.75rem 1.6rem 1.35rem;
+  --line-y: .85rem;
+  --total-size: clamp(3.25rem, 11vh, 6rem);
+  /* Checks: a sentence for each, or short labels where the height is small. */
+  --checks: grid; --check-long: inline; --check-short: none; --check-bg: none; --check-pad: min(.42rem, .85vh) 0;
+  --total-pad: .8rem 0 .6rem; --foot-pad: .85rem;
+  --extra: block; --far: inline; --one-line: normal;
+  --steps-road: block;
+  --rule-list: grid; --rule-off: flex; --rule-name: block; --rule-line: 1px solid var(--night-edge); --rule-well: none; --rule-pad: var(--line-y) 0;
+}
+body { overflow: hidden; }
+.app {
+  height: 100dvh; display: grid; gap: var(--gap);
+  padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right)) max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
+  grid-template: "nav stage sheet" minmax(0, 1fr) "nav say sheet" auto / 9.25rem minmax(0, 1fr) clamp(23rem, 29vw, 30rem);
+}
+.nav { grid-area: nav; }
+.stage { grid-area: stage; container: stage / size; position: relative; min-width: 0; min-height: 0; }
+.say { grid-area: say; min-width: 0; }
+.sheet { grid-area: sheet; container: sheet / inline-size; min-width: 0; min-height: 0; }
+.app:not([data-say]) { grid-template-rows: minmax(0, 1fr); grid-template-areas: "nav stage sheet"; }
+.menu { display: none; }
+.back { display: none; }
+
+/* A rail with the label below the icon */
+@media (max-width: 1279px) {
+  .app { grid-template-columns: 5.5rem minmax(0, 1fr) clamp(21rem, 32vw, 30rem); }
+  .brand-name { display: none; }
+  .nav a { flex-direction: column; justify-content: center; gap: .2rem; padding: 0; height: 4rem; font-size: .875rem; }
+  .nav a.who-is { display: none; }
+}
+/* Very wide: the bill may breathe, the stage gets the rest. */
+@media (min-aspect-ratio: 2/1) and (min-width: 1600px) { .app { grid-template-columns: 9.25rem minmax(0, 1fr) 32rem; } }
+
+/* Little height */
+@media (max-height: 640px) {
+  :root {
+    --part-pad: 1rem 1.1rem .85rem; --line-y: .4rem; --total-size: 2.6rem; --steps-road: none;
+    --checks: flex; --check-long: none; --check-short: inline; --check-bg: var(--well); --check-pad: .2rem .7rem .2rem .3rem;
+    --rule-off: none;
+  }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 1001/1000) {
+  :root { --extra: none; --one-line: nowrap; --far: none; --total-pad: .3rem 0; --foot-pad: .4rem; --total-size: 2.2rem; --part-pad: .8rem 1rem .75rem; --gap: .5rem; --r-sheet: 1.75rem; }
+  .app { grid-template-columns: 4rem minmax(0, 1fr) minmax(19rem, 42vw); }
+  .brand { display: none; }
+  .nav a { height: 3rem; }
+  .nav a span { display: none; }
+}
+
+/* Upright tablets */
+@media (min-width: 900px) and (max-aspect-ratio: 1/1) {
+  .app { grid-template: "nav stage" minmax(0, 1fr) "nav sheet" auto "nav say" auto / 5.5rem minmax(0, 1fr); }
+  .app:not([data-say]) { grid-template: "nav stage" minmax(0, 1fr) "nav sheet" minmax(0, .8fr) / 5.5rem minmax(0, 1fr); }
+  .sheet { max-height: 60dvh; }
+  .app:not([data-say]) .sheet { max-height: none; }
+}
+
+/* Upright and narrow: phones, folded phones, tablets held upright, small windows */
+@media (max-width: 899px) and (max-aspect-ratio: 1/1), (max-width: 719px) and (min-height: 521px) {
+  :root { --part-pad: 1rem 1.15rem .9rem; --line-y: .45rem; --check-pad: .2rem 0; --far: none; --one-line: nowrap; --total-size: 3rem; --r-sheet: 2rem; --steps-road: none; --rule-list: flex; --rule-name: none; --rule-line: 0; --rule-round: 99rem; --rule-gap: .4rem; --rule-well: var(--night-2); --rule-pad: .5rem .9rem .5rem .7rem; }
+  .app { grid-template: "stage" minmax(0, 1fr) "say" auto "sheet" auto "nav" auto / minmax(0, 1fr); }
+  .app:not([data-say]) { grid-template: "stage" minmax(0, 1fr) "sheet" auto "nav" auto / minmax(0, 1fr); }
+  .app[data-say]:not([data-s=ask]) { grid-template: "stage" minmax(0, 1fr) "sheet" auto "say" auto / minmax(0, 1fr); }
+  .app[data-say]:is([data-s=work], [data-s=talk]) .sheet { display: none; }
+  .sheet { max-height: 74dvh; }
+  .app:not([data-say]) .sheet { max-height: 54dvh; }
+  /* A list and its detail take turns. */
+  .app[data-turns=list] .sheet, .app[data-turns=detail] .stage { display: none; }
+  .app[data-turns=detail] { grid-template: "sheet" minmax(0, 1fr) "nav" auto / minmax(0, 1fr); }
+  .app[data-turns=detail] .sheet { max-height: none; }
+  .back { display: inline-flex; }
+
+  .brand, .nav a.who-is { display: none; }
+  .nav { flex-direction: row; background: var(--night-1); border-radius: 99rem; padding: .25rem; gap: 0; }
+  .nav a { flex: 1; min-width: 0; height: 3.25rem; border-radius: 99rem; gap: .1rem; }
+  /* While Genie works or a bill is open, the pages stand behind the button beside the field. */
+  .app[data-say]:not([data-s=ask]) .nav {
+    position: absolute; z-index: 9; left: var(--gap); right: var(--gap); bottom: calc(max(var(--gap), env(safe-area-inset-bottom)) + 4.25rem);
+    opacity: 0; translate: 0 1rem; visibility: hidden; transition: opacity .2s, translate .2s var(--out), visibility .2s; filter: drop-shadow(0 .5rem 1.5rem #000);
+  }
+  .app[data-say]:not([data-s=ask]) .nav[data-open=true] { opacity: 1; translate: 0; visibility: visible; }
+  .app[data-say]:not([data-s=ask]) .menu { display: inline-flex; }
+}
+@media (max-width: 899px) and (max-aspect-ratio: 1/1) and (max-height: 760px), (max-width: 719px) and (min-height: 521px) and (max-height: 760px) {
+  :root {
+    --part-pad: .9rem 1rem .8rem; --line-y: .35rem; --total-size: 2.5rem;
+    --checks: flex; --check-long: none; --check-short: inline; --check-bg: var(--well); --check-pad: .2rem .65rem .2rem .3rem; --rule-off: none;
+  }
+}
+@media (max-height: 620px) and (max-aspect-ratio: 1/1) {
+  :root { --extra: none; }
+  .sheet { max-height: 82dvh; }
+  .app[data-s=ask] .sheet { display: none; }
+}

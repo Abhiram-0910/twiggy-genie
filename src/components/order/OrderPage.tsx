@@ -1,0 +1,33 @@
+'use client';
+
+import { useTheDesk } from '@/components/frame/DeskProvider';
+import { Frame } from '@/components/frame/Frame';
+import { useVoice } from '@/components/lib/use-voice';
+import { Ask } from './Ask';
+import { BillSheet } from './BillSheet';
+import { CartSheet } from './CartSheet';
+import { RoadSheet } from './RoadSheet';
+import { RulesSheet } from './RulesSheet';
+import { Say } from './Say';
+import { Talk } from './Talk';
+import { orderView } from './use-order-view';
+import { Work } from './Work';
+
+/** One page from the first word to the delivered order. The parts change, the places stay. */
+export function OrderPage() {
+  const desk = useTheDesk();
+  const view = orderView(desk);
+  const voice = useVoice({ onTranscript: (heard) => desk.draft.set(heard, true) });
+  const { state, bill, order } = view;
+  const sheet = view.sheet === 'bill' && bill ? <BillSheet bill={bill} checking={view.checking} asksAgain={state === 'over'} />
+    : view.sheet === 'order' && order ? <RoadSheet order={order} onAgain={desk.startOver} />
+      : view.sheet === 'cart' && desk.cart.cart ? <CartSheet cart={desk.cart.cart} /> : <RulesSheet />;
+  return (
+    <Frame
+      state={state} light={view.sheet === 'bill' || view.sheet === 'order'} label="Rules, bill and order"
+      stage={state === 'ask' ? <Ask /> : state === 'work' ? <Work /> : <Talk view={view} voice={voice} />}
+      say={(menu) => <Say menu={menu} small={state !== 'ask'} voice={voice} hasBill={bill !== null} />}
+      sheet={sheet}
+    />
+  );
+}

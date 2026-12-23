@@ -1,0 +1,57 @@
+.view { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; }
+
+/* The question */
+.v-ask { justify-content: space-between; padding: .5rem .5rem 0 .75rem; }
+.v-ask h1 { font-size: clamp(2.6rem, min(15cqw, 26.5cqh), 17rem); max-width: 4em; position: relative; z-index: 1; }
+.v-ask p { color: var(--ash); font-size: 1.125rem; max-width: min(19em, 48cqw); padding-bottom: 1.25rem; }
+.genie { overflow: visible; aspect-ratio: 200 / 262; }
+.genie .eyes { transition: translate .25s var(--out); }
+.v-ask .genie { position: absolute; right: max(.25rem, calc(14cqw - 14cqh)); bottom: -.6rem; height: min(92cqh, 45cqw); }
+@container stage (max-aspect-ratio: 1/1) { .v-ask .genie { height: min(58cqh, 50cqw); right: .25rem; } }
+@container stage (max-height: 260px) {
+  .v-ask p { display: none; }
+  .v-ask .genie { height: 88cqh; }
+  .v-ask h1 { font-size: max(1.6rem, min(12cqw, 30cqh)); }
+}
+@container stage (max-width: 320px) { .v-ask .genie { height: min(46cqh, 38cqw); } }
+
+/* The choice shrinks, with the real counts. */
+.v-work { padding: .25rem .25rem .5rem .75rem; gap: 1rem; }
+.v-work .me { align-self: flex-end; }
+.work-row { flex: 1; min-height: 0; display: flex; gap: 2rem; align-items: stretch; }
+.count { flex: 1.15; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.count b { font-size: min(64cqh, 34cqw); }
+.count p { font-size: 1.375rem; margin-top: 1rem; }
+.sieve { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.sieve li { display: flex; align-items: center; gap: .75rem; padding: .7rem 0; border-bottom: 1px solid var(--edge); font-size: 1.0625rem; color: var(--ash); transition: color .3s; }
+.sieve li b { margin-left: auto; font-weight: 650; }
+.sieve li.on { color: var(--chalk); }
+.sieve .run { margin-top: -1px; }
+@container stage (max-aspect-ratio: 1/1) {
+  .work-row { flex-direction: column; gap: 1rem; }
+  .count { flex: 1; }
+  .count b { font-size: min(38cqh, 58cqw); }
+  .sieve { flex: none; }
+}
+@container stage (max-aspect-ratio: 1/1) and (max-height: 700px) { .v-work .me { display: none; } .sieve li { padding: min(.7rem, 1.15cqh) 0; } .count p { margin-top: .6rem; font-size: 1.125rem; } }
+@container stage (max-height: 420px) { .v-work .me { display: none; } .sieve li { padding: .25rem 0; font-size: 1rem; } .count p { font-size: 1.125rem; margin-top: .5rem; } }
+@container stage (max-aspect-ratio: 1/1) and (max-height: 420px) { .count { display: none; } }
+
+/* Said and answered */
+.me { background: var(--night-2); border-radius: 1.5rem 1.5rem .4rem 1.5rem; padding: .7rem 1.1rem; max-width: min(36rem, 85%); overflow-wrap: anywhere; }
+.me, .past .me { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.it { font-size: clamp(1.125rem, 1rem + .55vw, 1.5rem); line-height: 1.35; max-width: 32em; text-wrap: pretty; font-weight: 550; overflow-wrap: anywhere; white-space: pre-line; }
+/* The last line fades instead of being cut in half. */
+.talk { display: flex; flex-direction: column; gap: .6rem; min-height: 0; flex: 0 1 auto; padding: 0 .25rem 1rem 0; mask-image: linear-gradient(#000 calc(100% - 1rem), #0000); }
+.talk .me { align-self: flex-end; }
+.answer-row { display: flex; align-items: flex-start; gap: .75rem; }
+.answer-row .it { flex: 0 1 auto; }
+.trace { align-self: flex-start; color: var(--ash); display: inline-flex; align-items: center; gap: .5rem; min-height: 3rem; font-weight: 550; text-align: left; }
+.trace .icon { width: 1rem; height: 1rem; transition: rotate .25s var(--out); }
+.trace[aria-expanded=true] .icon { rotate: 180deg; }
+.steps { color: var(--ash); font-size: .9375rem; }
+.steps li { display: flex; gap: .6rem; padding: .25rem 0; align-items: flex-start; overflow-wrap: anywhere; }
+.steps small { font-size: .875rem; }
+.notice { border: 1px solid var(--edge); background: var(--night-1); border-radius: var(--r-card); padding: 1rem 1.15rem; display: grid; gap: .6rem; max-width: 40rem; }
+.notice b { font-size: 1.125rem; }
+.notice .chips { margin-top: .25rem; }

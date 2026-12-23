@@ -1,0 +1,48 @@
+import { useTheDesk } from '@/components/frame/DeskProvider';
+import { needsSecondYes } from '@/components/lib/rule-words';
+import type { LiveBill } from '@/components/lib/till-state';
+import { rupees } from '@/components/lib/words';
+import { Button, LiveButton } from '@/components/parts/Button';
+import { Roll } from '@/components/parts/Roll';
+import { Checks, NotKnown } from './Checks';
+import { Lines } from './Lines';
+
+type BillProps = { bill: LiveBill; checking: boolean; asksAgain: boolean };
+
+/** The bill, built by the server from the data. The yes stands on it, so nobody says yes to something else. */
+export function BillSheet({ bill, checking, asksAgain }: BillProps) {
+  const { cart, hand, chat, group, sayYes } = useTheDesk();
+  const { receipt } = bill;
+  const now = checking && cart.cart ? cart.cart : receipt;
+  const placing = cart.busy?.what === 'place' || chat.yesBusyReceiptId !== null;
+  const busy = cart.busy !== null || chat.isBusy;
+  const people = checking ? null : group.group?.people;
+  const reason = needsSecondYes(receipt);
+  return (
+    <div className={`part ${checking ? 'checking' : ''}`} data-asks={asksAgain}>
+      <h2>{receipt.restaurant.name}</h2>
+      <p className="soft extra">There in about {receipt.delivery.eta_minutes} min{receipt.delivery.measured_to === 'city_middle' && <span className="far">, measured to the middle of the city</span>}</p>
+      <div className="bill-body">
+        <Lines items={now.items} people={people} busy={busy} onChange={(line, quantity) => void hand.change(line, quantity)} />
+        <div className="total"><span>Total, dishes only</span><Roll big>{rupees(now.total)}</Roll></div>
+        <Checks receipt={receipt} />
+        {!asksAgain && <NotKnown notes={receipt.not_known} />}
+      </div>
+      <div className="foot">
+        {asksAgain ? (
+          <>
+            <p className="second" role="alert">Nothing is ordered yet. {reason ? `${reason}. ` : ''}Order it anyway?</p>
+            <div className="two">
+              <Button disabled={placing} onClick={() => void hand.lookAgain()}>Change it</Button>
+              <LiveButton ready busy={placing} onClick={() => sayYes(bill)}>Order anyway</LiveButton>
+            </div>
+          </>
+        ) : (
+          <LiveButton className="wide" ready={!checking} busy={placing} disabled={checking || (busy && !placing)} onClick={() => sayYes(bill)}>
+            {checking ? 'Checking the new bill' : `Yes, order for ${rupees(receipt.total)}`}
+          </LiveButton>
+        )}
+      </div>
+    </div>
+  );
+}

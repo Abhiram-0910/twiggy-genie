@@ -1,0 +1,96 @@
+'use client';
+
+import { useCallback, useState } from 'react';
+import type { AskInput, Cart, Order, Preview, PreviewInput, Refusal } from '@/contract';
+import { addToCart, fetchCart, placeOrder, previewOrder, updateCartItem } from './api';
+import { useFirstLoad } from './use-first-load';
+
+export type PickedDish = { dish_id: string; name: string };
+type Busy = { what: 'add' | 'change' | 'check' | 'place'; dishId?: string };
+type AddOptions = { quantity?: number; replace?: boolean; rules?: AskInput };
+
+const EMPTY: Cart = { restaurant: null, items: [], item_count: 0, total: 0 };
+
+/** The cart of this person, and the bill that was made by hand. Every rule is checked on the server. */
+export function useCart(active: boolean) {
+  const [cart, setCart] = useState<Cart | null>(null);
+  /** The cart could not be loaded. */
+  const [problem, setProblem] = useState<Refusal | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  /** The server asks once more before an order above the budget. It carries the only id that orders now. */
+  const [second, setSecond] = useState<Refusal | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  /** A dish of another kitchen, which waits for a yes to replace the cart. */
+  const [swap, setSwap] = useState<(PickedDish & { quantity: number }) | null>(null);
+  const [busy, setBusy] = useState<Busy | null>(null);
+
+  const hear = useCallback((next: Cart) => {
+    setCart(next);
+    setProblem(null);
+  }, []);
+  const load = useCallback(async () => {
+    const res = await fetchCart();
+    if (res.ok) hear(res);
+    else setProblem(res.refusal);
+    return res.ok ? res : null;
+  }, [hear]);
+  useFirstLoad(active, load);
+
+  const withdraw = useCallback(() => {
+    setPreview(null);
+    setSecond(null);
+  }, []);
+  const dismiss = useCallback(() => {
+    setRefusal(null);
+    setSwap(null);
+  }, []);
+
+  /** Runs one call to the server. The bill from before ends with it, whatever the answer is. */
+  async function run<T extends object>(what: Busy, call: () => Promise<({ ok: true } & T) | { ok: false; refusal: Refusal }>) {
+    setBusy(what);
+    dismiss();
+    const res = await call();
+    setBusy(null);
+    if (!res.ok && res.refusal.code !== 'SECOND_CONFIRMATION_NEEDED') setRefusal(res.refusal);
+    return res;
+  }
+
+  async function add(dish: PickedDish, { quantity = 1, replace = false, rules }: AddOptions = {}) {
+    withdraw();
+    const res = await run<Cart>({ what: 'add', dishId: dish.dish_id }, () => addToCart({ dish_id: dish.dish_id, quantity, replace_cart: replace, ...rules }));
+    if (res.ok) hear(res);
+    else if (res.refusal.code === 'OTHER_RESTAURANT_IN_CART') setSwap({ ...dish, quantity });
+    return res;
+  }
+
+  async function change(dishId: string, quantity: number) {
+    withdraw();
+    const res = await run<Cart>({ what: 'change', dishId }, () => updateCartItem({ dish_id: dishId, quantity }));
+    if (res.ok) hear(res);
+    return res;
+  }
+
+  /** Asks for a new bill. */
+  async function check(input: Partial<PreviewInput>) {
+    setSecond(null);
+    const res = await run<Preview>({ what: 'check' }, () => previewOrder(input));
+    setPreview(res.ok ? res : null);
+    return res;
+  }
+
+  async function confirm(confirmationId: string): Promise<Order | null> {
+    const res = await run<Order>({ what: 'place' }, () => placeOrder(confirmationId));
+    if (res.ok) {
+      withdraw();
+      hear(EMPTY);
+      return res;
+    }
+    if (res.refusal.code === 'SECOND_CONFIRMATION_NEEDED') setSecond(res.refusal);
+    else withdraw();
+    return null;
+  }
+
+  return { cart, problem, preview, second, refusal, swap, busy, hear, load, withdraw, dismiss, add, change, check, confirm };
+}
+
+export type CartDesk = ReturnType<typeof useCart>;

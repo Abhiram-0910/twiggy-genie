@@ -1,0 +1,66 @@
+/* One sheet. Dark while it rests, bright when it holds a bill or a running order: the light comes up from below. */
+.sheet { background: var(--night-1); border: 1px solid var(--night-edge); border-radius: var(--r-sheet); display: flex; flex-direction: column; position: relative; overflow: hidden; isolation: isolate; }
+.sheet::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--paper); clip-path: inset(100% 0 0 0); transition: clip-path .4s var(--out); }
+.sheet[data-light=true] { border-color: transparent; }
+.sheet[data-light=true]::before { clip-path: inset(0); }
+
+.part { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: var(--part-pad); color: var(--fg); animation: rise .35s var(--out); }
+.part h2 { font-size: 1.5rem; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.part h3 { font-size: 1.0625rem; font-weight: 650; }
+.foot { margin-top: auto; padding-top: var(--foot-pad); display: grid; gap: .5rem; flex: none; }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.head > div { min-width: 0; }
+.extra { display: var(--extra); }
+
+/* Your rules */
+.rule-list { display: var(--rule-list); flex-wrap: wrap; gap: var(--rule-gap, 0); margin-top: .5rem; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.rule-list li { display: flex; align-items: center; gap: .75rem; border-bottom: var(--rule-line, 1px solid var(--edge)); padding: var(--rule-pad); background: var(--rule-well); border-radius: var(--rule-round, 0); }
+.rule-list li > .icon { color: var(--fg-soft); }
+.rule-list li > .tick { margin-left: auto; display: var(--rule-name); }
+.rule-list small { display: var(--rule-name); }
+.rule-list span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.rule-list b { font-weight: 650; }
+.rule-list:not(.none) li:not(.on) { display: var(--rule-off); }
+.rule-list li:not(.on) b { color: var(--fg-soft); font-weight: 500; }
+.rule-list li b { transition: opacity .25s, translate .25s var(--out); }
+.rule-list li[data-new=true] b { @starting-style { opacity: 0; translate: 0 .4rem; } }
+.fits { display: flex; align-items: baseline; gap: .6rem; }
+.fits b { font-size: 3.25rem; }
+
+/* The bill */
+.bill-body { display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; }
+.lines { flex: 0 1 auto; min-height: 3.6rem; margin-top: .35rem; }
+.line { display: flex; align-items: center; gap: .75rem; padding: var(--line-y) 0; border-bottom: 1px solid var(--edge); }
+.line > div:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.line b { font-weight: 650; }
+.line .price { flex: none; }
+.person { display: flex; justify-content: space-between; gap: .75rem; font-weight: 650; padding-top: .75rem; }
+.total { display: flex; align-items: flex-end; justify-content: space-between; gap: .75rem; padding: var(--total-pad); flex: none; }
+.total b { font-size: var(--total-size); }
+.checks { display: var(--checks); flex-wrap: wrap; gap: .1rem .35rem; flex: none; }
+.checks li { display: flex; gap: .55rem; align-items: center; padding: var(--check-pad); background: var(--check-bg); border-radius: 99rem; line-height: 1.25; }
+.checks .long { display: var(--check-long); }
+.checks .short { display: var(--check-short); font-size: .9375rem; }
+.checks li.hot { color: var(--hot); font-weight: 650; }
+.note { background: var(--well); border-radius: 1rem; padding: 0 .9rem; font-size: .9375rem; margin-top: .4rem; }
+.note summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .6rem; min-height: 3rem; }
+.note summary::-webkit-details-marker, .fold summary::-webkit-details-marker { display: none; }
+.note summary span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: var(--one-line); }
+.note[open] summary span { white-space: normal; }
+.far { display: var(--far); }
+.note summary .icon, .fold summary .icon { width: 1rem; height: 1rem; transition: rotate .25s var(--out); }
+.note[open] summary .icon, .fold[open] summary .icon:last-child { rotate: 180deg; }
+.note ul { display: grid; gap: .4rem; padding-bottom: .75rem; }
+.two { display: grid; grid-template-columns: 1fr 1.3fr; gap: .5rem; }
+.second { font-weight: 650; font-size: 1.0625rem; }
+.checking .total, .checking .checks { opacity: .55; }
+.checking .total, .checks { transition: opacity .2s; }
+
+/* The sheet lies flat below the stage: two columns */
+@container sheet (min-width: 36rem) {
+  .bill-body { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2rem; min-height: 0; }
+  .bill-body .lines, .bill-body .total { grid-column: 1; }
+  .bill-body .checks { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+  .bill-body .note { grid-column: 1 / -1; }
+  .rule-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2rem; }
+}

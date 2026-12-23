@@ -1,0 +1,67 @@
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--night); color: var(--fg);
+  font: 500 1rem/1.4 var(--font-archivo), var(--font-devanagari), var(--font-telugu), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { border: 0; padding: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+button:disabled { cursor: default; }
+a { color: inherit; }
+ul, ol { list-style: none; padding: 0; }
+svg { display: block; }
+fieldset { border: 0; padding: 0; min-width: 0; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--saffron); outline-offset: 3px; }
+
+/* Condensed capitals only for Latin letters: Devanagari and Telugu have none. */
+.big { font-stretch: 62%; font-weight: 850; line-height: .9; letter-spacing: -.005em; text-transform: uppercase; text-wrap: balance; }
+:lang(hi) .big, :lang(te) .big, .big:lang(hi), .big:lang(te) { font-stretch: 100%; font-weight: 700; line-height: 1.2; text-transform: none; }
+.soft { color: var(--fg-soft); font-size: .9375rem; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.scroll { overflow: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--well-2) transparent; }
+.any { overflow-wrap: anywhere; }
+
+.icon { width: 1.35rem; height: 1.35rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.tick { width: 1.5rem; height: 1.5rem; flex: none; color: var(--ok); fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.tick circle { stroke-width: 2; opacity: .3; }
+.tick path { stroke-width: 2.4; stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset .3s var(--out); }
+.tick.on circle { opacity: 1; }
+.tick.on path { stroke-dashoffset: 0; }
+.tick.hot { color: var(--hot); }
+
+.mark { display: inline-block; width: .95rem; height: .95rem; border: 1.5px solid var(--mark); border-radius: 3px; vertical-align: -.12em; margin-right: .45rem; background: radial-gradient(circle, var(--mark) 42%, transparent 46%); }
+.mark.veg { --mark: var(--ok); }
+.mark.egg { --mark: #b98a2f; }
+.mark.nonveg { --mark: #c25a34; background: linear-gradient(var(--mark), var(--mark)) center / 45% 45% no-repeat; }
+
+/* Numbers roll, digit by digit. */
+.roll { display: inline-flex; overflow: hidden; }
+.roll span { display: inline-block; height: 1.1em; line-height: 1.1em; overflow: hidden; }
+.roll i { display: block; font-style: normal; transition: translate .45s var(--out); }
+.roll em { display: block; font-style: normal; height: 1.1em; line-height: 1.1em; }
+.big.roll span, .big.roll em { height: .8em; line-height: .8em; }
+
+.run { height: 2px; background: var(--edge); overflow: hidden; }
+.run i { display: block; height: 100%; width: 40%; background: var(--masala); animation: run 1s cubic-bezier(.5, 0, .5, 1) infinite alternate; }
+@keyframes run { from { translate: -60% 0; } to { translate: 210% 0; } }
+@keyframes turn { to { rotate: 1turn; } }
+@keyframes ping { to { scale: 1.7; opacity: 0; } }
+@keyframes rise { from { translate: 0 1.25rem; opacity: 0; } }
+
+.wait { border-radius: .6rem; background: var(--well); color: transparent; user-select: none; }
+
+.toast {
+  position: fixed; left: 50%; translate: -50% 0; top: max(1rem, env(safe-area-inset-top)); z-index: 40; max-width: 92vw;
+  background: var(--sand); color: var(--ink); border-radius: 1.75rem; padding: .75rem 1.25rem; font-weight: 650;
+  box-shadow: 0 .5rem 2rem #0008; transition: translate .4s ease, opacity .4s ease;
+  @starting-style { translate: -50% -120%; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
+  * { transition-property: opacity, color, background-color !important; transition-duration: .15s !important; }
+}

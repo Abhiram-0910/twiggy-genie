@@ -1,0 +1,144 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { AskedFor, AskInput, Cart, ChatRules, Receipt } from '@/contract';
+import { mergeAsked, readAsk } from '@/domain/guard';
+import { hasAccount, type Identity } from './identity';
+import { takePendingPrompt } from './pending-prompt';
+import { readTurns } from './read-turns';
+import { askOf, hasWords } from './rule-rows';
+import { billInTill, chatBill, isFriendLine, type LiveBill } from './till-state';
+import { useAccount } from './use-account';
+import { useCart } from './use-cart';
+import { useChatOrders } from './use-chat-orders';
+import { useChips } from './use-choices';
+import { useHand } from './use-hand';
+import { useHistory } from './use-history';
+import { useHostGroup } from './use-host-group';
+import { useStreamingChat } from './use-streaming-chat';
+
+export type Draft = { text: string; spoken: boolean; set: (text: string, spoken?: boolean) => void };
+/** Numbers that the server defines. They come from the server part of the layout, so no page holds a second copy. */
+export type Limits = { askAgainAbove: number; billMinutes: number };
+
+/** Only the host's own lines: friends change theirs at any time, and that is nothing Genie did. */
+const contents = (cart: Cart | null) => (cart?.items ?? []).filter(({ name }) => !isFriendLine(name)).map(({ dish_id, quantity }) => `${dish_id}:${quantity}`).join();
+
+/** Everything behind the pages: the person, the cart, the group, the talk with Genie, the bill and the orders. */
+export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
+  const active = hasAccount(identity);
+  const account = useAccount(active);
+  const cart = useCart(active);
+  const { load: loadCart, hear: hearCart, withdraw } = cart;
+  const group = useHostGroup(active, loadCart);
+  const { load: loadGroup } = group;
+  const history = useHistory(active);
+  const { load: loadHistory } = history;
+  const { loadSuggestions } = account;
+
+  const [fromGenie, setFromGenie] = useState<ChatRules | null>(null);
+  /** Diet and foods named in this talk. They go with every dish that is added by hand. */
+  const [asked, setAsked] = useState<AskedFor | null>(null);
+  const hearAsk = useCallback((ask: AskInput) => setAsked((before) => mergeAsked(before, readAsk(ask))), []);
+  const [cartAtSend, setCartAtSend] = useState('');
+  const [dropNote, setDropNote] = useState<string | null>(null);
+  const billRef = useRef<Receipt | null>(null);
+  const pendingTaken = useRef(false);
+
+  const onNewOrder = useCallback(() => {
+    setFromGenie(null); // limits end with the order, foods hold for the whole talk
+    void loadSuggestions();
+    void loadGroup();
+    void loadHistory();
+  }, [loadSuggestions, loadGroup, loadHistory]);
+  const orders = useChatOrders({ billRef, syncCart: loadCart, onNewOrder });
+  const { beginMessage } = orders;
+
+  const chat = useStreamingChat({
+    onCartPart: (next) => {
+      hearCart(next);
+      withdraw();
+      if (next.asked_for) setAsked((before) => mergeAsked(before, next.asked_for ?? null));
+      if (!next.items.length) void loadGroup();
+    },
+    onReceiptPart: withdraw,
+    onOrderPart: (order) => orders.hearOrder(order),
+    onChatRulesPart: setFromGenie,
+    onRules: hearAsk,
+    onConnectionDrop: orders.lookAgain,
+    onModelUnavailable: () => undefined,
+  });
+  const { sendText, messages, isBusy } = chat;
+  const chatReceiptId = chatBill(messages, isBusy)?.receipt_id ?? null;
+  const [editedId, setEditedId] = useState<string | null>(null);
+  const { bill, gone } = billInTill({ messages, isBusy, nowMs: chat.nowMs, preview: cart.preview, cart: cart.cart, editedId });
+  useEffect(() => {
+    billRef.current = bill?.receipt ?? null;
+  });
+  const hand = useHand({
+    cart, asked, limits: fromGenie?.limits ?? {}, bill, chatReceiptId, onEdited: setEditedId, onPlaced: orders.hearOrder,
+  });
+  const { forget: forgetHand } = hand;
+  const turns = useMemo(() => readTurns(messages), [messages]);
+
+  /** Every new message goes through here. A retry does not, so the mark stays at the cart of the first try. */
+  const begin = useCallback(() => {
+    setCartAtSend(contents(cart.cart));
+    setDropNote(null);
+    forgetHand();
+    beginMessage();
+  }, [cart.cart, beginMessage, forgetHand]);
+  const send = useCallback((text: string, spoken = false) => {
+    begin();
+    void sendText(text, spoken ? { spoken: true } : undefined);
+  }, [begin, sendText]);
+
+  useEffect(() => {
+    if (pendingTaken.current || !active) return;
+    // A render before the timer fires clears it, so the text is taken only at the moment it is sent.
+    const timer = setTimeout(() => {
+      pendingTaken.current = true;
+      const pending = takePendingPrompt();
+      if (pending) send(pending.text, pending.spoken);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [active, send]);
+
+  function sayYes({ id, from, receipt }: LiveBill) {
+    if (from === 'hand') return void hand.yes(cart.second?.confirmation_id ?? id, receipt);
+    begin();
+    void chat.confirmReceipt(id);
+  }
+
+  /** After a lost connection the server may have done the work already. Sending again would do it twice. */
+  async function retry() {
+    const { cart: now, isNew } = await orders.lookAtServer();
+    if (!isNew && !orders.recovered && !(now && contents(now) !== cartAtSend)) return void chat.retryLast();
+    chat.clearError();
+    setDropNote('I had already done something when the connection broke, so your message was not sent again. Look at the bill and your orders, then go on.');
+  }
+
+  // Chips that are already in the sentence count too, so the others say what is left after them.
+  const [offered, setOffered] = useState<Parameters<typeof useChips>[1]>({});
+  const wish = { ...offered, ...askOf(draft.text) };
+  const chips = useChips(active && !messages.length, wish);
+  const pressed = Object.assign({}, ...(chips.facts?.chips ?? []).filter(({ say }) => hasWords(draft.text, say)).map(({ rule }) => rule)) as typeof offered;
+  if (JSON.stringify(pressed) !== JSON.stringify(offered)) setOffered(pressed);
+
+  const startOver = useCallback(() => {
+    if (isBusy) orders.lookAgain();
+    chat.startNewChat();
+    setFromGenie(null);
+    setAsked(null);
+    setDropNote(null);
+    forgetHand();
+    orders.forget();
+    draft.set('');
+  }, [isBusy, orders, chat, forgetHand, draft]);
+
+  return {
+    identity, limits, draft, account, cart, group, orders, history, chips, chat, turns, bill, gone, hand, fromGenie, dropNote,
+    asked: mergeAsked(asked, cart.cart?.asked_for ?? null), send, sayYes, retry, startOver,
+  };
+}
+export type Desk = ReturnType<typeof useDesk>;

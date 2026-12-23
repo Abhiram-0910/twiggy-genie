@@ -56,7 +56,8 @@ export const CHECK_NAMES: Record<ReceiptCheck['rule'], string> = {
 };
 
 /** The result of a check in a few words. The full sentence of the server and its data stand in the fold below. */
-export function shortCheck({ rule, passed, says }: ReceiptCheck, { total, delivery }: Receipt): string {
+export function shortCheck({ rule, passed, says }: ReceiptCheck, receipt: Receipt): string {
+  const { total, delivery } = receipt;
   if (!passed) return says;
   const limit = first(says, /your limit of (\d+)/);
   switch (rule) {
@@ -65,7 +66,24 @@ export function shortCheck({ rule, passed, says }: ReceiptCheck, { total, delive
       if (says.includes('person who eats it')) return 'fits each person';
       return says.startsWith('No allergen') ? 'none named' : `no ${plain(first(says, /^No dish lists ([^.]+)\./) ?? 'match')} listed`;
     case 'open': return 'open now';
-    case 'total': return limit ? `₹${total} of your ₹${limit}` : `₹${total}`;
+    case 'total': return needsSecondYes(receipt) ? `₹${total}, over` : limit ? `₹${total} of your ₹${limit}` : `₹${total}`;
     case 'eta': return limit ? `${delivery.eta_minutes} of your ${limit} min` : `about ${delivery.eta_minutes} min`;
   }
+}
+
+/** The same in one sentence. A total that brings the second question says so before the yes. */
+export function longCheck(check: ReceiptCheck, receipt: Receipt): string {
+  const { rule, passed, says } = check;
+  const limit = first(says, /your limit of (\d+)/);
+  if (rule === 'total' && passed) return needsSecondYes(receipt) ?? (limit ? `₹${receipt.total}, within your ₹${limit}` : `₹${receipt.total} for all dishes`);
+  if (rule === 'eta' && passed) return `About ${receipt.delivery.eta_minutes} minutes${limit ? `, within your ${limit}` : ''}`;
+  return says.split('. ')[0]!.replace(/\.$/, '').replace('a nonveg diet', 'your diet').replaceAll('tree_nut', 'tree nut');
+}
+
+/** "₹544 is over your ₹500 budget", from the reasons of the server. Null when one yes is enough. */
+export function needsSecondYes({ total, second_question }: Receipt): string | null {
+  if (!second_question.needed) return null;
+  const budget = second_question.reasons.map((reason) => first(reason, /your budget of (\d+)/)).find(Boolean);
+  const above = second_question.reasons.map((reason) => first(reason, /above (\d+) rupees/)).find(Boolean);
+  return budget ? `₹${total} is over your ₹${budget} budget` : `₹${total} is above ₹${above}, so I ask twice`;
 }

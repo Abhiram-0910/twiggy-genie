@@ -3,7 +3,8 @@ import { catalog } from '@/server/catalog';
 import { CITY_ALIASES } from '../../data/twiggy_genie_v1/labels';
 
 const VAGUE = /^(?:(?:i (?:want|need|would like)|(?:please )?(?:get|bring|find|recommend|give|order)(?: me)?) )?(?:(?:anything|something|food|a meal)(?: (?:nice|good|tasty|to eat))?|(?:anything|whatever) (?:is good|you recommend))(?: please)?[.!?]*$/iu;
-const EDIT = /\b(?:make|change|set|swap|replace|remove|double|triple|halve) it\b/iu;
+/** Only when the message starts with it. In "a curry, and make it spicy" the dish is named. */
+const EDIT = /^(?:(?:please|ok(?:ay)?|now|then|and|no|yes|can you|could you)[,.]? )*(?:make|change|set|swap|replace|remove|double|triple|halve) it\b/iu;
 const RESTAURANT = /\bfrom (?:the )?["“']?([^,.!?;"”]+?)(?=\s+(?:please|under|within|without|with|and|or|so|but|tonight|today|tomorrow|now|for (?:me|two|three|four|\d+)|that (?:arrives|delivers))\b|[,.!?;"”]|$)/i;
 /** "a good place", "my last order", "the same one": words that describe a kitchen, so none of them is its name. */
 const DESCRIBES = /^(?:an?|any|some|one|my|our|your|this|that|these|those|here|there|it|same|which|what|where|wherever|whichever|somewhere|anywhere|nearby|first|second|third|last|next|previous|other|another|top|\p{L}+est)(?!\p{L})/iu;

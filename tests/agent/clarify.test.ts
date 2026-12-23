@@ -37,3 +37,12 @@ describe('the question about a restaurant that does not exist', () => {
     expect(ask(message)).toEqual({ kind: 'restaurant', name });
   });
 });
+
+describe('the question which dish to change', () => {
+  it.each(['get me a kadai paneer and make it spicy', 'I want a dosa, then make it two'])('is not asked when the message names the dish: %s', (message) => {
+    expect(ask(message)).toBeNull();
+  });
+  it.each(['make it two', 'please make it spicy', 'ok, change it to three'])('is asked when it does not: %s', (message) => {
+    expect(ask(message)).toEqual({ kind: 'item' });
+  });
+});

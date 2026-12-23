@@ -22,5 +22,6 @@ export const auth = betterAuth({
   emailAndPassword: { enabled: true, minPasswordLength: 8 },
   logger: { level: 'error', log: () => console.error('Authentication service reported an error.') },
   // In the database, because serverless instances do not share memory. Active in production builds.
-  rateLimit: { storage: 'database' },
+  // "Who is logged in?" is asked on every page and has nothing to guess, so many people behind one address do not lock each other out.
+  rateLimit: { storage: 'database', customRules: { '/get-session': false } },
 });

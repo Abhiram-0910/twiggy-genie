@@ -59,7 +59,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
       hearCart(next);
       withdraw();
       if (next.asked_for) setAsked((before) => mergeAsked(before, next.asked_for ?? null));
-      if (!next.items.length) void loadGroup();
+      if (group.group || !next.items.length) void loadGroup();
     },
     onReceiptPart: withdraw,
     onOrderPart: (order) => orders.hearOrder(order),
@@ -76,7 +76,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     billRef.current = bill?.receipt ?? null;
   });
   const hand = useHand({
-    cart, asked, limits: fromGenie?.limits ?? {}, bill, chatReceiptId, onEdited: setEditedId, onPlaced: orders.hearOrder,
+    cart, asked, limits: fromGenie?.limits ?? {}, bill, chatReceiptId, onEdited: setEditedId, onCart: () => { if (group.group) void loadGroup(); }, onPlaced: orders.hearOrder,
   });
   const { forget: forgetHand } = hand;
   const turns = useMemo(() => readTurns(messages), [messages]);
@@ -135,6 +135,11 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     void loadCart();
   }, [hearProfile, withdraw, chatReceiptId, loadCart]);
 
+  /** The server goes on with its answer, so what it still does must reach the page. */
+  const stop = () => {
+    void chat.stop();
+    orders.lookAgain();
+  };
   const startOver = useCallback(() => {
     if (isBusy) orders.lookAgain();
     chat.startNewChat();
@@ -148,7 +153,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
 
   return {
     identity, limits, draft, account, cart, group, orders, history, chips, chat, turns, bill, gone, hand, fromGenie, dropNote,
-    asked: mergeAsked(asked, cart.cart?.asked_for ?? null), send, sayYes, retry, startOver, rulesChanged,
+    asked: mergeAsked(asked, cart.cart?.asked_for ?? null), send, sayYes, retry, stop, startOver, rulesChanged,
   };
 }
 export type Desk = ReturnType<typeof useDesk>;

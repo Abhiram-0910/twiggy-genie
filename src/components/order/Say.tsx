@@ -15,7 +15,7 @@ const cityIn = (text: string) => CITIES.find((city) => new RegExp(`\\b${city}\\b
 
 /** The one field of the app. The same in every state, so the hand always finds it. */
 export function Say({ menu, small, voice, hasBill }: SayProps) {
-  const { identity, draft, chat, account, send } = useTheDesk();
+  const { identity, draft, chat, account, send, stop } = useTheDesk();
   const [hint, setHint] = useState<string | null>(null);
   const { enter, entering } = useEnter();
   const text = draft.text.trim();
@@ -79,7 +79,7 @@ export function Say({ menu, small, voice, hasBill }: SayProps) {
               </span>
             )}
             {chat.isBusy
-              ? <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={() => void chat.stop()}>Stop</button>
+              ? <button type="button" className="btn" style={{ marginLeft: 'auto' }} disabled={chat.yesBusyReceiptId !== null} onClick={stop}>Stop</button>
               : small ? <button type="submit" className="btn firm" style={{ marginLeft: 'auto' }} disabled={!text}>Send</button>
                 : <LiveButton type="submit" ready={Boolean(text)} disabled={!text || identity.kind === 'loading'} busy={entering}>Ask Genie</LiveButton>}
           </div>

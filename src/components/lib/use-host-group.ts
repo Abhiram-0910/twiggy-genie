@@ -23,12 +23,15 @@ function storedLink(): GroupLink | null {
 export function useHostGroup(active: boolean, onNews: () => void) {
   const [group, setGroup] = useState<HostGroup | null>(null);
   const [loaded, setLoaded] = useState(false);
+  /** The first look failed. Later ones are asked again by the timer. */
+  const [problem, setProblem] = useState<Refusal | null>(null);
   const [link, setLink] = useState<GroupLink | null>(null);
   const [busy, setBusy] = useState<'link' | 'end' | number | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetchHostGroup();
+    setProblem(res.ok ? null : res.refusal);
     if (!res.ok) return;
     setGroup(res.group);
     setLink((before) => before ?? storedLink());
@@ -77,7 +80,7 @@ export function useHostGroup(active: boolean, onNews: () => void) {
   const end = async () => (await run('end', endHostGroup)).ok;
   const remove = async (friend: number) => (await run(friend, () => removeGroupFriend(friend))).ok;
 
-  return { group, loaded, busy, refusal, token: group && link?.expires_at === group.expires_at ? link.token : null, load, open, end, remove };
+  return { group, loaded, problem: loaded ? null : problem, busy, refusal, token: group && link?.expires_at === group.expires_at ? link.token : null, load, open, end, remove };
 }
 
 export type GroupDesk = ReturnType<typeof useHostGroup>;

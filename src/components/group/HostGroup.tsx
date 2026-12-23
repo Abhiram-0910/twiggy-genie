@@ -56,7 +56,7 @@ export function HostGroup({ open }: { open: Group }) {
           <CartProblems />
           {problem && <Notice title="The menu did not open" alert><p>{refusalWords(problem)}</p><div className="actions"><Button className="firm" onClick={reload}>Try again</Button></div></Notice>}
           <div className="scroll columns">
-            {menu && <MenuRows dishes={menu.dishes} counts={own} busyId={cart.busy?.dishId} onChange={(dish, quantity) => void (own[dish.dish_id] ? hand.change(dish, quantity, { bill: false }) : hand.add(dish, { bill: false })).then(() => group.load())} />}
+            {menu && <MenuRows dishes={menu.dishes} counts={own} busyId={cart.busy?.dishId} onChange={(dish, quantity) => void (own[dish.dish_id] ? hand.change(dish, quantity, { bill: false }) : hand.add(dish, { bill: false }))} />}
           </div>
         </section>
       )}

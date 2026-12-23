@@ -19,12 +19,16 @@ const textOf = ({ parts }: GenieMessage, between: string) => (
 
 function readAnswer(message: GenieMessage): Answer {
   const { parts } = message;
+  const questions = parts.flatMap((part) => (part.type === 'data-question' ? [part.data] : []));
+  const text = textOf(message, '\n').replace(/\s*\n\s*/g, '\n');
+  // A question that code asks comes without text. The model mostly writes its own question into the answer too.
+  const asks = questions.filter(({ kind, question }) => kind === 'clarify' && !text.includes(question)).map(({ question }) => question);
   return {
     id: message.id,
-    text: textOf(message, '\n').replace(/\s*\n\s*/g, '\n'),
+    text: [text, ...asks].filter(Boolean).join('\n'),
     steps: parts.flatMap((part) => (part.type === 'data-step' ? [part.data] : [])),
     searches: parts.flatMap((part, i) => (part.type === 'data-search' ? [{ id: part.id ?? `search-${i}`, result: part.data }] : [])),
-    questions: parts.flatMap((part) => (part.type === 'data-question' ? [part.data] : [])),
+    questions,
     errors: parts.flatMap((part) => (part.type === 'data-error' ? [part.data] : [])),
     settled: parts.some(({ type }) => ['data-receipt', 'data-question', 'data-order', 'data-error'].includes(type)),
     usage: message.metadata,

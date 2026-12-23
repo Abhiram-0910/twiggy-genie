@@ -27,7 +27,7 @@ export function GroupPage() {
     return <Waiting>{friend.refusal && <Notice title="The group did not open" alert><p>{refusalWords(friend.refusal)}</p><div className="actions"><Button className="firm" onClick={() => window.location.reload()}>Try again</Button></div></Notice>}</Waiting>;
   }
   if (gate) return gate;
-  const problem = desk.account.problem ?? desk.cart.problem;
+  const problem = desk.account.problem ?? desk.cart.problem ?? desk.group.problem;
   if (problem) {
     return <Waiting>{problem.code === 'UNAUTHENTICATED' ? <LoginEnded /> : <Notice title="I cannot reach the server" alert><p>{refusalWords(problem)}</p><div className="actions"><Button className="firm" onClick={() => { void desk.account.load(); void desk.cart.load(); void desk.group.load(); }}>Try again</Button></div></Notice>}</Waiting>;
   }

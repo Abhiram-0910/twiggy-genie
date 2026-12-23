@@ -16,7 +16,7 @@ type TalkProps = { view: OrderView; voice: ReturnType<typeof useVoice> };
 /** What was said, what Genie answered, what he did for it, and the dishes that fit. */
 export function Talk({ view, voice }: TalkProps) {
   const desk = useTheDesk();
-  const { turns, hand, cart, chat, send, orders } = desk;
+  const { turns, hand, cart, chat, send, orders, startOver } = desk;
   const [open, setOpen] = useState(false);
   const { dishes, onBill } = useShownDishes(desk, view.bill);
   const turn = turns.at(-1);
@@ -45,12 +45,15 @@ export function Talk({ view, voice }: TalkProps) {
         )}
         {nothing && <NothingFits result={search} />}
         <Problems />
-        {orders.recovered && <p role="status">This order went through while the connection was gone. It is not ordered twice.</p>}
-        {answer && answer.steps.length > 0 && (
-          <button type="button" className="trace" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {orders.recovered && <p role="status">This order went through although the answer was cut off. It is not ordered twice.</p>}
+        <div className="talk-end">
+          {answer && answer.steps.length > 0 && (
+            <button type="button" className="trace" aria-expanded={open} onClick={() => setOpen(!open)}>
             {checked ? `${many(checked, 'dish', 'dishes')} checked, ${search!.fitting_dishes} fit` : `What I did, ${many(answer.steps.length, 'step')}`}<Icon name="down" />
-          </button>
-        )}
+            </button>
+          )}
+          {turns.length > 0 && !placed && !chat.isBusy && <button type="button" className="fresh" onClick={startOver}>Start new</button>}
+        </div>
         {open && answer && (
           <ul className="steps">
             {answer.steps.map((step, i) => <li key={i}><Tick on={step.state !== 'running'} hot={step.state === 'refused'} /><span>{step.says}</span></li>)}

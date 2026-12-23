@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readCuisines } from '@/agent/cuisines';
 import { mayLower, readQuantity } from '@/agent/quantity';
 import { viewCart } from '@/server/cart';
+import { catalog } from '@/server/catalog';
 import { must } from '../server/helpers';
 import { talk } from './fake';
 
@@ -44,6 +45,17 @@ describe('the quantity that the user names stays', () => {
     expect(must(await viewCart(user.id)).item_count).toBe(0);
   });
 
+  it('is not forced on a second dish when the message names a number for each', async () => {
+    const { user, send } = await talk({ budget: 5000 });
+    const second = catalog.dishes.find((dish) => dish.restaurant_id === 'R025' && dish.id !== spicy)!.id;
+    await send('kadai paneer and another one', [[['add_to_cart', { dish_id: spicy }], ['add_to_cart', { dish_id: second }]], 'Both are in.'] as never);
+    for (const message of ['paneer do kar do aur dal teen kar do', 'the second one: teen kar do']) {
+      await send(message, [[set(message.startsWith('paneer') ? 2 : 1), ['update_cart_item', { dish_id: second, quantity: 3 }]], [['preview_order']], 'Shall I?'] as never);
+      expect(must(await viewCart(user.id)).items.find(({ dish_id }) => dish_id === second)?.quantity).toBe(3);
+    }
+    expect(must(await viewCart(user.id)).items.find(({ dish_id }) => dish_id === spicy)?.quantity).toBe(1);
+  });
+
   it.each([
     ['make it three', 3], ['Make it 3 please', 3], ['yes, but make it two', 2], ['change it to four', 4], ['set the quantity to 2', 2], ['three please', 3], ['2', 2],
     ['teen kar do', 3], ['haan lekin do kar do', 2], ['Ek aur kar do, total do.', 2], ['तीन कर दो', 3], ['इसे २ कर दीजिए', 2],
@@ -51,6 +63,7 @@ describe('the quantity that the user names stays', () => {
     ['make it two more', undefined], ['aur do kar do', undefined], ['order kar do', undefined], ['make it 30 minutes', undefined], ['make it 300', undefined],
     ['make it 15 minutes', undefined], ['make it three if it fits my budget, otherwise one', undefined], ['make it less spicy', undefined], ['total 15 minutes', undefined],
     ['rendu inka cheyyi', undefined], ['make it one less', undefined], ['make it 0', undefined],
+    ['naan do kar do aur dal teen kar do', undefined],
   ])('"%s" is %s', (message, quantity) => { expect(readQuantity(message)).toBe(quantity); });
 
   it.each([['make it three', false], ['for three people', false], ['make it cheaper', true], ['as many as fit', true], ['thoda kam karo', true]])(

@@ -16,7 +16,8 @@ export function BillSheet({ bill, checking, asksAgain }: BillProps) {
   const now = checking && cart.cart ? cart.cart : receipt;
   const placing = cart.busy?.what === 'place' || chat.yesBusyReceiptId !== null;
   const busy = cart.busy !== null || chat.isBusy;
-  const people = checking ? null : group.group?.people;
+  // The group is read on its own. While it is behind, the lines come from the bill itself.
+  const people = !checking && group.group?.total === receipt.total ? group.group.people : null;
   const reason = needsSecondYes(receipt);
   return (
     <div className={`part ${checking ? 'checking' : ''}`} data-asks={asksAgain}>

@@ -29,6 +29,7 @@ const EMPTY_CART: Cart = { restaurant: null, items: [], item_count: 0, total: 0 
 const NO_YES = 'Blocked by code: an order needs a receipt from an earlier answer and a newest message that is a clear yes. Show a receipt with preview_order and ask.';
 
 const KEEP_QUANTITY = 'Blocked by code: the user did not ask for fewer. Keep the quantity and show the receipt with preview_order. Above the budget the user is asked for a second yes.';
+const FRIEND_LINE = / \(Friend \d+\)$/;
 const OPEN_QUESTION = 'Blocked by code: a question to the user is open. Wait for the answer.';
 const CHANGES: ToolName[] = ['add_to_cart', 'update_cart_item', 'preview_order', 'place_order'];
 
@@ -66,7 +67,7 @@ export async function openToolbox({ token, profile, message, state: before, mayO
     const max_total = totalLimit(log.state.limits, items);
     const data: ChatRules = {
       ...rulesInForce(profile, mergeAsked(onCart ?? null, log.state.bans)),
-      limits: { ...(max_price && { max_price }), ...(max_total && { max_total }), ...(max_eta_minutes && { max_eta_minutes }) },
+      limits: { ...(max_price && { max_price }), ...(max_total && { max_total, ...(log.state.limits.whole_order && { whole_order: true }) }), ...(max_eta_minutes && { max_eta_minutes }) },
     };
     if (told === (told = JSON.stringify(data))) return;
     emit({ type: 'data-rules', id: 'rules', data });
@@ -156,7 +157,8 @@ export async function openToolbox({ token, profile, message, state: before, mayO
   function takesFewer(args: Record<string, unknown>, added: string[]): boolean {
     if (typeof args.quantity !== 'number' || args.quantity < 1) return false; // 0 removes a dish, as in a swap
     const now = lines.find(({ dish_id }) => dish_id === args.dish_id)?.quantity ?? 0;
-    if (quantity === undefined) return tooDear && args.quantity < now && !mayLower(message);
+    // The number counts for one dish. With more dishes of the user it is not known for which, so nothing is forced.
+    if (quantity === undefined || lines.filter(({ name }) => !FRIEND_LINE.test(name)).length !== 1) return tooDear && args.quantity < now && !mayLower(message);
     if (args.quantity === quantity) return false;
     if (now === quantity) return true;
     args.quantity = quantity;

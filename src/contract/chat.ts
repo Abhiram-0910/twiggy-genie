@@ -43,8 +43,8 @@ export type ChatError = { code: ChatErrorCode; message: string; can_retry: boole
 
 /** What holds for this order right now: the profile with everything the user asked for on top. Show this, not the profile. */
 export type Rules = Omit<Profile, 'address'> & { asked_for: AskedFor | null };
-/** The same with the limits named in this chat. */
-export type ChatRules = Rules & { limits: { max_price?: number; max_total?: number; max_eta_minutes?: number } };
+/** The same with the limits named in this chat. `whole_order`: max_total holds however many dishes there are. */
+export type ChatRules = Rules & { limits: { max_price?: number; max_total?: number; whole_order?: boolean; max_eta_minutes?: number } };
 
 /** Sent with the finish part. `rupees` is null when a model has no known price. */
 export type ChatUsage = {

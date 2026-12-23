@@ -7,6 +7,7 @@ import { Ideas } from '@/components/browse/Ideas';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
 import { useGate } from '@/components/frame/use-gate';
+import { ownLines } from '@/components/lib/use-hand';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { dayAndTime, isRunning, itemsLine, many, rupees, statusWords } from '@/components/lib/words';
 import { LoginEnded, Notice } from '@/components/order/Notices';
@@ -20,8 +21,14 @@ function Again({ order }: { order: Order }) {
   const { hand, cart } = useTheDesk();
   const router = useRouter();
   const [missing, setMissing] = useState<string[] | null>(null);
-  async function run() {
+  /** The kitchen of the dishes that would go. */
+  const [losing, setLosing] = useState<string | null>(null);
+  async function run(sure = false) {
     setMissing(null);
+    setLosing(null);
+    const now = cart.cart ?? await cart.load();
+    if (!now) return setMissing(['I cannot see what is in your cart right now. Please try again.']);
+    if (!sure && ownLines(now).length) return setLosing(now.restaurant?.name ?? 'a kitchen');
     const res = await hand.again(order.items);
     if (res.added) router.push('/');
     else setMissing(res.missing);
@@ -29,6 +36,12 @@ function Again({ order }: { order: Order }) {
   return (
     <>
       <Button className="firm" busy={cart.busy !== null} onClick={() => void run()}>Order this again</Button>
+      {losing && (
+        <Notice title="Your cart is not empty" alert>
+          <p>It holds dishes from {losing}. This order would take their place.</p>
+          <div className="actions"><Button className="firm" onClick={() => void run(true)}>Replace the cart</Button><Button onClick={() => setLosing(null)}>Keep it</Button></div>
+        </Notice>
+      )}
       {missing && <Notice title="Not possible today" alert>{missing.map((why) => <p key={why}>{why}</p>)}</Notice>}
     </>
   );

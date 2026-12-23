@@ -86,12 +86,13 @@ export function useFriend() {
     };
   }, []);
 
+  const noMenu = menuProblem !== null; // the refusal is a new object each time and would start the round again at once
   useEffect(() => {
     if (!key) return;
     let stopped = false;
     const look = () => {
       if (stopped || document.visibilityState !== 'visible') return;
-      if (menuProblem) reload();
+      if (noMenu) reload();
       void fetchFriendGroup(key).then((res) => {
         if (stopped) return;
         if (res.ok) setGroup(res.group);
@@ -107,7 +108,7 @@ export function useFriend() {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', look);
     };
-  }, [key, menuProblem, reload, forget]);
+  }, [key, noMenu, reload, forget]);
 
   async function join(input: JoinInput) {
     if (!invite) return;

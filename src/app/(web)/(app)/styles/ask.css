@@ -47,7 +47,8 @@
 .talk .me { align-self: flex-end; }
 .answer-row { display: flex; align-items: flex-start; gap: .75rem; }
 .answer-row .it { flex: 0 1 auto; }
-.trace { align-self: flex-start; color: var(--ash); display: inline-flex; align-items: center; gap: .5rem; min-height: 3rem; font-weight: 550; text-align: left; }
+.talk-end { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.trace, .fresh { align-self: flex-start; color: var(--ash); display: inline-flex; align-items: center; gap: .5rem; min-height: 3rem; font-weight: 550; text-align: left; }
 .trace .icon { width: 1rem; height: 1rem; transition: rotate .25s var(--out); }
 .trace[aria-expanded=true] .icon { rotate: 180deg; }
 .steps { color: var(--ash); font-size: .9375rem; }

@@ -43,9 +43,10 @@ export function LoginEnded() {
 
 /** What the server refused, and the one question before a cart is replaced. */
 export function CartProblems() {
-  const { cart, hand } = useTheDesk();
+  const { cart, hand, group } = useTheDesk();
   const { swap, refusal } = cart;
-  return (swap ? (
+  const inGroup = group.group !== null && refusal?.code === 'OTHER_RESTAURANT_IN_CART';
+  return (swap && !inGroup ? (
         <Notice title="One kitchen for each order" alert>
           <p>Your cart holds dishes from {cart.cart?.restaurant?.name ?? 'another kitchen'}. {swap.name} comes from a different one.</p>
           <div className="actions">
@@ -53,7 +54,7 @@ export function CartProblems() {
             <Button onClick={cart.dismiss}>Keep it</Button>
           </div>
         </Notice>
-      ) : refusal && <Notice title="Not possible" alert><p>{refusalWords(refusal)}</p><div className="actions"><Button onClick={cart.dismiss}>All right</Button></div></Notice>);
+      ) : refusal && <Notice title="Not possible" alert><p>{refusalWords(refusal)}</p><div className="actions">{inGroup && <Link className="btn firm" href="/group">To the group</Link>}<Button onClick={cart.dismiss}>All right</Button></div></Notice>);
 }
 
 /** Everything that can go wrong on this page, each with one next step. */

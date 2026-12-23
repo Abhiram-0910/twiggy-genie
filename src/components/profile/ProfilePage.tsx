@@ -23,10 +23,14 @@ function Leave() {
   const { identity } = useTheDesk();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [stuck, setStuck] = useState(false);
   const isGuest = identity.kind === 'guest';
   async function leave() {
     setBusy(true);
-    if (!isGuest) await authClient.signOut();
+    const failed = !isGuest && await authClient.signOut().then(({ error }) => error !== null, () => true);
+    setStuck(failed);
+    setBusy(false);
+    if (failed) return;
     clearGuestToken();
     router.push('/');
   }
@@ -39,6 +43,7 @@ function Leave() {
         {isGuest && <Link className="btn" href="/login">Log in</Link>}
         <Button busy={busy} onClick={() => void leave()}>{isGuest ? 'Forget me here' : 'Log out'}</Button>
       </div>
+      {stuck && <p className="f-problem" role="alert">You are still logged in. I could not reach the server, please try again.</p>}
     </div>
   );
 }

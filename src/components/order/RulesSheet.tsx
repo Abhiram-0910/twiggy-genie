@@ -8,13 +8,13 @@ import { Roll } from '@/components/parts/Roll';
 
 /** The sheet at rest: the five rules that hold for the next order. They follow the sentence while it is written. */
 export function RulesSheet() {
-  const { identity, account, asked, fromGenie, draft, chips, limits, cart, hand, startOver, turns } = useTheDesk();
+  const { identity, account, asked, fromGenie, draft, chips, limits, cart, hand, turns } = useTheDesk();
   const { profile, suggestions } = account;
   const rows = ruleRows({ profile, asked, fromGenie, typed: draft.text, askAgainAbove: limits.askAgainAbove });
   const usual = suggestions?.usual[0];
   return (
     <div className="part">
-      <div className="head"><h2>Your rules</h2>{turns.length > 0 && <Button onClick={startOver}>Start new</Button>}</div>
+      <h2>Your rules</h2>
       <p className="soft extra">Your sentence can add rules. It can never loosen them.</p>
       <ul className={`rule-list ${rows.some(({ on }) => on) ? '' : 'none'}`}>
         {rows.map(({ id, icon, name, value, on }) => (
@@ -24,7 +24,7 @@ export function RulesSheet() {
       <div className="foot extra">
         {chips.facts && !turns.length && <p className="fits"><Roll big>{String(chips.facts.fitting)}</Roll><span className="soft">of {chips.facts.dishes} dishes fit right now</span></p>}
         {usual && !turns.length ? (
-          <Button className="wide" busy={cart.busy !== null} onClick={() => void hand.usual(usual)}>{usual.times > 1 ? 'My usual' : 'Same as last time'}: {usual.dish.name}, {rupees(usual.dish.price)}</Button>
+          <Button className="wide" busy={cart.busy !== null} disabled={!cart.cart} onClick={() => void hand.usual(usual)}>{usual.times > 1 ? 'My usual' : 'Same as last time'}: {usual.dish.name}, {rupees(usual.dish.price)}</Button>
         ) : identity.kind !== 'user' && identity.kind !== 'loading' && <Link className="btn wide" href="/signup">Sign up to keep them</Link>}
       </div>
     </div>

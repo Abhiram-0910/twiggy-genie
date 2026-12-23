@@ -15,7 +15,7 @@ const NAMED = [
   `${NOT_ADDED}${START}${N} (?:kar ?do|kar dijiye|kar dena|karo|कर दो|कर दीजिए|कर देना|करो|che(?:yy?|s)[a-z]*|చే[\\p{L}\\p{M}]*|చెయ్[\\p{L}\\p{M}]*)(?![\\p{L}\\p{M}])`,
   `${START}total (?:of )?${N}${END}`,
   `^${N}(?: of (?:it|them|those|these))?(?: please| pls)?[.! ]*$`,
-].map((pattern) => new RegExp(pattern, 'u'));
+].map((pattern) => new RegExp(pattern, 'gu'));
 
 /** A quantity under a condition is for Genie to work out. */
 const CONDITION = /(?<!\p{L})(?:if|unless|otherwise|or|agar|warna|अगर|वरना|అయితే|at most|up to|maximum|max)(?!\p{L})/u;
@@ -28,8 +28,9 @@ const plain = (message: string) => message.normalize('NFC').toLowerCase().replac
 export function readQuantity(message: string): number | undefined {
   const text = plain(message);
   if (CONDITION.test(text)) return undefined;
-  const word = NAMED.map((pattern) => text.match(pattern)?.[1]).find(Boolean);
-  if (!word) return undefined;
+  const words = new Set(NAMED.flatMap((pattern) => [...text.matchAll(pattern)].map((found) => found[1]!)));
+  const [word] = words;
+  if (!word || words.size > 1) return undefined; // two numbers are for two dishes
   const quantity = /^\d/.test(word) ? Number(word) : NUMBERS.findIndex((names) => new RegExp(`^(?:${names})$`, 'u').test(word)) + 1;
   return quantity >= 1 && quantity <= MAX_QUANTITY ? quantity : undefined;
 }

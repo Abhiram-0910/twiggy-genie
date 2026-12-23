@@ -59,7 +59,8 @@ export function useCart(active: boolean) {
     withdraw();
     const res = await run<Cart>({ what: 'add', dishId: dish.dish_id }, () => addToCart({ dish_id: dish.dish_id, quantity, replace_cart: replace, ...rules }));
     if (res.ok) hear(res);
-    else if (res.refusal.code === 'OTHER_RESTAURANT_IN_CART') setSwap({ ...dish, quantity });
+    // After a yes to replacing it only an open group can still be in the way, and the server says so.
+    else if (res.refusal.code === 'OTHER_RESTAURANT_IN_CART' && !replace) setSwap({ ...dish, quantity });
     return res;
   }
 

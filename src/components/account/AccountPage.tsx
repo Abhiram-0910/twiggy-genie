@@ -23,6 +23,7 @@ export function AccountPage({ isNew, minPassword }: AccountPageProps) {
   const [name, setName] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [made, setMade] = useState(false);
   const guest = identity.kind === 'guest' ? account.profile : null;
   const kept = guest ? ruleRows({ profile: guest, asked: null, fromGenie: null, typed: '', askAgainAbove: limits.askAgainAbove }).filter(({ on }) => on) : [];
 
@@ -30,9 +31,10 @@ export function AccountPage({ isNew, minPassword }: AccountPageProps) {
     event.preventDefault();
     setBusy(true);
     setProblem(null);
-    const wrong = await enterAccount({ email: email.trim(), password, ...(isNew && { name: name.trim() }) }, guest);
-    if (wrong) {
-      setProblem(wrong);
+    const res = await enterAccount({ email: email.trim(), password, ...(isNew && { name: name.trim() }) }, guest, made);
+    if (res.wrong) {
+      setProblem(res.wrong);
+      setMade(res.made);
       setBusy(false);
     } else router.push(isNew ? '/profile' : '/');
   }
@@ -63,7 +65,7 @@ export function AccountPage({ isNew, minPassword }: AccountPageProps) {
             />
           </div>
           <div className="foot">
-            <Button type="submit" className="firm wide" busy={busy}>{isNew ? 'Create my account' : 'Log in'}</Button>
+            <Button type="submit" className="firm wide" busy={busy}>{made ? 'Take my rules along' : isNew ? 'Create my account' : 'Log in'}</Button>
             <Link className="btn wide" href={isNew ? '/login' : '/signup'}>{isNew ? 'I have an account' : 'I am new here'}</Link>
           </div>
         </form>

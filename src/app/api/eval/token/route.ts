@@ -1,5 +1,6 @@
 import { evalTokenInputSchema, refuse } from '@/contract';
 import { looksLikeRule, readCity } from '@/server/aliases';
+import { ourFault } from '@/server/fault';
 import { checked, readJson, reply } from '@/server/http';
 import { createTestUser } from '@/server/tokens';
 
@@ -13,8 +14,7 @@ export async function POST(request: Request): Promise<Response> {
     const address = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
     const result = await checked(evalTokenInputSchema, value, (input) => createTestUser({ ...input, address: null }, address));
     return result.ok ? Response.json({ token: result.token }) : reply(result);
-  } catch {
-    console.error('Eval token could not be issued.');
-    return reply(refuse('TEMPORARY_ERROR', 'Something went wrong on our side. Please try again.'));
+  } catch (error) {
+    return reply(ourFault('POST /api/eval/token', error));
   }
 }

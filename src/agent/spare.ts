@@ -1,19 +1,11 @@
 import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4Prompt, LanguageModelV4StreamPart } from '@ai-sdk/provider';
+import { kindOf } from '@/server/fault';
 import type { Brain } from './models';
 
 type Part = LanguageModelV4StreamPart;
 /** A model that has not begun to answer by then counts as failed. */
 const FIRST_ANSWER_MS = 15_000;
 const UNKNOWN = { inputTokens: { total: undefined, noCache: undefined, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: undefined, text: undefined, reasoning: undefined } };
-
-/** What may stand in a log: the kind of fault. The text of a provider can hold parts of the request. */
-export function faultOf(error: unknown): string {
-  if (error instanceof Error && 'statusCode' in error && typeof error.statusCode === 'number'
-    && Number.isInteger(error.statusCode) && error.statusCode >= 400 && error.statusCode <= 599) {
-    return `HTTP ${error.statusCode}`;
-  }
-  return error instanceof DOMException && error.name === 'TimeoutError' ? 'timeout' : 'provider error';
-}
 
 /** The main model answers. When it fails, before its first word or in the middle, the spare takes the rest of this message. */
 export function withSpare(main: LanguageModelV4, spare: LanguageModelV4): Brain {
@@ -24,7 +16,7 @@ export function withSpare(main: LanguageModelV4, spare: LanguageModelV4): Brain 
     async doStream(options) {
       const takeOver = (error: unknown) => {
         if (options.abortSignal?.aborted) throw error;
-        console.error(`${main.modelId} failed, ${spare.modelId} takes over:`, faultOf(error));
+        console.error(`${main.modelId} failed, ${spare.modelId} takes over:`, kindOf(error));
         current = spare;
       };
       const askSpare = () => openStream(spare, { ...options, prompt: signToolCalls(options.prompt) });

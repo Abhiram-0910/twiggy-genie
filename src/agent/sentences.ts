@@ -1,5 +1,6 @@
 import { type ChatError, type ChatErrorCode, type ChatQuestion, type Refusal } from '@/contract';
 import { ASK_AGAIN_ABOVE, CHAT_MESSAGES_PER_DAY } from '@/contract/policy';
+import { withRequestId } from '@/server/fault';
 import type { Language } from './language';
 
 /** Everything Genie says without a model, in the language of the user. Facts of the receipt itself stay in English. */
@@ -134,6 +135,8 @@ const SENTENCES: Record<Language, Sentences> = {
 export const sentencesIn = (language: Language) => SENTENCES[language];
 
 const NO_RETRY: ChatErrorCode[] = ['DAILY_LIMIT', 'RECEIPT_OUTDATED'];
-export const chatError = (code: ChatErrorCode, language: Language = 'English'): ChatError => (
-  { code, message: SENTENCES[language].errors[code], can_retry: !NO_RETRY.includes(code) }
-);
+/** `request` is the id under which the server logged the fault. */
+export function chatError(code: ChatErrorCode, language: Language = 'English', request?: string): ChatError {
+  const text = SENTENCES[language].errors[code];
+  return { code, message: request ? withRequestId(text, request) : text, can_retry: !NO_RETRY.includes(code) };
+}

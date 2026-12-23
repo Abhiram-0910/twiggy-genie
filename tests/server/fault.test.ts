@@ -1,0 +1,71 @@
+import { DrizzleQueryError } from 'drizzle-orm/errors';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { POST as login } from '@/app/api/auth/[...all]/route';
+import { POST as mcp } from '@/app/mcp/route';
+import { db } from '@/db/client';
+import { userRoute } from '@/server/http';
+import { newUser, pick } from './helpers';
+import { talk } from '../agent/fake';
+
+const SECRET = 'person@example.invalid postgres://owner:hunter2@host/db';
+/** As Postgres and Drizzle report it: the query and its values stand in the text. */
+const broken = () => new DrizzleQueryError(`select "${SECRET}"`, [SECRET], Object.assign(new Error(SECRET), { code: '57P01' }));
+const ID = /[0-9a-f]{8}/;
+const idIn = (text: string) => text.match(new RegExp(`Request (${ID.source})`))?.[1];
+
+let log: ReturnType<typeof vi.spyOn>;
+const logged = () => log.mock.calls.flat().map(String).join('\n');
+beforeEach(() => { log = vi.spyOn(console, 'error').mockImplementation(() => undefined); });
+afterEach(() => vi.restoreAllMocks());
+
+/** The answer carries the id that the log has, the log names class and code, and neither has a value. */
+function expectSafe(answer: string, where: string) {
+  const id = idIn(answer);
+  expect(id).toBeTruthy();
+  const line = logged().split('\n').find((entry: string) => entry.includes(`request=${id}`));
+  expect(line).toContain(where);
+  expect(line).toContain('DrizzleQueryError < Error 57P01');
+  for (const text of [answer, logged()]) for (const part of [SECRET, 'hunter2', 'example.invalid']) expect(text).not.toContain(part);
+}
+
+describe('a fault of ours', () => {
+  it('in an API route names the pattern of the route and not the id in it', async () => {
+    const { token } = await newUser();
+    const handler = userRoute(async () => { throw broken(); });
+    const request = new Request('http://localhost/api/orders/ord_private', { headers: { authorization: `Bearer ${token}` } });
+    const answer = await handler(request, { params: Promise.resolve({ id: 'ord_private' }) });
+    expect(answer.status).toBe(503);
+    expectSafe(await answer.text(), 'GET /api/orders/[id] failed.');
+    expect(logged()).not.toMatch(new RegExp(`ord_private|${token}`));
+  });
+
+  it('in an MCP tool names the tool', async () => {
+    const { token } = await newUser();
+    vi.spyOn(db, 'transaction').mockRejectedValue(broken());
+    const answer = await mcp(new Request('http://localhost/mcp', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'add_to_cart', arguments: { dish_id: pick((_dish, open, city) => open && city === 'Bengaluru').id } } }),
+    }));
+    expectSafe(await answer.text(), 'MCP tool add_to_cart failed.');
+    expect(logged()).not.toContain(token);
+  });
+
+  it('in the login library does not print the query with its values', async () => {
+    vi.spyOn(db, 'select').mockImplementation(() => { throw broken(); });
+    const answer = await login(new Request('http://localhost/api/auth/sign-in/email', {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+      body: JSON.stringify({ email: 'person@example.invalid', password: 'hunter2hunter2' }),
+    }));
+    expect(answer.status).toBe(503);
+    expectSafe(await answer.text(), 'POST /api/auth failed.');
+  });
+
+  it('of a model gives the status of the provider and an id to the user', async () => {
+    const { send } = await talk();
+    const { error } = await send('a masala dosa please', [Object.assign(new Error(SECRET), { name: 'AI_APICallError', statusCode: 429 })]);
+    expect(error).toMatchObject({ code: 'MODEL_UNAVAILABLE' });
+    expect(logged()).toContain(`request=${idIn(error!.message)} error=AI_APICallError HTTP 429`);
+    expect(logged()).not.toContain(SECRET);
+  });
+});

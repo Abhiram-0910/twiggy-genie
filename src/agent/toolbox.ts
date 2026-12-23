@@ -6,6 +6,7 @@ import {
   type SearchResult, type ToolName, TOOLS,
 } from '@/contract';
 import { mergeAsked, rulesInForce } from '@/domain/guard';
+import { logFault, withRequestId } from '@/server/fault';
 import { serveMcp } from '@/server/mcp';
 import { brief, describeCall } from './describe';
 import { mayLower, readQuantity } from './quantity';
@@ -97,9 +98,9 @@ export async function openToolbox({ token, profile, message, state: before, mayO
       if (result.structuredContent) return result.structuredContent as Facts;
       const text = Array.isArray(result.content) && result.content[0]?.type === 'text' ? String(result.content[0].text) : 'Wrong arguments';
       return refuse('INVALID_INPUT', text);
-    } catch {
-      console.error(`Genie could not call ${name}.`);
-      return refuse('TEMPORARY_ERROR', 'The tool did not answer. Its effect is not known: look at the cart before you go on.');
+    } catch (error) {
+      const id = logFault(`Genie's call of ${name}`, error);
+      return refuse('TEMPORARY_ERROR', withRequestId('The tool did not answer. Its effect is not known: look at the cart before you go on.', id));
     }
   }
 

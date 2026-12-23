@@ -5,6 +5,7 @@ import { languageOf } from '@/agent/language';
 import { chatError } from '@/agent/sentences';
 import type { Emit } from '@/agent/toolbox';
 import { chatInputSchema, type GenieMessage } from '@/contract';
+import { logFault } from '@/server/fault';
 import { checked, readJson, userRoute } from '@/server/http';
 import { loadProfile, PROFILE_MISSING } from '@/server/users';
 
@@ -26,9 +27,9 @@ export const POST = userRoute(async (userId, request) => checked(chatInputSchema
           const { usage } = await taken.play(emit);
           emit({ type: 'finish', messageMetadata: usage });
           return;
-        } catch {
-          console.error('Chat response failed.');
-          emit({ type: 'data-error', data: chatError('TEMPORARY_ERROR', languageOf(input.message)) });
+        } catch (error) {
+          const request = logFault('POST /api/chat', error);
+          emit({ type: 'data-error', data: chatError('TEMPORARY_ERROR', languageOf(input.message), request) });
         }
       }
       emit({ type: 'finish' });

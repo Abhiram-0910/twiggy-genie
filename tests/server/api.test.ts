@@ -49,12 +49,11 @@ describe('sign-up, login and profile', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
       const handler = userRoute(async () => { throw new Error('Database failure involving test-person@example.invalid'); });
-      const response = await handler(request('/api/orders/private-order-id', 'GET', undefined, { authorization: `Bearer ${token}` }), none);
+      const response = await handler(request('/api/orders/private-order-id', 'GET', undefined, { authorization: `Bearer ${token}` }), { params: Promise.resolve({ id: 'private-order-id' }) });
       expect(response.status).toBe(503);
-      expect(await response.json()).toEqual({
-        ok: false, refusal: { code: 'TEMPORARY_ERROR', message: 'Something went wrong on our side. Please try again.' },
-      });
-      expect(log.mock.calls).toEqual([['API request failed.']]);
+      const { refusal } = await response.json();
+      expect(refusal).toMatchObject({ code: 'TEMPORARY_ERROR', message: expect.stringMatching(/^Something went wrong on our side\. Please try again\. \(Request [0-9a-f]{8}\)$/) });
+      expect(log.mock.calls).toEqual([[`GET /api/orders/[id] failed. request=${refusal.message.slice(-9, -1)} error=Error`]]);
     } finally {
       log.mockRestore();
     }

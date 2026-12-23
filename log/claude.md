@@ -346,3 +346,16 @@ The brief's sentence 7 times: 6 found five dishes and one dosa for 272 rupees, 1
 | `tests/hidden/inspector.sh`, port 3001 | legacy and modern: nine tools, one order of 343 rupees placed and tracked in each, 0 schema errors, 13 portability warnings |
 | `tests/hidden/account-smoke.mjs`, port 3001 | passed. On the build before it failed with 403, see "Found by the final checks". |
 | Tool definitions before the merge and now | the same byte for byte, SHA-256 7da35533... of my dump, f47806a6... of the Inspector's list, which is the value that Codex recorded |
+
+## Round "last fixes and the 40 intents", 23 Dec (fix-and-eval-claude-code-34.md)
+
+### Before A: Codex' copy, looked at only (17:21 UTC)
+~/NewProjects/.trees/twiggy-genie/extras-codex, branch extras-codex, on f723ab2.
+- Uncommitted: tests/review/merged-agent.test.ts, merged-bill.spec.ts, merged-receipt.test.ts, playwright.config.ts, and the folder evals/runs/2026-12-23T16-02-55-952Z-lankc8.
+- That folder is a complete fresh Gemini run, 40 of 40 and 8 of 8 cases, started 16:02 UTC, last written 17:18 UTC, on f723ab2: 27 of 40 intents, 8 of 8 conversations, 1 violation, 0 orders without a yes. Four cases failed only because Google did not answer.
+- Still running there: the built app on 127.0.0.1:3001 (pid 233546) and the window of Codex. No eval process. Nothing was changed, committed or stopped.
+
+### A. Server log
+**src/server/fault.ts**: one line for each fault of ours: route or tool, a random request id, class and code. The answer carries the same id, in the chat too.
+- Found on the way: the login library printed the whole error of a failed query, with its values, into the log. Now `serveAuth` catches it. The lost database connection was logged with its text too.
+- Question: why is the text of an error never logged? A database error holds the query and its values, for example an email address.

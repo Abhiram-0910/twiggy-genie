@@ -7,6 +7,7 @@ import { renameInMessage, sortArguments } from './aliases';
 import { addToCart, updateCartItem, viewCart } from './cart';
 import { getMenu, search } from './catalog';
 import { placeOrder, previewOrder } from './checkout';
+import { logFault, ourFault, withRequestId } from './fault';
 import { cancelOrder, trackOrder } from './orders';
 import { forTool } from './refusals';
 import { findToken } from './tokens';
@@ -40,10 +41,7 @@ const unclearMessage = (names: string[]) => (
 async function runTool(name: ToolName, userId: string, args: Record<string, unknown>) {
   const run = handlers[name] as (userId: string, input: unknown) => Promise<Result<object>>;
   const { input, ignored, unclear } = sortArguments(name, args);
-  const answer = unclear.length ? refuse('INVALID_INPUT', unclearMessage(unclear)) : await run(userId, input).catch(() => {
-    console.error(`MCP tool ${name} failed.`);
-    return refuse('TEMPORARY_ERROR', 'Something went wrong on our side. Please try again.');
-  });
+  const answer = unclear.length ? refuse('INVALID_INPUT', unclearMessage(unclear)) : await run(userId, input).catch((error: unknown) => ourFault(`MCP tool ${name}`, error));
   const result = { ...forTool(answer), ...(ignored.length && { ignored_arguments: ignored }) };
   return {
     content: [{ type: 'text' as const, text: JSON.stringify(result) }],
@@ -71,7 +69,9 @@ function buildServer(userId: string): McpServer {
 const authenticate = requireBearerAuth({
   verifier: {
     async verifyAccessToken(token) {
-      const found = await findToken(token);
+      const found = await findToken(token).catch((error: unknown) => {
+        throw new OAuthError(OAuthErrorCode.ServerError, withRequestId('Internal Server Error', logFault('/mcp login', error)));
+      });
       if (!found) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Unknown, revoked or expired token');
       return { token, clientId: found.userId, scopes: [], expiresAt: Math.floor(found.expiresAt.getTime() / 1000) };
     },

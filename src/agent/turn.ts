@@ -1,6 +1,7 @@
 import { isStepCount, type ModelMessage, streamText } from 'ai';
 import type { ChatError, ChatErrorCode, ChatInput, ChatUsage, Profile } from '@/contract';
 import { viewCart } from '@/server/cart';
+import { logFault } from '@/server/fault';
 import { withShortToken } from '@/server/tokens';
 import { clarification } from './clarify';
 import { isClearYes } from './clear-yes';
@@ -10,7 +11,6 @@ import { type Brain, costInRupees } from './models';
 import { impossibleDishes } from './named';
 import { PROMPT, recent, situation } from './prompt';
 import { chatError, sentencesIn } from './sentences';
-import { faultOf } from './spare';
 import { type ChatState, hearMessage } from './state';
 import type { OpenChat } from './store';
 import { type Emit, openToolbox, type TurnLog } from './toolbox';
@@ -83,11 +83,11 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         emit({ type: 'data-question', data: box.log.question });
         return finish(box.log, '', null, spokenBy(question));
       }
-      if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE', language), []);
+      if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE', language, logFault('Genie without a model key', undefined)), []);
       const facts = situation(profile, cart, state, impossibleDishes(input.message, profile, state.bans), await hintsFor(userId, input.message, state.bans));
       const messages: ModelMessage[] = [...recent(chat.messages), { role: 'user', content: `Situation (from the server): ${facts}\n\nMessage: ${input.message}` }];
-      const { text, error, answer } = await think({ brain, box, messages, usage, emit, closing: say.closing });
-      return finish(box.log, text, error && chatError(error, language), answer);
+      const { text, error, request, answer } = await think({ brain, box, messages, usage, emit, closing: say.closing });
+      return finish(box.log, text, error && chatError(error, language, request), answer);
     } finally {
       await box.close();
     }
@@ -133,11 +133,12 @@ async function think({ brain, box, messages, usage, emit, closing }: Thinking) {
   const answer: ModelMessage[] = [];
   let step = 0;
   let error: ChatErrorCode | null = null;
+  let request: string | undefined;
   const result = streamText({
     model: brain.model, instructions: PROMPT, messages, tools: await box.forModel(),
     toolCallConcurrency: 1, maxOutputTokens: MAX_OUTPUT_TOKENS, maxRetries: 0, timeout: { totalMs: MAX_ANSWER_MS },
     stopWhen: [isStepCount(MAX_STEPS), () => box.log.question !== null],
-    onError: ({ error: cause }) => console.error('Genie stopped:', faultOf(cause)),
+    onError: ({ error: cause }) => { request = logFault('Genie\'s model', cause); },
     onStepEnd: ({ usage: used, response }) => {
       step += 1;
       answer.push(...response.messages); // only those of this step
@@ -174,5 +175,6 @@ async function think({ brain, box, messages, usage, emit, closing }: Thinking) {
     if (step >= MAX_STEPS) error = 'STEP_LIMIT';
     else if (!text) error = 'TEMPORARY_ERROR';
   }
-  return { text, error, answer };
+  if (error) request ??= logFault(`Genie ended with ${error} and`, undefined);
+  return { text, error, request, answer };
 }

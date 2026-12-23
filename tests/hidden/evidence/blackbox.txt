@@ -1,0 +1,12 @@
+
+> twiggy-genie@0.1.0 blackbox
+> vitest run --config vitest.blackbox.config.ts --maxWorkers=1
+
+
+ RUN  v5.1.2 /home/abhi/NewProjects/.trees/twiggy-genie/extras-codex/build/twiggy-codex-built.wzCpYn
+
+
+ Test Files  9 passed (9)
+      Tests  60 passed (60)
+   Start at  14:01:25
+   Duration  607.34s (tests 100%)

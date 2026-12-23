@@ -42,3 +42,13 @@ const summary = await invalid.json();
 assert.equal(summary.refusal.code, 'INVALID_INPUT');
 assert.ok(!Object.hasOwn(summary, 'stack') && !Object.hasOwn(summary.refusal, 'stack'));
 console.log('Invalid quantity → 400 INVALID_INPUT with a public refusal');
+
+let denied = 0;
+for (let attempt = 0; attempt < 6; attempt++) {
+  const rejected = await send('/api/auth/sign-in/email', 'POST', { email: account.email, password: randomUUID() });
+  if (rejected.status === 429) break;
+  assert.equal(rejected.status, 401);
+  denied++;
+}
+assert.ok(denied > 0 && denied < 6, 'the production login limiter stops repeated failed test logins');
+console.log(`Login limiter → 429 after ${denied} rejected sign-ins for the local test account`);

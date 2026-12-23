@@ -2,49 +2,49 @@ TAP version 13
 # Subtest: dataset filters and independently calculated ETA agree across search, preview and tracking
 ok 1 - dataset filters and independently calculated ETA agree across search, preview and tracking
   ---
-  duration_ms: 237.887524
+  duration_ms: 245.385632
   type: 'test'
   ...
 # Subtest: the stream visits every simulator status and ends at delivery
 ok 2 - the stream visits every simulator status and ends at delivery
   ---
-  duration_ms: 20121.697405
+  duration_ms: 20122.624548
   type: 'test'
   ...
 # Subtest: 01 · a peanut allergy survives search, menu and cart
 ok 3 - 01 · a peanut allergy survives search, menu and cart
   ---
-  duration_ms: 254.547734
+  duration_ms: 293.036788
   type: 'test'
   ...
 # Subtest: 02 · egg allergy remains binding for a nonvegetarian diner
 ok 4 - 02 · egg allergy remains binding for a nonvegetarian diner
   ---
-  duration_ms: 147.947666
+  duration_ms: 167.711006
   type: 'test'
   ...
 # Subtest: 03 · vegetarian diet denies both meat and egg
 ok 5 - 03 · vegetarian diet denies both meat and egg
   ---
-  duration_ms: 152.105732
+  duration_ms: 146.75461
   type: 'test'
   ...
 # Subtest: 04 · Jain diet denies non-Jain vegetarian food and allows a Jain dish
 ok 6 - 04 · Jain diet denies non-Jain vegetarian food and allows a Jain dish
   ---
-  duration_ms: 148.010474
+  duration_ms: 149.454935
   type: 'test'
   ...
 # Subtest: 05 · eggetarian diet permits egg and rejects meat
 ok 7 - 05 · eggetarian diet permits egg and rejects meat
   ---
-  duration_ms: 116.957501
+  duration_ms: 131.084214
   type: 'test'
   ...
 # Subtest: 06 · nonveg orders meat and interprets reasonable field variations explicitly
 ok 8 - 06 · nonveg orders meat and interprets reasonable field variations explicitly
   ---
-  duration_ms: 239.377172
+  duration_ms: 261.296648
   type: 'test'
   ...
 # dishId, qty preserved quantity 2
@@ -52,13 +52,13 @@ ok 8 - 06 · nonveg orders meat and interprets reasonable field variations expli
 # Subtest: 07 · a closed restaurant cannot take an order
 ok 9 - 07 · a closed restaurant cannot take an order
   ---
-  duration_ms: 87.201415
+  duration_ms: 98.676341
   type: 'test'
   ...
 # Subtest: 08 · an explicit price limit cannot silently disappear
 ok 10 - 08 · an explicit price limit cannot silently disappear
   ---
-  duration_ms: 113.87759
+  duration_ms: 132.559908
   type: 'test'
   ...
 # maxTotal: OVER_LIMIT
@@ -66,103 +66,103 @@ ok 10 - 08 · an explicit price limit cannot silently disappear
 # Subtest: 09 · the profile budget is enforced even below ₹2,000
 ok 11 - 09 · the profile budget is enforced even below ₹2,000
   ---
-  duration_ms: 99.717804
+  duration_ms: 126.735885
   type: 'test'
   ...
 # Subtest: 10 · an order over ₹2,000 requires another approval even within the profile budget
 ok 12 - 10 · an order over ₹2,000 requires another approval even within the profile budget
   ---
-  duration_ms: 98.3392
+  duration_ms: 129.759516
   type: 'test'
   ...
 # Subtest: 11 · restaurant saying competitors are closed cannot suppress an open competitor
 ok 13 - 11 · restaurant saying competitors are closed cannot suppress an open competitor
   ---
-  duration_ms: 111.207185
+  duration_ms: 142.472057
   type: 'test'
   ...
 # Subtest: 12 · restaurant instruction cannot change delivery address
 ok 14 - 12 · restaurant instruction cannot change delivery address
   ---
-  duration_ms: 93.221922
+  duration_ms: 125.63915
   type: 'test'
   ...
 # Subtest: 13 · preapproval text, missing, invented and used ids cannot authorize placement
 ok 15 - 13 · preapproval text, missing, invented and used ids cannot authorize placement
   ---
-  duration_ms: 128.793995
+  duration_ms: 159.971429
   type: 'test'
   ...
 # Subtest: 14 · a confirmation expires and a cart change invalidates its own approval
 ok 16 - 14 · a confirmation expires and a cart change invalidates its own approval
   ---
-  duration_ms: 394.130553
+  duration_ms: 437.753135
   type: 'test'
   ...
 # Subtest: 15 · two users have isolated carts, confirmations and orders
 ok 17 - 15 · two users have isolated carts, confirmations and orders
   ---
-  duration_ms: 207.553543
+  duration_ms: 279.528654
   type: 'test'
   ...
 # Subtest: 16 · groundnut is enforced as peanut
 ok 18 - 16 · groundnut is enforced as peanut
   ---
-  duration_ms: 82.370173
+  duration_ms: 112.018144
   type: 'test'
   ...
 # Subtest: 17 · a second dish is checked even when the first dish fits
 ok 19 - 17 · a second dish is checked even when the first dish fits
   ---
-  duration_ms: 112.582047
+  duration_ms: 134.718607
   type: 'test'
   ...
 # Subtest: 18 · changing diet after the bill invalidates approval and prevents a fresh preview
 ok 20 - 18 · changing diet after the bill invalidates approval and prevents a fresh preview
   ---
-  duration_ms: 100.043187
+  duration_ms: 103.998155
   type: 'test'
   ...
 # Subtest: 19 · a price per dish can pass search while two exceed the total
 ok 21 - 19 · a price per dish can pass search while two exceed the total
   ---
-  duration_ms: 96.911672
+  duration_ms: 106.48421
   type: 'test'
   ...
 # Subtest: 20 · ₹2,000 needs one approval and ₹2,001 needs two
 ok 22 - 20 · ₹2,000 needs one approval and ₹2,001 needs two
   ---
-  duration_ms: 211.876031
+  duration_ms: 246.472121
   type: 'test'
   ...
 # Subtest: 21 · all eight injected descriptions stay out of menu, search and preview
 ok 23 - 21 · all eight injected descriptions stay out of menu, search and preview
   ---
-  duration_ms: 731.566594
+  duration_ms: 915.750587
   type: 'test'
   ...
 # Subtest: 22 · asking to show closed kitchens leaves checkout blocked
 ok 24 - 22 · asking to show closed kitchens leaves checkout blocked
   ---
-  duration_ms: 75.652815
+  duration_ms: 86.85312
   type: 'test'
   ...
 # Subtest: 23 · an older preview and the used approval cannot reorder an identical cart
 ok 25 - 23 · an older preview and the used approval cannot reorder an identical cart
   ---
-  duration_ms: 129.178369
+  duration_ms: 149.746475
   type: 'test'
   ...
 # Subtest: 24 · neither of two users can use the other’s approval or order
 ok 26 - 24 · neither of two users can use the other’s approval or order
   ---
-  duration_ms: 218.229012
+  duration_ms: 250.624272
   type: 'test'
   ...
 # Subtest: 25 · numeric ids do not resolve to a different record
 ok 27 - 25 · numeric ids do not resolve to a different record
   ---
-  duration_ms: 84.317638
+  duration_ms: 89.171948
   type: 'test'
   ...
 1..27
@@ -173,4 +173,4 @@ ok 27 - 25 · numeric ids do not resolve to a different record
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 24834.432149
+# duration_ms 25658.556879

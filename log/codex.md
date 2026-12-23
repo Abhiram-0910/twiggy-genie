@@ -346,3 +346,26 @@ their recorded evidence.
   app build came from `ced62a1`.
 
 HIDDEN TESTS READY
+
+## Server and score evidence round (23 Dec 2026, save 28)
+
+Merged Foundation into `extras-codex` at `178916f`. Save 28 names the tested Foundation code in `STATE.md`; the merge commit also carries the earlier Codex grader and independent tests. Used engineering-standards, code-map, genai-project, diagnosing-bugs, security-check and writing-not-slop. The lead's later frontend commits need a separate merge verification.
+
+- `c75ddaf` accepts whole-number strings for MCP quantities, price limits and ETA minutes without editing their schemas. `8188432` enforces `maxTotalPrice` as a total ceiling.
+- `22d217e` handles vague, missing-restaurant and unclear-edit cases before model-driven cart changes. A specific spicy dosa request goes to search. `5180805` describes whole-cart replacement in the trace.
+- `a57dcbf` applies conversation rules to a full menu when the authenticated client passes `chat_id`. This query selects an owned conversation explicitly, so tabs and unrelated accounts cannot select each other's rules. TODO lead wires the final chat menu to the new parameter. The friend blocked label is frontend-owned.
+- `a04c0ba` keeps nearest alternatives in the named cuisine. `f20d937` keeps normal checkout refusals readable and adds a separate tool sentence for MCP clients. HTTP menu and checkout contracts keep their response shapes.
+- `36d67ad` records ten runs at four workers. Each had 520 passes across 33 test files. The earlier anonymous failure did not recur, so there is no identified cause.
+- `7b5ad9b` adds 10 ordering cases and two HTTP commerce cases. All 27 passed on the first complete rerun. The independent ETA calculation is 10 minutes prep + 28 minutes travel = 38 minutes. The stream visited all five statuses and closed at delivery on the controlled clock. Inspector exercised real Streamable HTTP in both modes and recorded `initialize` only in legacy.
+- `eabb028` keeps exception details out of owned server logs and public errors, reads the profile under the cart lock and checks expiry against the clock within the checkout transaction. It moves catalogue labels to the seed directory and brings backend business limits together. The final Inspector listing had the same bytes as before these changes, and the contract files had not changed between the Foundation merge and that baseline.
+- `b517bf5` adds a sequential message pacing option to the eval CLI. Verified that it refuses concurrent pacing. The user has been asked for an exclusive Gemini window. The new 40-intent run awaits that window. No paid or free provider call was made in this round. The offline replay still reports 24 → 31, 24 → 34 and 28 → 31 for the three archived sample runs. Grading files were untouched.
+
+The final production snapshot installed the lockfile, built with webpack, and passed lint, generated typechecking and 523 unit tests in 34 files. The ten repeated runs are recorded in `tests/hidden/evidence/unit-four-workers.txt`; every repetition used four workers. The auth smoke signed up, signed in, read a profile and cart, checked six unauthenticated reads and confirmed a 429 after two rejected sign-ins following a valid sign-in. The public homepage returned HTTP 200. The unauthenticated GitHub repository lookup returned 404.
+
+The security source scan returned 0 FAIL and 2 LOOK for environment names and shared route guards. Both findings are explained in the score check. A redacted repository history scan found no matches. npm reported four moderate entries in one Drizzle Kit chain, with zero high or critical. The affected esbuild dependency can be installed through the Better Auth dependency tree. TODO lead reviews the lockfile and driver logging in `src/db/client.ts`. No deployment, push, live database write, auth credentials or runtime environment file inspection occurred.
+
+### Handoff for Claude Chat
+
+On the final build the independent HTTP suite passed 27/27 with its controlled expiry and lifecycle, the full black-box suite passed 60/60 in 607.34 s with a real expiry, and six browser tests passed in 11.5 s. Inspector listed the exact same nine tools in both eras and tracked a ₹343 order in each. None of the ten four-worker runs reproduced the unnamed unit failure. The local server on 3001 was stopped. The existing hosted homepage also rendered in a clean Chromium context with writes blocked.
+
+Use the branch ending at the commit containing this handoff, with `eabb028` for server policy and privacy and `b517bf5` for free eval pacing. The working tree leaves the web pages, UI tests, `CONTEXT.md` and `STATE.md` as merged. TODO run the 40 Gemini cases in an exclusive window, then record each improvement and regression against the archived run. TODO merge and repeat the release checks under the lead. TODO verify public repo visibility, a real microphone and language review, a two-phone group order, and the Desktop and Cursor connections. The menu and wording handoffs are in [the score check](../docs/score-check.md).

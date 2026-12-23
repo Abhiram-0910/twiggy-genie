@@ -1,23 +1,60 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { AskInput, Cart, Menu, Order, Preview, PreviewInput, Profile, Refusal, SearchResult } from '@/contract';
+import type {
+  AskInput,
+  Cart,
+  HostGroup,
+  Menu,
+  Order,
+  Preview,
+  PreviewInput,
+  Profile,
+  Refusal,
+  SearchResult,
+  Suggestions,
+} from '@/contract';
 import type { ToolStep } from '@/components/ToolStepTrace';
 import {
   addToCart,
   cancelOrder,
+  endHostGroup,
   fetchCart,
+  fetchHostGroup,
   fetchMenu,
   fetchProfile,
+  fetchSuggestions,
   placeOrder,
   previewOrder,
+  removeGroupFriend,
   searchRestaurants,
+  startHostGroup,
   trackOrder,
   updateCartItem,
 } from './api';
 import { DEFAULT_CHAT_PROMPT, mergeRules, parseChatSearch } from './parse-request';
 
 const ACTIVE_ORDER_STATUSES = new Set(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY']);
+const GROUP_LINK_STORAGE_KEY = 'twiggy_host_group_link';
+
+function readStoredGroupLink(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage.getItem(GROUP_LINK_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function storeGroupLink(token: string | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (token) window.sessionStorage.setItem(GROUP_LINK_STORAGE_KEY, token);
+    else window.sessionStorage.removeItem(GROUP_LINK_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}
 
 export function useOrderDesk() {
   const [prompt, setPrompt] = useState(DEFAULT_CHAT_PROMPT);
@@ -26,6 +63,11 @@ export function useOrderDesk() {
   const [cart, setCart] = useState<Cart | null>(null);
   const [cartLoading, setCartLoading] = useState(true);
   const [cartError, setCartError] = useState<Refusal | null>(null);
+
+  const [suggestions, setSuggestions] = useState<Suggestions | null>(null);
+  const [hostGroup, setHostGroup] = useState<HostGroup | null>(null);
+  const [groupLinkToken, setGroupLinkToken] = useState<string | null>(readStoredGroupLink);
+  const [groupBusy, setGroupBusy] = useState(false);
 
   const [searching, setSearching] = useState(false);
   const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
@@ -64,6 +106,22 @@ export function useOrderDesk() {
     });
   }, []);
 
+  const refreshSuggestions = useCallback(async () => {
+    const res = await fetchSuggestions();
+    if (res.ok) setSuggestions(res);
+  }, []);
+
+  const refreshHostGroup = useCallback(async () => {
+    const res = await fetchHostGroup();
+    if (res.ok) {
+      setHostGroup(res.group);
+      if (!res.group) {
+        setGroupLinkToken(null);
+        storeGroupLink(null);
+      }
+    }
+  }, []);
+
   const retryCart = useCallback(async () => {
     setCartLoading(true);
     const cartRes = await fetchCart();
@@ -78,20 +136,63 @@ export function useOrderDesk() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([fetchProfile(), fetchCart()]).then(([profRes, cartRes]) => {
-      if (!active) return;
-      if (profRes.ok) setProfile(profRes.profile);
-      else setRefusal(profRes.refusal);
-      if (cartRes.ok) {
-        setCart(cartRes);
-        setCartError(null);
-      } else {
-        setCartError(cartRes.refusal);
-      }
-      setCartLoading(false);
-    });
+    Promise.all([fetchProfile(), fetchCart(), fetchSuggestions(), fetchHostGroup()]).then(
+      ([profRes, cartRes, sugRes, grpRes]) => {
+        if (!active) return;
+        if (profRes.ok) setProfile(profRes.profile);
+        else setRefusal(profRes.refusal);
+        if (cartRes.ok) {
+          setCart(cartRes);
+          setCartError(null);
+        } else {
+          setCartError(cartRes.refusal);
+        }
+        if (sugRes.ok) setSuggestions(sugRes);
+        if (grpRes.ok) {
+          setHostGroup(grpRes.group);
+          if (!grpRes.group) {
+            setGroupLinkToken(null);
+            storeGroupLink(null);
+          }
+        }
+        setCartLoading(false);
+      },
+    );
     return () => { active = false; };
   }, []);
+
+  const hasOpenGroup = Boolean(hostGroup);
+  useEffect(() => {
+    if (!hasOpenGroup) return;
+    let stopped = false;
+    const poll = () => {
+      if (stopped || document.visibilityState !== 'visible') return;
+      void Promise.all([fetchHostGroup(), fetchCart()]).then(([grpRes, cartRes]) => {
+        if (stopped) return;
+        if (grpRes.ok) {
+          setHostGroup(grpRes.group);
+          if (!grpRes.group) {
+            setGroupLinkToken(null);
+            storeGroupLink(null);
+          }
+        }
+        if (cartRes.ok) {
+          setCart(cartRes);
+          setCartError(null);
+        }
+      });
+    };
+    const timer = setInterval(poll, 5000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') poll();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [hasOpenGroup]);
 
   const placedOrderId = placedOrder?.order_id ?? null;
   const placedOrderActive = placedOrder ? ACTIVE_ORDER_STATUSES.has(placedOrder.status) : false;
@@ -207,6 +308,7 @@ export function useOrderDesk() {
     setPlacedOrder(null);
     setCartError(null);
     setCart(res);
+    if (hostGroup) void refreshHostGroup();
     pushStep({ id: stepId, tool: 'add_to_cart', args: dishId, status: 'ok', summary: `Cart now ${res.item_count} item(s), ₹${res.total}` });
   }
 
@@ -227,7 +329,50 @@ export function useOrderDesk() {
     setCartError(null);
     setCart(res);
     if (!res.items.length) setRules({});
+    if (hostGroup) void refreshHostGroup();
     pushStep({ id: stepId, tool: 'update_cart_item', args: `${dishId} -> ${quantity}`, status: 'ok', summary: `Total ₹${res.total}` });
+  }
+
+  async function startGroup() {
+    setGroupBusy(true);
+    setRefusal(null);
+    const res = await startHostGroup();
+    setGroupBusy(false);
+    if (!res.ok) {
+      setRefusal(res.refusal);
+      return;
+    }
+    setHostGroup(res.group);
+    setGroupLinkToken(res.link_token);
+    storeGroupLink(res.link_token);
+  }
+
+  async function endGroup() {
+    setGroupBusy(true);
+    setRefusal(null);
+    const res = await endHostGroup();
+    setGroupBusy(false);
+    if (!res.ok) {
+      setRefusal(res.refusal);
+      return;
+    }
+    setHostGroup(null);
+    setGroupLinkToken(null);
+    storeGroupLink(null);
+    void retryCart();
+  }
+
+  async function removeFriend(friendNumber: number) {
+    setGroupBusy(true);
+    setRefusal(null);
+    const res = await removeGroupFriend(friendNumber);
+    setGroupBusy(false);
+    if (!res.ok) {
+      setRefusal(res.refusal);
+      return;
+    }
+    setHostGroup(res.group);
+    void retryCart();
   }
 
   async function runPreview() {
@@ -295,8 +440,12 @@ export function useOrderDesk() {
     setPreview(null);
     setPlacedOrder(res);
     setRules({});
+    setHostGroup(null);
+    setGroupLinkToken(null);
+    storeGroupLink(null);
     setCartError(null);
     setCart({ restaurant: null, items: [], item_count: 0, total: 0 });
+    void refreshSuggestions();
     pushStep({ id: stepId, tool: 'place_order', args: res.order_id, status: 'ok', summary: `Order ${res.order_id} placed` });
   }
 
@@ -310,6 +459,7 @@ export function useOrderDesk() {
       return;
     }
     setPlacedOrder(res);
+    void refreshSuggestions();
   }
 
   const clearPreview = useCallback(() => {
@@ -322,7 +472,12 @@ export function useOrderDesk() {
     setCartError(null);
     setCartLoading(false);
     clearPreview();
-    if (!nextCart.items.length) setRules({});
+    if (!nextCart.items.length) {
+      setRules({});
+      setHostGroup(null);
+      setGroupLinkToken(null);
+      storeGroupLink(null);
+    }
   }, [clearPreview]);
 
   const hearChatRules = useCallback((asked: AskInput) => setChatRules((before) => mergeRules(before, asked)), []);
@@ -341,6 +496,7 @@ export function useOrderDesk() {
 
   return {
     prompt, setPrompt, submittedPrompt, profile, cart, cartLoading, cartError, retryCart,
+    suggestions, refreshSuggestions, hostGroup, groupLinkToken, groupBusy, refreshHostGroup, startGroup, endGroup, removeFriend,
     setCartFromStream, syncAfterDrop, clearPreview, hearChatRules, forgetChatRules,
     searching, searchResult, activeMenu, setActiveMenu, menuLoadingId,
     steps, refusal, pendingDishId, addingDishId, updatingDishId, replacingCart,

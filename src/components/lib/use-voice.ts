@@ -1,0 +1,183 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+export const VOICE_LANGUAGES = [
+  { code: 'en-IN', label: 'English' },
+  { code: 'hi-IN', label: 'Hindi' },
+  { code: 'te-IN', label: 'Telugu' },
+] as const;
+
+export type VoiceLang = (typeof VOICE_LANGUAGES)[number]['code'];
+
+type SpeechRecognitionInstance = {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  continuous: boolean;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
+
+function getRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
+}
+
+const SPOKEN_YES_RE =
+  /^(?:yes|yeah|yep|yup|sure|ok|okay|confirm|order|place\s+order|go\s+ahead|haan|han|ha|theek\s+hai|thik\s+hai|achha|accha|ji|हाँ|हां|जी|ठीक\s+है|ओके|अच्छा|అవును|సరే|ఓకే|ఆర్డర్\s*చేయండి)[.!?,।\s]*$/i;
+
+/** Returns true when a spoken transcript is an order confirmation phrase that must never auto-order. */
+export function isSpokenYes(text: string): boolean {
+  return SPOKEN_YES_RE.test(text.trim());
+}
+
+function guessSpeechLang(text: string, fallback: VoiceLang): VoiceLang {
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN';
+  if (/[\u0900-\u097F]/.test(text)) return 'hi-IN';
+  return fallback;
+}
+
+export function useVoice({ onTranscript }: { onTranscript: (text: string) => void }) {
+  const [mounted, setMounted] = useState(false);
+  const [hasInput, setHasInput] = useState(false);
+  const [hasOutput, setHasOutput] = useState(false);
+  const [lang, setLang] = useState<VoiceLang>('en-IN');
+  const [listening, setListening] = useState(false);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const recRef = useRef<SpeechRecognitionInstance | null>(null);
+  const onTranscriptRef = useRef(onTranscript);
+
+  useEffect(() => {
+    onTranscriptRef.current = onTranscript;
+  }, [onTranscript]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      setMounted(true);
+      setHasInput(Boolean(getRecognitionCtor()));
+      setHasOutput(typeof window !== 'undefined' && 'speechSynthesis' in window);
+    }, 0);
+    return () => {
+      clearTimeout(id);
+      recRef.current?.abort();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const startListening = useCallback(() => {
+    const Ctor = getRecognitionCtor();
+    if (!Ctor) {
+      setNotice('Voice input is not supported in this browser.');
+      return;
+    }
+    setNotice(null);
+    try {
+      recRef.current?.abort();
+      const rec = new Ctor();
+      rec.lang = lang;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      rec.continuous = false;
+      rec.onresult = (event) => {
+        const parts: string[] = [];
+        for (let i = 0; i < event.results.length; i += 1) {
+          const item = event.results[i]?.[0]?.transcript;
+          if (item) parts.push(item);
+        }
+        const heard = parts.join(' ').trim();
+        if (heard) onTranscriptRef.current(heard);
+      };
+      rec.onerror = (event) => {
+        setListening(false);
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          setNotice('Microphone permission was denied. Type your request or allow microphone access.');
+        } else if (event.error === 'no-speech') {
+          setNotice('No speech was heard. Try speaking closer to the microphone.');
+        } else if (event.error === 'audio-capture') {
+          setNotice('No microphone was found on this device.');
+        } else if (event.error !== 'aborted') {
+          setNotice('Browser speech recognition could not finish. You can type your request instead.');
+        }
+      };
+      rec.onend = () => {
+        setListening(false);
+      };
+      recRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      setListening(false);
+      setNotice('Could not start browser speech recognition.');
+    }
+  }, [lang]);
+
+  const stopListening = useCallback(() => {
+    recRef.current?.stop();
+    setListening(false);
+  }, []);
+
+  const toggleSpeaking = useCallback((id: string, text: string) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setNotice('Read aloud is not supported in this browser.');
+      return;
+    }
+    const synth = window.speechSynthesis;
+    if (speakingId === id) {
+      synth.cancel();
+      setSpeakingId(null);
+      return;
+    }
+    try {
+      synth.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = guessSpeechLang(text, lang);
+      utterance.onend = () => setSpeakingId((curr) => (curr === id ? null : curr));
+      utterance.onerror = () => {
+        setSpeakingId(null);
+        setNotice('Browser speech playback failed.');
+      };
+      setSpeakingId(id);
+      synth.speak(utterance);
+    } catch {
+      setSpeakingId(null);
+      setNotice('Browser speech playback is unavailable.');
+    }
+  }, [lang, speakingId]);
+
+  const stopSpeaking = useCallback(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingId(null);
+  }, []);
+
+  return {
+    mounted,
+    hasInput,
+    hasOutput,
+    lang,
+    setLang,
+    listening,
+    startListening,
+    stopListening,
+    speakingId,
+    toggleSpeaking,
+    stopSpeaking,
+    notice,
+    clearNotice: () => setNotice(null),
+  };
+}

@@ -85,7 +85,7 @@ export function ProofReceipt({ preview, chatReceipt, isExample = false }: ProofR
     >
       <div className="bill-perforation" aria-hidden="true" />
       <div className="p-[var(--space-xs)] sm:p-[var(--space-sm)]">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-[var(--space-sm)] gap-y-[var(--space-3xs)] border-b border-[var(--color-bill-rule)] pb-[var(--space-2xs)]">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-[var(--space-sm)] gap-y-[var(--space-3xs)] border-b border-[var(--color-bill-rule)] pb-[var(--space-3xs)]">
           <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-bold text-[var(--color-ink)] leading-tight">
               {receipt.restaurant.name}
@@ -104,7 +104,7 @@ export function ProofReceipt({ preview, chatReceipt, isExample = false }: ProofR
           </div>
         </div>
 
-        <div className="mt-[var(--space-2xs)]">
+        <div className="mt-[var(--space-3xs)]">
           <table className="w-full table-fixed border-collapse border border-[var(--color-bill-rule)] text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-[var(--color-bill-rule)] bg-[var(--color-bill-stub)] text-[var(--color-accent)]">
@@ -127,11 +127,11 @@ export function ProofReceipt({ preview, chatReceipt, isExample = false }: ProofR
             </thead>
             <tbody>
               {receipt.items.map((item, idx) => (
-                <tr key={item.dish_id} className="border-b border-[var(--color-bill-rule)] align-top">
-                  <td className="tabular border-r border-[var(--color-bill-rule)] px-1 py-1 text-center text-[var(--color-ink-2)]">
+                <tr key={`${item.dish_id}-${idx}`} className="border-b border-[var(--color-bill-rule)] align-top">
+                  <td className="tabular border-r border-[var(--color-bill-rule)] px-1 py-0.5 text-center text-[var(--color-ink-2)]">
                     {idx + 1}
                   </td>
-                  <td className="border-r border-[var(--color-bill-rule)] px-1.5 sm:px-2 py-1 text-[var(--color-ink)] min-w-0 break-words">
+                  <td className="border-r border-[var(--color-bill-rule)] px-1.5 sm:px-2 py-0.5 text-[var(--color-ink)] min-w-0 break-words">
                     <span className="font-semibold">{item.name}</span>
                     <details className="inline-block ml-[var(--space-xs)] text-xs text-[var(--color-muted)] align-baseline">
                       <summary className="cursor-pointer select-none inline-block">
@@ -140,13 +140,13 @@ export function ProofReceipt({ preview, chatReceipt, isExample = false }: ProofR
                       <span className="mono-id block pt-[var(--space-3xs)]">Dish ID: {item.dish_id}</span>
                     </details>
                   </td>
-                  <td className="tabular border-r border-[var(--color-bill-rule)] px-1 py-1 text-right text-[var(--color-ink)]">
+                  <td className="tabular border-r border-[var(--color-bill-rule)] px-1 py-0.5 text-right text-[var(--color-ink)]">
                     {item.quantity}
                   </td>
-                  <td className="tabular border-r border-[var(--color-bill-rule)] px-1 py-1 text-right text-[var(--color-ink-2)]">
+                  <td className="tabular border-r border-[var(--color-bill-rule)] px-1 py-0.5 text-right text-[var(--color-ink-2)]">
                     ₹{item.unit_price}
                   </td>
-                  <td className="tabular px-1.5 sm:px-2 py-1 text-right font-semibold text-[var(--color-ink)]">
+                  <td className="tabular px-1.5 sm:px-2 py-0.5 text-right font-semibold text-[var(--color-ink)]">
                     ₹{item.line_total}
                   </td>
                 </tr>
@@ -154,10 +154,10 @@ export function ProofReceipt({ preview, chatReceipt, isExample = false }: ProofR
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-b-2 border-[var(--color-ink)] bg-[var(--color-bill-stub)]">
-                <td colSpan={4} className="border-r border-[var(--color-bill-rule)] px-1.5 sm:px-2 py-1 text-right text-xs sm:text-sm font-semibold text-[var(--color-ink)]">
+                <td colSpan={4} className="border-r border-[var(--color-bill-rule)] px-1.5 sm:px-2 py-0.5 text-right text-xs sm:text-sm font-semibold text-[var(--color-ink)]">
                   Total (dishes only)
                 </td>
-                <td className="mono-id px-1.5 sm:px-2 py-1 text-right text-sm sm:text-base font-semibold text-[var(--color-ink)]">
+                <td className="mono-id px-1.5 sm:px-2 py-0.5 text-right text-sm sm:text-base font-semibold text-[var(--color-ink)]">
                   ₹{receipt.total}
                 </td>
               </tr>
@@ -165,7 +165,7 @@ export function ProofReceipt({ preview, chatReceipt, isExample = false }: ProofR
           </table>
         </div>
 
-        <dl className="mt-[var(--space-2xs)] grid grid-cols-3 gap-[var(--space-xs)] border-b border-[var(--color-bill-rule)] pb-[var(--space-2xs)] text-xs">
+        <dl className="mt-[var(--space-3xs)] grid grid-cols-3 gap-[var(--space-xs)] border-b border-[var(--color-bill-rule)] pb-[var(--space-3xs)] text-xs">
           <div className="min-w-0">
             <dt className="text-[var(--color-muted)]">Arrival</dt>
             <dd className="tabular font-semibold text-[var(--color-ink)]">
@@ -187,18 +187,18 @@ export function ProofReceipt({ preview, chatReceipt, isExample = false }: ProofR
         </dl>
 
         {asked.length > 0 && (
-          <p className="mt-[var(--space-2xs)] border-b border-[var(--color-bill-rule)] pb-[var(--space-2xs)] text-xs text-[var(--color-ink)] leading-snug">
+          <p className="mt-[var(--space-3xs)] border-b border-[var(--color-bill-rule)] pb-[var(--space-3xs)] text-xs text-[var(--color-ink)] leading-snug">
             <span className="font-semibold">Asked for in this order:</span> {asked.join(', ')}
           </p>
         )}
 
-        <div className="mt-[var(--space-2xs)]">
+        <div className="mt-[var(--space-3xs)]">
           <details className="rounded-[var(--radius-sm)] bg-[var(--color-bill-stub)] border border-[var(--color-bill-rule)] px-[var(--space-xs)] py-[var(--space-3xs)]">
             <summary
               aria-label={checksSummary}
-              className="cursor-pointer select-none font-sans text-xs font-semibold text-[var(--color-ink)] flex flex-wrap items-center justify-between gap-x-[var(--space-xs)] gap-y-[var(--space-3xs)] py-[var(--space-3xs)]"
+              className="cursor-pointer select-none font-sans text-xs font-semibold text-[var(--color-ink)] flex flex-wrap items-center justify-between gap-x-[var(--space-xs)] gap-y-0"
             >
-              <span className="flex flex-wrap items-center gap-x-[var(--space-xs)] gap-y-[var(--space-3xs)]">
+              <span className="flex flex-wrap items-center gap-x-[var(--space-xs)] gap-y-0">
                 {receipt.checks.map((check) => (
                   <span key={check.rule} className="inline-flex items-center gap-[var(--space-3xs)] whitespace-nowrap">
                     {check.passed ? (
@@ -222,7 +222,7 @@ export function ProofReceipt({ preview, chatReceipt, isExample = false }: ProofR
           </details>
         </div>
 
-        <div className="mt-[var(--space-2xs)] rounded-[var(--radius-sm)] border border-dashed border-[var(--color-warn)] bg-[var(--color-warn-soft)] px-[var(--space-xs)] py-[var(--space-2xs)]">
+        <div className="mt-[var(--space-3xs)] rounded-[var(--radius-sm)] border border-dashed border-[var(--color-warn)] bg-[var(--color-warn-soft)] px-[var(--space-xs)] py-[var(--space-3xs)]">
           <p className="text-xs font-semibold text-[var(--color-warn)] leading-tight">What the data cannot tell you</p>
           <ul className="mt-[var(--space-3xs)] flex flex-col gap-0 list-disc pl-4 m-0 text-xs leading-snug text-[var(--color-ink)]">
             {receipt.not_known.map((note, idx) => (

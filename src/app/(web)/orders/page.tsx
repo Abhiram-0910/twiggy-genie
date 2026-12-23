@@ -2,19 +2,38 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import type { Order, Refusal } from '@/contract';
+import type { Order, PersonBill, Refusal } from '@/contract';
 import { OrderTracker } from '@/components/OrderTracker';
 import { RefusalBanner } from '@/components/RefusalBanner';
-import { cancelOrder, fetchOrders } from '@/components/lib/api';
+import { cancelOrder, fetchOrderBill, fetchOrders } from '@/components/lib/api';
 
 const ACTIVE_STATUSES = new Set(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY']);
 
 export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [bills, setBills] = useState<Record<string, PersonBill[]>>({});
   const [loading, setLoading] = useState(true);
   const [loadRefusal, setLoadRefusal] = useState<Refusal | null>(null);
   const [actionRefusal, setActionRefusal] = useState<Refusal | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  const loadBills = useCallback(async (rows: Order[]) => {
+    const missing = rows.filter((o) => !bills[o.order_id]);
+    if (missing.length === 0) return;
+    const entries = await Promise.all(
+      missing.map(async (o) => {
+        const res = await fetchOrderBill(o.order_id);
+        return res.ok ? ([o.order_id, res.people] as const) : null;
+      }),
+    );
+    const updates: Record<string, PersonBill[]> = {};
+    for (const entry of entries) {
+      if (entry) updates[entry[0]] = entry[1];
+    }
+    if (Object.keys(updates).length > 0) {
+      setBills((prev) => ({ ...prev, ...updates }));
+    }
+  }, [bills]);
 
   const load = useCallback(async (clearAction = false) => {
     const res = await fetchOrders();
@@ -27,7 +46,8 @@ export default function OrdersPage() {
     if (clearAction) setActionRefusal(null);
     setOrders(res.orders);
     setLoading(false);
-  }, []);
+    void loadBills(res.orders);
+  }, [loadBills]);
 
   useEffect(() => {
     const id = setTimeout(() => { void load(false); }, 0);
@@ -93,6 +113,7 @@ export default function OrdersPage() {
               <OrderTracker
                 key={order.order_id}
                 order={order}
+                people={bills[order.order_id]}
                 cancelling={cancellingId === order.order_id}
                 onCancel={handleCancel}
               />

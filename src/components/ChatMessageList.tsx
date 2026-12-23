@@ -9,6 +9,7 @@ import type {
   GenieMessage,
   Menu,
   Order,
+  PersonBill,
   SearchResult,
 } from '@/contract';
 import { ChatResults } from './ChatResults';
@@ -26,7 +27,11 @@ type ChatMessageListProps = {
   menuLoadingId: string | null;
   addingDishId: string | null;
   liveOrders: Record<string, Order>;
+  orderBills?: Record<string, PersonBill[]>;
   cancellingOrderId: string | null;
+  hasSpeechOutput?: boolean;
+  speakingId?: string | null;
+  onToggleSpeak?: (id: string, text: string) => void;
   onSendOption: (text: string) => void;
   onConfirmReceipt: (receiptId: string) => void;
   onRetry: () => void;
@@ -154,7 +159,11 @@ export function ChatMessageList({
   menuLoadingId,
   addingDishId,
   liveOrders,
+  orderBills = {},
   cancellingOrderId,
+  hasSpeechOutput = false,
+  speakingId = null,
+  onToggleSpeak,
   onSendOption,
   onConfirmReceipt,
   onRetry,
@@ -193,7 +202,7 @@ export function ChatMessageList({
         if (msg.role === 'user') {
           const text = msg.parts.filter((p) => p.type === 'text').map((p) => p.text).join('');
           return (
-            <div key={msg.id} id={`msg-${msg.id}`} className="ledger-well scroll-mt-[var(--space-sm)] px-[var(--space-sm)] py-[var(--space-xs)]">
+            <div key={msg.id} id={`msg-${msg.id}`} className="ledger-well scroll-mt-[var(--space-sm)] px-[var(--space-sm)] py-[var(--space-2xs)] sm:py-[var(--space-xs)]">
               <p className="text-xs sm:text-sm text-[var(--color-ink)] whitespace-pre-wrap leading-snug">
                 <span className="font-semibold text-[var(--color-muted)] mr-[var(--space-xs)]">You:</span>
                 {text}
@@ -232,14 +241,25 @@ export function ChatMessageList({
         const receiptDishSet = new Set(receiptDishIds);
 
         return (
-          <article key={msg.id} className="ledger-card p-[var(--space-xs)] sm:p-[var(--space-md)] flex flex-col gap-[var(--space-xs)] sm:gap-[var(--space-sm)]">
+          <article key={msg.id} className="ledger-card p-[var(--space-xs)] sm:p-[var(--space-sm)] flex flex-col gap-[var(--space-2xs)] sm:gap-[var(--space-xs)]">
             <div className="flex items-baseline justify-between gap-[var(--space-xs)]">
               <p className="text-xs font-semibold text-[var(--color-accent)]">Genie</p>
-              {isBusy && isLatestMsg && !activeStep && (
-                <span role="status" className="text-xs font-semibold text-[var(--color-muted)]">
-                  Checking the menu…
-                </span>
-              )}
+              <div className="flex items-center gap-[var(--space-xs)]">
+                {textContent && hasSpeechOutput && onToggleSpeak && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleSpeak(msg.id, textContent)}
+                    className="btn-quiet min-h-7 px-[var(--space-xs)] text-xs"
+                  >
+                    {speakingId === msg.id ? 'Stop reading' : 'Read aloud'}
+                  </button>
+                )}
+                {isBusy && isLatestMsg && !activeStep && (
+                  <span role="status" className="text-xs font-semibold text-[var(--color-muted)]">
+                    Checking the menu…
+                  </span>
+                )}
+              </div>
             </div>
 
             {isBusy && isLatestMsg && activeStep && (
@@ -299,6 +319,7 @@ export function ChatMessageList({
                 <OrderTracker
                   key={part.id ?? `ord-${idx}`}
                   order={order}
+                  people={orderBills[order.order_id]}
                   cancelling={cancellingOrderId === order.order_id}
                   onCancel={onCancelOrder}
                 />

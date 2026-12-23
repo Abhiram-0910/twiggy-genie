@@ -300,6 +300,14 @@ textarea:focus-visible {
   cursor: not-allowed;
 }
 
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 1rem;
+  }
+}
+
 .field-input[aria-invalid='true'] {
   border-color: var(--color-error);
 }
@@ -326,10 +334,10 @@ textarea:focus-visible {
 }
 
 .bill-perforation {
-  height: 0.625rem;
+  height: 0.4375rem;
   background-color: var(--color-bill-stub);
-  background-image: radial-gradient(circle at 0.375rem 0.3125rem, var(--color-paper) 2px, transparent 2.5px);
-  background-size: 0.75rem 0.625rem;
+  background-image: radial-gradient(circle at 0.3125rem 0.21875rem, var(--color-paper) 1.75px, transparent 2.25px);
+  background-size: 0.625rem 0.4375rem;
   background-repeat: repeat-x;
   border-bottom: 1.5px dashed var(--color-bill-rule);
 }

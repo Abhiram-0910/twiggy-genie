@@ -2,7 +2,18 @@
 
 import Link from 'next/link';
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type Cart, type ChatReceipt, type ChatStep, type Diet, MAX_MESSAGE_CHARS, type Order, type SearchInput } from '@/contract';
+import {
+  type Cart,
+  type ChatReceipt,
+  type ChatRules,
+  type ChatStep,
+  type Diet,
+  MAX_MESSAGE_CHARS,
+  type Meal,
+  type Order,
+  type PersonBill,
+  type SearchInput,
+} from '@/contract';
 import { parseAllergies, stricter } from '@/domain/guard';
 import { CartPanel } from '@/components/CartPanel';
 import { ChatMessageList } from '@/components/ChatMessageList';
@@ -13,15 +24,24 @@ import { OrderTracker } from '@/components/OrderTracker';
 import { ProofReceipt } from '@/components/ProofReceipt';
 import { RefusalBanner } from '@/components/RefusalBanner';
 import { ToolStepTrace } from '@/components/ToolStepTrace';
-import { cancelOrder, fetchOrders } from '@/components/lib/api';
+import { cancelOrder, fetchOrderBill, fetchOrders } from '@/components/lib/api';
 import { useOrderStream } from '@/components/lib/order-stream';
 import { DEFAULT_CHAT_PROMPT, parseChatSearch } from '@/components/lib/parse-request';
 import { useOrderDesk } from '@/components/lib/use-order-desk';
 import { useStreamingChat } from '@/components/lib/use-streaming-chat';
+import { isSpokenYes, useVoice, VOICE_LANGUAGES, type VoiceLang } from '@/components/lib/use-voice';
 
 /** An answer runs up to 45 seconds on the server, also when the page no longer listens. */
 const LOOK_AGAIN_MS = [0, 5_000, 20_000, 50_000];
 const contents = (cart: Cart | null) => (cart?.items ?? []).map(({ dish_id, quantity }) => `${dish_id}:${quantity}`).join();
+
+const MEAL_LABELS: Record<Meal, string> = {
+  breakfast: 'Breakfast',
+  lunch: 'Lunch',
+  snack: 'Snack',
+  dinner: 'Dinner',
+  late_night: 'Late night',
+};
 
 type OrderWishLimits = Partial<Pick<SearchInput, 'city' | 'diet' | 'exclude_allergens' | 'max_price' | 'max_eta_minutes' | 'min_spice' | 'max_spice' | 'cuisine' | 'veg_only'>>;
 
@@ -34,8 +54,12 @@ function LiveOrder({ order, onUpdate }: { order: Order; onUpdate: (next: Order) 
 export default function ChatPage() {
   const desk = useOrderDesk();
   const [input, setInput] = useState(DEFAULT_CHAT_PROMPT);
+  const [spokenDraft, setSpokenDraft] = useState(false);
+  const [spokenYesNotice, setSpokenYesNotice] = useState<string | null>(null);
+  const [suggestionNote, setSuggestionNote] = useState<string | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
   const [liveOrders, setLiveOrders] = useState<Record<string, Order>>({});
+  const [orderBills, setOrderBills] = useState<Record<string, PersonBill[]>>({});
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
   const [cancelRefusal, setCancelRefusal] = useState<ReturnType<typeof useOrderDesk>['refusal']>(null);
   const [dropRecoveredOrder, setDropRecoveredOrder] = useState<Order | null>(null);
@@ -43,21 +67,45 @@ export default function ChatPage() {
   const sheetRef = useRef<HTMLDialogElement>(null);
   const autoRanRef = useRef(false);
   const knownOrders = useRef(new Set<string>());
+  const fetchedBillIds = useRef(new Set<string>());
   const [cartAtSend, setCartAtSend] = useState('');
   const [retryNote, setRetryNote] = useState<string | null>(null);
   const [orderLimits, setOrderLimits] = useState<OrderWishLimits>({});
-  const { syncAfterDrop, hearChatRules, forgetChatRules } = desk;
+  const [serverRules, setServerRules] = useState<ChatRules | null>(null);
+  const { syncAfterDrop, hearChatRules, forgetChatRules, refreshSuggestions, refreshHostGroup } = desk;
+
+  const voice = useVoice({
+    onTranscript: (heard) => {
+      setInput(heard);
+      setSpokenDraft(true);
+      setSpokenYesNotice(null);
+    },
+  });
+
+  const loadOrderBill = useCallback((orderId: string) => {
+    if (fetchedBillIds.current.has(orderId)) return;
+    fetchedBillIds.current.add(orderId);
+    void fetchOrderBill(orderId).then((res) => {
+      if (res.ok && res.people.length > 1) {
+        setOrderBills((prev) => ({ ...prev, [orderId]: res.people }));
+      }
+    });
+  }, []);
 
   const handleOrderUpdate = useCallback((next: Order) => {
     knownOrders.current.add(next.order_id);
     setLiveOrders((prev) => ({ ...prev, [next.order_id]: next }));
+    loadOrderBill(next.order_id);
     if (next.status === 'PLACED') {
+      setServerRules(null);
       setOrderLimits((prev) => ({
         ...(prev.diet && { diet: prev.diet }),
         ...(prev.exclude_allergens && { exclude_allergens: prev.exclude_allergens }),
       }));
+      void refreshSuggestions();
+      void refreshHostGroup();
     }
-  }, []);
+  }, [loadOrderBill, refreshSuggestions, refreshHostGroup]);
 
   /** Loads cart and orders. Shows an order that the page has not heard of. */
   const syncWithServer = useCallback(async () => {
@@ -119,6 +167,7 @@ export default function ChatPage() {
     },
     onOrderPart: handleOrderUpdate,
     onReceiptPart: handleReceiptPart,
+    onChatRulesPart: setServerRules,
     onRules: hearChatRules,
     onStepPart: handleStepArgs,
     onConnectionDrop: handleConnectionDrop,
@@ -131,6 +180,7 @@ export default function ChatPage() {
     setDropRecoveredOrder(null);
     setCancelRefusal(null);
     setRetryNote(null);
+    setSuggestionNote(null);
     if (text) {
       const parsed = parseChatSearch(text).input;
       const parsedAllergies = parsed.exclude_allergens?.length
@@ -157,9 +207,9 @@ export default function ChatPage() {
   }, [desk.cart]);
 
   const { sendText, confirmReceipt } = chat;
-  const send = useCallback((text: string) => {
+  const send = useCallback((text: string, options?: { spoken?: boolean }) => {
     beginMessage(text);
-    void sendText(text);
+    void sendText(text, options);
   }, [beginMessage, sendText]);
   const confirm = useCallback((receiptId: string) => {
     beginMessage();
@@ -176,6 +226,7 @@ export default function ChatPage() {
         if (!pending) return;
         window.sessionStorage.removeItem(PENDING_CHAT_PROMPT_KEY);
         setInput('');
+        setSpokenDraft(false);
         send(pending);
       } catch {
         // Ignore storage errors.
@@ -196,6 +247,23 @@ export default function ChatPage() {
   }
 
   const headRulesText = useMemo(() => {
+    if (serverRules) {
+      const avoided = [...new Set([
+        ...serverRules.allergens,
+        ...serverRules.unlabelled_allergies,
+        ...(serverRules.asked_for?.allergens ?? []),
+        ...(serverRules.asked_for?.unlabelled_allergies ?? []),
+      ])];
+      const parts: string[] = [serverRules.city, serverRules.diet];
+      if (avoided.length > 0) parts.push(`no ${avoided.join(', ')}`);
+      const priceLimit = serverRules.limits.max_total ?? serverRules.limits.max_price;
+      if (priceLimit !== undefined) parts.push(`up to ₹${priceLimit}`);
+      else if (serverRules.budget !== null) parts.push(`budget ₹${serverRules.budget}`);
+      if (serverRules.limits.max_eta_minutes !== undefined) {
+        parts.push(`within ${serverRules.limits.max_eta_minutes} min`);
+      }
+      return parts.join(', ');
+    }
     if (!desk.profile) return null;
     const p = desk.profile;
     const city = orderLimits.city ?? p.city;
@@ -226,7 +294,7 @@ export default function ChatPage() {
     else if (orderLimits.max_spice !== undefined) parts.push(`spice <= ${orderLimits.max_spice}`);
     if (orderLimits.cuisine) parts.push(orderLimits.cuisine);
     return parts.join(', ');
-  }, [desk.profile, desk.rules, desk.cart, desk.maxTotal, desk.maxEta, orderLimits]);
+  }, [serverRules, desk.profile, desk.rules, desk.cart, desk.maxTotal, desk.maxEta, orderLimits]);
 
   function openSheet() {
     setSheetOpen(true);
@@ -242,8 +310,20 @@ export default function ChatPage() {
     e.preventDefault();
     const trimmed = input.trim();
     if (!trimmed || chat.isBusy) return;
-    send(trimmed);
+    if (spokenDraft && isSpokenYes(trimmed)) {
+      setSpokenYesNotice('A spoken yes never places an order. Tap the Yes button below the bill to confirm.');
+      const yesBtn = document.querySelector<HTMLButtonElement>('[data-yes-button="true"]');
+      if (yesBtn) {
+        yesBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        yesBtn.focus();
+      }
+      return;
+    }
+    const wasSpoken = spokenDraft;
+    setSpokenYesNotice(null);
+    setSpokenDraft(false);
     setInput('');
+    send(trimmed, wasSpoken ? { spoken: true } : undefined);
   }
 
   function handleManualSearch(e: FormEvent<HTMLFormElement>) {
@@ -283,7 +363,18 @@ export default function ChatPage() {
     onMaxEtaChange: desk.setMaxEta,
     onUpdateQty: (dishId: string, qty: number) => void desk.updateQty(dishId, qty),
     onPreview: handlePreview,
+    hostGroup: desk.hostGroup,
+    groupLinkToken: desk.groupLinkToken,
+    groupBusy: desk.groupBusy,
+    onStartGroup: () => void desk.startGroup(),
+    onEndGroup: () => void desk.endGroup(),
+    onRemoveFriend: (friendNumber: number) => void desk.removeFriend(friendNumber),
   };
+
+  const usualTop = desk.suggestions?.usual[0] ?? null;
+  const notTodayTop = desk.suggestions?.not_today[0] ?? null;
+  const nowPick = desk.suggestions?.now.dishes[0] ?? null;
+  const mealLabel = desk.suggestions ? MEAL_LABELS[desk.suggestions.now.meal] : null;
 
   return (
     <div className="container-ledger py-[var(--space-xs)] sm:py-[var(--space-md)] pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-[var(--space-xl)]">
@@ -305,11 +396,15 @@ export default function ChatPage() {
               if (chat.isBusy) handleConnectionDrop();
               chat.startNewChat();
               forgetChatRules();
+              setServerRules(null);
               setOrderLimits({});
               setDropRecoveredOrder(null);
               setLiveOrders({});
+              setOrderBills({});
               setCancelRefusal(null);
               setRetryNote(null);
+              setSpokenYesNotice(null);
+              setSpokenDraft(false);
             }}
             className="btn-quiet min-h-8 sm:min-h-9 px-[var(--space-xs)] sm:px-[var(--space-sm)] text-xs sm:text-sm"
           >
@@ -329,7 +424,7 @@ export default function ChatPage() {
         </div>
       </div>
 
-      <div className="mt-[var(--space-sm)] sm:mt-[var(--space-md)] grid grid-cols-1 gap-[var(--space-lg)] lg:grid-cols-12 items-start">
+      <div className="mt-[var(--space-xs)] sm:mt-[var(--space-sm)] grid grid-cols-1 gap-[var(--space-lg)] lg:grid-cols-12 items-start">
         <div className="lg:col-span-8 flex flex-col gap-[var(--space-sm)] min-w-0">
           {desk.refusal && (
             // It can come from a button far down in the results, so it stays in view.
@@ -352,8 +447,12 @@ export default function ChatPage() {
               menuLoadingId={desk.menuLoadingId}
               addingDishId={desk.addingDishId}
               liveOrders={liveOrders}
+              orderBills={orderBills}
               cancellingOrderId={cancellingOrderId}
-              onSendOption={send}
+              hasSpeechOutput={voice.mounted && voice.hasOutput}
+              speakingId={voice.speakingId}
+              onToggleSpeak={voice.toggleSpeaking}
+              onSendOption={(opt) => send(opt)}
               onConfirmReceipt={confirm}
               onRetry={() => void chat.retryLast()}
               onOpenManual={() => setManualOpen(true)}
@@ -397,12 +496,73 @@ export default function ChatPage() {
           {dropRecoveredOrder && !chat.messages.some((m) => m.parts.some((p) => p.type === 'data-order' && (p.data as Order).order_id === dropRecoveredOrder.order_id)) && (
             <OrderTracker
               order={liveOrders[dropRecoveredOrder.order_id] ?? dropRecoveredOrder}
+              people={orderBills[dropRecoveredOrder.order_id]}
               cancelling={cancellingOrderId === dropRecoveredOrder.order_id}
               onCancel={(id) => void handleCancelStreamOrder(id)}
             />
           )}
 
-          <form onSubmit={handleChatSubmit} className="ledger-card p-[var(--space-sm)] sm:p-[var(--space-md)] lg:sticky lg:bottom-[var(--space-sm)] lg:z-10">
+          <form onSubmit={handleChatSubmit} className="ledger-card p-[var(--space-sm)] sm:p-[var(--space-md)]">
+            {desk.suggestions && (
+              <div className="mb-[var(--space-xs)] flex flex-wrap items-center gap-[var(--space-xs)]" data-testid="suggestions-bar">
+                {usualTop ? (
+                  <button
+                    type="button"
+                    disabled={desk.addingDishId === usualTop.dish.dish_id}
+                    onClick={() => {
+                      setSuggestionNote(null);
+                      void desk.addDish(usualTop.dish.dish_id, false);
+                    }}
+                    className="btn-quiet min-h-8 px-[var(--space-xs)] sm:px-[var(--space-sm)] text-xs"
+                  >
+                    {usualTop.times === 1 ? 'Last time' : 'Your usual'}: {usualTop.dish.name} (₹{usualTop.dish.price})
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSuggestionNote(
+                        notTodayTop
+                          ? `${notTodayTop.name} from ${notTodayTop.restaurant} is not available today: ${notTodayTop.why}`
+                          : 'No eligible past orders yet. Your usual appears after your first completed order.',
+                      )
+                    }
+                    className="btn-quiet min-h-8 px-[var(--space-xs)] sm:px-[var(--space-sm)] text-xs"
+                  >
+                    Your usual
+                  </button>
+                )}
+
+                {nowPick ? (
+                  <button
+                    type="button"
+                    disabled={desk.addingDishId === nowPick.dish.dish_id}
+                    onClick={() => {
+                      setSuggestionNote(null);
+                      void desk.addDish(nowPick.dish.dish_id, false);
+                    }}
+                    className="btn-quiet min-h-8 px-[var(--space-xs)] sm:px-[var(--space-sm)] text-xs"
+                  >
+                    {mealLabel} pick: {nowPick.dish.name} (₹{nowPick.dish.price})
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setSuggestionNote(desk.suggestions?.now.says ?? null)}
+                    className="btn-quiet min-h-8 px-[var(--space-xs)] sm:px-[var(--space-sm)] text-xs"
+                  >
+                    {mealLabel} suggestion
+                  </button>
+                )}
+              </div>
+            )}
+
+            {suggestionNote && (
+              <p role="status" className="mb-[var(--space-xs)] text-xs text-[var(--color-ink-2)]">
+                {suggestionNote}
+              </p>
+            )}
+
             <label htmlFor="chat-prompt" className="block text-sm font-semibold text-[var(--color-ink)]">
               Ask Genie to order for you
             </label>
@@ -413,7 +573,14 @@ export default function ChatPage() {
                 maxLength={MAX_MESSAGE_CHARS}
                 enterKeyHint="send"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setInput(next);
+                  if (!next.trim()) {
+                    setSpokenDraft(false);
+                    setSpokenYesNotice(null);
+                  }
+                }}
                 placeholder="Order something spicy under ₹300, no peanuts…"
                 className="field-input flex-1"
               />
@@ -435,8 +602,70 @@ export default function ChatPage() {
                 </button>
               )}
             </div>
+
+            {voice.mounted && (
+              <div className="mt-[var(--space-xs)] flex flex-wrap items-center gap-[var(--space-xs)] text-xs">
+                {voice.hasInput ? (
+                  <>
+                    <label htmlFor="voice-lang" className="text-[var(--color-ink-2)]">
+                      Voice:
+                    </label>
+                    <select
+                      id="voice-lang"
+                      value={voice.lang}
+                      onChange={(e) => voice.setLang(e.target.value as VoiceLang)}
+                      className="field-input w-auto min-h-8 px-[var(--space-xs)] py-0 text-xs"
+                    >
+                      {VOICE_LANGUAGES.map((item) => (
+                        <option key={item.code} value={item.code}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      aria-pressed={voice.listening}
+                      onClick={voice.listening ? voice.stopListening : voice.startListening}
+                      className="btn-quiet min-h-8 px-[var(--space-sm)] text-xs"
+                    >
+                      {voice.listening ? 'Stop listening' : 'Speak'}
+                    </button>
+                    {spokenDraft && (
+                      <span className="text-[var(--color-ink-2)]">
+                        Heard by voice. Check text above before pressing Send.
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-[var(--color-muted)]">
+                    Voice input is unavailable in this browser.
+                  </span>
+                )}
+                {!voice.hasOutput && (
+                  <span className="text-[var(--color-muted)]">
+                    Read aloud is unavailable in this browser.
+                  </span>
+                )}
+              </div>
+            )}
+
+            {voice.notice && (
+              <p role="status" className="mt-[var(--space-xs)] text-xs font-semibold text-[var(--color-warn)]">
+                {voice.notice}
+              </p>
+            )}
+
+            {spokenYesNotice && (
+              <p
+                role="alert"
+                className="mt-[var(--space-xs)] rounded-[var(--radius-sm)] border border-[var(--color-warn)] bg-[var(--color-warn-soft)] px-[var(--space-xs)] py-[var(--space-2xs)] text-xs font-semibold text-[var(--color-ink)]"
+              >
+                {spokenYesNotice}
+              </p>
+            )}
+
             <p className="mt-[var(--space-2xs)] text-xs text-[var(--color-muted)]">
-              Streams replies, tool checks, bill-book receipt, and live order tracking over MCP.
+              Streams replies, tool checks, cash memo receipt, and live order tracking over MCP.
             </p>
           </form>
 
@@ -473,6 +702,7 @@ export default function ChatPage() {
                 <div className="flex flex-col gap-[var(--space-sm)]">
                   <OrderTracker
                     order={desk.placedOrder}
+                    people={orderBills[desk.placedOrder.order_id]}
                     cancelling={desk.cancellingOrder}
                     onCancel={(orderId) => void desk.cancelPlacedOrder(orderId)}
                   />
@@ -531,10 +761,10 @@ export default function ChatPage() {
         <div className="flex items-center justify-between gap-[var(--space-xs)]">
           <div className="flex items-baseline gap-[var(--space-xs)] text-sm">
             <span className="font-semibold text-[var(--color-ink)]">
-              Cart: {desk.cart?.item_count ?? 0} {(desk.cart?.item_count ?? 0) === 1 ? 'item' : 'items'}
+              {desk.hostGroup ? `Group (${desk.hostGroup.people.length})` : `Cart: ${desk.cart?.item_count ?? 0} ${(desk.cart?.item_count ?? 0) === 1 ? 'item' : 'items'}`}
             </span>
             <span className="tabular font-semibold text-[var(--color-accent)]">
-              ₹{desk.cart?.total ?? 0}
+              ₹{desk.hostGroup ? desk.hostGroup.total : (desk.cart?.total ?? 0)}
             </span>
           </div>
           <button
@@ -549,7 +779,9 @@ export default function ChatPage() {
 
       <dialog ref={sheetRef} onClose={() => setSheetOpen(false)} className="sheet-dialog" aria-label="Cart sheet">
         <div className="flex items-center justify-between border-b border-[var(--color-rule)] pb-[var(--space-sm)] mb-[var(--space-sm)]">
-          <span className="font-display text-lg font-bold text-[var(--color-ink)]">Cart sheet</span>
+          <span className="font-display text-lg font-bold text-[var(--color-ink)]">
+            {desk.hostGroup ? 'Group cart' : 'Cart sheet'}
+          </span>
           <button type="button" onClick={closeSheet} className="btn-quiet min-h-10 px-[var(--space-sm)] text-sm">
             Close
           </button>

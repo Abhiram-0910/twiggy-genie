@@ -1,15 +1,22 @@
 import {
   type AddInput,
   type Cart,
+  type FriendGroup,
+  type FriendItemInput,
+  type HostGroup,
+  type JoinInput,
   type Menu,
   type Order,
+  type PersonBill,
   type Preview,
   type PreviewInput,
   type Profile,
   type ProfileInput,
+  type RestaurantCard,
   type Result,
   type SearchInput,
   type SearchResult,
+  type Suggestions,
   type UpdateInput,
   refuse,
 } from '@/contract';
@@ -35,6 +42,24 @@ export async function apiFetch<T extends object>(path: string, init: RequestInit
       headers,
       credentials: 'include',
     });
+    const data = await response.json().catch(() => null);
+    if (data && typeof data === 'object' && 'ok' in data) {
+      return data as Result<T>;
+    }
+    return refuse('TEMPORARY_ERROR', `Unexpected response (${response.status}). Please try again.`);
+  } catch {
+    return refuse('TEMPORARY_ERROR', 'Could not reach the server. Check that the app is running and try again.');
+  }
+}
+
+async function bearerFetch<T extends object>(path: string, token: string, init: RequestInit = {}): Promise<Result<T>> {
+  try {
+    const headers = new Headers(init.headers);
+    headers.set('authorization', `Bearer ${token}`);
+    if (init.body && !headers.has('content-type')) {
+      headers.set('content-type', 'application/json');
+    }
+    const response = await fetch(path, { ...init, headers });
     const data = await response.json().catch(() => null);
     if (data && typeof data === 'object' && 'ok' in data) {
       return data as Result<T>;
@@ -116,3 +141,43 @@ export const trackOrder = (orderId: string) =>
 
 export const cancelOrder = (orderId: string) =>
   apiFetch<Order>(`/api/orders/${encodeURIComponent(orderId)}/cancel`, { method: 'POST' });
+
+export const fetchOrderBill = (orderId: string) =>
+  apiFetch<{ people: PersonBill[] }>(`/api/orders/${encodeURIComponent(orderId)}/bill`);
+
+export const fetchSuggestions = () => apiFetch<Suggestions>('/api/suggestions');
+
+export const fetchHostGroup = () => apiFetch<{ group: HostGroup | null }>('/api/group');
+
+export const startHostGroup = () =>
+  apiFetch<{ link_token: string; group: HostGroup }>('/api/group', { method: 'POST' });
+
+export const endHostGroup = () =>
+  apiFetch<{ group: null }>('/api/group', { method: 'DELETE' });
+
+export const removeGroupFriend = (friendNumber: number) =>
+  apiFetch<{ group: HostGroup }>(`/api/group/friends/${friendNumber}`, { method: 'DELETE' });
+
+export const fetchGroupJoinInfo = (linkToken: string) =>
+  bearerFetch<{ restaurant: RestaurantCard; expires_at: string }>('/api/group/join', linkToken);
+
+export const joinGroupByLink = (linkToken: string, input: JoinInput) =>
+  bearerFetch<{ friend_key: string; group: FriendGroup }>('/api/group/join', linkToken, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
+export const fetchFriendGroup = (friendKey: string) =>
+  bearerFetch<{ group: FriendGroup }>('/api/group/friend', friendKey);
+
+export const fetchFriendMenu = (friendKey: string) =>
+  bearerFetch<Menu>('/api/group/friend/menu', friendKey);
+
+export const setFriendItem = (friendKey: string, input: FriendItemInput) =>
+  bearerFetch<{ group: FriendGroup }>('/api/group/friend/items', friendKey, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+
+export const leaveFriendGroup = (friendKey: string) =>
+  bearerFetch<Record<string, never>>('/api/group/friend', friendKey, { method: 'DELETE' });

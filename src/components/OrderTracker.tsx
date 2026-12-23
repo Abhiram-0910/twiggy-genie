@@ -1,7 +1,8 @@
-import type { Order, OrderStatus } from '@/contract';
+import type { Order, OrderStatus, PersonBill } from '@/contract';
 
 type OrderTrackerProps = {
   order: Order;
+  people?: PersonBill[];
   cancelling?: boolean;
   onCancel?: (orderId: string) => void;
 };
@@ -14,13 +15,14 @@ const STEPS: { status: OrderStatus; label: string }[] = [
   { status: 'DELIVERED', label: 'Delivered' },
 ];
 
-export function OrderTracker({ order, cancelling = false, onCancel }: OrderTrackerProps) {
+export function OrderTracker({ order, people, cancelling = false, onCancel }: OrderTrackerProps) {
   const activeIdx = STEPS.findIndex((s) => s.status === order.status);
   const placedTime = new Date(order.placed_at).toLocaleTimeString('en-IN', {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
   });
+  const groupPeople = people && people.length > 1 ? people : null;
 
   return (
     <article className="ledger-card p-[var(--space-lg)]">
@@ -80,16 +82,46 @@ export function OrderTracker({ order, cancelling = false, onCancel }: OrderTrack
         </div>
       )}
 
-      <ul className="mt-[var(--space-md)] divide-y divide-[var(--color-rule)] border-t border-[var(--color-rule)] list-none p-0 m-0 text-sm">
-        {order.items.map((item) => (
-          <li key={item.dish_id} className="flex justify-between py-[var(--space-xs)]">
-            <span className="text-[var(--color-ink)]">
-              <span className="tabular font-semibold">{item.quantity}x</span> {item.name}
-            </span>
-            <span className="tabular text-[var(--color-ink)]">₹{item.unit_price * item.quantity}</span>
-          </li>
-        ))}
-      </ul>
+      {groupPeople ? (
+        <div className="mt-[var(--space-md)] border-t border-[var(--color-rule)] pt-[var(--space-sm)] flex flex-col gap-[var(--space-sm)]">
+          <p className="text-sm font-semibold text-[var(--color-ink)]">Who ordered what</p>
+          {groupPeople.map((person) => (
+            <div key={person.number} className="ledger-well p-[var(--space-xs)] sm:p-[var(--space-sm)]">
+              <div className="flex items-baseline justify-between gap-[var(--space-xs)]">
+                <span className="min-w-0 break-words text-sm font-semibold text-[var(--color-ink)]">
+                  {person.name ?? person.label}
+                </span>
+                <span className="tabular shrink-0 text-sm font-semibold text-[var(--color-ink)]">₹{person.total}</span>
+              </div>
+              {person.lines.length > 0 ? (
+                <ul className="mt-[var(--space-3xs)] divide-y divide-[var(--color-rule)] list-none p-0 m-0 text-xs sm:text-sm">
+                  {person.lines.map((item, idx) => (
+                    <li key={`${item.dish_id}-${idx}`} className="flex justify-between gap-[var(--space-xs)] py-[var(--space-3xs)]">
+                      <span className="min-w-0 break-words text-[var(--color-ink)]">
+                        <span className="tabular font-semibold">{item.quantity}x</span> {item.name}
+                      </span>
+                      <span className="tabular shrink-0 text-[var(--color-ink)]">₹{item.line_total}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-[var(--space-3xs)] text-xs text-[var(--color-muted)]">No dishes added.</p>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <ul className="mt-[var(--space-md)] divide-y divide-[var(--color-rule)] border-t border-[var(--color-rule)] list-none p-0 m-0 text-sm">
+          {order.items.map((item, idx) => (
+            <li key={`${item.dish_id}-${idx}`} className="flex justify-between py-[var(--space-xs)]">
+              <span className="text-[var(--color-ink)]">
+                <span className="tabular font-semibold">{item.quantity}x</span> {item.name}
+              </span>
+              <span className="tabular text-[var(--color-ink)]">₹{item.unit_price * item.quantity}</span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="mt-[var(--space-sm)] flex flex-wrap items-center justify-between gap-[var(--space-sm)] border-t border-[var(--color-rule)] pt-[var(--space-sm)]">
         <p className="text-sm text-[var(--color-ink-2)]">

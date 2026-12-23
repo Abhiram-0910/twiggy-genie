@@ -1,5 +1,6 @@
 import type { UIMessage } from 'ai';
 import { z } from 'zod';
+import type { AskedFor, Profile } from './catalog';
 import type { RefusalCode } from './refusal';
 import type { SearchResult } from './search';
 import type { Cart, Order, Receipt } from './shop';
@@ -12,6 +13,7 @@ export const chatInputSchema = z.strictObject({
   id: z.uuid().describe('Made by the browser once per conversation'),
   message: z.string().trim().min(1).max(MAX_MESSAGE_CHARS),
   receipt_id: z.string().max(100).optional().describe('Only from the yes button: the receipt the user saw next to it'),
+  spoken: z.boolean().optional().describe('True when the message came from the microphone. A spoken yes never orders.'),
 });
 
 export const CHAT_ERROR_CODES = [
@@ -39,6 +41,11 @@ export type ChatQuestion = {
 export type ChatReceipt = { receipt_id: string; expires_at: string; receipt: Receipt };
 export type ChatError = { code: ChatErrorCode; message: string; can_retry: boolean };
 
+/** What holds for this order right now: the profile with everything the user asked for on top. Show this, not the profile. */
+export type Rules = Omit<Profile, 'address'> & { asked_for: AskedFor | null };
+/** The same with the limits named in this chat. */
+export type ChatRules = Rules & { limits: { max_price?: number; max_total?: number; max_eta_minutes?: number } };
+
 /** Sent with the finish part. `rupees` is null when a model has no known price. */
 export type ChatUsage = {
   model: string | null;
@@ -51,6 +58,7 @@ export type ChatUsage = {
 
 /** The message type for useChat. Every key is a part of type "data-<key>". */
 export type GenieMessage = UIMessage<ChatUsage, {
+  rules: ChatRules;
   step: ChatStep;
   search: SearchResult;
   cart: Cart;

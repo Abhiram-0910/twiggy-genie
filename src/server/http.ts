@@ -11,24 +11,26 @@ export function reply(result: Result<object>): Response {
   return Response.json(result, { status: result.ok ? 200 : (STATUS[result.refusal.code] ?? 409) });
 }
 
+const bearerOf = (request: Request) => request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
+
 /** The session cookie of the web app, or a bearer token. */
 async function currentUser(request: Request): Promise<string | undefined> {
-  const token = request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
+  const token = bearerOf(request);
   if (token) return (await findToken(token))?.userId;
   return (await auth.api.getSession({ headers: request.headers }))?.user.id;
 }
 
 type Params = { id: string };
-/** A route that streams returns its own response; every other one returns a result. */
-type Handler = (userId: string, request: Request, params: Params) => Promise<Result<object> | Response>;
+/** `who` is the user id, or in a friend route the secret of the friend. A route that streams returns its own response. */
+type Handler = (who: string, request: Request, params: Params) => Promise<Result<object> | Response>;
 
-/** Wraps an API route: login first, then the service, and never a stack trace to the caller. */
-export function userRoute(handler: Handler) {
+/** Wraps an API route: first who is calling, then the service, and never a stack trace to the caller. */
+function route(whoIs: (request: Request) => Promise<string | undefined>, nobody: string, handler: Handler) {
   return async (request: Request, context: { params: Promise<unknown> }): Promise<Response> => {
     try {
-      const userId = await currentUser(request);
-      if (!userId) return reply(refuse('UNAUTHENTICATED', 'Please log in.'));
-      const answer = await handler(userId, request, (await context.params) as Params);
+      const who = await whoIs(request);
+      if (!who) return reply(refuse('UNAUTHENTICATED', nobody));
+      const answer = await handler(who, request, (await context.params) as Params);
       return answer instanceof Response ? answer : reply(answer);
     } catch (error) {
       console.error(`${request.method} ${new URL(request.url).pathname} failed:`, error);
@@ -36,6 +38,10 @@ export function userRoute(handler: Handler) {
     }
   };
 }
+
+export const userRoute = (handler: Handler) => route(currentUser, 'Please log in.', handler);
+/** For friends without an account. The handler gets the secret unchecked: the group service finds what it belongs to. */
+export const friendRoute = (handler: Handler) => route(async (request) => bearerOf(request), 'Open the link of the group order again.', handler);
 
 /** Checks a value against a schema and passes it on, or refuses with the reasons. */
 export async function checked<T extends z.ZodType, R extends Result<object> | Response>(

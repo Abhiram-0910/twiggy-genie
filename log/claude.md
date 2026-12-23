@@ -246,3 +246,25 @@ The lead changes no grader. Please fix these in evals, each with a test, before 
 - Question: why does the page look again after 5, 20 and 50 seconds? The server goes on for up to 45 seconds when the page has stopped listening.
 - One UI test looked for the refusal inside the manual search. The message has moved, so the test now looks for the same words on the page and also demands that they are in view.
 
+## Round "extras", 23 Dec: what each new file does
+
+**src/server/group.ts, group-store.ts, src/domain/bill.ts, src/app/api/group**
+- The link, the friends, their keys and their dishes. Every change takes the lock of the host's cart, so it happens wholly before or wholly after an order. The bill splits the lines by person.
+- Question: why does a friend get an own key? With the link alone anybody in the group could change the dishes of another person.
+
+**src/server/suggestions.ts, src/domain/meal.ts**
+- Past orders of the user, and dishes for the hour in India. Both go through the same rules as a search. Nothing is stored.
+
+**src/agent/language.ts, sentences.ts**
+- Reads the language by script and by a short list of words, and holds every sentence that Genie says without a model, four times.
+- Question: how do you know that no dish name counts as Hindi? A test runs all names of the data and all 40 sample intents through it.
+
+**src/agent/hints.ts**
+- Gives the model past orders and the hour, only when the message asks for them.
+
+**src/agent/toolbox.ts, turn.ts**
+- `data-rules` tells the page which rules hold for this order. A spoken yes shows the same receipt again and orders nothing.
+- Broke: Genie denied an order that code had placed. See docs/what-broke.md, 19.
+
+**src/server/order-stream.ts, src/db/client.ts**
+- Time limits for a database that stops answering. See docs/what-broke.md, 18.

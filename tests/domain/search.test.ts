@@ -108,6 +108,18 @@ describe('searchCatalog', () => {
     expect(searchCatalog(subset, { ...veg, diet: 'jain' }, input).nearest_miss).toBeNull();
   });
 
+  it('reports no alternative when the requested cuisine is unavailable in the city', () => {
+    const result = searchCatalog(catalog, { ...veg, city: 'Mumbai' }, searchInputSchema.parse({ cuisine: 'Desserts', max_price: 150 }));
+    expect(result.fitting_dishes).toBe(0);
+    expect(result.removed_last_dishes).toBe('cuisine');
+    expect(result.nearest_miss).toBeNull();
+  });
+
+  it('keeps the requested cuisine in a near miss for price', () => {
+    const result = searchCatalog(catalog, veg, searchInputSchema.parse({ cuisine: 'Desserts', max_price: 1 }));
+    expect(result.nearest_miss).toMatchObject({ restaurant: { cuisine: 'Desserts' }, breaks: [{ rule: 'price' }] });
+  });
+
   it('returns only public cards, including for a nearest miss', () => {
     const search = { query: 'Dosa Junction 7', limit: 20 };
     const fits = searchCatalog(catalog, veg, searchInputSchema.parse(search));

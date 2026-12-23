@@ -80,6 +80,8 @@ function nearestMiss(candidates: Candidate[], rules: Preferences, vegOnly: boole
   for (const candidate of candidates) {
     if (!candidate.restaurant.is_open || !candidate.verdict.allowed) continue;
     if (vegOnly && candidate.dish.veg_type !== 'veg') continue;
+    // A dish from an unrelated cuisine is not a useful substitute just because it ranks highly.
+    if (rules.cuisine && !rules.cuisine.matches(candidate)) continue;
     const breaks = RELAXABLE_RULES.flatMap((rule) => {
       const preference = rules[rule];
       return preference && !preference.matches(candidate)

@@ -9,7 +9,8 @@ export const isLocal = process.env.TWIGGY_DB === 'pglite';
 async function open(): Promise<Db> {
   if (isLocal) return (await import('./local')).openLocal();
   // WebSocket pool, because placing an order needs a real transaction. Idle sockets close before Neon drops them.
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5, idleTimeoutMillis: 10_000 });
+  // Without query_timeout a query on a connection that died silently never ends. With it the pool drops that connection.
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5, idleTimeoutMillis: 10_000, query_timeout: 10_000 });
   pool.on('error', (error: Error) => console.error('database connection lost:', error.message));
   return drizzle({ client: pool, schema });
 }

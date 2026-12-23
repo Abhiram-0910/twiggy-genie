@@ -93,7 +93,7 @@ Every call has `Authorization: Bearer <...>`: the link token for `join`, the fri
 
 ## 5. Order status stream
 
-The server sends something at least every 5 seconds. When nothing arrives for 12 seconds, the connection is dead although no error
+The server sends something every 5 seconds, or after 10 when the database is slow, and closes when the database does not answer. When nothing arrives for 12 seconds, the connection is dead although no error
 came: abort it and connect again at once. File: `src/components/lib/order-stream.ts` (Antigravity).
 
 ## 6. Who builds what

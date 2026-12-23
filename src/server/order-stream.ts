@@ -5,6 +5,9 @@ import { trackOrder } from './orders';
 const STREAM_MS = 280_000;
 /** How soon a cancel from another tab is seen. The other changes are known in advance. */
 const LOOK_MS = 5_000;
+/** The driver can wait for ever on a connection that died without an error. Then the page heard nothing, not even an end. */
+const ANSWER_MS = 5_000;
+const tooLate = () => new Promise<never>((_, reject) => setTimeout(reject, ANSWER_MS, new Error('the database did not answer')));
 const isOver = ({ status }: Order) => status === 'DELIVERED' || status === 'CANCELLED';
 
 /** The order now and at each change of status, as server-sent events. Ends after the last status or after 280 seconds. */
@@ -22,7 +25,7 @@ export function orderStream(userId: string, first: Order, streamMs = STREAM_MS):
       };
       const look = async (last: Order) => {
         try {
-          const now = await trackOrder(userId, last.order_id);
+          const now = await Promise.race([trackOrder(userId, last.order_id), tooLate()]);
           if (!now.ok) return controller.close();
           if (now.status !== last.status) send(now);
           else controller.enqueue(text.encode(': still here\n\n'));

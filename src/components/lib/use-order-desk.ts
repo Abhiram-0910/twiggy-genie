@@ -37,24 +37,27 @@ import { DEFAULT_CHAT_PROMPT, mergeRules, parseChatSearch } from './parse-reques
 const ACTIVE_ORDER_STATUSES = new Set(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY']);
 const GROUP_LINK_STORAGE_KEY = 'twiggy_host_group_link';
 
-function readStoredGroupLink(): string | null {
+/** The end time says which link this is: a newer link of the same group has another one. */
+type GroupLink = { token: string; expires_at: string };
+
+function readStoredGroupLink(): GroupLink | null {
   if (typeof window === 'undefined') return null;
   try {
-    return window.sessionStorage.getItem(GROUP_LINK_STORAGE_KEY);
+    return JSON.parse(window.sessionStorage.getItem(GROUP_LINK_STORAGE_KEY) ?? 'null') as GroupLink | null;
   } catch {
     return null;
   }
 }
 
-function storeGroupLink(token: string | null) {
-  if (typeof window === 'undefined') return;
+function storeGroupLink(link: GroupLink) {
   try {
-    if (token) window.sessionStorage.setItem(GROUP_LINK_STORAGE_KEY, token);
-    else window.sessionStorage.removeItem(GROUP_LINK_STORAGE_KEY);
+    window.sessionStorage.setItem(GROUP_LINK_STORAGE_KEY, JSON.stringify(link));
   } catch {
     // Ignore storage errors.
   }
 }
+
+const linesOf = (items: Cart['items']) => items.map(({ name, quantity }) => `${name}:${quantity}`).sort().join();
 
 export function useOrderDesk() {
   const [prompt, setPrompt] = useState(DEFAULT_CHAT_PROMPT);
@@ -66,7 +69,7 @@ export function useOrderDesk() {
 
   const [suggestions, setSuggestions] = useState<Suggestions | null>(null);
   const [hostGroup, setHostGroup] = useState<HostGroup | null>(null);
-  const [groupLinkToken, setGroupLinkToken] = useState<string | null>(readStoredGroupLink);
+  const [groupLink, setGroupLink] = useState<GroupLink | null>(readStoredGroupLink);
   const [groupBusy, setGroupBusy] = useState(false);
 
   const [searching, setSearching] = useState(false);
@@ -96,6 +99,11 @@ export function useOrderDesk() {
   /** Sent with search, add and preview; the server keeps them on the cart. */
   const rules = mergeRules(chatRules, ownRules);
 
+  const clearPreview = useCallback(() => {
+    setPreview(null);
+    setSecondQuestion(null);
+  }, []);
+
   const pushStep = useCallback((step: ToolStep) => {
     setSteps((prev) => {
       const idx = prev.findIndex((s) => s.id === step.id);
@@ -113,13 +121,7 @@ export function useOrderDesk() {
 
   const refreshHostGroup = useCallback(async () => {
     const res = await fetchHostGroup();
-    if (res.ok) {
-      setHostGroup(res.group);
-      if (!res.group) {
-        setGroupLinkToken(null);
-        storeGroupLink(null);
-      }
-    }
+    if (res.ok) setHostGroup(res.group);
   }, []);
 
   const retryCart = useCallback(async () => {
@@ -148,13 +150,7 @@ export function useOrderDesk() {
           setCartError(cartRes.refusal);
         }
         if (sugRes.ok) setSuggestions(sugRes);
-        if (grpRes.ok) {
-          setHostGroup(grpRes.group);
-          if (!grpRes.group) {
-            setGroupLinkToken(null);
-            storeGroupLink(null);
-          }
-        }
+        if (grpRes.ok) setHostGroup(grpRes.group);
         setCartLoading(false);
       },
     );
@@ -169,13 +165,7 @@ export function useOrderDesk() {
       if (stopped || document.visibilityState !== 'visible') return;
       void Promise.all([fetchHostGroup(), fetchCart()]).then(([grpRes, cartRes]) => {
         if (stopped) return;
-        if (grpRes.ok) {
-          setHostGroup(grpRes.group);
-          if (!grpRes.group) {
-            setGroupLinkToken(null);
-            storeGroupLink(null);
-          }
-        }
+        if (grpRes.ok) setHostGroup(grpRes.group);
         if (cartRes.ok) {
           setCart(cartRes);
           setCartError(null);
@@ -343,8 +333,9 @@ export function useOrderDesk() {
       return;
     }
     setHostGroup(res.group);
-    setGroupLinkToken(res.link_token);
-    storeGroupLink(res.link_token);
+    const link = { token: res.link_token, expires_at: res.group.expires_at };
+    setGroupLink(link);
+    storeGroupLink(link);
   }
 
   async function endGroup() {
@@ -357,8 +348,7 @@ export function useOrderDesk() {
       return;
     }
     setHostGroup(null);
-    setGroupLinkToken(null);
-    storeGroupLink(null);
+    clearPreview();
     void retryCart();
   }
 
@@ -372,6 +362,7 @@ export function useOrderDesk() {
       return;
     }
     setHostGroup(res.group);
+    clearPreview();
     void retryCart();
   }
 
@@ -415,6 +406,7 @@ export function useOrderDesk() {
       return;
     }
     setPreview(res);
+    if (hostGroup) void retryCart(); // the bill may already hold a change of a friend that the cart here does not
     pushStep({ id: stepId, tool: 'preview_order', args: argsText, status: 'ok', summary: `Receipt ready (₹${res.receipt.total})` });
   }
 
@@ -434,19 +426,18 @@ export function useOrderDesk() {
         setRefusal(res.refusal);
         pushStep({ id: stepId, tool: 'place_order', args: `${confirmationId.slice(0, 12)}…`, status: 'refused', summary: res.refusal.code });
       }
-      return;
+      return null;
     }
     setSecondQuestion(null);
     setPreview(null);
     setPlacedOrder(res);
     setRules({});
     setHostGroup(null);
-    setGroupLinkToken(null);
-    storeGroupLink(null);
     setCartError(null);
     setCart({ restaurant: null, items: [], item_count: 0, total: 0 });
     void refreshSuggestions();
     pushStep({ id: stepId, tool: 'place_order', args: res.order_id, status: 'ok', summary: `Order ${res.order_id} placed` });
+    return res;
   }
 
   async function cancelPlacedOrder(orderId: string) {
@@ -462,11 +453,6 @@ export function useOrderDesk() {
     void refreshSuggestions();
   }
 
-  const clearPreview = useCallback(() => {
-    setPreview(null);
-    setSecondQuestion(null);
-  }, []);
-
   const setCartFromStream = useCallback((nextCart: Cart) => {
     setCart(nextCart);
     setCartError(null);
@@ -474,11 +460,9 @@ export function useOrderDesk() {
     clearPreview();
     if (!nextCart.items.length) {
       setRules({});
-      setHostGroup(null);
-      setGroupLinkToken(null);
-      storeGroupLink(null);
+      void refreshHostGroup(); // empty after an order, or the host took the last dish out and the group is still open
     }
-  }, [clearPreview]);
+  }, [clearPreview, refreshHostGroup]);
 
   const hearChatRules = useCallback((asked: AskInput) => setChatRules((before) => mergeRules(before, asked)), []);
   const forgetChatRules = useCallback(() => setChatRules({}), []);
@@ -494,13 +478,16 @@ export function useOrderDesk() {
     return null;
   }, []);
 
+  // The server refuses a yes after a friend's change, so a bill that no longer matches the cart must not offer one.
+  const previewOutdated = Boolean(hostGroup && preview && cart && linesOf(preview.receipt.items) !== linesOf(cart.items));
+
   return {
     prompt, setPrompt, submittedPrompt, profile, cart, cartLoading, cartError, retryCart,
-    suggestions, refreshSuggestions, hostGroup, groupLinkToken, groupBusy, refreshHostGroup, startGroup, endGroup, removeFriend,
+    suggestions, refreshSuggestions, hostGroup, groupLinkToken: groupLink?.expires_at === hostGroup?.expires_at ? groupLink?.token : null, groupBusy, refreshHostGroup, startGroup, endGroup, removeFriend,
     setCartFromStream, syncAfterDrop, clearPreview, hearChatRules, forgetChatRules,
     searching, searchResult, activeMenu, setActiveMenu, menuLoadingId,
     steps, refusal, pendingDishId, addingDishId, updatingDishId, replacingCart,
-    maxTotal, setMaxTotal, maxEta, setMaxEta, previewing, preview, placing,
+    maxTotal, setMaxTotal, maxEta, setMaxEta, previewing, preview: previewOutdated ? null : preview, previewOutdated, placing,
     secondQuestion, cancelSecondQuestion, placedOrder, cancellingOrder, cancelPlacedOrder, rules,
     submitSearch, openMenu, addDish, updateQty, runPreview, confirmOrder,
   };

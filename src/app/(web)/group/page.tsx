@@ -26,24 +26,27 @@ import {
 
 const FRIEND_KEY_STORAGE = 'twiggy_group_friend_key';
 
-function readFriendKey(): string | null {
-  if (typeof window === 'undefined') return null;
+/** `link` is the token the friend joined with, so that a link of another group is noticed. */
+type Joined = { key: string; link: string };
+
+function readJoined(): Joined | null {
   try {
-    return window.sessionStorage.getItem(FRIEND_KEY_STORAGE);
+    return JSON.parse(window.sessionStorage.getItem(FRIEND_KEY_STORAGE) ?? 'null') as Joined | null;
   } catch {
     return null;
   }
 }
 
-function storeFriendKey(key: string | null) {
-  if (typeof window === 'undefined') return;
+function storeJoined(joined: Joined | null) {
   try {
-    if (key) window.sessionStorage.setItem(FRIEND_KEY_STORAGE, key);
+    if (joined) window.sessionStorage.setItem(FRIEND_KEY_STORAGE, JSON.stringify(joined));
     else window.sessionStorage.removeItem(FRIEND_KEY_STORAGE);
   } catch {
     // Ignore storage errors.
   }
 }
+
+const hashToken = () => window.location.hash.slice(1).trim();
 
 function extractToken(raw: string): string {
   const trimmed = raw.trim();
@@ -65,6 +68,8 @@ export default function GroupPage() {
   const [linkToken, setLinkToken] = useState<string>('');
   const [manualInput, setManualInput] = useState('');
   const [friendKey, setFriendKey] = useState<string | null>(null);
+  /** A group this tab is still in, while the link of another one is open. */
+  const [otherGroup, setOtherGroup] = useState<Joined | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [joinInfo, setJoinInfo] = useState<{ restaurant: RestaurantCard; expires_at: string } | null>(null);
@@ -81,111 +86,87 @@ export default function GroupPage() {
   const [updatingDishId, setUpdatingDishId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
 
-  const loadJoined = useCallback(async (key: string) => {
-    const [grpRes, menuRes] = await Promise.all([fetchFriendGroup(key), fetchFriendMenu(key)]);
-    if (!grpRes.ok) {
-      storeFriendKey(null);
-      setFriendKey(null);
-      setGroup(null);
-      setMenu(null);
-      if (grpRes.refusal.code === 'NOT_FOUND') {
-        setEndedNotice('This group order has ended or been placed.');
-      } else {
-        setRefusal(grpRes.refusal);
-      }
-      return false;
-    }
-    setGroup(grpRes.group);
-    if (menuRes.ok) setMenu(menuRes);
-    return true;
+  const forgetGroup = useCallback((notice: string) => {
+    storeJoined(null);
+    setFriendKey(null);
+    setGroup(null);
+    setMenu(null);
+    setEndedNotice(notice);
   }, []);
 
+  /** True when the link can be joined. */
   const loadLinkPreview = useCallback(async (token: string) => {
+    setLinkToken(token);
     setRefusal(null);
     setEndedNotice(null);
     const res = await fetchGroupJoinInfo(token);
+    setJoinInfo(res.ok ? { restaurant: res.restaurant, expires_at: res.expires_at } : null);
     if (!res.ok) {
-      setJoinInfo(null);
       setRefusal(
         res.refusal.code === 'NOT_FOUND'
           ? { code: 'NOT_FOUND', message: 'This group link has expired, ended, or is invalid.' }
           : res.refusal,
       );
-      return;
     }
-    setJoinInfo({ restaurant: res.restaurant, expires_at: res.expires_at });
+    return res.ok;
   }, []);
 
   useEffect(() => {
     let active = true;
-    async function init() {
-      const hashToken = typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '').trim() : '';
-      const storedKey = readFriendKey();
-      if (storedKey) {
-        setFriendKey(storedKey);
-        const ok = await loadJoined(storedKey);
-        if (ok || !active) {
-          if (active) setLoading(false);
-          return;
-        }
-      }
-      if (hashToken && active) {
-        setLinkToken(hashToken);
-        await loadLinkPreview(hashToken);
+    async function openAddress() {
+      const token = hashToken();
+      const joined = readJoined();
+      if (joined && (!token || token === joined.link || !(await loadLinkPreview(token)))) {
+        if (active) setFriendKey(joined.key); // loaded by the effect below
+      } else if (joined) {
+        if (active) setOtherGroup(joined);
+      } else if (token) {
+        await loadLinkPreview(token);
       }
       if (active) setLoading(false);
     }
-    void init();
-
+    void openAddress();
     const onHash = () => {
-      const next = window.location.hash.replace(/^#/, '').trim();
-      if (!next) return;
-      setLinkToken(next);
-      if (!readFriendKey()) {
-        setLoading(true);
-        void loadLinkPreview(next).finally(() => setLoading(false));
-      }
+      setFriendKey(null);
+      setGroup(null);
+      setMenu(null);
+      setLoading(true);
+      void openAddress();
     };
     window.addEventListener('hashchange', onHash);
     return () => {
       active = false;
       window.removeEventListener('hashchange', onHash);
     };
-  }, [loadJoined, loadLinkPreview]);
+  }, [loadLinkPreview]);
 
+  const menuMissing = !menu;
   useEffect(() => {
-    if (!friendKey || !group) return;
+    if (!friendKey) return;
     let stopped = false;
     const poll = () => {
       if (stopped || document.visibilityState !== 'visible') return;
       void fetchFriendGroup(friendKey).then((res) => {
         if (stopped) return;
-        if (!res.ok) {
-          storeFriendKey(null);
-          setFriendKey(null);
-          setGroup(null);
-          setMenu(null);
-          if (res.refusal.code === 'NOT_FOUND') {
-            setEndedNotice('This group order has ended or been placed.');
-          } else {
-            setRefusal(res.refusal);
-          }
-          return;
-        }
-        setGroup(res.group);
+        if (res.ok) setGroup(res.group);
+        // Only "over" ends it. The key comes once, so a lost connection must not throw it away: the next round asks again.
+        else if (res.refusal.code === 'NOT_FOUND') forgetGroup('This group order has ended or been placed.');
       });
+      if (menuMissing) {
+        void fetchFriendMenu(friendKey).then((res) => {
+          if (!stopped && res.ok) setMenu(res);
+        });
+      }
     };
+    poll();
     const timer = setInterval(poll, 5000);
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') poll();
-    };
-    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('visibilitychange', poll);
     return () => {
       stopped = true;
       clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('visibilitychange', poll);
     };
-  }, [friendKey, group]);
+  }, [friendKey, menuMissing, forgetGroup]);
 
   async function handleOpenPastedLink(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -194,10 +175,7 @@ export default function GroupPage() {
       setRefusal({ code: 'INVALID_INPUT', message: 'Paste a group link or token first.' });
       return;
     }
-    setLinkToken(token);
-    if (typeof window !== 'undefined') {
-      window.history.replaceState(null, '', `/group#${token}`);
-    }
+    window.history.replaceState(null, '', `/group#${token}`);
     setLoading(true);
     await loadLinkPreview(token);
     setLoading(false);
@@ -224,12 +202,11 @@ export default function GroupPage() {
       setRefusal(res.refusal);
       return;
     }
-    storeFriendKey(res.friend_key);
-    setFriendKey(res.friend_key);
+    storeJoined({ key: res.friend_key, link: linkToken });
+    setFriendKey(res.friend_key); // the effect above loads the menu
     setGroup(res.group);
     setJoinInfo(null);
-    const menuRes = await fetchFriendMenu(res.friend_key);
-    if (menuRes.ok) setMenu(menuRes);
+    setOtherGroup(null);
   }
 
   async function handleQuantity(dishId: string, nextQuantity: number) {
@@ -240,11 +217,7 @@ export default function GroupPage() {
     setUpdatingDishId(null);
     if (!res.ok) {
       if (res.refusal.code === 'NOT_FOUND' && res.refusal.message.toLowerCase().includes('group')) {
-        storeFriendKey(null);
-        setFriendKey(null);
-        setGroup(null);
-        setMenu(null);
-        setEndedNotice('This group order has ended or been placed.');
+        forgetGroup('This group order has ended or been placed.');
         return;
       }
       setRefusal(res.refusal);
@@ -259,18 +232,14 @@ export default function GroupPage() {
     setRefusal(null);
     const res = await leaveFriendGroup(friendKey);
     setLeaving(false);
-    storeFriendKey(null);
-    setFriendKey(null);
-    setGroup(null);
-    setMenu(null);
     if (!res.ok && res.refusal.code !== 'NOT_FOUND') {
       setRefusal(res.refusal);
       return;
     }
-    setEndedNotice('You left the group order and your dishes were removed.');
+    forgetGroup(res.ok ? 'You left the group order and your dishes were removed.' : 'This group order has ended or been placed.');
   }
 
-  if (loading) {
+  if (loading || (friendKey && !group)) {
     return (
       <div className="container-ledger py-[var(--space-xl)]">
         <h1 className="text-2xl font-bold text-[var(--color-ink)]">Group order</h1>
@@ -446,6 +415,24 @@ export default function GroupPage() {
         )}
 
         {refusal && <RefusalBanner refusal={refusal} />}
+
+        {otherGroup && (
+          <div role="status" className="ledger-well p-[var(--space-md)] text-sm text-[var(--color-ink)]">
+            <p>This is the link of another group. You are still in a group order, and your dishes stay there.</p>
+            <button
+              type="button"
+              onClick={() => {
+                window.history.replaceState(null, '', `/group#${otherGroup.link}`);
+                setFriendKey(otherGroup.key);
+                setOtherGroup(null);
+                setJoinInfo(null);
+              }}
+              className="btn-quiet mt-[var(--space-sm)] min-h-10 px-[var(--space-md)] text-sm"
+            >
+              Back to the group you are in
+            </button>
+          </div>
+        )}
 
         {joinInfo ? (
           <form onSubmit={handleJoin} className="ledger-card p-[var(--space-lg)] flex flex-col gap-[var(--space-md)]">

@@ -17,7 +17,7 @@ export function YesButton({ total, submitting, onConfirm }: YesButtonProps) {
         disabled={submitting}
         aria-busy={submitting}
         onClick={onConfirm}
-        className="btn-primary min-h-10 sm:min-h-[2.875rem] sm:order-2"
+        className="btn-primary min-h-10 sm:min-h-[2.875rem] sm:order-2 scroll-mb-20 lg:scroll-mb-4"
       >
         {submitting ? 'Placing order…' : `Yes, place order (₹${total})`}
       </button>

@@ -33,7 +33,9 @@ import { isSpokenYes, useVoice, VOICE_LANGUAGES, type VoiceLang } from '@/compon
 
 /** An answer runs up to 45 seconds on the server, also when the page no longer listens. */
 const LOOK_AGAIN_MS = [0, 5_000, 20_000, 50_000];
-const contents = (cart: Cart | null) => (cart?.items ?? []).map(({ dish_id, quantity }) => `${dish_id}:${quantity}`).join();
+/** Only the host's own lines: friends change theirs at any time, and that is nothing Genie did. */
+const contents = (cart: Cart | null) => (cart?.items ?? []).filter(({ name }) => !/ \(Friend \d+\)$/.test(name))
+  .map(({ dish_id, quantity }) => `${dish_id}:${quantity}`).join();
 
 const MEAL_LABELS: Record<Meal, string> = {
   breakfast: 'Breakfast',
@@ -86,26 +88,35 @@ export default function ChatPage() {
     if (fetchedBillIds.current.has(orderId)) return;
     fetchedBillIds.current.add(orderId);
     void fetchOrderBill(orderId).then((res) => {
-      if (res.ok && res.people.length > 1) {
-        setOrderBills((prev) => ({ ...prev, [orderId]: res.people }));
-      }
+      if (!res.ok) fetchedBillIds.current.delete(orderId);
+      else if (res.people.length > 0) setOrderBills((prev) => ({ ...prev, [orderId]: res.people }));
     });
   }, []);
 
+  /** The first news of an order, from the chat or from the manual yes. */
+  const handleNewOrder = useCallback((orderId: string) => {
+    knownOrders.current.add(orderId);
+    setServerRules(null);
+    setOrderLimits((prev) => ({
+      ...(prev.diet && { diet: prev.diet }),
+      ...(prev.exclude_allergens && { exclude_allergens: prev.exclude_allergens }),
+    }));
+    void refreshSuggestions();
+    void refreshHostGroup();
+  }, [refreshSuggestions, refreshHostGroup]);
+
   const handleOrderUpdate = useCallback((next: Order) => {
-    knownOrders.current.add(next.order_id);
     setLiveOrders((prev) => ({ ...prev, [next.order_id]: next }));
     loadOrderBill(next.order_id);
-    if (next.status === 'PLACED') {
-      setServerRules(null);
-      setOrderLimits((prev) => ({
-        ...(prev.diet && { diet: prev.diet }),
-        ...(prev.exclude_allergens && { exclude_allergens: prev.exclude_allergens }),
-      }));
-      void refreshSuggestions();
-      void refreshHostGroup();
-    }
-  }, [loadOrderBill, refreshSuggestions, refreshHostGroup]);
+    if (!knownOrders.current.has(next.order_id)) handleNewOrder(next.order_id);
+  }, [loadOrderBill, handleNewOrder]);
+
+  async function confirmManually(confirmationId: string) {
+    const order = await desk.confirmOrder(confirmationId);
+    if (!order) return;
+    loadOrderBill(order.order_id);
+    handleNewOrder(order.order_id);
+  }
 
   /** Loads cart and orders. Shows an order that the page has not heard of. */
   const syncWithServer = useCallback(async () => {
@@ -310,13 +321,13 @@ export default function ChatPage() {
     e.preventDefault();
     const trimmed = input.trim();
     if (!trimmed || chat.isBusy) return;
-    if (spokenDraft && isSpokenYes(trimmed)) {
+    voice.cancelListening(); // a late result must not fill the box again with what was just sent
+    // Without a bill on the page a spoken yes answers a question of Genie. The server never orders on it.
+    const yesBtn = document.querySelector<HTMLButtonElement>('[data-yes-button="true"]');
+    if (spokenDraft && yesBtn && isSpokenYes(trimmed)) {
       setSpokenYesNotice('A spoken yes never places an order. Tap the Yes button below the bill to confirm.');
-      const yesBtn = document.querySelector<HTMLButtonElement>('[data-yes-button="true"]');
-      if (yesBtn) {
-        yesBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        yesBtn.focus();
-      }
+      yesBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      yesBtn.focus();
       return;
     }
     const wasSpoken = spokenDraft;
@@ -328,6 +339,7 @@ export default function ChatPage() {
 
   function handleManualSearch(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setServerRules(null); // the rules of this search count from here on, not those of the last chat answer
     void desk.submitSearch();
   }
 
@@ -714,12 +726,18 @@ export default function ChatPage() {
                 </div>
               )}
 
+              {desk.previewOutdated && (
+                <p role="status" className="ledger-well p-[var(--space-md)] text-base text-[var(--color-ink)]">
+                  The cart has changed since this bill, so it can no longer be ordered. Preview the order again.
+                </p>
+              )}
+
               {desk.secondQuestion && desk.preview && (
                 <SecondQuestionPrompt
                   refusal={desk.secondQuestion}
                   total={desk.preview.receipt.total}
                   submitting={desk.placing}
-                  onConfirmSecond={(newId) => void desk.confirmOrder(newId)}
+                  onConfirmSecond={(newId) => void confirmManually(newId)}
                   onCancel={desk.cancelSecondQuestion}
                 />
               )}
@@ -731,7 +749,7 @@ export default function ChatPage() {
                     <YesButton
                       total={desk.preview.receipt.total}
                       submitting={desk.placing}
-                      onConfirm={() => void desk.confirmOrder(desk.preview!.confirmation_id)}
+                      onConfirm={() => void confirmManually(desk.preview!.confirmation_id)}
                     />
                   )}
                 </div>

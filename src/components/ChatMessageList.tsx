@@ -173,13 +173,6 @@ export function ChatMessageList({
   onCloseMenu,
   onCancelOrder,
 }: ChatMessageListProps) {
-  const newestUserId = messages.findLast(({ role }) => role === 'user')?.id;
-  useEffect(() => {
-    if (newestUserId && messages.length > 2) {
-      document.getElementById(`msg-${newestUserId}`)?.scrollIntoView({ block: 'start' });
-    }
-  }, [newestUserId, messages.length]);
-
   let newestMsgIdx = -1;
   let newestPartIdx = -1;
   let newestReceiptId: string | null = null;
@@ -195,6 +188,15 @@ export function ChatMessageList({
       }
     }
   }
+
+  // Again when the bill comes and when the answer ends: at the moment of sending the page is still too short to scroll that far.
+  const newestUserId = messages.findLast(({ role }) => role === 'user')?.id;
+  useEffect(() => {
+    if (newestUserId && messages.length > 2) {
+      document.getElementById(`msg-${newestUserId}`)?.scrollIntoView({ block: 'start' });
+    }
+    if (newestReceiptId) document.querySelector('[data-yes-button="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [newestUserId, messages.length, newestReceiptId, isBusy]);
 
   return (
     <div className="flex flex-col gap-[var(--space-sm)]" aria-live="polite">
@@ -217,9 +219,9 @@ export function ChatMessageList({
         );
         const textContent = msg.parts
           .filter((p) => p.type === 'text')
-          .map((p) => p.text)
-          .join('')
-          .trim();
+          .map((p) => p.text.trim())
+          .filter(Boolean)
+          .join('\n');
         const stepParts = msg.parts.filter((p) => p.type === 'data-step');
         const searchParts = msg.parts.filter((p) => p.type === 'data-search');
         const questionParts = msg.parts.filter((p) => p.type === 'data-question');

@@ -22,7 +22,7 @@ export function OrderTracker({ order, people, cancelling = false, onCancel }: Or
     minute: '2-digit',
     second: '2-digit',
   });
-  const groupPeople = people && people.length > 1 ? people : null;
+  const groupPeople = people?.length ? people : null;
 
   return (
     <article className="ledger-card p-[var(--space-lg)]">

@@ -78,6 +78,17 @@ export function useVoice({ onTranscript }: { onTranscript: (text: string) => voi
     };
   }, []);
 
+  /** Ends listening at once and drops whatever would still be heard. */
+  const cancelListening = useCallback(() => {
+    const rec = recRef.current;
+    recRef.current = null;
+    if (rec) {
+      rec.onresult = rec.onerror = rec.onend = null;
+      rec.abort();
+    }
+    setListening(false);
+  }, []);
+
   const startListening = useCallback(() => {
     const Ctor = getRecognitionCtor();
     if (!Ctor) {
@@ -86,7 +97,7 @@ export function useVoice({ onTranscript }: { onTranscript: (text: string) => voi
     }
     setNotice(null);
     try {
-      recRef.current?.abort();
+      cancelListening();
       const rec = new Ctor();
       rec.lang = lang;
       rec.interimResults = true;
@@ -123,7 +134,7 @@ export function useVoice({ onTranscript }: { onTranscript: (text: string) => voi
       setListening(false);
       setNotice('Could not start browser speech recognition.');
     }
-  }, [lang]);
+  }, [lang, cancelListening]);
 
   const stopListening = useCallback(() => {
     recRef.current?.stop();
@@ -146,9 +157,10 @@ export function useVoice({ onTranscript }: { onTranscript: (text: string) => voi
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = guessSpeechLang(text, lang);
       utterance.onend = () => setSpeakingId((curr) => (curr === id ? null : curr));
-      utterance.onerror = () => {
-        setSpeakingId(null);
-        setNotice('Browser speech playback failed.');
+      utterance.onerror = ({ error }) => {
+        setSpeakingId((curr) => (curr === id ? null : curr));
+        // Our own cancel() arrives here too.
+        if (error !== 'interrupted' && error !== 'canceled') setNotice('Browser speech playback failed.');
       };
       setSpeakingId(id);
       synth.speak(utterance);
@@ -174,6 +186,7 @@ export function useVoice({ onTranscript }: { onTranscript: (text: string) => voi
     listening,
     startListening,
     stopListening,
+    cancelListening,
     speakingId,
     toggleSpeaking,
     stopSpeaking,

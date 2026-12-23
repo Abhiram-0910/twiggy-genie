@@ -117,8 +117,13 @@ export function searchRestaurants(input: Partial<SearchInput>) {
   return apiFetch<SearchResult>(`/api/restaurants${qs ? `?${qs}` : ''}`);
 }
 
-export const fetchMenu = (restaurantId: string) =>
-  apiFetch<Menu>(`/api/restaurants/${encodeURIComponent(restaurantId)}/menu`);
+/** With `chatId` the foods and the diet named in that talk count too. A talk that the server does not know has named none. */
+export async function fetchMenu(restaurantId: string, chatId?: string): Promise<Result<Menu>> {
+  const path = `/api/restaurants/${encodeURIComponent(restaurantId)}/menu`;
+  if (!chatId) return apiFetch<Menu>(path);
+  const res = await apiFetch<Menu>(`${path}?chat_id=${encodeURIComponent(chatId)}`);
+  return !res.ok && res.refusal.code === 'NOT_FOUND' ? apiFetch<Menu>(path) : res;
+}
 
 export const fetchCart = () => apiFetch<Cart>('/api/cart');
 

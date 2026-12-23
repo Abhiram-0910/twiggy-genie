@@ -1,11 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { Menu, Refusal } from '@/contract';
-import { fetchMenu } from './api';
+import type { Menu, Refusal, Result } from '@/contract';
 
-/** The menu of one kitchen, each dish marked for this person. `menu` is null until the right one is there. */
-export function useMenu(restaurantId: string | null, load = fetchMenu) {
+/** The menu of one kitchen, each dish marked for this person. `menu` is null until the right one is there. Other `rules` load it again. */
+export function useMenu(restaurantId: string | null, load: (restaurantId: string) => Promise<Result<Menu>>, rules = '') {
   const [state, setState] = useState<{ id: string; menu: Menu | null; problem: Refusal | null } | null>(null);
   const [round, setRound] = useState(0);
   useEffect(() => {
@@ -15,7 +14,7 @@ export function useMenu(restaurantId: string | null, load = fetchMenu) {
       if (current) setState({ id: restaurantId, menu: res.ok ? res : null, problem: res.ok ? null : res.refusal });
     });
     return () => { current = false; };
-  }, [restaurantId, load, round]);
+  }, [restaurantId, load, rules, round]);
   const own = state?.id === restaurantId ? state : null;
   return { menu: own?.menu ?? null, problem: own?.problem ?? null, reload: useCallback(() => setRound((before) => before + 1), []) };
 }

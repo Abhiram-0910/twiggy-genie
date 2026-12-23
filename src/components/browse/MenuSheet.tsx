@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTheDesk } from '@/components/frame/DeskProvider';
-import { useMenu } from '@/components/lib/use-menu';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { isFriendLine } from '@/components/lib/till-state';
 import { many, rupees } from '@/components/lib/words';
@@ -11,11 +10,12 @@ import { CartProblems, Notice } from '@/components/order/Notices';
 import { Button } from '@/components/parts/Button';
 import { Icon } from '@/components/parts/Icon';
 import { MenuRows } from './MenuRows';
+import { useOwnMenu } from './use-own-menu';
 
 /** The menu of one kitchen. A dish goes into the same cart that Genie uses, through the same rules. */
 export function MenuSheet({ restaurantId }: { restaurantId: string }) {
   const { cart, hand } = useTheDesk();
-  const { menu, problem, reload } = useMenu(restaurantId);
+  const { menu, problem, reload } = useOwnMenu(restaurantId);
   const router = useRouter();
   const now = cart.cart;
   const here = now?.restaurant?.restaurant_id === restaurantId;

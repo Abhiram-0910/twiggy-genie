@@ -66,7 +66,7 @@ export function FriendMenu({ friend }: { friend: Friend }) {
           <h1 className="big">Your turn, {me?.name ?? me?.label}</h1>
           <p className="lead">The menu of {group.restaurant.name}, checked for you. Your friend orders for everyone, until {clockTime(group.expires_at)}.</p>
           {refusal && <p className="f-problem" role="alert">{refusalWords(refusal)}</p>}
-          <div className="scroll columns">{menu ? <MenuRows dishes={menu.dishes} counts={counts} busyId={busyId} onChange={(dish, quantity) => void friend.setQuantity(dish.dish_id, quantity)} /> : <p className="wait" role="status">Opening the menu</p>}</div>
+          <div className="scroll columns">{menu ? <MenuRows dishes={menu.dishes} counts={counts} busyId={busyId} blocked="Your own rules for this group block it" onChange={(dish, quantity) => void friend.setQuantity(dish.dish_id, quantity)} /> : <p className="wait" role="status">Opening the menu</p>}</div>
         </section>
       )}
       sheet={(

@@ -232,3 +232,20 @@ test('a bill is withdrawn when a friend changes the cart, and a replaced link is
   await expect(yes).toBeHidden({ timeout: 8000 });
   await expect(page.getByText('The cart has changed')).toBeVisible();
 });
+
+test('a menu opened from the chat marks the foods named there, before a tap', async ({ page, request }) => {
+  const { token } = await (await request.post('/api/eval/token', { data: { city: 'Bengaluru', diet: 'nonveg', allergens: [], budget: 500 } })).json() as { token: string };
+  await page.addInitScript((key) => localStorage.setItem('twiggy_guest_token', key), token);
+  await page.goto('/');
+  // With an empty cart code asks back without a model, and keeps the ban.
+  await page.locator('textarea').fill('make it two, no dairy');
+  await send(page);
+  await expect(page.locator('.say form button[type=submit]')).toBeVisible();
+  const asked = page.waitForRequest((sent) => sent.url().includes(`/api/restaurants/${dish.restaurant_id}/menu?chat_id=`));
+  await page.getByRole('link', { name: 'Browse' }).click();
+  await page.locator(`a[href*="place=${dish.restaurant_id}"]`).click();
+  await asked;
+  const row = page.locator('.sheet .d', { hasText: dish.name });
+  await expect(row.first()).toContainText('contains dairy');
+  await expect(row.getByRole('button', { name: /^Add/ })).toHaveCount(0);
+});

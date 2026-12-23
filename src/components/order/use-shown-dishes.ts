@@ -1,8 +1,8 @@
 'use client';
 
+import { useOwnMenu } from '@/components/browse/use-own-menu';
 import type { Desk } from '@/components/lib/use-desk';
 import type { LiveBill } from '@/components/lib/till-state';
-import { useMenu } from '@/components/lib/use-menu';
 import type { ShownDish } from './DishCard';
 
 const MOST = 12;
@@ -19,7 +19,7 @@ export function useShownDishes({ turns, cart }: Desk, bill: LiveBill | null): { 
   rows.sort((a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes || a.price - b.price || a.dish_id.localeCompare(b.dish_id));
   const fromSearch = !kitchen || found?.restaurants.some((row) => row.restaurant_id === kitchen.restaurant_id) ? rows : [];
   const kitchenId = kitchen && fromSearch.length < FEW ? kitchen.restaurant_id : null;
-  const { menu: own } = useMenu(kitchenId);
+  const { menu: own } = useOwnMenu(kitchenId);
 
   const onBill = new Set(items.map(({ dish_id }) => dish_id));
   const first = <T extends { dish_id: string }>(rows: T[]) => [...rows].sort((a, b) => Number(onBill.has(b.dish_id)) - Number(onBill.has(a.dish_id))).slice(0, MOST);

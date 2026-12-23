@@ -14,6 +14,8 @@ type MenuRowsProps = {
   busyId?: string;
   /** Null while nothing can be ordered here, for example when the kitchen is closed. */
   onChange: ((dish: MenuDish, quantity: number) => void) | null;
+  /** Whose rules take a dish off the menu, for a friend who has no profile. */
+  blocked?: string;
 };
 
 const facts = ({ price, prep_minutes, spice_level, allergens }: MenuDish) => (
@@ -21,7 +23,7 @@ const facts = ({ price, prep_minutes, spice_level, allergens }: MenuDish) => (
 );
 
 /** Every dish of a kitchen. What this person may not have stands at the end, with the reason. */
-export function MenuRows({ dishes, counts, busyId, onChange }: MenuRowsProps) {
+export function MenuRows({ dishes, counts, busyId, onChange, blocked = 'Not for you' }: MenuRowsProps) {
   const sorted = [...dishes].sort((a, b) => Number(b.allowed) - Number(a.allowed) || b.rating - a.rating || a.price - b.price);
   return sorted.map((dish) => {
     const count = counts[dish.dish_id] ?? 0;
@@ -30,7 +32,7 @@ export function MenuRows({ dishes, counts, busyId, onChange }: MenuRowsProps) {
         <div className="pic"><Sticker dish={dish.name} /></div>
         <div>
           <b><FoodMark type={dish.veg_type} />{dish.name}</b>
-          <p>{dish.allowed ? facts(dish) : `${rupees(dish.price)}. ${plain(dish.why)}`}</p>
+          <p>{dish.allowed ? facts(dish) : `${rupees(dish.price)}. ${plain(dish.why).replace(/^Not for you/, blocked)}`}</p>
         </div>
         {dish.allowed && onChange && (count > 0
           ? <QtyStepper dish={dish.name} quantity={count} disabled={busyId !== undefined} onChange={(quantity) => onChange(dish, quantity)} />

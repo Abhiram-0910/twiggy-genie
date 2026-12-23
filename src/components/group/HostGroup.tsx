@@ -5,11 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Ideas } from '@/components/browse/Ideas';
 import { MenuRows } from '@/components/browse/MenuRows';
+import { useOwnMenu } from '@/components/browse/use-own-menu';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { isFriendLine } from '@/components/lib/till-state';
-import { useMenu } from '@/components/lib/use-menu';
 import { clockTime } from '@/components/lib/words';
 import { CartProblems, Notice } from '@/components/order/Notices';
 import { Button } from '@/components/parts/Button';
@@ -34,7 +34,7 @@ function InviteLink({ token }: { token: string }) {
 /** The open group: the link, the menu of the one kitchen, and everybody's dishes. */
 export function HostGroup({ open }: { open: Group }) {
   const { group, cart, hand } = useTheDesk();
-  const { menu, problem, reload } = useMenu(open.restaurant.restaurant_id);
+  const { menu, problem, reload } = useOwnMenu(open.restaurant.restaurant_id);
   const router = useRouter();
   const [ending, setEnding] = useState(false);
   const own = Object.fromEntries((cart.cart?.items ?? []).filter(({ name }) => !isFriendLine(name)).map(({ dish_id, quantity }) => [dish_id, quantity]));

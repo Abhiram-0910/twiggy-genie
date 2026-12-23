@@ -141,7 +141,8 @@ test('host and friend: own rules, one bill by person, one yes', async ({ page, b
     await add.first().click();
     await expect(friend.locator('.stage .qty')).toHaveCount(1);
   }
-  await expect(friend.locator('.d.no').first()).toContainText('Not for you');
+  await expect(friend.locator('.d.no').first()).toContainText('Your own rules for this group block it');
+  await expect(friend.locator('.d.no', { hasText: /profile/i })).toHaveCount(0);
 
   await expect(sheet(page)).toContainText('రవి', { timeout: 10_000 });
   await sheet(page).getByRole('button', { name: 'Show the bill for everyone' }).click();

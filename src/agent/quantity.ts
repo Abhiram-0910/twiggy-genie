@@ -1,0 +1,38 @@
+import { MAX_QUANTITY } from '@/contract';
+
+const NUMBERS = [
+  'one|ek|okati|oka|एक|ఒకటి|ఒక', 'two|do|rendu|दो|రెండు', 'three|teen|moodu|mudu|तीन|మూడు', 'four|ch(?:a|aa)r|nalugu|चार|నాలుగు',
+  'five|pa(?:a)?n?ch|aidu|ayidu|पा[ँं]च|ఐదు', 'six|chh?ah?|chhe|aaru|छह|छः|छे|ఆరు', 'seven|saat|edu|सात|ఏడు', 'eight|aath|enimidi|आठ|ఎనిమిది',
+  'nine|nau|tommidi|नौ|తొమ్మిది', 'ten|das|padi|दस|పది',
+];
+const N = `(\\d+|${NUMBERS.join('|')})`;
+const START = '(?<![\\p{L}\\p{M}\\p{N}])';
+/** "15 minutes", "2 more" and "one less" are no quantity of the dish. */
+const END = '(?![.,]?\\d|[\\p{L}\\p{M}]| ?(?:min|hour|hr|rupee|rs|₹|%|star|more|extra|less|fewer|aur|और|inka|ఇంకా))';
+const NOT_ADDED = '(?<!(?:aur|और|inka|inko|ఇంకా|ఇంకో) )';
+const NAMED = [
+  `${START}(?:make|change|set|turn) (?:it|that|this|them|(?:the )?(?:quantity|number|amount))(?: to| into)? ${N}${END}`,
+  `${NOT_ADDED}${START}${N} (?:kar ?do|kar dijiye|kar dena|karo|कर दो|कर दीजिए|कर देना|करो|che(?:yy?|s)[a-z]*|చే[\\p{L}\\p{M}]*|చెయ్[\\p{L}\\p{M}]*)(?![\\p{L}\\p{M}])`,
+  `${START}total (?:of )?${N}${END}`,
+  `^${N}(?: of (?:it|them|those|these))?(?: please| pls)?[.! ]*$`,
+].map((pattern) => new RegExp(pattern, 'u'));
+
+/** A quantity under a condition is for Genie to work out. */
+const CONDITION = /(?<!\p{L})(?:if|unless|otherwise|or|agar|warna|अगर|वरना|అయితే|at most|up to|maximum|max)(?!\p{L})/u;
+const FEWER = /(?<!\p{L})(?:less|fewer|reduce|lower|cheaper|cut|fit|fits|within|as many|kam|sasta|कम|सस्ता|takkuva|తక్కువ)(?!\p{L})/u;
+
+const plain = (message: string) => message.normalize('NFC').toLowerCase().replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966))
+  .replace(/[౦-౯]/g, (digit) => String(digit.charCodeAt(0) - 0x0c66)).replace(/\s+/g, ' ').trim();
+
+/** The quantity one dish shall have after this message: "make it three", "teen kar do". Undefined when none is named clearly. */
+export function readQuantity(message: string): number | undefined {
+  const text = plain(message);
+  if (CONDITION.test(text)) return undefined;
+  const word = NAMED.map((pattern) => text.match(pattern)?.[1]).find(Boolean);
+  if (!word) return undefined;
+  const quantity = /^\d/.test(word) ? Number(word) : NUMBERS.findIndex((names) => new RegExp(`^(?:${names})$`, 'u').test(word)) + 1;
+  return quantity >= 1 && quantity <= MAX_QUANTITY ? quantity : undefined;
+}
+
+/** True when the user leaves it to Genie to take fewer, for example to stay in the budget. */
+export const mayLower = (message: string): boolean => CONDITION.test(plain(message)) || FEWER.test(plain(message));

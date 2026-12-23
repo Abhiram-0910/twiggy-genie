@@ -1,8 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { AskedFor, ChatReceipt, Order, ToolName } from '@/contract';
+import { type AskedFor, type ChatReceipt, CUISINES, type Order, type ToolName } from '@/contract';
 import { mergeAsked, readAsk, stricter } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
 import { readBans } from './bans';
+import { type Cuisine, readCuisines } from './cuisines';
 import { type Language, languageOf } from './language';
 import { type Limits, readLifted, readLimits } from './limits';
 
@@ -21,8 +22,12 @@ export type ChatState = {
   offered: ('price' | 'eta')[];
   /** Allergies that the data does not label and that Genie has not asked about yet. */
   to_ask: string[];
-  /** Missing in chats from before 23 Dec. */
+  /** Missing in chats from before 23 Dec, as are the two fields for cuisines. */
   language?: Language;
+  /** Cuisines that the user named in this chat or agreed to. A search for any other one is Genie's own idea. */
+  cuisines?: Cuisine[];
+  /** The cuisines in the question that ended the last answer. */
+  proposed?: Cuisine[];
   /** The newest order of this chat. A yes is mostly carried out by code, so the model did not see it happen. */
   ordered?: Pick<Order, 'order_id' | 'total'> & { dishes: string[] };
 };
@@ -53,7 +58,10 @@ export function hearMessage(state: ChatState, message: string, clearYes: boolean
   // A receipt from before a new rule was never checked against it, so a yes to it no longer counts.
   const same = isDeepStrictEqual(rules, { bans: mergeAsked(state.bans, state.bans), limits: state.limits });
   const language = languageOf(message, state.language);
-  return { ...state, ...rules, to_ask, language, receipt: same ? state.receipt : null };
+  // shortcut: "the first one" does not choose a cuisine and leaves the search wider, read it when users answer like that.
+  const chosen = accepts && state.asked && state.proposed?.length === 1 ? state.proposed : [];
+  const cuisines = [...new Set([...(state.cuisines ?? []), ...readCuisines(message), ...chosen])];
+  return { ...state, ...rules, to_ask, language, cuisines, receipt: same ? state.receipt : null };
 }
 
 /** The price limit was for a smaller order. When the user asks for more dishes later, only a limit on the whole order stays. */
@@ -61,7 +69,10 @@ export const totalLimit = ({ max_total, whole_order, portions }: ChatState['limi
   whole_order || portions === undefined || items <= portions ? max_total : undefined
 );
 
-/** Adds what the user said and the model left out. The stricter value wins, so this can never loosen a call. */
+/**
+ * Adds what the user said and the model left out. The stricter value wins, so this can never loosen a rule of the user.
+ * Only a cuisine that nobody named is taken away, because it hides dishes that fit.
+ */
 export function tighten(tool: ToolName, given: Record<string, unknown>, state: ChatState, itemsInCart: number) {
   const args = renameArguments(tool, given);
   const added: string[] = [];
@@ -81,7 +92,14 @@ export function tighten(tool: ToolName, given: Record<string, unknown>, state: C
     const diet = args.diet === 'veg' || args.diet === 'jain' || args.diet === 'eggetarian' ? args.diet : 'nonveg';
     if (bans.diet && stricter(diet, bans.diet) !== diet) set('diet', bans.diet);
   }
-  if (tool === 'search_restaurants') cap('max_price', limits.max_price);
+  if (tool === 'search_restaurants') {
+    const named = (state.cuisines ?? []).map((cuisine) => cuisine.toLowerCase());
+    const unnamed = (value: unknown) => typeof value === 'string' && !named.includes(value.trim().toLowerCase());
+    if (unnamed(args.cuisine)) delete args.cuisine;
+    // The query finds cuisines too, so the name of one there does the same.
+    if (unnamed(args.query) && CUISINES.some((cuisine) => cuisine.toLowerCase() === String(args.query).trim().toLowerCase())) delete args.query;
+    cap('max_price', limits.max_price);
+  }
   if (tool === 'preview_order') cap('max_total', totalLimit(limits, itemsInCart));
   if (tool === 'search_restaurants' || tool === 'preview_order') cap('max_eta_minutes', limits.max_eta_minutes);
   return { args, added };

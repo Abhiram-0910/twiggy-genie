@@ -8,6 +8,7 @@ import {
 import { mergeAsked, rulesInForce } from '@/domain/guard';
 import { serveMcp } from '@/server/mcp';
 import { brief, describeCall } from './describe';
+import { mayLower, readQuantity } from './quantity';
 import { sentencesIn } from './sentences';
 import { type ChatState, tighten, totalLimit } from './state';
 
@@ -27,6 +28,7 @@ type Facts = ({ ok: true } & Record<string, unknown>) | { ok: false; refusal: Re
 const EMPTY_CART: Cart = { restaurant: null, items: [], item_count: 0, total: 0 };
 const NO_YES = 'Blocked by code: an order needs a receipt from an earlier answer and a newest message that is a clear yes. Show a receipt with preview_order and ask.';
 
+const KEEP_QUANTITY = 'Blocked by code: the user did not ask for fewer. Keep the quantity and show the receipt with preview_order. Above the budget the user is asked for a second yes.';
 const OPEN_QUESTION = 'Blocked by code: a question to the user is open. Wait for the answer.';
 const CHANGES: ToolName[] = ['add_to_cart', 'update_cart_item', 'preview_order', 'place_order'];
 
@@ -39,15 +41,19 @@ const connect = (token: string) => createMCPClient({
 });
 
 /** `mayOrder`: the newest message is a clear yes that was typed or tapped. */
-type Start = { token: string; profile: Profile; state: ChatState; mayOrder: boolean; cart: Cart; emit: Emit };
+type Start = { token: string; profile: Profile; message: string; state: ChatState; mayOrder: boolean; cart: Cart; emit: Emit };
 
 /** All tools of one answer. Every call goes through `call`: rules of the user added, place_order guarded, the page told. */
-export async function openToolbox({ token, profile, state: before, mayOrder, cart: cartBefore, emit }: Start) {
+export async function openToolbox({ token, profile, message, state: before, mayOrder, cart: cartBefore, emit }: Start) {
   const mcp = await connect(token);
   const log: TurnLog = { state: { ...before, offered: [] }, tool_calls: [], searches: [], question: null, receipt: null, order: null };
   // Only a receipt from an earlier answer can be ordered, and only while this answer has not changed the cart.
   let orderable = mayOrder ? before.receipt : null;
   let items = cartBefore.item_count;
+  let lines = cartBefore.items;
+  const quantity = readQuantity(message);
+  /** The last receipt of this answer was above the budget or a limit, so fewer dishes would be Genie's way to save money. */
+  let tooDear = false;
   // Dishes added in this answer. When the spare model takes over it may repeat the call, and the user asked only once.
   const justAdded = new Set<unknown>();
 
@@ -99,7 +105,10 @@ export async function openToolbox({ token, profile, state: before, mayOrder, car
   function learn(name: ToolName, id: string, facts: Facts, args: Record<string, unknown>) {
     const { state } = log;
     if (!facts.ok) {
-      if (facts.refusal.code === 'OVER_LIMIT') state.offered.push('price');
+      if (facts.refusal.code === 'OVER_LIMIT') {
+        state.offered.push('price');
+        tooDear = true;
+      }
       if (facts.refusal.code === 'TOO_SLOW') state.offered.push('eta');
       const { confirmation_id, expires_at } = facts.refusal;
       if (name === 'place_order' && facts.refusal.code === 'SECOND_CONFIRMATION_NEEDED' && confirmation_id && expires_at && orderable) {
@@ -120,12 +129,14 @@ export async function openToolbox({ token, profile, state: before, mayOrder, car
     } else if (name === 'add_to_cart' || name === 'update_cart_item') {
       const cart = facts as unknown as Cart;
       items = cart.item_count;
+      lines = cart.items;
       forgetReceipt();
       tellRules(cart.asked_for);
       emit({ type: 'data-cart', id: 'cart', data: cart });
     } else if (name === 'preview_order') {
       const { receipt, confirmation_id, expires_at } = facts as unknown as Preview;
       state.offered = [];
+      tooDear = receipt.second_question.needed;
       if (args.max_total !== undefined) state.limits.portions ??= items;
       tellRules(receipt.asked_for);
       showReceipt(receipt, confirmation_id, expires_at);
@@ -141,6 +152,18 @@ export async function openToolbox({ token, profile, state: before, mayOrder, car
     }
   }
 
+  /** The user decides how many. Sets the quantity that the message names, and is true when a call would only take dishes away again. */
+  function takesFewer(args: Record<string, unknown>, added: string[]): boolean {
+    if (typeof args.quantity !== 'number' || args.quantity < 1) return false; // 0 removes a dish, as in a swap
+    const now = lines.find(({ dish_id }) => dish_id === args.dish_id)?.quantity ?? 0;
+    if (quantity === undefined) return tooDear && args.quantity < now && !mayLower(message);
+    if (args.quantity === quantity) return false;
+    if (now === quantity) return true;
+    args.quantity = quantity;
+    added.push('quantity');
+    return false;
+  }
+
   async function call(name: ToolName, given: Record<string, unknown>, id: string = crypto.randomUUID()) {
     if (CHANGES.includes(name)) {
       const { to_ask } = log.state;
@@ -151,6 +174,7 @@ export async function openToolbox({ token, profile, state: before, mayOrder, car
     }
     // The model has no confirmation id, and one that it makes up must not reach the page or the log.
     const { args, added } = tighten(name, name === 'place_order' ? {} : given, log.state, items);
+    if (name === 'update_cart_item' && takesFewer(args, added)) return refuse('INVALID_INPUT', KEEP_QUANTITY);
     const step: ChatStep = { tool: name, says: describeCall(name, args), state: 'running', args, added };
     emit({ type: 'data-step', id, data: step });
     const repeated = name === 'add_to_cart' && justAdded.has(args.dish_id);

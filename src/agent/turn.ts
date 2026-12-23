@@ -4,6 +4,7 @@ import { viewCart } from '@/server/cart';
 import { withShortToken } from '@/server/tokens';
 import { clarification } from './clarify';
 import { isClearYes } from './clear-yes';
+import { readCuisines } from './cuisines';
 import { hintsFor } from './hints';
 import { type Brain, costInRupees } from './models';
 import { impossibleDishes } from './named';
@@ -40,11 +41,12 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     const outcome: Outcome = error ? 'error' : log.order ? 'ordered' : log.question?.kind === 'second_yes' ? 'second_question'
       : log.receipt ? 'receipt' : asked ? 'question' : 'talk';
     const { state: after, ...facts } = log;
+    const proposed = asked ? readCuisines([log.question?.question ?? text, ...(log.question?.options ?? [])].join(', ')) : [];
     // After another question a yes belongs to that question, so the receipt from before it can no longer be ordered.
     const receipt = asked && !log.receipt ? null : after.receipt;
     return {
       turn: { ...facts, text, outcome, error, usage: { ...usage, ms: Date.now() - started } },
-      chat: { ...chat, state: { ...after, receipt, asked, just_shown: Boolean(log.receipt) }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
+      chat: { ...chat, state: { ...after, receipt, asked, proposed, just_shown: Boolean(log.receipt) }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
     };
   };
   const spokenBy = (text: string): ModelMessage[] => (text ? [{ role: 'assistant', content: text }] : []);
@@ -58,7 +60,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   return withShortToken(userId, async (token) => {
     const cart = await viewCart(userId);
     if (!cart.ok) throw new Error(cart.refusal.message);
-    const box = await openToolbox({ token, profile, state, mayOrder: clearYes && !input.spoken, cart, emit });
+    const box = await openToolbox({ token, profile, message: input.message, state, mayOrder: clearYes && !input.spoken, cart, emit });
     try {
       // The button, or a yes right after the receipt, has only one meaning. No model is needed, so none can get it wrong.
       if (clearYes && state.receipt && (input.receipt_id || state.just_shown || input.spoken)) {

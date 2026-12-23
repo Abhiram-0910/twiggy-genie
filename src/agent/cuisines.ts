@@ -1,0 +1,22 @@
+import { CUISINES } from '@/contract';
+
+export type Cuisine = (typeof CUISINES)[number];
+
+/** Words for each cuisine in the languages of Genie. "chini" is sugar and "sweet corn" is no dessert, so both are left out. */
+const WORDS: Record<Cuisine, string> = {
+  Biryani: 'bir[iy]{1,2}ani|briyani|बिरयानी|बिरियानी|బిర్యానీ|బిరియానీ|బిర్యాని',
+  Chinese: 'chinese|चाइनीज़?|चायनीज़?|चीनी (?:खाना|खाने|डिश)|చైనీస్',
+  Desserts: 'desserts?|sweets|something sweet|sweet dish(?:es)?|meetha|metha|mitha|mithai|teepi|theepi|मीठा|मीठे|मिठाई|डेज़?र्ट|తీపి|స్వీట్(?:స్|లు)?|డెజర్ట్(?:స్|లు)?|మిఠాయి',
+  Healthy: 'healthy|health food|sehatmand|arogyakaram\\p{L}*|हेल्दी|सेहतमंद|పోషకాహారం|హెల్తీ|ఆరోగ్యకరమైన',
+  'North Indian': '(?:north|uttar) (?:indian?|bhartiya|bharatiya)|uttara bharat\\p{L}*|punjabi|mughlai|उत्तर भारतीय|नॉर्थ इंडियन|पंजाबी|मुग़?लई|ఉత్తర భారత\\p{L}*|నార్త్ ఇండియన్|పంజాబీ',
+  Seafood: 'sea ?food|samudri|सी ?फ़?ूड|समुद्री|సీ ?ఫుడ్|సముద్రపు',
+  'South Indian': '(?:south|dakshin) (?:indian?|bhartiya|bharatiya)|dakshina bharat\\p{L}*|andhra|udupi|chettinad|दक्षिण भारतीय|साउथ इंडियन|ఆంధ్ర|దక్షిణ భారత\\p{L}*|సౌత్ ఇండియన్',
+  'Street Food': 'street ?food|chaats?|स्ट्रीट फ़?ूड|चाट|స్ట్రీట్ ఫుడ్|చాట్',
+};
+const FINDERS = CUISINES.map((cuisine) => [cuisine, new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${WORDS[cuisine].normalize('NFC')})(?![\\p{L}\\p{M}\\p{N}])`, 'iu')] as const);
+
+/** The cuisines that a text names, in English, Hinglish, Hindi or Telugu. */
+export function readCuisines(text: string): Cuisine[] {
+  const plain = text.normalize('NFC').replace(/[\s-]+/g, ' ');
+  return FINDERS.filter(([, finder]) => finder.test(plain)).map(([cuisine]) => cuisine);
+}

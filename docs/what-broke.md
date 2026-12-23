@@ -33,6 +33,14 @@ Codex wrote a failing test for each. All seven tests are in `tests/review/` and 
 16. **Two orders at the same moment.** Nothing broke in the real code. As a control I took the lock on the cart out: two ids of one cart gave two orders in 10 of 10 rounds. The local database has one connection and could never show this. With the lock, 20 races gave 20 single orders.
 17. **The first call after a pause is slow.** After 6 idle minutes it took 1.24 s, later calls about 0.24 s. Neon stops the database when nobody uses it. Nothing was changed.
 
+## Round "extras", 23 December
+
+18. **An order status moved after 82 s instead of 60, and one connection closed.** Seen once on the live link. Eight streams watched for 110 s on the same link were all on time, so it is rare. What could be repeated: one lookup in the database that never answers silences the whole stream. No status, no sign of life, no end. The Neon driver has no time limit of its own. Fix: a limit of 5 s for each lookup in the stream and 10 s for every query; the stream then closes and the page connects again. Not proven: that exactly this happened in that one run. A dead line between the browser and Vercel looks the same, so the page gets a limit of 12 s too.
+19. **Genie said that an order did not exist, although it was placed.** A yes right after a receipt is carried out by code, without the model. The model saw only the sentence "Your order is placed", found no tool call of its own and "corrected" it. A real run with Haiku showed it; the tests with a fake model could not. Fix: the newest order stands in the facts for the model.
+20. **The rules said "nonveg" for "mujhe kuch teekha veg chahiye".** The reader knew "veg food" and "I am veg" only. Fix: "veg" together with a word of wishing. The first version also took "veg dish"; I took that back, because "one veg dish and one chicken" would then refuse the chicken.
+21. **In Hindi, Gemini said that a dosa "has no peanut".** The data only does not list it. Fix: the rule in the prompt names this wording and holds for every language. This is a request to the model and no lock.
+22. **A test that could not fail.** I broke nine rules on purpose. Seven were noticed. One test looked for "dairy" anywhere in the facts and found it in another line. Fix: it looks in the right list. The other one is a second lock behind a first, which no test can reach.
+
 ## My words
 
 (Abhi)

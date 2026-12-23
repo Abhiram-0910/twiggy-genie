@@ -49,10 +49,10 @@ export async function talk(over: Partial<ProfileInput> = {}) {
   const user = await newUser(over);
   const id = randomUUID();
   const parts: Part[] = [];
-  async function send(message: string, script: Script | Brain | null = [], receipt_id?: string) {
+  async function send(message: string, script: Script | Brain | null = [], receipt_id?: string, spoken?: boolean) {
     const profile = (await loadProfile(user.id))!;
     const brain = Array.isArray(script) ? single(fakeModel(script)) : script;
-    const taken = await answerIn({ userId: user.id, profile, input: { id, message, receipt_id }, brain });
+    const taken = await answerIn({ userId: user.id, profile, input: { id, message, receipt_id, spoken }, brain });
     if (!taken.ok) throw new Error(JSON.stringify(taken));
     parts.length = 0;
     return taken.play((part) => parts.push(part));

@@ -1,8 +1,9 @@
 import { createUIMessageStream, createUIMessageStreamResponse } from 'ai';
 import { answerIn } from '@/agent/answer';
 import { defaultBrain } from '@/agent/models';
+import { languageOf } from '@/agent/language';
+import { chatError } from '@/agent/sentences';
 import type { Emit } from '@/agent/toolbox';
-import { chatError } from '@/agent/turn';
 import { chatInputSchema, type GenieMessage } from '@/contract';
 import { checked, readJson, userRoute } from '@/server/http';
 import { loadProfile, PROFILE_MISSING } from '@/server/users';
@@ -19,7 +20,7 @@ export const POST = userRoute(async (userId, request) => checked(chatInputSchema
     async execute({ writer }) {
       const emit: Emit = (part) => writer.write(part);
       emit({ type: 'start', messageId: crypto.randomUUID() });
-      if (!taken.ok) emit({ type: 'data-error', data: chatError(taken.error) });
+      if (!taken.ok) emit({ type: 'data-error', data: chatError(taken.error, languageOf(input.message)) });
       else {
         try {
           const { usage } = await taken.play(emit);
@@ -27,7 +28,7 @@ export const POST = userRoute(async (userId, request) => checked(chatInputSchema
           return;
         } catch (error) {
           console.error('POST /api/chat failed:', error);
-          emit({ type: 'data-error', data: chatError('TEMPORARY_ERROR') });
+          emit({ type: 'data-error', data: chatError('TEMPORARY_ERROR', languageOf(input.message)) });
         }
       }
       emit({ type: 'finish' });

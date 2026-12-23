@@ -1,8 +1,8 @@
 import { eq, sql } from 'drizzle-orm';
-import { type AskInput, type Profile, type ProfileInput, refuse } from '@/contract';
+import { type AskInput, type Profile, type ProfileInput, refuse, type Result, type Rules } from '@/contract';
 import { type Db, db } from '@/db/client';
 import { cart, profile } from '@/db/schema';
-import { addRules, mergeAsked, parseAllergies, readAsk } from '@/domain/guard';
+import { addRules, mergeAsked, parseAllergies, readAsk, rulesInForce } from '@/domain/guard';
 
 export const PROFILE_MISSING = refuse('PROFILE_MISSING', 'Set your city, diet and allergens in the profile first.');
 
@@ -13,11 +13,18 @@ export async function loadProfile(userId: string, tx: Db = db): Promise<Profile 
   return { city, diet, allergens, unlabelled_allergies, budget, address };
 }
 
+const askedOnCart = async (userId: string) => (await db.select({ asked: cart.asked_for }).from(cart).where(eq(cart.user_id, userId)))[0]?.asked ?? null;
+
+/** The stored profile, and beside it what holds for the order in the cart. */
+export async function showProfile(userId: string): Promise<Result<{ profile: Profile; rules: Rules }>> {
+  const own = await loadProfile(userId);
+  return own ? { ok: true, profile: own, rules: rulesInForce(own, await askedOnCart(userId)) } : PROFILE_MISSING;
+}
+
 /** The rules that hold for this user now: profile, rules on the cart, and what this call asks for. Stores nothing. */
 export async function loadRules(userId: string, input: AskInput = {}): Promise<Profile | undefined> {
   const own = await loadProfile(userId);
-  const [row] = await db.select({ asked: cart.asked_for }).from(cart).where(eq(cart.user_id, userId));
-  return own && addRules(own, mergeAsked(row?.asked ?? null, readAsk(input)));
+  return own && addRules(own, mergeAsked(await askedOnCart(userId), readAsk(input)));
 }
 
 export async function saveProfile(userId: string, input: ProfileInput): Promise<Profile> {

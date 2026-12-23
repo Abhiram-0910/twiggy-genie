@@ -1,4 +1,4 @@
-import { ALLERGENS, type Allergen, type AskedFor, type AskInput, type Diet, type Dish, type Profile } from '@/contract';
+import { ALLERGENS, type Allergen, type AskedFor, type AskInput, type Diet, type Dish, type Profile, type Rules } from '@/contract';
 
 /** Everyday words for the allergens the data labels. "nuts" is unclear, so it blocks both kinds. */
 const ALLERGY_WORDS: Record<string, Allergen[]> = {
@@ -64,6 +64,12 @@ export function addRules(profile: Profile, asked: AskedFor | null): Profile {
     allergens: union(profile.allergens, asked.allergens),
     unlabelled_allergies: union(profile.unlabelled_allergies, asked.unlabelled_allergies),
   };
+}
+
+/** The rules that hold for this order, as the page shows them. Fields are named one by one, so the address stays out. */
+export function rulesInForce(profile: Profile, asked_for: AskedFor | null): Rules {
+  const { city, diet, allergens, unlabelled_allergies, budget } = addRules(profile, asked_for);
+  return { city, diet, allergens, unlabelled_allergies, budget, asked_for };
 }
 
 const DIET_RULES: Record<Diet, (dish: Dish) => boolean> = {

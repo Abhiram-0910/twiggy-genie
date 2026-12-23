@@ -1,0 +1,116 @@
+import { type ChatError, type ChatErrorCode, type ChatQuestion, type Refusal } from '@/contract';
+import type { Language } from './language';
+
+/** Everything Genie says without a model, in the language of the user. Facts of the receipt itself stay in English. */
+type Sentences = {
+  placed: string;
+  look_again: string;
+  new_receipt: string;
+  check_orders: string;
+  closing: string;
+  spoken_yes: string;
+  unlabelled: (foods: string[]) => ChatQuestion;
+  second_yes: (total: number, reasons: string[]) => ChatQuestion;
+  /** The two that happen most. Any other refusal is told with the sentence of the server. */
+  refused: Partial<Record<Refusal['code'], string>>;
+  errors: Record<ChatErrorCode, string>;
+};
+
+const SENTENCES: Record<Language, Sentences> = {
+  English: {
+    placed: 'Your order is placed. You can follow it here, and cancel it until the kitchen starts.',
+    look_again: 'Nothing is ordered yet. Please look at the total once more.',
+    new_receipt: 'Here is the new receipt. Shall I place it?',
+    check_orders: 'Check your orders before you try again.',
+    closing: 'Here is your receipt. Say yes when I should place it.',
+    spoken_yes: 'I heard your yes, but I never order by voice alone. Nothing is ordered yet. Please tap the yes button below the receipt.',
+    unlabelled: (foods) => ({ kind: 'clarify', question: `The data does not label ${foods.join(' or ')}, so I cannot check any dish for it. Shall I go on anyway?`, options: ['Go on', 'Stop'] }),
+    second_yes: (_total, reasons) => ({ kind: 'second_yes', question: `Nothing is ordered yet. ${reasons.join(' ')} Order it anyway?`, options: ['Yes', 'No'] }),
+    refused: {},
+    errors: {
+      DAILY_LIMIT: 'You have used your 60 messages for today. Search, cart and order still work by hand.',
+      CHAT_BUSY: 'Genie is still working on your last message. Please wait a moment.',
+      RECEIPT_OUTDATED: 'That receipt is no longer the newest one, so nothing was ordered. Look at the last receipt, or ask for a new one.',
+      MODEL_UNAVAILABLE: 'Genie cannot answer right now. Search, cart and order still work by hand.',
+      TIME_LIMIT: 'That took too long, so Genie stopped. Your cart may have changed. Please try again.',
+      STEP_LIMIT: 'Genie did not finish within its steps. Your cart may have changed. Please try again.',
+      TEMPORARY_ERROR: 'Something went wrong on our side. Please try again.',
+    },
+  },
+  Hinglish: {
+    placed: 'Aapka order ho gaya. Aap ise yahin track kar sakte hain, aur kitchen shuru hone tak cancel bhi kar sakte hain.',
+    look_again: 'Abhi kuch order nahi hua. Total ek baar phir dekh lijiye.',
+    new_receipt: 'Yeh nayi receipt hai. Order kar doon?',
+    check_orders: 'Dobara try karne se pehle apne orders dekh lijiye.',
+    closing: 'Yeh aapki receipt hai. Order karna ho to haan boliye.',
+    spoken_yes: 'Maine aapki haan suni, par sirf awaaz se order nahi hota. Abhi kuch order nahi hua. Receipt ke neeche yes button tap kijiye.',
+    unlabelled: (foods) => ({ kind: 'clarify', question: `Data mein ${foods.join(' ya ')} ka label nahi hai, isliye main koi dish iske liye check nahi kar sakta. Phir bhi aage badhoon?`, options: ['Aage badho', 'Ruko'] }),
+    second_yes: (total) => ({ kind: 'second_yes', question: `Abhi kuch order nahi hua. Total ₹${total} hai, jo aapke budget ya ₹2,000 se zyada hai. Phir bhi order karoon?`, options: ['Haan', 'Nahi'] }),
+    refused: {
+      CART_CHANGED: 'Receipt ke baad cart, price ya profile badal gaya, isliye order nahi hua.',
+      CONFIRMATION_EXPIRED: 'Receipt ka time khatam ho gaya, isliye order nahi hua.',
+    },
+    errors: {
+      DAILY_LIMIT: 'Aaj ke 60 messages poore ho gaye. Search, cart aur order haath se ab bhi chalte hain.',
+      CHAT_BUSY: 'Genie abhi aapke pichhle message par kaam kar raha hai. Thoda rukiye.',
+      RECEIPT_OUTDATED: 'Yeh receipt ab sabse nayi nahi hai, isliye kuch order nahi hua. Aakhri receipt dekhiye, ya nayi maangiye.',
+      MODEL_UNAVAILABLE: 'Genie abhi jawab nahi de pa raha. Search, cart aur order haath se ab bhi chalte hain.',
+      TIME_LIMIT: 'Isme bahut time lag gaya, isliye Genie ruk gaya. Cart badla ho sakta hai. Phir se try kijiye.',
+      STEP_LIMIT: 'Genie apne steps mein kaam poora nahi kar paya. Cart badla ho sakta hai. Phir se try kijiye.',
+      TEMPORARY_ERROR: 'Hamari taraf kuch gadbad ho gayi. Phir se try kijiye.',
+    },
+  },
+  Hindi: {
+    placed: 'आपका ऑर्डर हो गया। आप इसे यहीं देख सकते हैं, और रसोई शुरू होने तक रद्द भी कर सकते हैं।',
+    look_again: 'अभी कुछ ऑर्डर नहीं हुआ। कुल रकम एक बार फिर देख लीजिए।',
+    new_receipt: 'यह नई रसीद है। ऑर्डर कर दूँ?',
+    check_orders: 'दोबारा कोशिश करने से पहले अपने ऑर्डर देख लीजिए।',
+    closing: 'यह आपकी रसीद है। ऑर्डर करना हो तो हाँ कहिए।',
+    spoken_yes: 'मैंने आपकी हाँ सुनी, पर सिर्फ़ आवाज़ से ऑर्डर नहीं होता। अभी कुछ ऑर्डर नहीं हुआ। रसीद के नीचे दिया बटन दबाइए।',
+    unlabelled: (foods) => ({ kind: 'clarify', question: `डेटा में ${foods.join(' या ')} का लेबल नहीं है, इसलिए मैं किसी डिश को इसके लिए जाँच नहीं सकता। फिर भी आगे बढ़ूँ?`, options: ['आगे बढ़ो', 'रुको'] }),
+    second_yes: (total) => ({ kind: 'second_yes', question: `अभी कुछ ऑर्डर नहीं हुआ। कुल ₹${total} है, जो आपके बजट या ₹2,000 से ज़्यादा है। फिर भी ऑर्डर करूँ?`, options: ['हाँ', 'नहीं'] }),
+    refused: {
+      CART_CHANGED: 'रसीद के बाद कार्ट, दाम या प्रोफ़ाइल बदल गई, इसलिए ऑर्डर नहीं हुआ।',
+      CONFIRMATION_EXPIRED: 'रसीद का समय खत्म हो गया, इसलिए ऑर्डर नहीं हुआ।',
+    },
+    errors: {
+      DAILY_LIMIT: 'आज के 60 संदेश पूरे हो गए। खोज, कार्ट और ऑर्डर हाथ से अब भी चलते हैं।',
+      CHAT_BUSY: 'Genie अभी आपके पिछले संदेश पर काम कर रहा है। थोड़ा रुकिए।',
+      RECEIPT_OUTDATED: 'यह रसीद अब सबसे नई नहीं है, इसलिए कुछ ऑर्डर नहीं हुआ। आखिरी रसीद देखिए, या नई माँगिए।',
+      MODEL_UNAVAILABLE: 'Genie अभी जवाब नहीं दे पा रहा। खोज, कार्ट और ऑर्डर हाथ से अब भी चलते हैं।',
+      TIME_LIMIT: 'इसमें बहुत समय लग गया, इसलिए Genie रुक गया। कार्ट बदला हो सकता है। फिर से कोशिश कीजिए।',
+      STEP_LIMIT: 'Genie अपने चरणों में काम पूरा नहीं कर पाया। कार्ट बदला हो सकता है। फिर से कोशिश कीजिए।',
+      TEMPORARY_ERROR: 'हमारी तरफ़ कुछ गड़बड़ हो गई। फिर से कोशिश कीजिए।',
+    },
+  },
+  Telugu: {
+    placed: 'మీ ఆర్డర్ అయింది. దీన్ని ఇక్కడే చూడవచ్చు, వంట మొదలయ్యే వరకు రద్దు కూడా చేయవచ్చు.',
+    look_again: 'ఇంకా ఏమీ ఆర్డర్ కాలేదు. మొత్తం ధర మరోసారి చూడండి.',
+    new_receipt: 'ఇది కొత్త రసీదు. ఆర్డర్ చేయనా?',
+    check_orders: 'మళ్లీ ప్రయత్నించే ముందు మీ ఆర్డర్లు చూడండి.',
+    closing: 'ఇది మీ రసీదు. ఆర్డర్ చేయాలంటే అవును అని చెప్పండి.',
+    spoken_yes: 'మీ అవును విన్నాను, కానీ మాటతో మాత్రమే ఆర్డర్ చేయను. ఇంకా ఏమీ ఆర్డర్ కాలేదు. రసీదు కింద ఉన్న బటన్ నొక్కండి.',
+    unlabelled: (foods) => ({ kind: 'clarify', question: `డేటాలో ${foods.join(' లేదా ')} గురించి లేబుల్ లేదు, కాబట్టి ఏ వంటకాన్నీ దాని కోసం తనిఖీ చేయలేను. అయినా కొనసాగించనా?`, options: ['కొనసాగించు', 'ఆపు'] }),
+    second_yes: (total) => ({ kind: 'second_yes', question: `ఇంకా ఏమీ ఆర్డర్ కాలేదు. మొత్తం ₹${total}, ఇది మీ బడ్జెట్ లేదా ₹2,000 కంటే ఎక్కువ. అయినా ఆర్డర్ చేయనా?`, options: ['అవును', 'వద్దు'] }),
+    refused: {
+      CART_CHANGED: 'రసీదు తర్వాత కార్ట్, ధర లేదా ప్రొఫైల్ మారింది, కాబట్టి ఆర్డర్ కాలేదు.',
+      CONFIRMATION_EXPIRED: 'రసీదు సమయం అయిపోయింది, కాబట్టి ఆర్డర్ కాలేదు.',
+    },
+    errors: {
+      DAILY_LIMIT: 'ఈ రోజు 60 సందేశాలు అయిపోయాయి. వెతకడం, కార్ట్, ఆర్డర్ చేతితో ఇప్పటికీ పనిచేస్తాయి.',
+      CHAT_BUSY: 'Genie ఇంకా మీ ముందు సందేశంపై పనిచేస్తోంది. కొంచెం ఆగండి.',
+      RECEIPT_OUTDATED: 'ఈ రసీదు ఇప్పుడు కొత్తది కాదు, కాబట్టి ఏమీ ఆర్డర్ కాలేదు. చివరి రసీదు చూడండి, లేదా కొత్తది అడగండి.',
+      MODEL_UNAVAILABLE: 'Genie ఇప్పుడు జవాబు ఇవ్వలేకపోతోంది. వెతకడం, కార్ట్, ఆర్డర్ చేతితో ఇప్పటికీ పనిచేస్తాయి.',
+      TIME_LIMIT: 'చాలా సమయం పట్టింది, కాబట్టి Genie ఆగింది. కార్ట్ మారి ఉండవచ్చు. మళ్లీ ప్రయత్నించండి.',
+      STEP_LIMIT: 'Genie తన దశల్లో పని పూర్తి చేయలేదు. కార్ట్ మారి ఉండవచ్చు. మళ్లీ ప్రయత్నించండి.',
+      TEMPORARY_ERROR: 'మా వైపు ఏదో పొరపాటు జరిగింది. మళ్లీ ప్రయత్నించండి.',
+    },
+  },
+};
+
+export const sentencesIn = (language: Language) => SENTENCES[language];
+
+const NO_RETRY: ChatErrorCode[] = ['DAILY_LIMIT', 'RECEIPT_OUTDATED'];
+export const chatError = (code: ChatErrorCode, language: Language = 'English'): ChatError => (
+  { code, message: SENTENCES[language].errors[code], can_retry: !NO_RETRY.includes(code) }
+);

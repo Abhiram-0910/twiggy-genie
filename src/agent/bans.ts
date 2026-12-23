@@ -72,6 +72,10 @@ const VEG = '(?:veg|vegetarian|shakahari|shaakahari|शाकाहारी|व
 const MEAL = '(?:food|meal|dinner|lunch|breakfast|snack|khana|only|hoon|hun|hu|hain|हूँ|हूं|खाना)';
 /** Statements about the person or the whole meal. "veg biryani" is only the name of a dish. */
 const IS_VEG = new RegExp(`${START}(?:${SELF} ${VEG}|(?:pure|only|strictly|strict|something) ${VEG}|${VEG} ${MEAL})${END}|(?:^|[,.;!] ?)${VEG} ?(?:$|[,.;!])`, 'u');
+/** "kuch teekha veg chahiye", "veg under 300": nothing follows that could make it the name of a dish. */
+const WANTED = '(?:chahiye|chahie|chaiye|kavali|kaavali|please|(?:under|below|within) ?(?:₹|rs\\.? ?)?\\d+|\\d+ ke andar|चाहिए|కావాలి)';
+const VEG_WANTED = new RegExp(`${START}${VEG} ${WANTED}${END}`, 'u');
+const MEAT = ['nonveg', 'chicken', 'mutton', 'meat', 'fish', 'shellfish', 'beef', 'pork'];
 const IS_VEGAN = new RegExp(`${START}(?:${SELF} vegan|vegan ${MEAL}|only vegan)${END}|(?:^|[,.;!] ?)vegan ?(?:$|[,.;!])`, 'u');
 
 /** Clear food rules in one message. A dish name that contains a food ("peanut chutney dosa") is a wish and no rule. */
@@ -84,6 +88,8 @@ export function readBans(message: string): AskInput {
   let diet: Diet | undefined;
   if (/(?<!non[ -]?)(?<![\p{L}\p{M}])(?:jain|जैन|జైన్)(?![\p{L}\p{M}])/u.test(text)) diet = 'jain';
   else if (IS_VEG.test(text) || found.has('nonveg')) diet = 'veg';
+  // "1 veg please and 1 chicken" is about one dish, not about the whole order.
+  else if (VEG_WANTED.test(text) && !MEAT.some((food) => text.includes(`@${food}`) && !found.has(food))) diet = 'veg';
   else if (IS_VEGAN.test(text)) { diet = 'veg'; found.add('dairy').add('egg'); }
   else if (/(?<![\p{L}])(?:egg?[ei]tarian)(?![\p{L}])/u.test(text) || found.has('meat')) diet = 'eggetarian';
   found.delete('nonveg');

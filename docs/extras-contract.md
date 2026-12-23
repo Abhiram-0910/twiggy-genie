@@ -79,10 +79,12 @@ Every call has `Authorization: Bearer <...>`: the link token for `join`, the fri
 
 ## 3. Changes in the chat
 
-- New part `data-rules` (`ChatRules`, id `rules`), first in each answer: the diet, allergens and limits that hold for this order.
+- New part `data-rules` (`ChatRules`, id `rules`), first in each answer (not when the answer
+  is only `RECEIPT_OUTDATED`), and again under the same id when a call has changed them: the diet, allergens and limits that hold for this order.
   Show this in place of the profile. Without a chat: `GET /api/profile` now also has `rules` (`Rules`), with what stands on the cart.
-- `step.says` names the dish and the restaurant: "Adding 1 x Mysore Masala Dosa (D0618)".
-- Genie answers in English, Hinglish, Hindi or Telugu, as the user wrote. Also the sentences made by code.
+- `step.says` names the dish and the restaurant: "Adding 1 x Kadai Paneer (Regular) (D0618)".
+- Genie answers in English, Hinglish, Hindi or Telugu, as the user wrote. Also the sentences made by code, such as
+  questions, their `options` and `data-error`. The receipt itself stays in English. So never compare `options` with "Yes": use `kind`.
 
 ## 4. Voice, only in the browser
 
@@ -93,7 +95,7 @@ Every call has `Authorization: Bearer <...>`: the link token for `join`, the fri
 
 ## 5. Order status stream
 
-The server sends something at least every 5 seconds. When nothing arrives for 12 seconds, the connection is dead although no error
+The server sends something every 5 seconds, or after 10 when the database is slow, and closes when the database does not answer. When nothing arrives for 12 seconds, the connection is dead although no error
 came: abort it and connect again at once. File: `src/components/lib/order-stream.ts` (Antigravity).
 
 ## 6. Who builds what

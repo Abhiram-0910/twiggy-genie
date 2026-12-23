@@ -45,7 +45,7 @@ describe('POST /api/chat', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('text/event-stream');
     expect(await events(response)).toMatchObject([
-      { type: 'start' }, { type: 'data-error', data: { code: 'MODEL_UNAVAILABLE', can_retry: true } }, { type: 'finish', messageMetadata: { model: null, rupees: 0 } },
+      { type: 'start' }, { type: 'data-rules', data: { diet: 'nonveg', asked_for: null, limits: {} } }, { type: 'data-error', data: { code: 'MODEL_UNAVAILABLE', can_retry: true } }, { type: 'finish', messageMetadata: { model: null, rupees: 0 } },
     ]);
     vi.unstubAllEnvs();
   });

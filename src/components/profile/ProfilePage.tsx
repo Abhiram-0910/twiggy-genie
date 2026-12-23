@@ -50,14 +50,16 @@ function Form() {
   const { facts } = useChoices();
   return (
     <Frame
-      label="Where and how much"
+      label="Where and how much" long
       stage={(
         <section className="view page">
           <h1 className="big">What you eat</h1>
           <div className="scroll stack">
             <RulePicker city={form.city || undefined} value={form.rules} onChange={form.setRules} />
-            <OtherAssistants isGuest={identity.kind === 'guest'} />
-            <Leave />
+            <div className="later stack">
+              <OtherAssistants isGuest={identity.kind === 'guest'} />
+              <Leave />
+            </div>
           </div>
         </section>
       )}
@@ -98,7 +100,7 @@ export function ProfilePage() {
   if (account.profile || account.problem?.code === 'PROFILE_MISSING') return <Form />;
   return (
     <Frame
-      label="Where and how much" sheet={<div className="part" />}
+      label="Where and how much" turns="list" sheet={<div className="part" />}
       stage={(
         <section className="view page">
           <h1 className="big">What you eat</h1>

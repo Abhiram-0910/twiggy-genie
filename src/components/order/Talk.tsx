@@ -23,12 +23,13 @@ export function Talk({ view, voice }: TalkProps) {
   const answer = turn?.answer;
   const search = answer?.searches.at(-1)?.result;
   const placed = view.state === 'placed';
-  const says = hand.says ?? (answer?.text || (placed ? 'Your order is placed.' : ''));
+  const says = hand.says ?? (answer?.text || (placed ? 'Your order is placed.' : !turn && view.bill ? 'Here is the bill. Look at it, then say yes.' : ''));
   const question = answer?.questions.at(-1);
   const checked = search?.counts[0]?.dishes_left;
   const nothing = search?.fitting_dishes === 0 && !view.bill;
+  const alone = placed || nothing || dishes.length === 0;
   return (
-    <section className={`view v-fit ${placed ? 'placed' : ''}`}>
+    <section className={`view v-fit ${alone ? 'alone' : ''}`}>
       <div className="talk scroll">
         {open && turns.slice(0, -1).map((old) => <div className="past stack" key={old.id}><p className="me">{old.asked}</p><p className="steps">{old.answer?.text}</p></div>)}
         {turn && !hand.says && <p className="me">{turn.asked}</p>}
@@ -56,7 +57,7 @@ export function Talk({ view, voice }: TalkProps) {
           </ul>
         )}
       </div>
-      {placed ? <Genie className="after" happy={view.order?.status !== 'CANCELLED'} /> : dishes.length > 0 && !nothing && (
+      {alone ? <Genie className={`after ${placed ? 'comes' : ''}`} happy={placed && view.order?.status !== 'CANCELLED'} /> : (
         <div className="fan" role="group" aria-label="Dishes that fit">
           {dishes.map((dish) => <DishCard key={dish.dish_id} dish={dish} onBill={onBill.has(dish.dish_id)} busy={cart.busy?.dishId === dish.dish_id} onAdd={() => void hand.add(dish)} />)}
         </div>

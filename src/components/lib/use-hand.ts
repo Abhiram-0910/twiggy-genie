@@ -5,7 +5,7 @@ import type { AskedFor, Cart, ChatRules, Order, Receipt, Suggestions } from '@/c
 import { refusalWords } from './refusal-words';
 import type { LiveBill } from './till-state';
 import type { CartDesk, PickedDish } from './use-cart';
-import { rupees } from './words';
+import { rupees, withoutLabel } from './words';
 
 type Options = {
   cart: CartDesk;
@@ -18,7 +18,6 @@ type Options = {
   onEdited: (receiptId: string) => void;
   onPlaced: (order: Order, receipt: Receipt | null) => void;
 };
-const withoutLabel = (name: string) => name.replace(/ \(Friend \d+\)$/, '');
 
 /** Everything a person does without Genie: add, change, look at the bill again, say yes. Each change brings a new bill at once. */
 export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, onPlaced }: Options) {

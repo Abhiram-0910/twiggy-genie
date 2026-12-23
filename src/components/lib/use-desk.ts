@@ -121,7 +121,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
   // Chips that are already in the sentence count too, so the others say what is left after them.
   const [offered, setOffered] = useState<Parameters<typeof useChips>[1]>({});
   const wish = { ...offered, ...askOf(draft.text) };
-  const chips = useChips(active && !messages.length, wish, JSON.stringify(account.profile));
+  const chips = useChips(active && messages.length < 2, wish, JSON.stringify(account.profile));
   const pressed = Object.assign({}, ...(chips.facts?.chips ?? []).filter(({ say }) => hasWords(draft.text, say)).map(({ rule }) => rule)) as typeof offered;
   if (JSON.stringify(pressed) !== JSON.stringify(offered)) setOffered(pressed);
 

@@ -11,7 +11,8 @@ import { Checks } from './Checks';
 /** The status as one big word. Its letters turn over when the word changes. */
 export const StatusWord = ({ order }: { order: Order }) => {
   const { word } = statusWords(order.status);
-  return <div className={`word big ${word.length > 9 ? 'long' : ''}`} role="status" aria-label={word} key={word}>{[...word].map((letter, i) => <span key={i} aria-hidden="true" style={{ '--i': i } as React.CSSProperties}>{letter}</span>)}</div>;
+  const [first] = useState(word);
+  return <div className={`word big ${word.length > 9 ? 'long' : ''} ${word === first ? '' : 'turns'}`} role="status" aria-label={word} key={word}>{[...word].map((letter, i) => <span key={i} aria-hidden="true" style={{ '--i': i } as React.CSSProperties}>{letter}</span>)}</div>;
 };
 export const Progress = ({ order }: { order: Order }) => {
   const at = ROAD.findIndex(({ status }) => status === order.status);
@@ -41,8 +42,8 @@ export function RoadSheet({ order, onAgain }: { order: Order; onAgain: () => voi
     <div className="part">
       <p className="soft">{isRunning(order) && <i className="dot" />}{order.restaurant.name}, {clockTime(order.placed_at)}</p>
       <StatusWord order={order} />
-      <Progress order={order} />
-      <ul className="road scroll">{ROAD.map(({ status, word }, i) => <li key={status} className={i <= at ? 'on' : ''}><Tick on={i <= at} />{word}</li>)}</ul>
+      {at >= 0 && <Progress order={order} />}
+      {at >= 0 && <ul className="road scroll">{ROAD.map(({ status, word }, i) => <li key={status} className={i <= at ? 'on' : ''}><Tick on={i <= at} />{word}</li>)}</ul>}
       <p className="road-says">{statusWords(order.status).says}</p>
       <p className="soft">A simulated kitchen, faster than real life.</p>
       <details className="fold">

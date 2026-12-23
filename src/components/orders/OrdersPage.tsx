@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Ideas } from '@/components/browse/Ideas';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
 import { useGate } from '@/components/frame/use-gate';
@@ -34,11 +35,12 @@ function Again({ order }: { order: Order }) {
 }
 
 function Empty() {
+  const router = useRouter();
   return (
     <Frame
-      label="What now"
-      stage={<section className="view page"><h1 className="big">No orders yet</h1><p className="lead">Your first one will stand here, with its bill and where it is.</p><Genie className="empty-genie" /></section>}
-      sheet={<div className="part"><h2>Start with a sentence</h2><p className="soft">Or look at the kitchens near you and pick by hand.</p><div className="foot"><Link className="btn firm wide" href="/">Tell Genie what you want</Link><Link className="btn wide" href="/browse">Browse kitchens</Link></div></div>}
+      label="Dishes for now"
+      stage={<section className="view page"><h1 className="big">No orders yet</h1><p className="lead">Your first one will stand here, with its bill and where it is.</p><Genie className="after" /></section>}
+      sheet={<div className="part"><Ideas bill onAdded={() => router.push('/')} /><div className="foot"><Link className="btn firm wide" href="/">Tell Genie what you want</Link><Link className="btn wide" href="/browse">Browse kitchens</Link></div></div>}
     />
   );
 }
@@ -62,7 +64,7 @@ export function OrdersPage() {
   const running = rest.filter(isRunning).length;
   return (
     <Frame
-      label="All orders"
+      label="All orders" long
       stage={(
         <section className="view page">
           <h1 className="big">{shown ? shown.restaurant.name : 'Your orders'}</h1>

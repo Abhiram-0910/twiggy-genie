@@ -22,7 +22,7 @@ export function NothingFits({ result }: { result: SearchResult }) {
       {last && <p>The last dishes went with “{ruleWords(last).label}”.</p>}
       {near && (
         <>
-          <p>The closest safe dish is {near.dish.name} from {near.restaurant.name}, {rupees(near.dish.price)}, {near.dish.eta_minutes} min. {near.breaks.map(({ rule, wanted, actual }) => `You wanted ${rule === 'eta' ? 'time' : rule} ${wanted}, it is ${actual}.`).join(' ')}</p>
+          <p>The closest safe dish is {near.dish.name} from {near.restaurant.name}, {rupees(near.dish.price)}, {near.dish.eta_minutes} min. {near.breaks.map(({ wanted, actual }) => `You said ${wanted.charAt(0).toLowerCase()}${wanted.slice(1)}, and this one is ${actual}.`).join(' ')}</p>
           <div className="actions"><Button className="firm" busy={cart.busy?.dishId === near.dish.dish_id} onClick={() => void hand.add(near.dish)}>Take it anyway</Button></div>
         </>
       )}

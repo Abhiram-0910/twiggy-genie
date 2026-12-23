@@ -6,12 +6,11 @@
   width: 100%; border: 0; padding: 0; background: none; resize: none; outline: 0; display: block; font-size: clamp(1.25rem, 1rem + 1.1vw, 2rem); line-height: 1.25;
   font-weight: 500; caret-color: var(--saffron); min-height: 2.5em; field-sizing: content; max-height: 24dvh;
 }
-.field textarea::placeholder { color: #a0958e; opacity: 1; }
+.field textarea::placeholder { color: var(--hint); opacity: 1; }
 .bar { display: flex; align-items: center; gap: .5rem; margin-top: .75rem; }
 .bar .live { margin-left: auto; min-width: 9.5rem; min-height: 3.25rem; }
 .bar .btn:not(.live) { background: var(--night-3); }
-.bar select { appearance: none; min-height: 3rem; border: 0; border-radius: 99rem; padding: 0 1rem; background: var(--night-3); font-weight: 600; }
-.bar select option { background: var(--night-2); }
+.bar .pick select { background: var(--night-3); }
 .mic { overflow: visible; }
 .bar .mic.on { background: var(--saffron); color: var(--ink); }
 .mic.on::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--saffron); animation: ping 1.1s var(--out) infinite; }
@@ -22,5 +21,5 @@
 .say[data-small] textarea { min-height: 0; height: 1.4em; max-height: 1.4em; font-size: 1.0625rem; line-height: 1.4; padding: 0 .75rem; box-sizing: content-box; white-space: nowrap; overflow: hidden; }
 .say[data-small] .bar { margin: 0; }
 .say[data-small] .bar .live { min-width: 0; padding: 0 1.25rem; min-height: 3rem; }
-.say[data-small] .bar select { display: none; }
-@container say (max-width: 330px) { .bar .live { min-width: 0; padding: 0 1.1rem; } .bar select { padding: 0 .75rem; } .say[data-small] .bar .live { padding: 0 .8rem; } .say[data-small] textarea { padding: 0 .4rem; } }
+.say[data-small] .bar .pick { display: none; }
+@container say (max-width: 330px) { .bar .live { min-width: 0; padding: 0 1.1rem; } .bar .pick select { padding: 0 2rem 0 .75rem; } .bar .pick .icon { right: .7rem; } .say[data-small] textarea { font-size: 1rem; } .say[data-small] .bar .live { padding: 0 .8rem; } .say[data-small] textarea { padding: 0 .4rem; } }

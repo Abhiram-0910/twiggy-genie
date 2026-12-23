@@ -3,14 +3,15 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { Ideas } from '@/components/browse/Ideas';
 import { MenuRows } from '@/components/browse/MenuRows';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { isFriendLine } from '@/components/lib/till-state';
 import { useMenu } from '@/components/lib/use-menu';
-import { clockTime, MEAL_WORDS } from '@/components/lib/words';
-import { CartProblems, Notice } from '@/components/order/Notices';
+import { clockTime } from '@/components/lib/words';
+import { CartProblems } from '@/components/order/Notices';
 import { Button } from '@/components/parts/Button';
 import { GROUP_HOURS, type HostGroup as Group, MAX_FRIENDS } from '@/contract';
 import { People } from './People';
@@ -76,10 +77,9 @@ export function HostGroup({ open }: { open: Group }) {
 
 /** No group yet. A group belongs to one kitchen, so it needs a first dish. */
 export function StartGroup() {
-  const { cart, account, group, hand } = useTheDesk();
+  const { cart, group } = useTheDesk();
   const now = cart.cart;
   const place = now?.items.length ? now.restaurant : null;
-  const ideas = account.suggestions?.now.dishes ?? [];
   return (
     <Frame
       label="Dishes for now"
@@ -102,13 +102,10 @@ export function StartGroup() {
       )}
       sheet={(
         <div className="part">
-          <h2>{place ? 'Your dishes' : `Good for ${account.suggestions ? MEAL_WORDS[account.suggestions.now.meal] : 'now'}`}</h2>
           <CartProblems />
-          <div className="scroll">
-            {place ? now!.items.map((line) => <div className="who" key={line.dish_id}><div><b>{line.name}</b><p className="soft">{line.quantity} in your cart</p></div></div>)
-              : <MenuRows dishes={ideas.map(({ dish }) => ({ ...dish, allowed: true, why: '' }))} counts={{}} busyId={cart.busy?.dishId} onChange={(dish) => void hand.add(dish, { bill: false })} />}
-          </div>
-          {!place && account.suggestions && !ideas.length && <Notice title="Nothing right now"><p>No open kitchen has a dish for your rules at this hour.</p></Notice>}
+          {place ? (
+            <><h2>Your dishes</h2><div className="scroll">{now!.items.map((line) => <div className="who" key={line.dish_id}><div><b>{line.name}</b><p className="soft">{line.quantity} in your cart</p></div></div>)}</div></>
+          ) : <Ideas bill={false} />}
         </div>
       )}
     />

@@ -7,6 +7,7 @@
 .f label { position: absolute; left: 1.2rem; right: 1.2rem; top: calc(var(--field-h) / 2 - .75rem); color: var(--fg-soft); pointer-events: none; transform-origin: 0 0; transition: translate .18s var(--out), scale .18s var(--out); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .f :is(input:focus, input:not(:placeholder-shown), select) ~ label { translate: 0 calc(var(--field-h) / -6); scale: .88; }
 .f :is(input, select):focus { outline: 0; border-color: var(--sand); box-shadow: 0 0 0 1px var(--sand); }
+.f + .btn { margin-top: .6rem; }
 .f [aria-invalid=true] { border-color: var(--hot); }
 .f .icon { position: absolute; right: 1.1rem; top: calc(var(--field-h) / 2 - .5rem); width: 1rem; pointer-events: none; }
 .f small { display: var(--field-help); font-size: .875rem; color: var(--fg-soft); padding: .35rem .2rem 0; }

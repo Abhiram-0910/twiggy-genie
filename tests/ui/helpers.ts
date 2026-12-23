@@ -49,6 +49,18 @@ export async function replay(page: Page, over: Record<string, object | string | 
   });
 }
 
+/** SHOTS=<folder> saves a picture at the three sizes that the owner looks at. */
+export async function shoot(page: Page, name: string) {
+  if (!process.env.SHOTS) return;
+  const before = page.viewportSize()!;
+  for (const [width, height] of [[1536, 775], [390, 844], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}x${height}.png` });
+  }
+  await page.setViewportSize(before);
+}
+
 /** What no page may have: scrolling sideways, cut text, text under 14 px, controls under 48 px. */
 export const faults = (page: Page) => page.evaluate(() => {
   const found: string[] = [];

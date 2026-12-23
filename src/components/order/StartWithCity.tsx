@@ -13,7 +13,7 @@ export function StartWithCity({ title }: { title: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   return (
     <Frame
-      label="Your rules" sheet={<RulesSheet />}
+      label="Your rules" turns="list" sheet={<RulesSheet />}
       stage={(
         <section className="view page">
           <h1 className="big">{title}</h1>
@@ -21,7 +21,7 @@ export function StartWithCity({ title }: { title: string }) {
           <CityChips wrap busy={entering} onPick={(city) => void enter(city).then(setProblem)} />
           {problem && <p className="f-problem" role="alert">{problem}</p>}
           <p className="lead">One tap is enough to start. You can sign up later.</p>
-          <Genie className="empty-genie" />
+          <Genie className="after" />
         </section>
       )}
     />

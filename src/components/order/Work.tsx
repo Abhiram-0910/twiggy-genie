@@ -1,6 +1,7 @@
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { ruleWords } from '@/components/lib/rule-words';
 import { useCount } from '@/components/lib/use-count';
+import { Genie } from '@/components/parts/Genie';
 import { Tick } from '@/components/parts/Icon';
 import { Roll } from '@/components/parts/Roll';
 import type { SearchResult } from '@/contract';
@@ -38,7 +39,7 @@ export function Work() {
       <p className="me">{turn?.asked}</p>
       {search ? <Sieve key={search.id} result={search.result} hurry={turn?.answer?.settled ?? false} /> : (
         <div className="work-row">
-          <div className="count">{chips.facts && <><Roll big>{String(chips.facts.dishes)}</Roll><p>dishes in your city</p></>}</div>
+          <div className="count">{chips.facts ? <><Roll big>{String(chips.facts.dishes)}</Roll><p>dishes in your city</p></> : <Genie reads={.5} />}</div>
           <div className="sieve"><ul><li className="on"><Tick on={false} /><span role="status">{step?.says ?? 'Reading your sentence'}</span></li></ul><div className="run"><i /></div></div>
         </div>
       )}

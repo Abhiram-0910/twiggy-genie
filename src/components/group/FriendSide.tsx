@@ -29,7 +29,7 @@ export function JoinGroup({ friend }: { friend: Friend }) {
   }
   return (
     <Frame
-      label="Join the group"
+      label="Join the group" long
       stage={(
         <section className="view page">
           <h1 className="big">What do you eat?</h1>
@@ -85,7 +85,7 @@ export function FriendMenu({ friend }: { friend: Friend }) {
 export const GroupOver = ({ why }: { why: string }) => (
   <Frame
     label="What now"
-    stage={<section className="view page"><h1 className="big">That is it</h1><p className="lead" role="status">{why}</p><Genie className="empty-genie" /></section>}
+    stage={<section className="view page"><h1 className="big">That is it</h1><p className="lead" role="status">{why}</p><Genie className="after" /></section>}
     sheet={<div className="part"><h2>Hungry again?</h2><p className="soft">Order for yourself, with your own rules. One city is all I need to know.</p><div className="foot"><Link className="btn firm wide" href="/">Order your own</Link></div></div>}
   />
 );

@@ -40,8 +40,8 @@
 .add.in { background: var(--leaf); color: #fff; }
 .add[aria-busy=true] .icon { animation: turn .7s linear infinite; }
 
-.chips { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; padding: .25rem; margin: -.25rem; overscroll-behavior-x: contain; }
-.chips.wrap { flex-wrap: wrap; overflow: visible; }
+.chips { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; padding: .25rem 2.5rem .25rem .25rem; margin: -.25rem; overscroll-behavior-x: contain; mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), #0000); }
+.chips.wrap { flex-wrap: wrap; overflow: visible; mask: none; padding-right: .25rem; }
 .chip {
   min-height: 3rem; padding: 0 1.1rem; border-radius: 99rem; flex: none; display: inline-flex; align-items: center; gap: .45rem; font-weight: 600;
   background: var(--well); color: var(--fg); transition: background-color .2s, color .2s, scale .16s var(--out);
@@ -61,7 +61,7 @@
 @media (hover: hover) and (pointer: fine) {
   .btn:hover:not(:disabled) { background-color: var(--well-2); }
   .btn.firm:hover:not(:disabled) { background-color: var(--sand-2); }
-  .paper .btn.firm:hover:not(:disabled) { background-color: #38312e; }
+  .paper .btn.firm:hover:not(:disabled) { background-color: var(--ink-2); }
   .btn.bare:hover { background: none; text-decoration-color: currentColor; }
   .live.ready:hover::before { background-position: 70% 0; }
   .live.ready:hover::after { opacity: 1; }

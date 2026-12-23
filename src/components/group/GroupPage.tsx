@@ -11,7 +11,7 @@ import { FriendMenu, GroupOver, JoinGroup } from './FriendSide';
 import { HostGroup, StartGroup } from './HostGroup';
 
 const Waiting = ({ children }: { children?: React.ReactNode }) => (
-  <Frame label="Group" stage={<section className="view page"><h1 className="big">Order together</h1>{children ?? <p className="wait" role="status">One moment</p>}</section>} sheet={<div className="part" />} />
+  <Frame label="Group" turns="list" stage={<section className="view page"><h1 className="big">Order together</h1>{children ?? <p className="wait" role="status">One moment</p>}</section>} sheet={<div className="part" />} />
 );
 
 /** Two people use this address: the host who opens a group, and a friend who comes with a link. */

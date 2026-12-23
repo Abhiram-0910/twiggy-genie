@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { catalog, buildBengaluruFiveResult, buildCartFromDish, buildMenuFor, buildOrderFromCart, buildPreviewFromCart } from './fixtures';
-import { recorded, replay, setup, stream } from './helpers';
+import { recorded, replay, setup, shoot, stream } from './helpers';
 
 // States that a real server shows only now and then. Each answer has the shape of the contract, with rows of the dataset.
 test.use({ ...setup, viewport: { width: 1366, height: 768 } });
@@ -33,6 +33,7 @@ test('nothing fits: the rule that took the last dishes, and the nearest safe dis
   await ask(page, 'anything under ₹50');
   await expect(stage(page)).toContainText('The last dishes went with “Up to ₹50”');
   await expect(stage(page)).toContainText(first!.name);
+  await shoot(page, 'order-10-nothing-fits');
   await page.getByRole('button', { name: 'Take it anyway' }).click();
   await expect(sheet(page).locator('.live.ready')).toBeVisible();
 });
@@ -50,6 +51,7 @@ test('a dish of another kitchen: the cart is replaced only after a yes', async (
   await expect(page.getByText('One kitchen for each order')).toBeVisible();
   await expect(stage(page)).not.toContainText('replace_cart');
   expect(replaced).toBe(false);
+  await shoot(page, 'order-11-other-kitchen');
   await page.getByRole('button', { name: 'Replace the cart' }).click();
   await expect.poll(() => replaced).toBe(true);
 });
@@ -65,6 +67,7 @@ test('a food without a label is kept as a rule and the bill says that it is not 
   await expect(sheet(page)).toContainText('No mustard');
   await ask(page);
   await expect(sheet(page).locator('.note')).toContainText(note);
+  await shoot(page, 'order-12-not-labelled');
 });
 
 test('the question above the budget comes in the same sheet, and "Change it" brings a new bill', async ({ page }) => {
@@ -80,6 +83,7 @@ test('the question above the budget comes in the same sheet, and "Change it" bri
   await sheet(page).locator('.live.ready').click();
   await expect(sheet(page)).toContainText('Nothing is ordered yet');
   await expect(sheet(page).getByRole('button', { name: 'Order anyway' })).toBeVisible();
+  await shoot(page, 'order-07-over-budget');
   await page.getByRole('button', { name: 'Change it' }).click();
   await expect(sheet(page).getByRole('button', { name: /^Yes, order for/ })).toBeVisible();
 });
@@ -91,6 +95,7 @@ test('a bill that is too old loses its yes and says why', async ({ page }) => {
   await ask(page);
   await expect(page.getByText('That bill is too old')).toBeVisible();
   await expect(sheet(page).getByRole('button', { name: 'Show the bill' })).toBeVisible();
+  await shoot(page, 'order-13-old-bill');
 });
 
 test('a group bill stands under the person who eats it, and only the own lines can be changed', async ({ page }) => {
@@ -106,6 +111,7 @@ test('a group bill stands under the person who eats it, and only the own lines c
   await sheet(page).getByRole('button', { name: 'Show the bill' }).click();
   await expect(sheet(page).locator('.person')).toHaveText([/You/, /Ada/]);
   await expect(sheet(page).locator('.qty')).toHaveCount(1);
+  await shoot(page, 'order-14-bill-by-person');
 });
 
 test('both models down: the reason, and a way to go on by hand', async ({ page }) => {
@@ -114,6 +120,7 @@ test('both models down: the reason, and a way to go on by hand', async ({ page }
   await expect(page.getByText('I cannot think right now')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'Pick by hand' })).toHaveAttribute('href', '/browse');
+  await shoot(page, 'order-15-models-down');
 });
 
 test('a lost connection: what the server carried out already is not sent again', async ({ page }) => {
@@ -130,6 +137,7 @@ test('a lost connection: what the server carried out already is not sent again',
   await expect(page.getByText('The connection broke')).toBeVisible();
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('Not sent twice')).toBeVisible();
+  await shoot(page, 'order-16-not-sent-twice');
   expect(sent).toBe(1);
 });
 
@@ -146,6 +154,7 @@ test('a cancelled order says so and offers the next one', async ({ page }) => {
   await replay(page, { '/api/chat': stream({ type: 'data-order', id: 'o', data: { ...order, can_cancel: false, next_status: null, seconds_to_next: null } }, ...words('Cancelled.')) });
   await ask(page, 'cancel it');
   await expect(sheet(page).getByRole('status')).toHaveAttribute('aria-label', 'Cancelled');
+  await shoot(page, 'order-09-cancelled');
   await page.getByRole('button', { name: 'Order something else' }).click();
   await expect(page.locator('.app')).toHaveAttribute('data-s', 'ask');
 });
@@ -158,6 +167,7 @@ test('an ended login has one way on', async ({ page }) => {
     if (address === '/orders') continue; // orders answered, so the page has nothing to complain about
     await expect(page.getByText('Your login has ended'), address).toBeVisible();
   }
+  await shoot(page, 'login-ended');
   await page.getByRole('button', { name: 'Start again' }).click();
   await expect(page.getByText('Where are you?')).toBeVisible();
 });
@@ -193,6 +203,7 @@ test('a spoken yes never orders and asks for a tap; other spoken words stand in 
   await page.getByRole('button', { name: 'Speak' }).click();
   await expect(page.locator('textarea')).toHaveValue('something spicy');
   await expect(page.getByText('This is what I heard')).toBeVisible();
+  await shoot(page, 'order-17-heard');
   expect(sent).toBe(0);
   await page.locator('.say form button[type=submit]').click();
   await expect(sheet(page).locator('.live.ready')).toBeVisible();
@@ -201,5 +212,6 @@ test('a spoken yes never orders and asks for a tap; other spoken words stand in 
   await expect(page.locator('textarea')).toHaveValue('haan');
   await page.locator('.say form button[type=submit]').click();
   await expect(page.getByText('An order needs your tap')).toBeVisible();
+  await shoot(page, 'order-18-spoken-yes');
   expect(sent).toBe(1);
 });

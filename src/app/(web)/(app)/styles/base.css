@@ -10,6 +10,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 button { border: 0; padding: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 button:disabled { cursor: default; }
 a { color: inherit; }
+p { text-wrap: pretty; }
 ul, ol { list-style: none; padding: 0; }
 svg { display: block; }
 fieldset { border: 0; padding: 0; min-width: 0; }
@@ -35,8 +36,8 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 
 .mark { display: inline-block; width: .95rem; height: .95rem; border: 1.5px solid var(--mark); border-radius: 3px; vertical-align: -.12em; margin-right: .45rem; background: radial-gradient(circle, var(--mark) 42%, transparent 46%); }
 .mark.veg { --mark: var(--ok); }
-.mark.egg { --mark: #b98a2f; }
-.mark.nonveg { --mark: #c25a34; background: linear-gradient(var(--mark), var(--mark)) center / 45% 45% no-repeat; }
+.mark.egg { --mark: var(--egg); }
+.mark.nonveg { --mark: var(--meat); background: linear-gradient(var(--mark), var(--mark)) center / 45% 45% no-repeat; }
 
 /* Numbers roll, digit by digit. */
 .roll { display: inline-flex; overflow: hidden; }

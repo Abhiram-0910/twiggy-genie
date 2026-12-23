@@ -34,6 +34,7 @@ body { overflow: hidden; }
   .brand-name { display: none; }
   .nav a { flex-direction: column; justify-content: center; gap: .2rem; padding: 0; height: 4rem; font-size: .875rem; }
   .nav a.who-is { display: none; }
+  .badge { position: absolute; top: .3rem; left: calc(50% + .4rem); margin: 0; }
 }
 /* Very wide: the bill may breathe, the stage gets the rest. */
 @media (min-aspect-ratio: 2/1) and (min-width: 1600px) { .app { grid-template-columns: 9.25rem minmax(0, 1fr) 32rem; } }
@@ -49,7 +50,7 @@ body { overflow: hidden; }
 @media (max-height: 560px) and (min-aspect-ratio: 1001/1000) {
   :root { --field-h: 3.25rem; --field-gap: .4rem; --field-help: none;
     --extra: none; --one-line: nowrap; --far: none; --total-pad: .3rem 0; --foot-pad: .4rem; --total-size: 2.2rem; --part-pad: .8rem 1rem .75rem; --gap: .5rem; --r-sheet: 1.75rem; }
-  .app { grid-template-columns: 4rem minmax(0, 1fr) minmax(19rem, 42vw); }
+  .app { grid-template-columns: 4rem minmax(0, 1fr) minmax(19rem, 46vw); }
   .brand { display: none; }
   .nav a { height: 3rem; }
   .nav a span { display: none; }
@@ -77,6 +78,15 @@ body { overflow: hidden; }
   .app[data-turns=detail] { grid-template: "sheet" minmax(0, 1fr) "nav" auto / minmax(0, 1fr); }
   .app[data-turns=detail] .sheet { max-height: none; }
   .back { display: inline-flex; }
+  /* One long page: first what stands on the stage, then the sheet, then what matters least. */
+  .app[data-long] { display: flex; flex-direction: column; gap: 1.25rem; overflow: hidden auto; }
+  .app[data-long] :is(.stage, .view, .view > .scroll) { display: contents; }
+  .app[data-long] .sheet { flex: none; max-height: none; order: 1; }
+  .app[data-long] .sheet .scroll { overflow: visible; }
+  .app[data-long] .later { order: 2; }
+  .app[data-long] .nav { order: 3; flex: none; margin-top: auto; position: sticky; bottom: 0; z-index: 9; }
+  .app[data-long] .nav::before { content: ""; position: absolute; z-index: -1; inset: -1.5rem calc(-1 * var(--gap)) calc(-1 * var(--gap)); background: linear-gradient(#0000, var(--night) 2rem); pointer-events: none; }
+  .app[data-long] .nav::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--night-1); }
 
   .brand, .nav a.who-is { display: none; }
   .nav { flex-direction: row; background: var(--night-1); border-radius: 99rem; padding: .25rem; gap: 0; }

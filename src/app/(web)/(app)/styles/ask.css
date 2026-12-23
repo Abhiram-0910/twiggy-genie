@@ -21,6 +21,7 @@
 .work-row { flex: 1; min-height: 0; display: flex; gap: 2rem; align-items: stretch; }
 .count { flex: 1.15; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
 .count b { font-size: min(64cqh, 34cqw); }
+.count .genie { height: min(70cqh, 40cqw); align-self: flex-start; }
 .count p { font-size: 1.375rem; margin-top: 1rem; }
 .sieve { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
 .sieve li { display: flex; align-items: center; gap: .75rem; padding: .7rem 0; border-bottom: 1px solid var(--edge); font-size: 1.0625rem; color: var(--ash); transition: color .3s; }

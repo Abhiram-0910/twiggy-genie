@@ -1,7 +1,7 @@
 'use client';
 
 import { useTheDesk } from '@/components/frame/DeskProvider';
-import { dayAndTime, isRunning, rupees, statusWords } from '@/components/lib/words';
+import { clockTime, dayAndTime, isRunning, rupees, statusWords } from '@/components/lib/words';
 import { Checks } from '@/components/order/Checks';
 import { CancelButton, Progress, StatusWord } from '@/components/order/RoadSheet';
 import { Sticker } from '@/components/parts/Sticker';
@@ -18,11 +18,11 @@ function Dishes({ order }: { order: Order }) {
       <b>{rupees(quantity * unit_price)}</b>
     </div>
   );
-  if (!people || people.length < 2) return <div className="columns">{order.items.map(line)}</div>;
+  if (!people || people.length < 2) return order.items.map(line);
   return people.filter(({ lines }) => lines.length > 0).map((person) => (
     <div key={person.number}>
       <p className="person"><span>{person.number === 0 ? 'You' : person.name ?? person.label}</span><span>{rupees(person.total)}</span></p>
-      <div className="columns">{person.lines.map(line)}</div>
+      {person.lines.map(line)}
     </div>
   ));
 }
@@ -37,7 +37,7 @@ export function OrderTicket({ order }: { order: Order }) {
     <>
       {running ? (
         <div className="ticket paper">
-          <p className="soft"><i className="dot" />{order.restaurant.name}</p>
+          <p className="soft"><i className="dot" />Ordered at {clockTime(order.placed_at)}</p>
           <StatusWord order={order} />
           <Progress order={order} />
           <p>{says} <span className="soft">A simulated kitchen, faster than real life.</span></p>
@@ -46,11 +46,11 @@ export function OrderTicket({ order }: { order: Order }) {
         </div>
       ) : <p className="lead">{word}. {says}</p>}
       <dl className="facts-grid">
-        <div><dt>Order number</dt><dd>{order.order_id}</dd></div>
         <div><dt>Ordered</dt><dd>{dayAndTime(order.placed_at)}</dd></div>
         <div><dt>Total</dt><dd>{rupees(order.total)}</dd></div>
         <div><dt>{running ? 'Time it needs' : 'Time it needed'}</dt><dd>About {order.eta_minutes} min</dd></div>
         {order.address && <div><dt>Brought to</dt><dd>{order.address}</dd></div>}
+        <div className="full"><dt>Order number</dt><dd>{order.order_id}</dd></div>
       </dl>
       <div><Dishes order={order} /></div>
       {receipt && <div><p className="q">What was checked</p><Checks receipt={receipt} /></div>}

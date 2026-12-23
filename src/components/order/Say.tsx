@@ -63,7 +63,7 @@ export function Say({ menu, small, voice, hasBill }: SayProps) {
         <div className="field">
           <textarea
             rows={1} value={draft.text} maxLength={MAX_MESSAGE_CHARS} aria-label={small ? 'Your next message' : 'What do you want to eat?'} enterKeyHint="send"
-            placeholder={small ? 'Change something, or ask' : 'Say what you feel like, what you never eat, and what it may cost'}
+            placeholder={small ? 'Change or ask' : 'Say what you feel like, what you never eat, and what it may cost'}
             onChange={(event) => { setHint(null); draft.set(event.target.value, draft.spoken && event.target.value !== ''); }} onKeyDown={keys}
           />
           <div className="bar">
@@ -71,9 +71,12 @@ export function Say({ menu, small, voice, hasBill }: SayProps) {
               <button type="button" className={`btn round mic ${voice.listening ? 'on' : ''}`} aria-label={voice.listening ? 'Stop listening' : 'Speak'} aria-pressed={voice.listening} onClick={listen}><Icon name="mic" /></button>
             )}
             {voice.hasInput && (
-              <select aria-label="Language of your voice" value={voice.lang} onChange={(event) => voice.setLang(event.target.value as VoiceLang)}>
-                {VOICE_LANGUAGES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
-              </select>
+              <span className="pick">
+                <select aria-label="Language of your voice" value={voice.lang} onChange={(event) => voice.setLang(event.target.value as VoiceLang)}>
+                  {VOICE_LANGUAGES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
+                </select>
+                <Icon name="down" />
+              </span>
             )}
             {chat.isBusy
               ? <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={() => void chat.stop()}>Stop</button>

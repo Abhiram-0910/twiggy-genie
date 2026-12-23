@@ -23,4 +23,10 @@ export const ROAD: { status: OrderStatus; word: string; says: string }[] = [
 const CANCELLED = { word: 'Cancelled', says: 'Nothing will be cooked.' };
 export const statusWords = (status: OrderStatus) => ROAD.find((step) => step.status === status) ?? CANCELLED;
 export const isRunning = ({ status }: { status: OrderStatus }) => status !== 'DELIVERED' && status !== 'CANCELLED';
-export const itemsLine = (items: { name: string; quantity: number }[]) => items.map(({ name, quantity }) => `${quantity} ${name}`).join(', ');
+/** The server marks a friend's line in its name. People see the friend's own name elsewhere. */
+export const withoutLabel = (name: string) => name.replace(/ \(Friend \d+\)$/, '');
+export function itemsLine(items: { name: string; quantity: number }[]) {
+  const counts = new Map<string, number>();
+  for (const { name, quantity } of items) counts.set(withoutLabel(name), (counts.get(withoutLabel(name)) ?? 0) + quantity);
+  return [...counts].map(([name, quantity]) => `${quantity} ${name}`).join(', ');
+}

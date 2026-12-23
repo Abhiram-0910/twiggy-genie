@@ -7,6 +7,7 @@
   --night-edge: #ffffff1c;
   --chalk: #fff;
   --ash: #c1b7b1;
+  --hint: #a0958e;
 
   --paper: #fff;
   --cloud: #f3efec;
@@ -14,6 +15,7 @@
   --paper-edge: #ddd6d1;
   --ink: #171312;
   --ink-soft: #625b57;
+  --ink-2: #38312e;
 
   /* Heat stands only where Genie works or where the next step costs money. */
   --chilli: #ff5230;
@@ -23,6 +25,7 @@
   /* Chosen, and the second loudest button. The same warm family, without the heat. */
   --tint: #46301f;
   --tint-text: #ffcf9f;
+  --tint-2: #5d4029;
   --sand: #ecd9c6;
   --sand-2: #f6e8da;
 
@@ -30,6 +33,8 @@
   --leaf-night: #7bd9a0;
   --alert: #a34700;
   --alert-night: #ffb38a;
+  --egg: #b98a2f;
+  --meat: #c25a34;
 
   --out: cubic-bezier(.2, .8, .2, 1);
   --spring: linear(0, .36 12%, .78 24%, 1.04 36%, 1.09 46%, 1.03 60%, .99 74%, 1);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Catalog, Profile } from '@/contract';
 import { ruleWords, shortCheck } from '@/components/lib/rule-words';
+import { itemsLine } from '@/components/lib/words';
 import { buildReceipt } from '@/domain/receipt';
 import { searchCatalog } from '@/domain/search';
 import dishes from '../../data/twiggy_genie_v1/dishes.json';
@@ -47,4 +48,8 @@ describe('short words of the checks', () => {
   it('keeps the full sentence of a check that failed', () => {
     expect(bill(profile, { max_total: 200 })[3]).toContain('above your limit of 200');
   });
+});
+
+it('adds up the same dish of host and friends, without the label of the server', () => {
+  expect(itemsLine([{ name: 'A', quantity: 1 }, { name: 'A (Friend 1)', quantity: 2 }, { name: 'B (Large)', quantity: 1 }])).toBe('3 A, 1 B (Large)');
 });

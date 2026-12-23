@@ -1,9 +1,10 @@
 /* The order under way */
 .dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--ok); display: inline-block; position: relative; margin-right: .5rem; flex: none; }
-.dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: ping 1.6s var(--out) infinite; }
 .word { font-size: clamp(2.6rem, 17cqw, 6rem); display: flex; perspective: 30rem; min-height: .9em; margin: .6rem 0 .9rem; }
 .word.long { font-size: clamp(2.2rem, 13.5cqw, 5rem); }
-.word span { display: inline-block; transform-origin: 50% 100%; white-space: pre; animation: flap .42s var(--out) backwards; animation-delay: calc(var(--i) * 32ms); }
+.word span { display: inline-block; transform-origin: 50% 100%; white-space: pre; }
+/* When an order is placed, and when its status changes. Not when a page opens. */
+.sheet .word span, .word.turns span { animation: flap .42s var(--out) backwards; animation-delay: calc(var(--i) * 32ms); }
 @keyframes flap { from { transform: rotateX(-95deg); opacity: 0; } }
 .prog { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; }
 .prog i { height: .4rem; border-radius: 1rem; background: var(--edge); overflow: hidden; }

@@ -31,9 +31,17 @@ export const auth = betterAuth({
   rateLimit: { storage: 'database', customRules: { '/get-session': false } },
 });
 
+/**
+ * The only routes that the pages use. The library has many more: password, mail address, deleting the account, list and end the
+ * sessions of others. With a test login from the README one visitor could lock out the next, so they do not exist here.
+ */
+const OPEN = ['/sign-up/email', '/sign-in/email', '/sign-out', '/get-session'].map((path) => `/api/auth${path}`);
+
 /** The routes of the login library, with our log and an answer that carries the request id when we are at fault. */
 export async function serveAuth(request: Request): Promise<Response> {
-  const where = `${request.method} /api/auth`;
+  const { pathname } = new URL(request.url);
+  if (!OPEN.includes(pathname)) return Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 });
+  const where = `${request.method} ${pathname}`;
   let fault: ReturnType<typeof ourFault>;
   try {
     const answer = await auth.handler(request);

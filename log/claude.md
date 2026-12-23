@@ -371,3 +371,9 @@ The brief's sentence 7 times: 6 found five dishes and one dosa for 272 rupees, 1
 Tried once with free Gemini: "something nice", "you decide" and "kuch accha khilao", "kuch bhi": one question, then a bill, both times.
 **src/agent/clarify.ts**: `VAGUE` is a wish that names nothing, `YOUR_CHOICE` counts only as an answer to a question.
 - Question: why can the model not ask twice? After a question the tool ask_user is missing, and code asks its own question only when the last answer was none.
+
+### C. Test logins
+`DEMO_PASSWORD=... npm run demo:accounts` against the built app with PGlite, twice: first "made" for all three, then "was there, rules put back". With a wrong password it stops and changes nothing. The password stands nowhere in the repo.
+**src/server/auth.ts**: only the four routes that the pages use are open. As a stranger with the veg login on the built app: change-password, change-email, delete-user, update-user, revoke-sessions, verify-password, request-password-reset and list-sessions all 404, and the login still works afterwards. Before, the library offered changing the password and ending the sessions of others.
+- What a stranger with such a login can still do: change the food rules, city and address, use up the 60 messages of the day, end the keys for /mcp, leave dishes in the cart. That is what a shared account is. The script puts the rules back.
+- Question: why a list of open routes and not of closed ones? A new version of the library may bring a new route, and that one is then closed too.

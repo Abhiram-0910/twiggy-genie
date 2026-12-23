@@ -58,7 +58,7 @@ describe('a fault of ours', () => {
       body: JSON.stringify({ email: 'person@example.invalid', password: 'hunter2hunter2' }),
     }));
     expect(answer.status).toBe(503);
-    expectSafe(await answer.text(), 'POST /api/auth failed.');
+    expectSafe(await answer.text(), 'POST /api/auth/sign-in/email failed.');
   });
 
   it('of a model gives the status of the provider and an id to the user', async () => {

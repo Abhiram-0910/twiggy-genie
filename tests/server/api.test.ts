@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { POST as authPost } from '@/app/api/auth/[...all]/route';
+import { GET as authGet, POST as authPost } from '@/app/api/auth/[...all]/route';
 import * as cartRoute from '@/app/api/cart/route';
 import { POST as evalToken } from '@/app/api/eval/token/route';
 import * as profileRoute from '@/app/api/profile/route';
@@ -28,6 +28,20 @@ describe('sign-up, login and profile', () => {
     const saved = await profileRoute.PUT(request('/api/profile', 'PUT', body, cookie), none);
     expect((await saved.json()).profile).toMatchObject({ allergens: ['peanut'], unlabelled_allergies: ['sesame'], budget: 400 });
     expect((await cartRoute.GET(request('/api/cart', 'GET', undefined, cookie), none)).status).toBe(200);
+  });
+
+  it('lets nobody with a shared login lock out the next one', async () => {
+    const person = { name: 'Shared', email: 'shared@example.com', password: 'known to everybody' };
+    const cookie = { cookie: cookieOf(await authPost(request('/api/auth/sign-up/email', 'POST', person))) };
+    const tries: [path: string, body: object][] = [
+      ['change-password', { currentPassword: person.password, newPassword: 'mine alone now', revokeOtherSessions: true }], ['change-email', { newEmail: 'mine@example.com' }],
+      ['delete-user', { password: person.password }], ['update-user', { name: 'Mine' }], ['revoke-sessions', {}], ['revoke-other-sessions', {}],
+      ['request-password-reset', { email: person.email }], ['reset-password', { newPassword: 'mine alone now', token: 'x' }], ['link-social', { provider: 'google' }],
+      ['change-password/', { currentPassword: person.password, newPassword: 'mine alone now' }], ['%63hange-password', { currentPassword: person.password, newPassword: 'mine alone now' }],
+    ];
+    for (const [path, body] of tries) expect((await authPost(request(`/api/auth/${path}`, 'POST', body, cookie))).status, path).toBe(404);
+    expect((await authGet(request('/api/auth/list-sessions', 'GET', undefined, cookie))).status).toBe(404);
+    expect((await authPost(request('/api/auth/sign-in/email', 'POST', person))).status).toBe(200);
   });
 
   it('refuses without a login and with a wrong body', async () => {

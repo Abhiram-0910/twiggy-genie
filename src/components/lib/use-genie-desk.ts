@@ -109,7 +109,7 @@ export function useGenieDesk() {
     // Without a bill on the page a spoken yes answers a question of Genie. The server never orders on it.
     const yes = document.querySelector<HTMLButtonElement>('[data-yes-button="true"]');
     if (spoken && yes && isSpokenYes(text)) {
-      setSpokenNotice('A spoken yes never places an order. Press the red Yes button of the bill.');
+      setSpokenNotice('A spoken yes never places an order. Press the Yes button of the bill.');
       // While the paper still comes out, the button is hidden and cannot take the focus: show the whole bill at once.
       yes.closest('.till')?.getAnimations({ subtree: true }).forEach((animation) => animation.finish());
       yes.focus();
@@ -134,9 +134,11 @@ export function useGenieDesk() {
   /** A dish added or changed by hand. The bill from before is worth nothing then. */
   async function edit(change: Promise<boolean>) {
     const id = chatBill(messages, isBusy)?.receipt_id;
-    if (await change && id) setEditedId(id);
+    const changed = await change;
+    if (changed && id) setEditedId(id);
+    return changed;
   }
-  const addDish = (dishId: string, replace = false) => void edit(desk.addDish(dishId, replace));
+  const addDish = (dishId: string, replace = false) => edit(desk.addDish(dishId, replace));
 
   /** After a lost connection the server may have done the work already. Sending again would do it twice. */
   async function retryAfterDrop() {
@@ -180,6 +182,6 @@ export function useGenieDesk() {
     },
     manual: { open: manualOpen, setOpen: setManualOpen },
     send, sayYes, confirmByHand, addDish, retryAfterDrop,
-    changeQty: (dishId: string, quantity: number) => void edit(desk.updateQty(dishId, quantity)),
+    changeQty: (dishId: string, quantity: number) => edit(desk.updateQty(dishId, quantity)),
   };
 }

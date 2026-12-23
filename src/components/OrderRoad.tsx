@@ -10,7 +10,7 @@ export const STOPS: { status: OrderStatus; label: string }[] = [
   { status: 'DELIVERED', label: 'Delivered' },
 ];
 
-const newsOf = ({ status, restaurant }: Order): string => ({
+export const newsOf = ({ status, restaurant }: Order): string => ({
   PLACED: `Placed. Waiting for ${restaurant.name}`,
   ACCEPTED: `Accepted by ${restaurant.name}`,
   PREPARING: 'Your food is being cooked',

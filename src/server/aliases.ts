@@ -40,6 +40,7 @@ const RULE_WORDS = new Set(['budget', 'price', 'cost', 'spend', 'max', 'maximum'
   'eta', 'within', 'under', 'diet', 'diets', 'dietary', 'veg', 'vegetarian', 'vegan', 'jain', 'nonveg', 'allergy', 'allergies',
   'allergen', 'allergens', 'allergic', 'intolerance', 'intolerances', 'intolerant', 'ingredient', 'ingredients',
   'restriction', 'restrictions', 'preference', 'preferences', 'halal', 'kosher', 'safe', 'safety', 'avoid', 'exclude', 'excluded', 'without']);
+const WHOLE_NUMBER_FIELDS = new Set(['quantity', 'max_price', 'max_total', 'max_eta_minutes']);
 
 type Fields = Record<string, unknown>;
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -56,6 +57,9 @@ function readValue(name: string, value: unknown): unknown {
   if (name === 'diet') return readName(DIET_NAMES, value);
   if (name === 'exclude_allergens' && typeof value === 'string') return value.split(/[,;]|\band\b/).map((word) => word.trim()).filter(Boolean);
   if (name.endsWith('_id') && typeof value === 'number') return String(value);
+  if (WHOLE_NUMBER_FIELDS.has(name) && typeof value === 'string' && /^\d+$/.test(value) && Number.isSafeInteger(Number(value))) {
+    return Number(value);
+  }
   return value;
 }
 

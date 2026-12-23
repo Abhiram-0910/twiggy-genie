@@ -75,6 +75,29 @@ describe('/mcp', () => {
     expect((await call(client, 'add_to_cart', { dishId: here.id, qty: 2, restaurantId: here.restaurant_id })).facts).toMatchObject({ ok: true, item_count: 2 });
     expect((await call(client, 'get_menu', { id: 'R001' })).facts.ok).toBe(true);
   });
+
+  it('reads whole numbers sent as text through the MCP transport', async () => {
+    const client = await connect((await newUser()).token, 'legacy');
+    const added = await call(client, 'add_to_cart', { dish_id: here.id, qty: '2' });
+    expect(added.facts).toMatchObject({ ok: true, item_count: 2 });
+    const capped = await call(client, 'preview_order', { max_total: String(here.price * 2 - 1) });
+    expect(capped.facts).toMatchObject({ ok: false, refusal: { code: 'OVER_LIMIT' } });
+    expect((await call(client, 'update_cart_item', { dish_id: here.id, quantity: '0' })).facts.item_count).toBe(0);
+  });
+});
+
+it.each(['two', '2.5', '-1', '', '9007199254740993'])('leaves invalid whole-number text %j for schema validation', (value) => {
+  for (const [tool, field] of [['add_to_cart', 'quantity'], ['preview_order', 'max_total'],
+    ['search_restaurants', 'max_price'], ['search_restaurants', 'max_eta_minutes']] as const) {
+    const args = renameArguments(tool, { dish_id: here.id, [field]: value });
+    expect(TOOLS[tool].input.safeParse(args).success).toBe(false);
+    expect(args[field]).toBe(value);
+  }
+});
+
+it('reads price and ETA aliases as whole numbers', () => {
+  expect(renameArguments('search_restaurants', { maxPrice: '200', maxMinutes: '25' }))
+    .toEqual({ max_price: 200, max_eta_minutes: 25 });
 });
 
 describe('unknown arguments', () => {

@@ -27,7 +27,8 @@ export function Talk({ view, voice }: TalkProps) {
   const question = answer?.questions.at(-1);
   const checked = search?.counts[0]?.dishes_left;
   const nothing = search?.fitting_dishes === 0 && !view.bill;
-  const alone = placed || nothing || dishes.length === 0;
+  const bare = placed || nothing || dishes.length === 0;
+  const alone = bare && says.length < 200; // a long answer needs the place of the figure
   return (
     <section className={`view v-fit ${alone ? 'alone' : ''}`}>
       <div className="talk scroll">
@@ -57,7 +58,8 @@ export function Talk({ view, voice }: TalkProps) {
           </ul>
         )}
       </div>
-      {alone ? <Genie className={`after ${placed ? 'comes' : ''}`} happy={placed && view.order?.status !== 'CANCELLED'} /> : (
+      {alone && <Genie className={`after ${placed ? 'comes' : ''}`} happy={placed && view.order?.status !== 'CANCELLED'} />}
+      {!bare && (
         <div className="fan" role="group" aria-label="Dishes that fit">
           {dishes.map((dish) => <DishCard key={dish.dish_id} dish={dish} onBill={onBill.has(dish.dish_id)} busy={cart.busy?.dishId === dish.dish_id} onAdd={() => void hand.add(dish)} />)}
         </div>

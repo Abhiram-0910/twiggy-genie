@@ -49,7 +49,7 @@ export function OrderTicket({ order }: { order: Order }) {
         <div><dt>Ordered</dt><dd>{dayAndTime(order.placed_at)}</dd></div>
         <div><dt>Total</dt><dd>{rupees(order.total)}</dd></div>
         <div><dt>{running ? 'Time it needs' : 'Time it needed'}</dt><dd>About {order.eta_minutes} min</dd></div>
-        {order.address && <div><dt>Brought to</dt><dd>{order.address}</dd></div>}
+        {order.address && <div className="full"><dt>Brought to</dt><dd>{order.address}</dd></div>}
         <div className="full"><dt>Order number</dt><dd>{order.order_id}</dd></div>
       </dl>
       <div><Dishes order={order} /></div>

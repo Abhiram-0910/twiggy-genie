@@ -36,7 +36,7 @@ export function RulePicker({ city, value, onChange }: RulePickerProps) {
           ))}
         </div>
         <div className="f" style={{ maxWidth: '30rem' }}>
-          <input id="words" value={value.words} placeholder=" " maxLength={200} onChange={(event) => onChange({ ...value, words: event.target.value })} />
+          <input id="words" autoCapitalize="none" enterKeyHint="done" value={value.words} placeholder=" " maxLength={200} onChange={(event) => onChange({ ...value, words: event.target.value })} />
           <label htmlFor="words">Anything else you avoid</label>
           <small>The data has no label for other foods, so I can only warn you about them.</small>
         </div>

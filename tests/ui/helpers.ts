@@ -79,6 +79,7 @@ export const faults = (page: Page) => page.evaluate(() => {
     const row = el.closest('.chips:not(.wrap), .fan');
     if (own && !row && (left < -1 || right > wide + 1)) found.push(`${name} leaves the page`);
     if (own && !row && el.scrollWidth > el.clientWidth + 1 && style.display !== 'inline' && style.textOverflow !== 'ellipsis' && !el.matches('option, select, textarea')) found.push(`${name} is wider than its box`);
+    if (el.matches('input, select, textarea') && parseFloat(style.fontSize) < 16) found.push(`${name} has ${style.fontSize}, so an iPhone zooms in`);
     if (el.matches('button, input, select, a.btn, .nav a, summary') && height < 47.5) found.push(`${name} is ${Math.round(height)} high`);
   }
   return [...new Set(found)];

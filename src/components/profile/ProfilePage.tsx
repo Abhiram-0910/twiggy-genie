@@ -74,7 +74,7 @@ function Form() {
               </select>
               <label htmlFor="city">City</label><Icon name="down" />
             </div>
-            <Field id="address" label="Address" autoComplete="street-address" maxLength={200} value={form.address} onChange={(event) => form.setAddress(event.target.value)} help={form.place ? 'Arrival times are measured to your place.' : 'Arrival times are measured to the middle of the city.'} />
+            <Field id="address" enterKeyHint="done" label="Address" autoComplete="street-address" maxLength={200} value={form.address} onChange={(event) => form.setAddress(event.target.value)} help={form.place ? 'Arrival times are measured to your place.' : 'Arrival times are measured to the middle of the city.'} />
             <Button onClick={form.place ? form.forgetPlace : form.locate}><Icon name="pin" />{form.place ? 'Forget my place' : 'Measure to where I am'}</Button>
             <Field
               id="budget" label="Ask me again above, in rupees" inputMode="numeric" value={form.budget} onChange={(event) => form.setBudget(event.target.value.replace(/\D/g, ''))}

@@ -40,7 +40,7 @@ export function JoinGroup({ friend }: { friend: Friend }) {
         <form className="part" onSubmit={(event) => void submit(event)}>
           <h2>A friend orders at {restaurant.name}</h2>
           <p className="soft">{restaurant.cuisine}, rated {restaurant.rating}. You can join until {clockTime(expires_at)}.</p>
-          <div className="f"><input id="friend" autoComplete="given-name" required maxLength={40} placeholder=" " value={name} onChange={(event) => setName(event.target.value)} /><label htmlFor="friend">Your name</label></div>
+          <div className="f"><input id="friend" enterKeyHint="done" autoComplete="given-name" required maxLength={40} placeholder=" " value={name} onChange={(event) => setName(event.target.value)} /><label htmlFor="friend">Your name</label></div>
           <p className="soft extra" style={{ marginTop: '.75rem' }}>Your friend sees your name, your rules and your dishes. You see no address and pay nothing here.</p>
           {refusal && <p className="f-problem" role="alert">{refusalWords(refusal)}</p>}
           {other && <Notice title="You are already in a group"><p>To join this one you leave the other one on this screen.</p><div className="actions"><Button onClick={friend.goBack}>Back to the other group</Button></div></Notice>}

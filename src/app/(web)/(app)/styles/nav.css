@@ -13,7 +13,7 @@
 .nav .who-is b { color: var(--chalk); font-weight: 650; }
 .nav .who-is span { font-size: .875rem; font-weight: 500; }
 .nav a { position: relative; }
-.badge { margin-left: auto; min-width: 1.5rem; height: 1.5rem; padding: 0 .4rem; border-radius: 99rem; background: var(--sand); color: var(--ink); font-style: normal; font-size: .875rem; font-weight: 700; display: grid; place-items: center; }
+.badge { margin-left: auto; flex: none; min-width: 1.5rem; height: 1.5rem; padding: 0 .4rem; border-radius: 99rem; background: var(--sand); color: var(--ink); font-style: normal; font-size: .875rem; font-weight: 700; display: grid; place-items: center; }
 @media (hover: hover) and (pointer: fine) { .nav a:not(.brand, [aria-current=page]):hover { color: var(--chalk); background: var(--night-1); } }
 
 .menu i { position: absolute; width: 1.2rem; height: 2px; background: currentColor; border-radius: 2px; transition: translate .25s var(--out), rotate .25s var(--out); }

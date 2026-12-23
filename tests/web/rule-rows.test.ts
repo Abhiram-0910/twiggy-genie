@@ -37,7 +37,7 @@ it('says before the yes that a second question will come', () => {
   const receipt = (total: number, budget: number | null) => ({ total, delivery: { eta_minutes: 20 }, second_question: secondQuestion(total, budget) }) as Receipt;
   const check = { rule: 'total' as const, passed: true, says: '', based_on: '' };
   expect(longCheck(check, receipt(544, 500))).toBe('₹544 is over your ₹500 budget');
-  expect(longCheck(check, receipt(2100, null))).toBe('₹2100 is above ₹2000, so I ask twice');
+  expect(longCheck(check, receipt(2100, null))).toBe('₹2,100 is above ₹2,000, so I ask twice');
   expect(shortCheck(check, receipt(544, 500))).toBe('₹544, over');
   expect(needsSecondYes(receipt(400, 500))).toBeNull();
 });

@@ -84,7 +84,7 @@ export function OrdersPage() {
             {rest.map((order) => (
               <li key={order.order_id}>
                 <button type="button" className="pick-row" aria-current={order.order_id === shownId || undefined} onClick={() => setPicked(order.order_id)}>
-                  <span><b>{isRunning(order) && <i className="dot" />}{itemsLine(order.items)}</b><small className="soft">{order.restaurant.name}, {dayAndTime(order.placed_at)}</small><small className="soft">{statusWords(order.status).word}</small></span>
+                  <span><b className="two-lines">{isRunning(order) && <i className="dot" />}{itemsLine(order.items)}</b><small className="soft">{order.restaurant.name}, {dayAndTime(order.placed_at)}</small><small className="soft">{statusWords(order.status).word}</small></span>
                   <b>{rupees(order.total)}</b>
                 </button>
               </li>

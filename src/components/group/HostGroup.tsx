@@ -11,7 +11,7 @@ import { refusalWords } from '@/components/lib/refusal-words';
 import { isFriendLine } from '@/components/lib/till-state';
 import { useMenu } from '@/components/lib/use-menu';
 import { clockTime } from '@/components/lib/words';
-import { CartProblems } from '@/components/order/Notices';
+import { CartProblems, Notice } from '@/components/order/Notices';
 import { Button } from '@/components/parts/Button';
 import { GROUP_HOURS, type HostGroup as Group, MAX_FRIENDS } from '@/contract';
 import { People } from './People';
@@ -34,7 +34,7 @@ function InviteLink({ token }: { token: string }) {
 /** The open group: the link, the menu of the one kitchen, and everybody's dishes. */
 export function HostGroup({ open }: { open: Group }) {
   const { group, cart, hand } = useTheDesk();
-  const { menu } = useMenu(open.restaurant.restaurant_id);
+  const { menu, problem, reload } = useMenu(open.restaurant.restaurant_id);
   const router = useRouter();
   const [ending, setEnding] = useState(false);
   const own = Object.fromEntries((cart.cart?.items ?? []).filter(({ name }) => !isFriendLine(name)).map(({ dish_id, quantity }) => [dish_id, quantity]));
@@ -54,6 +54,7 @@ export function HostGroup({ open }: { open: Group }) {
             : <div className="actions"><Button className="firm" busy={group.busy === 'link'} onClick={() => void group.open()}>Get a new link</Button><span className="soft">The old link stops, friends who are in stay in.</span></div>}
           {group.refusal && <p className="f-problem" role="alert">{refusalWords(group.refusal)}</p>}
           <CartProblems />
+          {problem && <Notice title="The menu did not open" alert><p>{refusalWords(problem)}</p><div className="actions"><Button className="firm" onClick={reload}>Try again</Button></div></Notice>}
           <div className="scroll columns">
             {menu && <MenuRows dishes={menu.dishes} counts={own} busyId={cart.busy?.dishId} onChange={(dish, quantity) => void (own[dish.dish_id] ? hand.change(dish, quantity, { bill: false }) : hand.add(dish, { bill: false })).then(() => group.load())} />}
           </div>

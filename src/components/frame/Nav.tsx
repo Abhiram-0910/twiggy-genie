@@ -23,7 +23,7 @@ export function Nav({ open }: { open: boolean }) {
     <nav className="nav" id="pages" aria-label="Pages" data-open={open}>
       <Link className="brand" href="/" aria-label="Twiggy Genie, start"><GenieMark /><span className="big brand-name" aria-hidden="true">Twiggy<br />Genie</span></Link>
       {PAGES.map(({ href, icon, name }) => (
-        <Link key={href} href={href} aria-current={here === href ? 'page' : undefined} aria-label={href === '/' && inCart ? `${name}, ${many(inCart, 'dish', 'dishes')} in the cart` : name}><Icon name={icon} /><span>{name}</span>{href === '/' && inCart > 0 && <i className="badge" aria-hidden="true">{inCart}</i>}</Link>
+        <Link key={href} href={href} aria-current={here === href ? 'page' : undefined} aria-label={href === '/' && inCart ? `${name}, ${many(inCart, 'dish', 'dishes')} in the cart` : name}><Icon name={icon} /><span>{name}</span>{href === '/' && inCart > 0 && <i className="badge" aria-hidden="true">{inCart > 99 ? '99+' : inCart}</i>}</Link>
       ))}
       {identity.kind === 'user' && <Link className="who-is" href="/profile"><b>{identity.name || identity.email}</b><span>Your account</span></Link>}
       {(identity.kind === 'guest' || identity.kind === 'nobody') && (

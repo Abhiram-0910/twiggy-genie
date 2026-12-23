@@ -1,4 +1,5 @@
 import type { Receipt, ReceiptCheck, SearchResult } from '@/contract';
+import { rupees } from './words';
 
 type Count = SearchResult['counts'][number];
 
@@ -66,7 +67,7 @@ export function shortCheck({ rule, passed, says }: ReceiptCheck, receipt: Receip
       if (says.includes('person who eats it')) return 'fits each person';
       return says.startsWith('No allergen') ? 'none named' : `no ${plain(first(says, /^No dish lists ([^.]+)\./) ?? 'match')} listed`;
     case 'open': return 'open now';
-    case 'total': return needsSecondYes(receipt) ? `₹${total}, over` : limit ? `₹${total} of your ₹${limit}` : `₹${total}`;
+    case 'total': return needsSecondYes(receipt) ? `${rupees(total)}, over` : limit ? `${rupees(total)} of your ${rupees(Number(limit))}` : rupees(total);
     case 'eta': return limit ? `${delivery.eta_minutes} of your ${limit} min` : `about ${delivery.eta_minutes} min`;
   }
 }
@@ -75,7 +76,7 @@ export function shortCheck({ rule, passed, says }: ReceiptCheck, receipt: Receip
 export function longCheck(check: ReceiptCheck, receipt: Receipt): string {
   const { rule, passed, says } = check;
   const limit = first(says, /your limit of (\d+)/);
-  if (rule === 'total' && passed) return needsSecondYes(receipt) ?? (limit ? `₹${receipt.total}, within your ₹${limit}` : `₹${receipt.total} for all dishes`);
+  if (rule === 'total' && passed) return needsSecondYes(receipt) ?? (limit ? `${rupees(receipt.total)}, within your ${rupees(Number(limit))}` : `${rupees(receipt.total)} for all dishes`);
   if (rule === 'eta' && passed) return `About ${receipt.delivery.eta_minutes} minutes${limit ? `, within your ${limit}` : ''}`;
   return says.split('. ')[0]!.replace(/\.$/, '').replace('a nonveg diet', 'your diet').replaceAll('tree_nut', 'tree nut');
 }
@@ -85,5 +86,5 @@ export function needsSecondYes({ total, second_question }: Receipt): string | nu
   if (!second_question.needed) return null;
   const budget = second_question.reasons.map((reason) => first(reason, /your budget of (\d+)/)).find(Boolean);
   const above = second_question.reasons.map((reason) => first(reason, /above (\d+) rupees/)).find(Boolean);
-  return budget ? `₹${total} is over your ₹${budget} budget` : `₹${total} is above ₹${above}, so I ask twice`;
+  return budget ? `${rupees(total)} is over your ${rupees(Number(budget))} budget` : `${rupees(total)} is above ${rupees(Number(above))}, so I ask twice`;
 }

@@ -24,7 +24,7 @@ export function Filters({ city, values, limits, onChange }: FiltersProps) {
   const number = (value: string) => (value ? Number(value) : undefined);
   return (
     <div className="filters">
-      <input className="search" type="search" aria-label="Search for a dish or a kitchen" placeholder="Dish or kitchen" maxLength={80} value={values.query ?? ''} onChange={(event) => set({ query: event.target.value })} />
+      <input className="search" type="search" enterKeyHint="search" aria-label="Search for a dish or a kitchen" placeholder="Dish or kitchen" maxLength={80} value={values.query ?? ''} onChange={(event) => set({ query: event.target.value })} />
       <div className="chips" role="group" aria-label="Filters">
         <button type="button" className="chip" aria-pressed={values.open_only ?? false} onClick={() => set({ open_only: values.open_only ? undefined : true })}>Open now</button>
         <button type="button" className="chip" aria-pressed={values.veg_only ?? false} onClick={() => set({ veg_only: values.veg_only ? undefined : true })}>Veg</button>

@@ -27,6 +27,8 @@
 .pick-row { display: flex; align-items: center; gap: .9rem; width: 100%; text-align: left; padding: .8rem .75rem; margin: 0; border-radius: 1.1rem; min-height: 3.75rem; transition: background-color .2s; }
 .pick-row > span:first-child { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
 .pick-row b { font-weight: 650; }
+/* A big order has 25 dishes. The whole list stands in the order itself. */
+.two-lines { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .pick-row[aria-current=true] { background: var(--tint); color: var(--tint-text); }
 .pick-row[aria-current=true] .soft { color: inherit; }
 @media (hover: hover) and (pointer: fine) { .pick-row:not([aria-current=true]):hover { background: var(--well); } }

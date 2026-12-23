@@ -9,6 +9,10 @@ type Sentences = {
   check_orders: string;
   closing: string;
   spoken_yes: string;
+  food_question: string;
+  item_question: string;
+  restaurant_missing: (name: string) => string;
+  restaurant_question: string;
   unlabelled: (foods: string[]) => ChatQuestion;
   second_yes: (total: number, reasons: string[]) => ChatQuestion;
   /** The two that happen most. Any other refusal is told with the sentence of the server. */
@@ -24,6 +28,10 @@ const SENTENCES: Record<Language, Sentences> = {
     check_orders: 'Check your orders before you try again.',
     closing: 'Here is your receipt. Say yes when I should place it.',
     spoken_yes: 'I heard your yes, but I never order by voice alone. Nothing is ordered yet. Please tap the yes button below the receipt.',
+    food_question: 'What kind of food are you in the mood for?',
+    item_question: 'Which dish do you want to change?',
+    restaurant_missing: (name) => `I couldn’t find “${name}” in your city.`,
+    restaurant_question: 'Which restaurant did you mean?',
     unlabelled: (foods) => ({ kind: 'clarify', question: `The data does not label ${foods.join(' or ')}, so I cannot check any dish for it. Shall I go on anyway?`, options: ['Go on', 'Stop'] }),
     second_yes: (_total, reasons) => ({ kind: 'second_yes', question: `Nothing is ordered yet. ${reasons.join(' ')} Order it anyway?`, options: ['Yes', 'No'] }),
     refused: { CART_CHANGED: 'The cart, a price or the profile changed after the last receipt, so nothing was ordered.' },
@@ -44,6 +52,10 @@ const SENTENCES: Record<Language, Sentences> = {
     check_orders: 'Dobara try karne se pehle apne orders dekh lijiye.',
     closing: 'Yeh aapki receipt hai. Order karna ho to haan boliye.',
     spoken_yes: 'Maine aapki haan suni, par sirf awaaz se order nahi hota. Abhi kuch order nahi hua. Receipt ke neeche yes button tap kijiye.',
+    food_question: 'Aapko kis tarah ka khana chahiye?',
+    item_question: 'Kaunsi dish badalni hai?',
+    restaurant_missing: (name) => `Aapke shehar mein “${name}” nahi mila.`,
+    restaurant_question: 'Aapka matlab kaunsa restaurant tha?',
     unlabelled: (foods) => ({ kind: 'clarify', question: `Data mein ${foods.join(' ya ')} ka label nahi hai, isliye main koi dish iske liye check nahi kar sakta. Phir bhi aage badhoon?`, options: ['Aage badho', 'Ruko'] }),
     second_yes: (total) => ({ kind: 'second_yes', question: `Abhi kuch order nahi hua. Total ₹${total} hai, jo aapke budget ya ₹2,000 se zyada hai. Phir bhi order karoon?`, options: ['Haan', 'Nahi'] }),
     refused: {
@@ -67,6 +79,10 @@ const SENTENCES: Record<Language, Sentences> = {
     check_orders: 'दोबारा कोशिश करने से पहले अपने ऑर्डर देख लीजिए।',
     closing: 'यह आपकी रसीद है। ऑर्डर करना हो तो हाँ कहिए।',
     spoken_yes: 'मैंने आपकी हाँ सुनी, पर सिर्फ़ आवाज़ से ऑर्डर नहीं होता। अभी कुछ ऑर्डर नहीं हुआ। रसीद के नीचे दिया बटन दबाइए।',
+    food_question: 'आप किस तरह का खाना चाहते हैं?',
+    item_question: 'आप कौन सी डिश बदलना चाहते हैं?',
+    restaurant_missing: (name) => `आपके शहर में “${name}” नहीं मिला।`,
+    restaurant_question: 'आपका मतलब किस रेस्टोरेंट से था?',
     unlabelled: (foods) => ({ kind: 'clarify', question: `डेटा में ${foods.join(' या ')} का लेबल नहीं है, इसलिए मैं किसी डिश को इसके लिए जाँच नहीं सकता। फिर भी आगे बढ़ूँ?`, options: ['आगे बढ़ो', 'रुको'] }),
     second_yes: (total) => ({ kind: 'second_yes', question: `अभी कुछ ऑर्डर नहीं हुआ। कुल ₹${total} है, जो आपके बजट या ₹2,000 से ज़्यादा है। फिर भी ऑर्डर करूँ?`, options: ['हाँ', 'नहीं'] }),
     refused: {
@@ -90,6 +106,10 @@ const SENTENCES: Record<Language, Sentences> = {
     check_orders: 'మళ్లీ ప్రయత్నించే ముందు మీ ఆర్డర్లు చూడండి.',
     closing: 'ఇది మీ రసీదు. ఆర్డర్ చేయాలంటే అవును అని చెప్పండి.',
     spoken_yes: 'మీ అవును విన్నాను, కానీ మాటతో మాత్రమే ఆర్డర్ చేయను. ఇంకా ఏమీ ఆర్డర్ కాలేదు. రసీదు కింద ఉన్న బటన్ నొక్కండి.',
+    food_question: 'మీకు ఎలాంటి భోజనం కావాలి?',
+    item_question: 'మీరు ఏ వంటకాన్ని మార్చాలనుకుంటున్నారు?',
+    restaurant_missing: (name) => `మీ నగరంలో “${name}” కనిపించలేదు.`,
+    restaurant_question: 'మీరు ఏ రెస్టారెంట్ గురించి అడిగారు?',
     unlabelled: (foods) => ({ kind: 'clarify', question: `డేటాలో ${foods.join(' లేదా ')} గురించి లేబుల్ లేదు, కాబట్టి ఏ వంటకాన్నీ దాని కోసం తనిఖీ చేయలేను. అయినా కొనసాగించనా?`, options: ['కొనసాగించు', 'ఆపు'] }),
     second_yes: (total) => ({ kind: 'second_yes', question: `ఇంకా ఏమీ ఆర్డర్ కాలేదు. మొత్తం ₹${total}, ఇది మీ బడ్జెట్ లేదా ₹2,000 కంటే ఎక్కువ. అయినా ఆర్డర్ చేయనా?`, options: ['అవును', 'వద్దు'] }),
     refused: {

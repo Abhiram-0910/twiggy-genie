@@ -143,7 +143,8 @@ describe('usual and time of day in the chat', () => {
     expect(await ask('order my usual')).toMatch(/usual.*D0618.*ordered_times[^,]*1.*last_quantity[^,]*2/);
     expect(await ask('wahi wala phir se')).toContain(spicy);
     expect(await ask('what is good now?')).toMatch(/now_in_india.*hour/);
-    for (const message of ['something nice', 'order from Spice House 7, whatever they recommend', 'make it two']) {
+    const local = catalog.restaurants.find(({ city, is_open }) => city === 'Bengaluru' && is_open)!;
+    for (const message of ['spicy dosa', `order from ${local.name}, whatever they recommend`, 'compare these dishes']) {
       expect(await ask(message), message).not.toMatch(/ordered_times|now_in_india/);
     }
     // A rule of this chat that is not on a cart yet holds here too: Kadai Paneer lists dairy.

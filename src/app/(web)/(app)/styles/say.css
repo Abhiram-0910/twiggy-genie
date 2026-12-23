@@ -23,4 +23,4 @@
 .say[data-small] .bar { margin: 0; }
 .say[data-small] .bar .live { min-width: 0; padding: 0 1.25rem; min-height: 3rem; }
 .say[data-small] .bar select { display: none; }
-@container say (max-width: 330px) { .say[data-small] .bar .live { padding: 0 .8rem; } .say[data-small] textarea { padding: 0 .4rem; } }
+@container say (max-width: 330px) { .bar .live { min-width: 0; padding: 0 1.1rem; } .bar select { padding: 0 .75rem; } .say[data-small] .bar .live { padding: 0 .8rem; } .say[data-small] textarea { padding: 0 .4rem; } }

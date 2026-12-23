@@ -65,3 +65,5 @@ fieldset { border: 0; padding: 0; min-width: 0; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
   * { transition-property: opacity, color, background-color !important; transition-duration: .15s !important; }
 }
+
+.view, .part { overflow-wrap: anywhere; }

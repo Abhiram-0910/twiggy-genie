@@ -16,7 +16,7 @@ html { font-size: clamp(16px, max(min(1.05vw, 2.06vh), min(2vw, 1.2vh)), 38px); 
 }
 body { overflow: hidden; }
 .app {
-  height: 100dvh; display: grid; gap: var(--gap);
+  height: 100dvh; overflow: clip; display: grid; gap: var(--gap);
   padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right)) max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
   grid-template: "nav stage sheet" minmax(0, 1fr) "nav say sheet" auto / 9.25rem minmax(0, 1fr) clamp(23rem, 29vw, 30rem);
 }

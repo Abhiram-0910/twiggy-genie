@@ -23,7 +23,7 @@ export function Nav({ open }: { open: boolean }) {
       {PAGES.map(({ href, icon, name }) => (
         <Link key={href} href={href} aria-current={here === href ? 'page' : undefined} aria-label={name}><Icon name={icon} /><span>{name}</span></Link>
       ))}
-      {identity.kind === 'user' && <Link className="who-is" href="/profile"><b>{identity.email?.split('@')[0]}</b><span>Your account</span></Link>}
+      {identity.kind === 'user' && <Link className="who-is" href="/profile"><b>{identity.name || identity.email}</b><span>Your account</span></Link>}
       {(identity.kind === 'guest' || identity.kind === 'nobody') && (
         <Link className="who-is" href="/login" aria-current={here === '/login' ? 'page' : undefined}><b>Log in</b><span>{identity.kind === 'guest' ? 'You are a guest' : 'Or sign up'}</span></Link>
       )}

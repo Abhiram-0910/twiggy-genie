@@ -90,7 +90,7 @@ export function useChatOrders({ billRef, syncCart, onNewOrder }: Options) {
 
   return {
     orders, receipts, people, inTill, recovered, cancellingId, cancelRefusal,
-    hearOrder, lookAtServer, lookAgain, cancel, beginMessage, clearTill, forget,
+    hearOrder, loadPeople, lookAtServer, lookAgain, cancel, beginMessage, clearTill, forget,
   };
 }
 

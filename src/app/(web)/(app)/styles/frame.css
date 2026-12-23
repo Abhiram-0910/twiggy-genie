@@ -9,6 +9,7 @@ html { font-size: clamp(16px, max(min(1.05vw, 2.06vh), min(2vw, 1.2vh)), 38px); 
   /* Checks: a sentence for each, or short labels where the height is small. */
   --checks: grid; --check-long: inline; --check-short: none; --check-bg: none; --check-pad: min(.42rem, .85vh) 0;
   --total-pad: .8rem 0 .6rem; --foot-pad: .85rem;
+  --field-h: 4rem; --field-gap: .75rem; --field-help: block;
   --extra: block; --far: inline; --one-line: normal;
   --steps-road: block;
   --rule-list: grid; --rule-off: flex; --rule-name: block; --rule-line: 1px solid var(--night-edge); --rule-well: none; --rule-pad: var(--line-y) 0;
@@ -46,7 +47,8 @@ body { overflow: hidden; }
   }
 }
 @media (max-height: 560px) and (min-aspect-ratio: 1001/1000) {
-  :root { --extra: none; --one-line: nowrap; --far: none; --total-pad: .3rem 0; --foot-pad: .4rem; --total-size: 2.2rem; --part-pad: .8rem 1rem .75rem; --gap: .5rem; --r-sheet: 1.75rem; }
+  :root { --field-h: 3.25rem; --field-gap: .4rem; --field-help: none;
+    --extra: none; --one-line: nowrap; --far: none; --total-pad: .3rem 0; --foot-pad: .4rem; --total-size: 2.2rem; --part-pad: .8rem 1rem .75rem; --gap: .5rem; --r-sheet: 1.75rem; }
   .app { grid-template-columns: 4rem minmax(0, 1fr) minmax(19rem, 42vw); }
   .brand { display: none; }
   .nav a { height: 3rem; }

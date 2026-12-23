@@ -8,6 +8,7 @@ export type Identity = {
   key: string;
   kind: 'loading' | 'offline' | 'nobody' | 'guest' | 'user';
   email?: string;
+  name?: string;
 };
 
 function subscribe(onChange: () => void) {
@@ -25,7 +26,7 @@ export function useIdentity(): Identity {
   const session = authClient.useSession();
   if (guest) return { key: `guest-${guest.slice(-8)}`, kind: 'guest' };
   const user = session.data?.user;
-  if (user) return { key: user.id, kind: 'user', email: user.email };
+  if (user) return { key: user.id, kind: 'user', email: user.email, name: user.name };
   return { key: 'nobody', kind: session.isPending ? 'loading' : session.error ? 'offline' : 'nobody' };
 }
 export const hasAccount = ({ kind }: Identity) => kind === 'guest' || kind === 'user';

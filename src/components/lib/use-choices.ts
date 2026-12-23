@@ -8,8 +8,8 @@ import { apiFetch } from './api';
 
 const WAIT_MS = 250;
 
-/** Loads facts for the lists of a page. The last answer stays while the next one is on its way. */
-function useFacts<T extends object>(address: string | null): { facts: T | null; failed: boolean; retry: () => void } {
+/** Loads facts for the lists of a page, again when the rules of the `person` change. The last answer stays while the next one is on its way. */
+function useFacts<T extends object>(address: string | null, person = ''): { facts: T | null; failed: boolean; retry: () => void } {
   const [facts, setFacts] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0);
@@ -27,7 +27,7 @@ function useFacts<T extends object>(address: string | null): { facts: T | null; 
       current = false;
       clearTimeout(timer);
     };
-  }, [address, round]);
+  }, [address, round, person]);
   return { facts, failed, retry: () => setRound((before) => before + 1) };
 }
 
@@ -38,4 +38,4 @@ const query = (input: Record<string, unknown>) => new URLSearchParams(
 /** Cities, cuisines, diets and allergens of the data, with counts. */
 export const useChoices = (input: { city?: string; diet?: string; avoid?: string[] } = {}) => useFacts<Choices>(`/api/choices?${query(input)}`);
 /** The chips below the field, and how many dishes the sentence leaves over so far. */
-export const useChips = (active: boolean, input: Partial<SearchInput>) => useFacts<Chips>(active ? `/api/chips?${query(input)}` : null);
+export const useChips = (active: boolean, input: Partial<SearchInput>, person: string) => useFacts<Chips>(active ? `/api/chips?${query(input)}` : null, person);

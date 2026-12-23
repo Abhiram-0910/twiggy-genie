@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AskedFor, AskInput, Cart, ChatRules, Receipt } from '@/contract';
+import type { AskedFor, AskInput, Cart, ChatRules, Profile, Receipt } from '@/contract';
 import { mergeAsked, readAsk } from '@/domain/guard';
 import { hasAccount, type Identity } from './identity';
 import { takePendingPrompt } from './pending-prompt';
@@ -121,9 +121,19 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
   // Chips that are already in the sentence count too, so the others say what is left after them.
   const [offered, setOffered] = useState<Parameters<typeof useChips>[1]>({});
   const wish = { ...offered, ...askOf(draft.text) };
-  const chips = useChips(active && !messages.length, wish);
+  const chips = useChips(active && !messages.length, wish, JSON.stringify(account.profile));
   const pressed = Object.assign({}, ...(chips.facts?.chips ?? []).filter(({ say }) => hasWords(draft.text, say)).map(({ rule }) => rule)) as typeof offered;
   if (JSON.stringify(pressed) !== JSON.stringify(offered)) setOffered(pressed);
+
+  /** Other rules, another bill: the one that is open was checked with the old ones. */
+  const { hear: hearProfile } = account;
+  const rulesChanged = useCallback((profile: Profile) => {
+    hearProfile(profile);
+    setFromGenie(null);
+    withdraw();
+    if (chatReceiptId) setEditedId(chatReceiptId);
+    void loadCart();
+  }, [hearProfile, withdraw, chatReceiptId, loadCart]);
 
   const startOver = useCallback(() => {
     if (isBusy) orders.lookAgain();
@@ -138,7 +148,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
 
   return {
     identity, limits, draft, account, cart, group, orders, history, chips, chat, turns, bill, gone, hand, fromGenie, dropNote,
-    asked: mergeAsked(asked, cart.cart?.asked_for ?? null), send, sayYes, retry, startOver,
+    asked: mergeAsked(asked, cart.cart?.asked_for ?? null), send, sayYes, retry, startOver, rulesChanged,
   };
 }
 export type Desk = ReturnType<typeof useDesk>;

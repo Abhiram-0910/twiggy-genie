@@ -47,5 +47,5 @@ export function useBrowse(active: boolean, filters: Filters, asked: AskedFor | n
       time: stepsOf(dishes.map((dish) => dish.eta_minutes), 10),
     };
   }, [first]);
-  return { result, limits, problem, retry: () => setRound((before) => before + 1) };
+  return { result, limits, problem, retry: () => { setProblem(null); setRound((before) => before + 1); } };
 }

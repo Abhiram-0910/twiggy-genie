@@ -1,14 +1,14 @@
 /* Group, Orders, Profile, Browse, log in: the same stage, the same sheet. */
-.page { gap: .9rem; padding: .5rem .5rem 0 .75rem; }
-.page h1 { font-size: clamp(2.5rem, min(9cqw, 17cqh), 6.5rem); overflow-wrap: anywhere; }
+.page { gap: .75rem; padding: .5rem .5rem 0 .75rem; }
+.page h1 { font-size: clamp(2.5rem, min(9cqw, 14cqh), 6.5rem); overflow-wrap: anywhere; }
 .page .lead { color: var(--ash); max-width: 42em; font-size: 1.0625rem; }
 /* The end of a list fades, so that it is seen to go on. */
 .page .scroll { flex: 1; padding: .1rem .25rem 0 .1rem; }
 .page .scroll, .part > .scroll, .lines { padding-bottom: var(--fade); mask-image: linear-gradient(var(--solid) calc(100% - var(--fade)), transparent); }
 .q { font-size: 1.125rem; font-weight: 650; }
-.stack { display: grid; gap: 1.35rem; align-content: start; }
+.stack { display: grid; gap: 1rem; align-content: start; }
 .stack .chips { margin-top: .35rem; }
-.block { display: grid; gap: .6rem; justify-items: start; }
+.block { display: grid; gap: .45rem; justify-items: start; }
 .block .code { width: 100%; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 
@@ -62,8 +62,8 @@ h2 + .rows, .soft + .rows { margin-top: .75rem; }
 .search { height: 3.25rem; width: 100%; border: 1px solid var(--field-edge); border-radius: 99rem; background: var(--night-1); padding: 0 1.25rem; font-size: 1.0625rem; font-weight: 600; }
 .search::placeholder { color: var(--hint); opacity: 1; }
 .search:focus { outline: 0; box-shadow: 0 0 0 2px var(--sand); }
-.pick { position: relative; flex: none; }
-.pick select { appearance: none; height: 3rem; border: 1px solid var(--field-edge); border-radius: 99rem; padding: 0 2.6rem 0 1.1rem; background: var(--well); font-weight: 600; }
+.pick { position: relative; flex: none; max-width: 100%; }
+.pick select { appearance: none; height: 3rem; max-width: 100%; border: 1px solid var(--field-edge); border-radius: 99rem; padding: 0 2.6rem 0 1.1rem; background: var(--well); font-weight: 600; }
 .pick select option { background: var(--night-2); color: var(--chalk); }
 .pick[data-on=true] select { background: var(--tint); color: var(--tint-text); }
 .pick select { text-overflow: ellipsis; }
@@ -80,10 +80,10 @@ h2 + .rows, .soft + .rows { margin-top: .75rem; }
 .bill-foot { grid-template-columns: 1fr auto; align-items: center; }
 
 /* With room: search and the two switches in one line, the four lists below it. */
-@container stage (min-width: 34rem) {
+@container stage (min-width: 30rem) {
   .filters { display: flex; flex-wrap: wrap; gap: .5rem; }
   .filters .chips { display: contents; }
   .filters .search { flex: 1 0 calc(100% - 14.5rem); width: auto; }
-  .filters .pick { flex: 1; }
+  .filters .pick { flex: 1 1 7rem; }
   .filters .pick select { width: 100%; }
 }

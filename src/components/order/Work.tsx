@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { ruleWords } from '@/components/lib/rule-words';
 import { useCount } from '@/components/lib/use-count';
@@ -31,6 +32,11 @@ function Sieve({ result, hurry }: { result: SearchResult; hurry: boolean }) {
 /** Genie at work. The big number is the real count of the search, rule by rule. */
 export function Work() {
   const { turns, chips } = useTheDesk();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 3000);
+    return () => clearTimeout(timer);
+  }, []);
   const turn = turns.at(-1);
   const search = turn?.answer?.searches.at(-1);
   const step = turn?.answer?.steps.at(-1);
@@ -40,7 +46,7 @@ export function Work() {
       {search ? <Sieve key={search.id} result={search.result} hurry={turn?.answer?.settled ?? false} /> : (
         <div className="work-row">
           <div className="count">{chips.facts ? <><Roll big>{String(chips.facts.dishes)}</Roll><p>dishes in your city</p></> : <Genie reads={.5} />}</div>
-          <div className="sieve"><ul><li className="on"><Tick on={false} /><span role="status">{step?.says ?? 'Reading your sentence'}</span></li></ul><div className="run"><i /></div></div>
+          <div className="sieve"><ul><li className="on"><Tick on={false} /><span role="status">{step?.says ?? (slow ? 'Still working on this, one moment.' : 'Reading your sentence')}</span></li></ul><div className="run"><i /></div></div>
         </div>
       )}
     </section>

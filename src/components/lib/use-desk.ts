@@ -17,7 +17,15 @@ import { useHistory } from './use-history';
 import { useHostGroup } from './use-host-group';
 import { useStreamingChat } from './use-streaming-chat';
 
-export type Draft = { text: string; spoken: boolean; set: (text: string, spoken?: boolean) => void };
+export type Draft = {
+  text: string;
+  spoken: boolean;
+  set: (text: string, spoken?: boolean) => void;
+  read: () => { text: string; spoken: boolean };
+  queued: boolean;
+  queue: (pending?: boolean) => void;
+  queuedRef: { current: boolean };
+};
 /** Numbers that the server defines. They come from the server part of the layout, so no page holds a second copy. */
 export type Limits = { askAgainAbove: number; billMinutes: number };
 

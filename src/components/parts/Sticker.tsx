@@ -5,7 +5,7 @@ import { DRAWINGS } from './dish-drawings';
 export function Sticker({ dish }: { dish: string }) {
   const drawing = DRAWINGS[dishKind(dish)] ?? DRAWINGS.plate;
   return (
-    <svg viewBox="-6 -6 132 100" aria-hidden="true" strokeLinejoin="round" strokeLinecap="round">
+    <svg viewBox="-10 -12 140 112" aria-hidden="true" strokeLinejoin="round" strokeLinecap="round">
       <g stroke="#fff" strokeWidth="14" fill="#fff">{drawing}</g>
       <g stroke="#171312" strokeWidth="3" fill="#fff">{drawing}</g>
     </svg>

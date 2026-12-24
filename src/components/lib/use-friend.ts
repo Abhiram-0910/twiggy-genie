@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FriendGroup, JoinInput, Refusal, RestaurantCard } from '@/contract';
 import { fetchFriendGroup, fetchFriendMenu, fetchGroupJoinInfo, joinGroupByLink, leaveFriendGroup, setFriendItem } from './api';
 import { useMenu } from './use-menu';
@@ -86,13 +86,16 @@ export function useFriend() {
     };
   }, []);
 
-  const noMenu = menuProblem !== null; // the refusal is a new object each time and would start the round again at once
+  const noMenuRef = useRef(false);
+  useEffect(() => {
+    noMenuRef.current = menuProblem !== null;
+  }, [menuProblem]);
   useEffect(() => {
     if (!key) return;
     let stopped = false;
     const look = () => {
       if (stopped || document.visibilityState !== 'visible') return;
-      if (noMenu) reload();
+      if (noMenuRef.current) reload();
       void fetchFriendGroup(key).then((res) => {
         if (stopped) return;
         if (res.ok) setGroup(res.group);
@@ -108,7 +111,7 @@ export function useFriend() {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', look);
     };
-  }, [key, noMenu, reload, forget]);
+  }, [key, reload, forget]);
 
   async function join(input: JoinInput) {
     if (!invite) return;
@@ -145,6 +148,6 @@ export function useFriend() {
     setOther(null);
   };
 
-  return { ready, isFriend: Boolean(invite || key || ended || refusal), invite, other, group, menu, ended, refusal, busyId, join, setQuantity, leave, goBack };
+  return { ready, isFriend: Boolean(invite || key || ended || refusal), invite, other, group, menu, menuProblem, reloadMenu: reload, ended, refusal, busyId, join, setQuantity, leave, goBack };
 }
 export type Friend = ReturnType<typeof useFriend>;

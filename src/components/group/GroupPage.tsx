@@ -7,11 +7,12 @@ import { useFriend } from '@/components/lib/use-friend';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { LoginEnded, Notice } from '@/components/order/Notices';
 import { Button } from '@/components/parts/Button';
+import { Wait } from '@/components/parts/Wait';
 import { FriendMenu, GroupOver, JoinGroup } from './FriendSide';
 import { HostGroup, StartGroup } from './HostGroup';
 
 const Waiting = ({ children }: { children?: React.ReactNode }) => (
-  <Frame label="Group" turns="list" stage={<section className="view page"><h1 className="big">Order together</h1>{children ?? <p className="wait" role="status">One moment</p>}</section>} sheet={<div className="part" />} />
+  <Frame label="Group" turns="list" stage={<section className="view page"><h1 className="big">Order together</h1>{children ?? <Wait label="One moment" slowText="Still loading the group, one moment." />}</section>} sheet={<div className="part" />} />
 );
 
 /** Two people use this address: the host who opens a group, and a friend who comes with a link. */

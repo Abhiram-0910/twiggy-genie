@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { billWords } from '@/components/lib/use-hand';
 import type { useVoice } from '@/components/lib/use-voice';
@@ -30,6 +30,9 @@ export function Talk({ view, voice }: TalkProps) {
   const desk = useTheDesk();
   const { turns, hand, cart, chat, send, orders, startOver } = desk;
   const [open, setOpen] = useState(false);
+  const [expandedTurn, setExpandedTurn] = useState<string | null>(null);
+  const [clipped, setClipped] = useState(false);
+  const talkRef = useRef<HTMLDivElement>(null);
   const { dishes, onBill } = useShownDishes(desk, view.bill);
   const turn = turns.at(-1);
   const answer = turn?.answer;
@@ -45,9 +48,27 @@ export function Talk({ view, voice }: TalkProps) {
   const nothing = search?.fitting_dishes === 0 && !view.bill;
   const bare = placed || nothing || dishes.length === 0;
   const alone = bare && says.length < 200; // a long answer needs the place of the figure
+  const turnKey = `${turn?.id ?? 'hand'}:${says.length}`;
+  const expanded = expandedTurn === turnKey;
+  const hasSteps = Boolean(answer && answer.steps.length > 0);
+  const hasFresh = turns.length > 0 && !placed && !chat.isBusy;
+
+  useEffect(() => {
+    const el = talkRef.current;
+    if (!el) return;
+    const measure = () => setClipped(!expanded && el.scrollHeight > el.clientHeight + 2);
+    const frame = requestAnimationFrame(measure);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [says, open, expanded, bare]);
+
   return (
-    <section className={`view v-fit ${alone ? 'alone' : ''}`}>
-      <div className="talk scroll">
+    <section className={`view v-fit ${alone ? 'alone' : ''}`} data-expanded={expanded || undefined} data-clipped={clipped || undefined}>
+      <div className="talk scroll" id="full-answer" ref={talkRef}>
         {open && turns.slice(0, -1).map((old) => <div className="past stack" key={old.id}><p className="me">{old.asked}</p><p className="steps">{old.answer?.text}</p></div>)}
         {turn && !byHand && <p className="me">{turn.asked}</p>}
         <div className="answer-row">
@@ -62,14 +83,6 @@ export function Talk({ view, voice }: TalkProps) {
         {nothing && <NothingFits result={search} />}
         <Problems />
         {orders.recovered && <p role="status">This order went through although the answer was cut off. It is not ordered twice.</p>}
-        <div className="talk-end">
-          {answer && answer.steps.length > 0 && (
-            <button type="button" className="trace" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {checked ? `${many(checked, 'dish', 'dishes')} checked, ${search!.fitting_dishes} fit` : `What I did, ${many(answer.steps.length, 'step')}`}<Icon name="down" />
-            </button>
-          )}
-          {turns.length > 0 && !placed && !chat.isBusy && <button type="button" className="fresh" onClick={startOver}>Start new</button>}
-        </div>
         {open && answer && (
           <ul className="steps">
             {answer.steps.map((step, i) => <li key={i}><Tick on={step.state !== 'running'} hot={step.state === 'refused'} /><span>{step.says}</span></li>)}
@@ -77,8 +90,23 @@ export function Talk({ view, voice }: TalkProps) {
           </ul>
         )}
       </div>
+      {(clipped || expanded || hasSteps || hasFresh) && (
+        <div className="talk-end">
+          {(clipped || expanded) && (
+            <button type="button" className="read-all" aria-expanded={expanded} aria-controls="full-answer" onClick={() => setExpandedTurn(expanded ? null : turnKey)}>
+              {expanded ? 'Show dishes' : 'Read all'}
+            </button>
+          )}
+          {hasSteps && (
+            <button type="button" className="trace" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {checked ? `${many(checked, 'dish', 'dishes')} checked, ${search!.fitting_dishes} fit` : `What I did, ${many(answer!.steps.length, 'step')}`}<Icon name="down" />
+            </button>
+          )}
+          {hasFresh && <button type="button" className="fresh" onClick={startOver}>Start new</button>}
+        </div>
+      )}
       {alone && <Genie className={`after ${placed ? 'comes' : ''}`} happy={placed && view.order?.status !== 'CANCELLED'} />}
-      {!bare && (
+      {!bare && !expanded && (
         <div className="fan" role="group" aria-label="Dishes that fit">
           {dishes.map((dish) => <DishCard key={dish.dish_id} dish={dish} onBill={onBill.has(dish.dish_id)} busy={cart.busy?.dishId === dish.dish_id} onAdd={() => void hand.add(dish)} />)}
         </div>

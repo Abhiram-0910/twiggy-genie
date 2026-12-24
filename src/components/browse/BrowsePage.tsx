@@ -8,6 +8,7 @@ import { useGate } from '@/components/frame/use-gate';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { LoginEnded, Notice } from '@/components/order/Notices';
 import { Button } from '@/components/parts/Button';
+import { Wait } from '@/components/parts/Wait';
 import { Filters } from './Filters';
 import { Kitchens } from './Kitchens';
 import { MenuSheet } from './MenuSheet';
@@ -39,7 +40,7 @@ export function BrowsePage() {
             {trouble ? (
               trouble.code === 'UNAUTHENTICATED' ? <LoginEnded />
                 : <Notice title="The kitchens did not load" alert><p>{refusalWords(trouble)}</p><div className="actions"><Button className="firm" onClick={() => { retry(); void account.load(); }}>Try again</Button></div></Notice>
-            ) : !result ? <p className="wait" role="status">Looking at every kitchen</p>
+            ) : !result ? <Wait label="Looking at every kitchen" slowText="Still looking at the kitchens, one moment." />
               : rows.length ? <Kitchens rows={rows} shown={shown} />
                 : <Notice title="Nothing fits these filters"><p>Your diet and allergens always apply. Price, time, rating and cuisine you can change.</p><div className="actions"><Button className="firm" onClick={() => setFilters({})}>Clear the filters</Button></div></Notice>}
           </div>

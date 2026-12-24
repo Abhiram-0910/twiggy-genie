@@ -19,20 +19,34 @@ export const needsCity = ({ identity, account }: Pick<Desk, 'identity' | 'accoun
 
 /** A tap on a city is enough to start. A visitor becomes a guest; the sentence in the field waits until the page knows them. */
 export function useEnter() {
-  const { identity, account, draft } = useTheDesk();
+  const { identity, account, draft, send } = useTheDesk();
   const [entering, setEntering] = useState(false);
   async function enter(city: City): Promise<string | null> {
+    if (entering) return null;
     setEntering(true);
-    const text = draft.text.trim();
+    const hadText = draft.read().text.trim().length > 0;
     const res = identity.kind === 'user' ? await saveProfile({ ...FIRST_RULES, city, address: null }) : await createGuestToken({ ...FIRST_RULES, city });
     setEntering(false);
-    if (!res.ok) return refusalWords(res.refusal as Refusal);
+    if (!res.ok) {
+      draft.queue(false);
+      return refusalWords(res.refusal as Refusal);
+    }
+    const latest = draft.read();
+    const latestText = latest.text.trim();
+    const shouldSend = (hadText || draft.queuedRef.current) && latestText.length > 0;
+    draft.queue(false);
     if ('profile' in res) {
       account.hear(res.profile);
+      if (shouldSend) {
+        draft.set('');
+        send(latestText, latest.spoken);
+      }
       return null;
     }
-    if (text) savePendingPrompt(text, draft.spoken);
-    draft.set('');
+    if (shouldSend) {
+      savePendingPrompt(latestText, latest.spoken);
+      draft.set('');
+    }
     setGuestToken(res.token);
     return null;
   }

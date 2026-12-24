@@ -48,7 +48,7 @@ html { font-size: clamp(16px, max(min(1.05vw, 2.06vh), min(2vw, 1.2vh)), 38px); 
 }
 @media (max-height: 560px) and (min-aspect-ratio: 1001/1000) {
   :root { --field-h: 3.25rem; --field-gap: .4rem; --field-help: none;
-    --extra: none; --one-line: nowrap; --far: none; --total-pad: .3rem 0; --foot-pad: .4rem; --total-size: 2.2rem; --fade: 1rem; --part-pad: .8rem 1rem .75rem; --gap: .5rem; --r-sheet: 1.75rem; }
+    --extra: none; --one-line: nowrap; --far: none; --line-y: .28rem; --total-pad: .3rem 0; --foot-pad: .4rem; --total-size: 2.2rem; --fade: 1rem; --part-pad: .75rem 1rem .7rem; --gap: .5rem; --r-sheet: 1.75rem; }
   .app { grid-template-columns: 4rem minmax(0, 1fr) minmax(19rem, 46vw); }
   .brand { display: none; }
   .nav a { height: 3rem; }

@@ -43,12 +43,16 @@
 .me, .past .me { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .it { font-size: clamp(1.125rem, 1rem + .55vw, 1.5rem); line-height: 1.35; max-width: 32em; text-wrap: pretty; font-weight: 550; overflow-wrap: anywhere; white-space: pre-line; }
 /* The last line fades instead of being cut in half. */
-.talk { display: flex; flex-direction: column; gap: .6rem; min-height: 0; flex: 0 1 auto; padding: 0 .25rem 1rem 0; mask-image: linear-gradient(var(--solid) calc(100% - 1rem), transparent); }
+.talk { display: flex; flex-direction: column; gap: .6rem; min-height: 0; flex: 0 1 auto; padding: 0 .25rem 0 0; }
+.v-fit[data-clipped=true] .talk { padding-bottom: .5rem; mask-image: linear-gradient(var(--solid) calc(100% - 1rem), transparent); }
+.v-fit[data-expanded=true] { gap: .25rem; }
+.v-fit[data-expanded=true] .talk { flex: 1 1 auto; mask-image: none; padding-bottom: .25rem; }
 .talk .me { align-self: flex-end; }
 .answer-row { display: flex; align-items: flex-start; gap: .75rem; }
 .answer-row .it { flex: 0 1 auto; }
-.talk-end { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
-.trace, .fresh { align-self: flex-start; color: var(--ash); display: inline-flex; align-items: center; gap: .5rem; min-height: 3rem; font-weight: 550; text-align: left; }
+.talk-end { display: flex; flex-wrap: wrap; gap: 0 1.25rem; flex: none; }
+.trace, .fresh, .read-all { align-self: flex-start; color: var(--ash); display: inline-flex; align-items: center; gap: .5rem; min-height: 3rem; font-weight: 550; text-align: left; }
+.read-all { color: var(--tint-text); font-weight: 650; }
 .trace .icon { width: 1rem; height: 1rem; transition: rotate .25s var(--out); }
 .trace[aria-expanded=true] .icon { rotate: 180deg; }
 .steps { color: var(--ash); font-size: .9375rem; }

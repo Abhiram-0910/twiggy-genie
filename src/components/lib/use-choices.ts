@@ -28,7 +28,7 @@ function useFacts<T extends object>(address: string | null, person = ''): { fact
       clearTimeout(timer);
     };
   }, [address, round, person]);
-  return { facts, failed, retry: () => setRound((before) => before + 1) };
+  return { facts, failed, retry: () => { setFailed(false); setRound((before) => before + 1); } };
 }
 
 const query = (input: Record<string, unknown>) => new URLSearchParams(

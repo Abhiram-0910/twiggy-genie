@@ -29,6 +29,7 @@ export function useCart(active: boolean) {
     setProblem(null);
   }, []);
   const load = useCallback(async () => {
+    setProblem(null);
     const res = await fetchCart();
     if (res.ok) hear(res);
     else setProblem(res.refusal);

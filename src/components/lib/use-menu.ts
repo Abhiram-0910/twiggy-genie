@@ -16,5 +16,9 @@ export function useMenu(restaurantId: string | null, load: (restaurantId: string
     return () => { current = false; };
   }, [restaurantId, load, rules, round]);
   const own = state?.id === restaurantId ? state : null;
-  return { menu: own?.menu ?? null, problem: own?.problem ?? null, reload: useCallback(() => setRound((before) => before + 1), []) };
+  const reload = useCallback(() => {
+    setState((before) => (before?.id === restaurantId ? { id: restaurantId, menu: before.menu, problem: null } : null));
+    setRound((before) => before + 1);
+  }, [restaurantId]);
+  return { menu: own?.menu ?? null, problem: own?.problem ?? null, reload };
 }

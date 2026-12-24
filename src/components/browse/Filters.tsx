@@ -25,12 +25,12 @@ export function Filters({ city, values, limits, onChange }: FiltersProps) {
   return (
     <div className="filters">
       <input className="search" type="search" enterKeyHint="search" aria-label="Search for a dish or a kitchen" placeholder="Dish or kitchen" maxLength={80} value={values.query ?? ''} onChange={(event) => set({ query: event.target.value })} />
-      <div className="chips" role="group" aria-label="Filters">
+      <div className="chips wrap" role="group" aria-label="Filters">
         <button type="button" className="chip" aria-pressed={values.open_only ?? false} onClick={() => set({ open_only: values.open_only ? undefined : true })}>Open now</button>
         <button type="button" className="chip" aria-pressed={values.veg_only ?? false} onClick={() => set({ veg_only: values.veg_only ? undefined : true })}>Veg</button>
         <Pick name="Cuisine" any="All cuisines" value={values.cuisine} options={(facts?.cuisines ?? []).map(({ name, kitchens }) => [name, `${name} (${kitchens})`])} onPick={(cuisine) => set({ cuisine })} />
         <Pick name="Price of a dish" any="Any price" value={values.max_price} options={limits.price.map((price) => [price, `Up to ₹${price}`])} onPick={(price) => set({ max_price: number(price) })} />
-        <Pick name="Rating" any="Any rating" value={values.min_rating} options={limits.rating.map((rating) => [rating, `Rated ${rating} or more`])} onPick={(rating) => set({ min_rating: number(rating) })} />
+        <Pick name="Rating" any="Any rating" value={values.min_rating} options={limits.rating.map((rating) => [rating, `${rating} and up`])} onPick={(rating) => set({ min_rating: number(rating) })} />
         <Pick name="Arrival" any="Any time" value={values.max_eta_minutes} options={limits.time.map((time) => [time, `Within ${time} min`])} onPick={(time) => set({ max_eta_minutes: number(time) })} />
       </div>
     </div>

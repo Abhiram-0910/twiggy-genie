@@ -33,7 +33,7 @@ export function DishCard({ dish, onBill, busy, onAdd }: CardProps) {
       <div className="txt">
         <b className="big">{dish.name}</b>
         <small className="place"><FoodMark type={dish.veg_type} />{dish.place}</small>
-        <small className="facts"><FoodMark type={dish.veg_type} />{rupees(dish.price)}{dish.eta_minutes && `, ${dish.eta_minutes} min`}</small>
+        <small className="facts">{rupees(dish.price)}, {time}</small>
       </div>
       <div className="row">
         <span>{rupees(dish.price)}<br /><small className="soft">{time}</small></span>

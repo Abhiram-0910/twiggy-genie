@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
 import { useGate } from '@/components/frame/use-gate';
-import { authClient, clearGuestToken } from '@/components/lib/auth-client';
+import { authClient, clearGuestToken, markSignedOut } from '@/components/lib/auth-client';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { useChoices } from '@/components/lib/use-choices';
 import { clockTime, rupees } from '@/components/lib/words';
@@ -15,6 +15,7 @@ import { Button } from '@/components/parts/Button';
 import { Field } from '@/components/parts/Field';
 import { Icon } from '@/components/parts/Icon';
 import { RulePicker } from '@/components/parts/RulePicker';
+import { Wait } from '@/components/parts/Wait';
 import type { City } from '@/contract';
 import { OtherAssistants } from './OtherAssistants';
 import { useProfileForm } from './use-profile-form';
@@ -31,6 +32,7 @@ function Leave() {
     setStuck(failed);
     setBusy(false);
     if (failed) return;
+    if (!isGuest) markSignedOut(identity.key);
     clearGuestToken();
     router.push('/');
   }
@@ -52,7 +54,7 @@ function Form() {
   const desk = useTheDesk();
   const { account, identity, limits } = desk;
   const form = useProfileForm(account.profile, desk);
-  const { facts } = useChoices();
+  const { facts, failed, retry } = useChoices();
   return (
     <Frame
       label="Where and how much" long
@@ -79,6 +81,7 @@ function Form() {
               </select>
               <label htmlFor="city">City</label><Icon name="down" />
             </div>
+            {failed && !facts && <p className="f-problem" role="alert">Cities did not load. <button type="button" className="btn bare" onClick={retry}>Try again</button></p>}
             <Field id="address" enterKeyHint="done" label="Address" autoComplete="street-address" maxLength={200} value={form.address} onChange={(event) => form.setAddress(event.target.value)} help={form.place ? 'Arrival times are measured to your place.' : 'Arrival times are measured to the middle of the city.'} />
             <Button onClick={form.place ? form.forgetPlace : form.locate}><Icon name="pin" />{form.place ? 'Forget my place' : 'Measure to where I am'}</Button>
             <Field
@@ -109,7 +112,7 @@ export function ProfilePage() {
       stage={(
         <section className="view page">
           <h1 className="big">What you eat</h1>
-          {!account.problem ? <p className="wait" role="status">Looking up your rules</p>
+          {!account.problem ? <Wait label="Looking up your rules" slowText="Still looking up your rules, one moment." />
             : account.problem.code === 'UNAUTHENTICATED' ? <LoginEnded />
               : <Notice title="Your rules did not load" alert><p>{refusalWords(account.problem)}</p><div className="actions"><Button className="firm" onClick={() => void account.load()}>Try again</Button></div></Notice>}
         </section>

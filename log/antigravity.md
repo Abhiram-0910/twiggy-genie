@@ -141,3 +141,79 @@ No package or contract changes were needed in this round.
 - Verified on the final build: `eslint .`, `next typegen && tsc --noEmit`, `next build`, 439/439 Vitest tests (`--maxWorkers=2`), 29/29 Playwright UI tests (`--workers=1`), 0 Hallmark Floor failures, 0 sideways overflow at `390px` and `1440px`, keyboard navigation, 0 browser console errors/warnings, and screenshots without scrolling at `1440 x 900` and `390 x 844` copied to `/mnt/c/Users/drona/Downloads`.
 
 EXTRAS WEB READY
+
+
+## Live UI check on `https://twiggy-genie-abhiram.vercel.app` (24 Dec 2026, save 39)
+
+Tested live production (`1cef1f0`) as a first-time stranger in separate private `playwright-cli` browser sessions across `1536 x 775`, `1366 x 650`, `390 x 844`, and `844 x 390`.
+Skills used: `playwright-cli`, `mobile-native`, `break-ui`.
+Screenshots (84 files): `/mnt/c/Users/drona/Downloads/live-check/`.
+Known STATE points omitted (`12, 20, 26, 32, 33, 38, 50, 62, 70–79`).
+
+### Findings table
+
+| Severity | Page | Size | Steps | What happened | What should happen | Picture |
+| --- | --- | --- | --- | --- | --- | --- |
+| Medium | `/` (Order) | `390 x 844` | Open as guest in Bengaluru; send `"order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian"`, then `"make it two"`, then `"swap it for something less spicy"`. | Genie's sentence clips mid-line after 5 lines inside `.talk` (`"...dishes with"` / `"...dropped it for this order. The"`), hiding the end of the question and the `"Start new"` button below scroll while the bill and Yes button fit. | Genie's full sentence and `"Start new"` should remain readable without clipping mid-sentence, or clearly indicate scroll. | `A-phone-02-msg1-390x844.png`, `A-phone-03-msg2-390x844.png`, `A-phone-04-msg3-390x844.png` |
+| Medium | `/` (Order) | `844 x 390`, `1366 x 650` | Open as guest in Bengaluru; send the 1st and 3rd Part A messages. | At `844 x 390`, `.fan` dish cards clip/lose the kitchen name (`Sweet Corner 85`), and the 2nd card shows only its illustration with no text. At `1366 x 650` after message 3, the top of taller dish illustrations (`Chole Bhature (Regular)`) is clipped by the panel edge. | Dish cards in `.fan` should display illustration, title, kitchen, and price without vertical clipping at `1366 x 650` and `844 x 390`. | `A-phone-02b-msg1-844x390.png`, `A-phone-04b-msg3-844x390.png`, `A-laptop-05b-msg3-1366x650.png` |
+| Medium | `/orders` | `1366 x 650` | Place an order from Browse, open `/orders`, click `"Cancel order"` -> `"Yes, cancel it"`. | On the cancelled order detail view at `1366 x 650`, the `"Order this again"` button sits at the bottom edge of the pane, half-clipped with no scroll indicator. | `"Order this again"` should be fully visible inside the pane or clearly scrollable. | `C-orders-14-cancelled-1366x650.png` |
+| Medium | `/`, `/profile` | `844 x 390`, `390 x 844`, `1536 x 775` | Open `/` or `/profile` before choosing a city on phone sizes; open `/profile` when signed in at `1536 x 775`. | Phone `.nav` omits the `"Log in"` link shown on desktop; on `844 x 390`, `"Sign up to keep them"` is below the `.sheet` fold and `/profile` (`StartWithCity`) shows no login/signup link at all. When signed in on `/profile` at `1536 x 775`, `"Log out"` is below the fold with `"Your orders and rules stay with your account."` clipped at the bottom edge. | Returning users on phone sizes should have a visible way to reach `/login`, and `"Log out"` on `/profile` should fit without clipping at `1536 x 775`. | `A-phone-01b-open-844x390.png`, `F-profile-nobody-844x390.png`, `E-acct2-09-long-name-1536x775.png` |
+| Medium | `/` (Order) | `390 x 844` | Tap `"Bengaluru 18 open kitchens"`, immediately type into the message box and click `"Ask Genie"` while `POST /api/eval/token` is still in flight. | When `enter('Bengaluru')` resolves, `useEnter` clears `draft` and saves a pending prompt that is not auto-sent on the already-mounted page, wiping the typed text. | Keep the typed text or submit it automatically once the guest token finishes creating. | `A-phone-02a-check-390x844.png` |
+| Medium | `/browse` | `1366 x 650` | Open as guest in Bengaluru, click `Browse`, wait 10+ seconds. | `/api/suggestions` (`75.2s`), `/api/chips?` (`75.0s`), `/api/restaurants?open_only=false&limit=20` (`67.3s`), and `/api/choices?city=Bengaluru` (`67.0s`) remained pending on `"Looking at every kitchen"` for >67s before resolving simultaneously when `"Open now"` was clicked. | Initial `/browse` load should finish within a few seconds without stalling >10s. | `C-browse-01-open-1366x650.png`, `C-browse-01b-loaded-1366x650.png`, `C-browse-01c-after-wait-1366x650.png` |
+| Low | `/profile`, `/browse`, `/` | `1366 x 650` | (1) Sign up and land on `/profile` before saving; (2) Add from `Chaat Hub 1` while `Sweet Corner 85` is in cart; (3) Click `"Log out"` on `/profile` while a dish is in cart. | Console logs `409` errors for `/api/profile` and `/api/chips?` on new signup, `409` on `/api/cart` for cross-restaurant conflict, and `401` on `/api/restaurants/R085/menu` right after logout. | Logging out should not fire an unauthenticated menu fetch (`401`), and initial missing-profile checks should avoid console errors. | `E-acct-02-after-signup-1366x650.png`, `C-browse-05-other-restaurant-1366x650.png`, `E-acct-04-logged-out-1366x650.png` |
+| Low | `/browse` | `390 x 844`, `844 x 390`, `1366 x 650` | Open `/browse` on phone sizes; pick `"Rated 4.5 or more"` at `1366 x 650`. | On phone sizes `"All cuisines"` fades mid-box at the right edge with no cue that `Price`, `Rating`, and `Arrival` sit off-screen; at `1366 x 650`, `"Rated 4.5 or more"` truncates to `"Rated 4.5 or m..."`. | Give a clear scroll cue or wrap filters on phones, and widen/shorten `"Rated 4.5 or more"` at `1366 x 650`. | `F-browse-390x844.png`, `F-browse-844x390.png`, `C-browse-09-all-filters-1366x650.png` |
+| Low | `/` (Bill) | `1366 x 650`, `390 x 844`, `844 x 390` | Click `"Show the bill"` after adding by hand; view a kitchen-peanut warning on phone sizes. | The allergen check reads `"No allergen that the data labels was named"` (stilted phrasing), and the folded kitchen warning truncates to `"The same kitchen also cooks dishes w..."`, hiding `"peanut"` until tapped. | Use clearer wording for a stranger and keep the allergen name visible without expanding on phones. | `C-bill-10-1366x650.png`, `A-phone-02-msg1-390x844.png`, `A-phone-02b-msg1-844x390.png` |
+
+### Suspicions (unproven causes)
+- **`/browse` 67–75s stall (`C-browse-01`):** Because `/api/choices?city=Bengaluru` (in-memory catalog, no DB query) also took `67,039 ms` and finished at the exact same second (`14:08:57`) as `/api/suggestions`, `/api/chips?`, and `/api/restaurants`, the stall appears to be either an HTTP/2 / cold-lambda connection queue right after guest creation + immediate navigation, or an aborted/re-queued browser fetch rather than a slow DB query. Subsequent `/browse` opens completed in `<4s`.
+
+### Checks that passed
+- **A (Main road, laptop `1536 x 775` & `1366 x 650`, phone `390 x 844` & `844 x 390`):** All 3 turns succeeded; bill, 5 checks, and Yes button stayed in view without scrolling; sentence, count, total, and button agreed; tapping Yes reached `PLACED` -> `ACCEPTED` -> `COOKING` -> `ON THE WAY` -> `DELIVERED` without reload.
+- **B (Money and rules):** Total `₹544` over `₹400` budget led to `"Nothing is ordered yet. ₹544 is over your ₹400 budget. Order it anyway?"`; `"Change it"` ordered nothing. Typing `"yes"` beside Genie's question `"Should I add it?"` added `Masala Dosa (Large)` (`₹816`) and ordered nothing (`/orders` remained empty).
+- **C (By hand):** Search, filters, add, `+`/`-`, remove, cross-restaurant conflict prompt (`Replace the cart` / `Keep it`), bill, cancel in first minute, and `"Order this again"` all worked.
+- **D (Group):** Host created link `#grp_4jB8LNbImxiKXvbwPeJnYatMrPC0NPqI`; friend `Priya` joined in a second private window (`Veg`, `Peanut`); peanut (`Lemon Rice`) and non-veg (`Chettinad Chicken`) dishes were blocked with `"Your own rules for this group block it: ..."`; friend added `Medu Vada`; host saw per-person bill (`You ₹272`, `Priya ₹341`, `₹613`); friend changing quantity to `2` ended host's old bill (`"The cart has changed"` / `"Show the bill"` at `₹954`).
+- **E (Account):** Sign-up, saving `Veg` + `Peanut` + `mustard` + `₹450`, cart persistence across logout/login, and full isolation for a second account (`Aleksandra Wiśniewska-Kowalczyk`) all worked (`Aleksandra W...` truncated cleanly in nav). Login lockout after 3 wrong tries was not re-triggered per prompt rule.
+- **F (`mobile-native` & keyboard):** `viewport-fit=cover`, `overscroll-behavior: none`, transparent tap highlight, `>=16px` inputs/selects, `>=44px` buttons, `scrollWidth === innerWidth` across all tested sizes, and 27/27 visible controls on `/profile` keyboard-focusable (`tabIndex >= 0`).
+
+### Chat messages used: 9 of 16
+1. `14:04:43 UTC` (`a-laptop`): `"order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian"`
+2. `14:05:30 UTC` (`a-laptop`, +47s): `"make it two"`
+3. `14:06:04 UTC` (`a-laptop`, +34s): `"swap it for something less spicy"`
+4. `14:14:35 UTC` (`a-phone`, +8m31s): `"order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian"`
+5. `14:15:12 UTC` (`a-phone`, +37s): `"make it two"`
+6. `14:15:43 UTC` (`a-phone`, +31s): `"swap it for something less spicy"`
+7. `14:22:38 UTC` (`b-money`, +6m55s): `"order 2 Mysore Masala Dosa from Sweet Corner 85"`
+8. `14:24:03 UTC` (`b-money`, +85s): `"Suggest another dish from Sweet Corner 85 to add too, and ask before adding it"`
+9. `14:24:47 UTC` (`b-money`, +44s): `"yes"`
+
+### Test addresses created (for deletion)
+- `test-live-39-a@example.com`
+- `test-live-39-b@example.com`
+
+FINAL UI TESTED
+
+## Web fixes after live test (24 Dec 2026, save 40, branch `web-fixes-antigravity`)
+
+Skills used: `frontend-work`, `playwright-cli`, `mobile-native`, `break-ui`, `code-map`.
+Checks on the final build (`PORT=3003`, `AICREDITS_API_KEY=`, `GEMINI_API_KEY=`):
+- `npm run lint`: 0 errors, 0 warnings.
+- `npm run typecheck`: clean.
+- `npm test -- --maxWorkers=4`: 52/52 files, 786 passed, 5 expected failures (open bugs 71–74).
+- `npm run build`: clean.
+- `UI_URL=http://localhost:3003 npx playwright test --workers=1`: 102 passed, 0 failed (3 skipped `pictures.spec.ts`), plus `SHOTS=/mnt/c/Users/drona/Downloads/web-fixes/after` `pictures.spec.ts`: 3/3 passed.
+- Before/after screenshots across `1536 x 775`, `1366 x 650`, `390 x 844`, and `844 x 390` saved in `/mnt/c/Users/drona/Downloads/web-fixes/{before,after}` and visually inspected: total, 5 checks, and Yes button inside window, no sideways scrolling, no text under 14 px.
+- Note for lead: the >67s server stall on `/browse` (`C-browse-01`) needs server/DB-side inspection (client now enforces 3s slow message, 12s timeout, and `"Try again"`). Wording of the 5 checks and kitchen note left untouched per prompt.
+
+| Number | Commit | Test | What stays open |
+| --- | --- | --- | --- |
+| W1 | `011a031` | `tests/ui/web-fixes.spec.ts` (`W1`, `W1b`) | Nothing |
+| W2 | `be31dab` | `tests/ui/web-fixes.spec.ts` (`W2`, `W2b`) | Server-side >67s `/browse` stall (lead) |
+| W3 | `e7d05e6` | `tests/ui/web-fixes.spec.ts` (`W3`) | Nothing |
+| W4 | `a522dd7` | `tests/ui/web-fixes.spec.ts` (`W4`) | Nothing |
+| W5 | `a1efbb6` | `tests/ui/web-fixes.spec.ts` (`W5`) | Nothing |
+| W6 | `8a91c9d` | `tests/ui/web-fixes.spec.ts` (`W6`) | Nothing |
+| W7 | `1ea905e` | `tests/ui/web-fixes.spec.ts` (`W7`) | Nothing |
+| W8 | `23d5c22` | `tests/ui/web-fixes.spec.ts` (`W8`) | Nothing |
+| W9 | `4d46f39` | `tests/ui/web-fixes.spec.ts` (`W9`) | Nothing |
+
+WEB FIXES READY

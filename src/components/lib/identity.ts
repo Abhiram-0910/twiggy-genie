@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { authClient, getGuestToken } from './auth-client';
+import { authClient, getGuestToken, getSignedOutUserId } from './auth-client';
 
 export type Identity = {
   /** Changes with the person, so that everything loaded for one person ends with them. */
@@ -23,10 +23,11 @@ function subscribe(onChange: () => void) {
 /** Who uses this browser: a guest with a token, a person with a login, or nobody yet. */
 export function useIdentity(): Identity {
   const guest = useSyncExternalStore(subscribe, getGuestToken, () => null);
+  const signedOut = useSyncExternalStore(subscribe, getSignedOutUserId, () => null);
   const session = authClient.useSession();
   if (guest) return { key: `guest-${guest.slice(-8)}`, kind: 'guest' };
   const user = session.data?.user;
-  if (user) return { key: user.id, kind: 'user', email: user.email, name: user.name };
+  if (user && user.id !== signedOut) return { key: user.id, kind: 'user', email: user.email, name: user.name };
   return { key: 'nobody', kind: session.isPending ? 'loading' : session.error ? 'offline' : 'nobody' };
 }
 export const hasAccount = ({ kind }: Identity) => kind === 'guest' || kind === 'user';

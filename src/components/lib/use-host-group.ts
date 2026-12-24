@@ -30,6 +30,7 @@ export function useHostGroup(active: boolean, onNews: () => void) {
   const [refusal, setRefusal] = useState<Refusal | null>(null);
 
   const load = useCallback(async () => {
+    setProblem(null);
     const res = await fetchHostGroup();
     setProblem(res.ok ? null : res.refusal);
     if (!res.ok) return;

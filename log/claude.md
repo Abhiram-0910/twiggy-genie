@@ -513,3 +513,11 @@ Black box on e4c4554 with the real ten-minute expiry: 60 of 60, 613 s.
 ### G. The 40 intents and 8 conversations with Haiku, once
 `npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4` on 0a7e13a. 30 of 40, 8 of 8, 0 violations, 0 orders without a yes, 3.1 tool calls, median 4.5 s. Balance 266.9837 before, 254.4396 after: 12.54 rupees. Nothing changed during or after the run. Cases: docs/evals.md, last section.
 - The four new failures are misread by the grader. I left it alone: the code is frozen, and I wrote the agent that it judges.
+
+### H. Security check on the difference since 380894c, and the merge
+- Script, offline and live on the local app: 0 FAIL, 2 LOOK. The names missing in .env.example belong to tests, Next.js and the npm scripts; the listed routes check the login in `userRoute`, `friendRoute` or by themselves. Login blocked after 3 wrong tries.
+- Real requests with two made-up users: B with the bill of A gets CONFIRMATION_INVALID; after "I am allergic to dairy." the old bill of B gets CART_CHANGED and a new one ALLERGEN_CONFLICT; the chat of the other user gives NOT_FOUND; A is not touched; without a login 401.
+- New patterns against hostile text: 500 characters of a user at most 6 ms, 6,000 characters of the model 42 ms.
+- What the push carries: contains the live commit f160893, no migration, no new variable, no env file, no AI trailer, gitleaks finds nothing. npm audit: the same four moderate ones, not in the built app.
+- ship-safely, what this app still lacks and why it can wait for a contest demo: no error service (the log of Vercel only), no uptime monitor, no backup of our own beside Neon, no privacy page, no button to delete an account. Not a professional test.
+- main moved to foundation locally. My servers on 3000 and 3001 are stopped; 3002 was left alone.

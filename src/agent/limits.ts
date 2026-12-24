@@ -44,7 +44,7 @@ function readMinutes(text: string): number | undefined {
 
 /** Price and time limits in one message, only where the words are clear. "over 300" and "a table for 4" give nothing. */
 export function readLimits(message: string): Limits {
-  const text = plain(message);
+  const text = plain(message.replace(/\n/g, ' '));
   const sums = readMoney(text);
   const money = sums.length ? Math.min(...sums) : undefined;
   const minutes = readMinutes(text);
@@ -62,6 +62,6 @@ const NO_PRICE_LIMIT = /\b(?:any price|no (?:price |budget )?limit|(?:price|mone
 
 /** What the user takes back in plain words. */
 export function readLifted(message: string): { price: boolean; eta: boolean } {
-  const text = plain(message);
+  const text = plain(message.replace(/\n/g, ' '));
   return { price: NO_PRICE_LIMIT.test(text), eta: NO_TIME_LIMIT.test(text) };
 }

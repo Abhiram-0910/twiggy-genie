@@ -66,5 +66,8 @@ export function namesOther(text: string, bill: Pick<Receipt, 'items' | 'total' |
   const names = [...new Set(bill.items.flatMap(({ name }) => [name, name.replace(/\s*\(.*\)$/, '')]).map((name) => plain(name)))].sort((a, b) => b.length - a.length);
   const rest = names.reduce((left, name) => left.replaceAll(name, ' # '), withoutKitchens(text)).replace(/\s+/g, ' ').replace(/# s(?!\p{L})/gu, '#');
   const known = [...numbersOf(bill), ...bill.items.map(({ line_total }) => line_total), ...own];
-  return sumsIn(rest).some((sum) => !known.includes(sum)) || portionsIn(rest).some((portions) => portions !== 1 && !known.includes(portions));
+  const quantities = bill.items.map(({ quantity }) => quantity);
+  // "₹343 × 2" stands on the bill as well.
+  const counts = [1, ...quantities, quantities.reduce((sum, quantity) => sum + quantity, 0), ...bill.items.map(({ unit_price }) => unit_price)];
+  return sumsIn(rest).some((sum) => !known.includes(sum)) || portionsIn(rest).some((portions) => !counts.includes(portions));
 }

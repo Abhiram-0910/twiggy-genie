@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readBans } from '@/agent/bans';
-import { isClearYes } from '@/agent/clear-yes';
+import { holdsYes, isClearYes } from '@/agent/clear-yes';
 import { keepsBill } from '@/agent/keeps-bill';
 import { readLimits } from '@/agent/limits';
 import { namedDishes, offeredDishes, UNCLEAR } from '@/agent/named';
@@ -199,5 +199,57 @@ describe('a dish that cannot be had', () => {
     await send('egg fried rice', ['Jeera Rice (Combo) for ₹341 is there. Shall I add that?']);
     await send(yes, add('D0614'));
     expect(await linesOf(user.id)).toEqual([['D0614', 1]]);
+  });
+});
+
+describe('what the code review of this round found', () => {
+  const labels = (text: string) => parseAllergies(readBans(text).exclude_allergens ?? []).allergens.sort();
+  it.each([
+    'allergic to dairy,\neggs', 'allergic to dairy and\neggs', 'allergic to dairy\nand eggs', 'Allergic to dairy\n- eggs', 'Allergic to:\n1. dairy\n2. eggs', 'I am allergic to dairy.\nEggs.',
+    'Be careful with dairy and eggs please, I have allergies', 'Dairy and eggs make me sick. It is an allergy.',
+  ])('keeps every food of the list: %j', (text) => expect(labels(text)).toEqual(['dairy', 'egg']));
+  it.each(['I like paneer. My allergies are in my profile', 'Do you know my allergies? I want paneer', 'eggs please, respect my allergies'])('bans no food that is wished for: %s', (text) => expect(readBans(text)).toEqual({}));
+  it('a wish after ", and" is no part of the list, the last food of a longer list is', () => {
+    expect(labels('no peanuts, and paneer.')).toEqual(['peanut']);
+    expect(labels('no milk, eggs, and peanuts.')).toEqual(['dairy', 'egg', 'peanut']);
+  });
+  it('reads a limit over two lines', () => expect(readLimits('budget\n300')).toMatchObject({ max_total: 300 }));
+
+  it.each(['remove the paneer and add a lassi', 'forget that, just a single dosa please', 'forget that, get me an idli'])('"%s" means one', (message) => expect(leavesNumber(message, 3, [])).toBe(false));
+  it.each(['swap it for a dosa', 'a milder one please', 'a bit less spicy please', 'I want a less spicy dish instead'])('"%s" keeps the number', (message) => expect(leavesNumber(message, 3, [])).toBe(true));
+  it.each(['make it twenty five', 'make it twenty-four', 'make it thirty'])('"%s" is more than we sell, not twenty', (message) => expect(readQuantity(message)).toBeUndefined());
+  it('twenty stays twenty', () => expect(readQuantity('make it twenty')).toBe(20));
+
+  it.each(["no thanks, it's ok, get me something spicy", 'nahi ji, kuch teekha dikhao', 'ok but something else'])('"%s" is no yes to an offer', (message) => expect(holdsYes(message)).toBe(false));
+  it.each(['ok add that', 'no problem, yes add it', 'haan daal do', 'yes, not too spicy please'])('"%s" is one', (message) => expect(holdsYes(message)).toBe(true));
+
+  it.each(['How much is it for 30?', 'how much is it for 19?'])('a time is no number of portions: %s', (message) => expect(keepsBill(message, receipt, [30, 300])).toBe(false));
+  it('and the answer is read the same way', () => expect(namesOther('30 portions are possible.', receipt, [30, 300])).toBe(true));
+
+  it('an offer at exactly the limit of the user is clear', () => {
+    const offer = (text: string, own: number[]) => offeredDishes({ text, tried: [], seen: [], own }, profile, null);
+    expect(offer('Jeera Rice (Combo) for ₹272?', [272])).toEqual(['D0613']);
+    expect(offer('Under ₹341 I have Jeera Rice (Combo) for ₹272.', [341])).toEqual(['D0613']);
+  });
+
+  it('a swap survives a first replacement that did not work out', async () => {
+    const out = (dish_id: string): Script => [[['update_cart_item', { dish_id, quantity: 0 }]]];
+    const into = (dish_id: string): Script => [[['add_to_cart', { dish_id, quantity: 1 }]]];
+    for (const steps of [[...out(paneer), ...into(rice), ...out(rice), ...into('D0613')], [...into(rice), ...out(rice), ...out(paneer), ...into('D0613')]]) {
+      const { user, send } = await talk({ budget: 5000 });
+      await send('three kadai paneer', toBill(3));
+      const turn = await send('swap it for something mild', [...steps, 'Milder.']);
+      expect(turn.tool_calls.every(({ ok }) => ok)).toBe(true);
+      expect(await linesOf(user.id)).toEqual([['D0613', 3]]);
+    }
+  });
+
+  it('shows no bill that the yes would refuse: a dearer dish was added by hand after the limit', async () => {
+    const { user, send } = await talk({ budget: 3000 });
+    await send('under 300 per portion please', ['Fine.']);
+    must(await addToCart(user.id, { dish_id: 'D0603', quantity: 1, replace_cart: false })); // ₹409
+    const turn = await send('add jeera rice', [[['add_to_cart', { dish_id: rice }]], [['preview_order']], 'It is too dear.']);
+    expect(turn.receipt).toBeNull();
+    expect(turn.tool_calls.at(-1)).toMatchObject({ name: 'preview_order', refusal_code: 'OVER_LIMIT' });
   });
 });

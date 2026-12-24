@@ -126,6 +126,13 @@ export async function openToolbox({ token, profile, message, not_possible, agree
       const dear = refuseDear(log.state.limits.max_price, catalog.dishes.filter((dish) => dish.id === args.dish_id && checkDish(rules, dish).allowed));
       if (dear) return dear;
     }
+    // Said for each portion, it holds for a dish that was there before too. "Under 100" for a new dish does not.
+    const { max_price, max_total } = log.state.limits;
+    if (name === 'preview_order' && max_price !== max_total) {
+      const own = lines.filter((line) => !isFriendLine(line.name)).map(({ dish_id }) => dish_id);
+      const dear = refuseDear(max_price, catalog.dishes.filter((dish) => own.includes(dish.id) && checkDish(addRules(profile, log.state.bans), dish).allowed));
+      if (dear) return dear;
+    }
     try {
       const result = await mcp.callTool({ name, arguments: args });
       if (result.structuredContent) return result.structuredContent as Facts;
@@ -173,6 +180,12 @@ export async function openToolbox({ token, profile, message, not_possible, agree
       emit({ type: 'data-search', id, data: search });
     } else if (name === 'add_to_cart' || name === 'update_cart_item') {
       const cart = facts as unknown as Cart;
+      const has = (id: unknown) => cart.items.some(({ dish_id, name: dish }) => dish_id === id && !isFriendLine(dish));
+      // Another kitchen took the place of these dishes, which is a swap too.
+      if (args.replace_cart === true && talked) for (const line of lines) if (!isFriendLine(line.name) && !has(line.dish_id)) takenOut.set(line.dish_id, line.quantity);
+      // A replacement that went out again is none.
+      for (const id of putIn.keys()) if (!has(id)) putIn.delete(id);
+      if (swapped && !has(swapped.dish_id)) swapped = null;
       items = cart.item_count;
       lines = cart.items;
       restaurant = cart.restaurant?.restaurant_id;
@@ -226,7 +239,7 @@ export async function openToolbox({ token, profile, message, not_possible, agree
    * names another one. A cart from before this chat that is replaced is no swap.
    */
   function numberOfSwap(dish_id: unknown, replaced: Cart['items'] = []): number | undefined {
-    const gone = [...takenOut, ...replaced.map((line) => [line.dish_id, line.quantity] as const)].filter(([id, number]) => id !== dish_id && number > 0);
+    const gone = [...takenOut, ...replaced.map((line) => [line.dish_id, line.quantity] as const)].filter(([id, number]) => id !== dish_id && number > 0 && ownBefore.some((line) => line.dish_id === id));
     const others = [...putIn.keys()].filter((id) => id !== dish_id);
     const [number] = gone.map(([, count]) => count);
     if (gone.length !== 1 || others.length || number === undefined) return undefined;

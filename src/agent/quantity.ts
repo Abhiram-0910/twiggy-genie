@@ -7,6 +7,13 @@ const NUMBERS = [
   'nine|nau|tommidi|नौ|తొమ్మిది', 'ten|das|padi|दस|పది', 'eleven|gyarah|ग्यारह|పదకొండు', '(?:a )?dozen|twelve|darjan|baa?rah|pannendu|दर्जन|डज़?न|बारह|డజను?|పన్నెండు',
   'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty|bees|iravai|बीस|ఇరవై',
 ];
+const TENS = ['twenty', 'thirty', 'fort?y', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const UNITS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const BIG = TENS.map((ten, index) => [new RegExp(`(?<!\\p{L})${ten}(?: (${UNITS.join('|')}))?(?!\\p{L})`, 'gu'), (index + 2) * 10] as const);
+/** "Twenty five" is 25 and not a 20 beside a 5. */
+const withDigits = (text: string) => BIG.reduce((left, [words, ten]) => left.replace(words, (_, unit?: string) => String(ten + (unit ? UNITS.indexOf(unit) + 1 : 0))), text);
+const read = (message: string) => withDigits(plain(message));
+
 /** A number in digits, or as a word up to twenty. */
 export const N = `(\\d+|${NUMBERS.join('|')})`;
 const valueOf = (word: string) => (/^\d/.test(word) ? Number(word) : NUMBERS.findIndex((names) => new RegExp(`^(?:${names})$`, 'u').test(word)) + 1);
@@ -30,7 +37,7 @@ const FEWER = /(?<!\p{L})(?:less(?! (?:spic|oil|salt|sweet|sugar|hot))|fewer|red
 
 /** The quantity one dish shall have after this message: "make it three", "teen kar do". Undefined when none is named clearly. */
 export function readQuantity(message: string): number | undefined {
-  const text = plain(message);
+  const text = read(message);
   if (CONDITION.test(text)) return undefined;
   const words = new Set(NAMED.flatMap((pattern) => [...text.matchAll(pattern)].map((found) => found[1]!)));
   const [word] = words;
@@ -49,17 +56,21 @@ const NO_NUMBER = new RegExp([
 ].map((words) => `${START}(?:${words})(?![\\p{L}\\p{M}])`).join('|'), 'gu');
 /** Every number in the message, in digits or as a word. */
 export const numbersIn = (message: string): number[] => (
-  [...plain(message).replace(NO_NUMBER, ' ').matchAll(new RegExp(`${START}${N}(?![\\p{L}\\p{M}\\p{N}])`, 'gu'))].map(([, word]) => valueOf(word!))
+  [...read(message).replace(NO_NUMBER, ' ').matchAll(new RegExp(`${START}${N}(?![\\p{L}\\p{M}\\p{N}])`, 'gu'))].map(([, word]) => valueOf(word!))
 );
 /** The message says this number at all: "just one for me". Then taking dishes away down to it is the user's own wish. */
 export const namesNumber = (message: string, quantity: number): boolean => numbersIn(message).includes(quantity);
 
+const SWAPS = /(?<!\p{L})(?:swap\p{L}*|switch\p{L}*|replac\p{L}*|chang\p{L}*|exchang\p{L}*|instead|rather|badal\p{L}*|jagah|badulu|maar?ch\p{L}*|बदल|जगह|మార్చ|బదులు)/u;
+/** "Add a lassi", "just a single dosa": one. "A milder one", "a bit less" and "swap it for a dosa" are no number. */
+const ONE_DISH = /(?<!\p{L})an? (?!(?:bit|little|lot|less|more|different|similar|bigger|smaller|\p{L}+er)(?!\p{L}))\p{L}/u;
 /**
  * The user leaves the number open when one dish takes the place of another: "swap it for something mild", "with the same quantity".
  * A price or a time is no such number, and the number of the old dish is the same as none.
  */
 export const leavesNumber = (message: string, before: number, limits: (number | undefined)[]): boolean => (
-  !CONDITION.test(plain(message)) && !/(?<!\p{L})(?:fewer|as many)(?!\p{L})/u.test(plain(message))
+  !CONDITION.test(plain(message)) && !/(?<!\p{L})(?:fewer|as many|single)(?!\p{L})/u.test(plain(message))
+  && (SWAPS.test(plain(message)) || !ONE_DISH.test(plain(message).replace(NO_NUMBER, ' ')))
   && numbersIn(message).every((number) => number === before || number > MAX_QUANTITY || limits.includes(number))
 );
 
@@ -73,7 +84,9 @@ export const sumsIn = (text: string): number[] => (
   [...plain(text).matchAll(new RegExp(`(?<![\\p{L}\\p{N}.])(${MONEY})? ?(\\d+(?:\\.\\d+)?)(?!\\d|\\.\\d)( ?${MONEY_AFTER}(?![\\p{L}\\p{M}]))?(?! ?(?:min|मिनट|నిమిష|km|kcal|cal|gram|g\\b|ml|%|percent))`, 'gu'))]
     .filter(([, before, value, after]) => before || after || Number(value) >= BARE_MONEY).map(([, , value]) => Number(value))
 );
+/** The minutes that a text names. */
+export const minutesIn = (text: string): number[] => [...plain(text).matchAll(/(\d+) ?(?:min|मिनट|నిమిష)/gu)].map(([, value]) => Number(value));
 /** The numbers of portions that a text names: "twelve portions", "2 x". `#` stands for the name of a dish. */
 export const portionsIn = (text: string): number[] => (
-  [...text.replace(NO_NUMBER, ' ').matchAll(new RegExp(`${START}${N} ?(?:more |large |full |extra )?(?:${PORTIONS})(?![\\p{L}\\p{M}])`, 'gu'))].map(([, word]) => valueOf(word!))
+  [...withDigits(text).replace(NO_NUMBER, ' ').matchAll(new RegExp(`${START}${N} ?(?:more |large |full |extra )?(?:${PORTIONS})(?![\\p{L}\\p{M}])`, 'gu'))].map(([, word]) => valueOf(word!))
 );

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { FriendGroup, JoinInput } from '@/contract';
 import { db } from '@/db/client';
 import { groupCart, groupFriend, groupItem, restaurant } from '@/db/schema';
-import { addToCart, updateCartItem, viewCart } from '@/server/cart';
+import { addToCart, hearRules, updateCartItem, viewCart } from '@/server/cart';
 import { catalog } from '@/server/catalog';
 import { placeOrder, previewOrder } from '@/server/checkout';
 import {
@@ -47,6 +47,17 @@ describe('each line is judged by the person who eats it', () => {
     const { receipt, confirmation_id } = await preview(veg.host);
     expect(receipt.checks.find(({ rule }) => rule === 'diet')).toMatchObject({ passed: true, says: expect.stringContaining('Host veg, Friend 1 nonveg') });
     expect(must(await placeOrder(veg.host, confirmation_id)).total).toBe(plain.price + meat.price);
+  });
+
+  it('holds the host to the price per dish that he named in the chat, and not a friend', async () => {
+    const [cheap, dear] = [...menuOf(place.id)].filter((d) => !d.allergens.includes('peanut')).sort((a, b) => a.price - b.price).filter((_, i, all) => i === 0 || i === all.length - 1) as [typeof plain, typeof plain];
+    expect(dear.price).toBeGreaterThan(cheap.price);
+    must(await updateCartItem(host, { dish_id: plain.id, quantity: 0 }));
+    must(await add(host, cheap.id));
+    must(await hearRules(host, null, { max_price: cheap.price }));
+    must(await put(await join(link), dear.id));
+    must(await previewOrder(host, {}));
+    expect(code(await add(host, dear.id))).toBe('OVER_LIMIT');
   });
 
   it('refuses the host a dish against the own rules, also with a friend who may eat it', async () => {

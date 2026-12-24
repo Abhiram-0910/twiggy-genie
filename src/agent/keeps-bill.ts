@@ -1,7 +1,7 @@
 import type { Receipt } from '@/contract';
 import { isClearYes, saysNothingNew } from './clear-yes';
 import { plain } from './plain';
-import { N, numbersIn } from './quantity';
+import { minutesIn, N, numbersIn, sumsIn } from './quantity';
 
 const START = '(?<![\\p{L}\\p{M}\\p{N}])';
 const END = '(?![\\p{L}\\p{M}\\p{N}])';
@@ -53,6 +53,11 @@ const OTHER_SIZE = word([
  */
 export function keepsBill(message: string, receipt: Receipt | undefined | null, own: number[] = []): boolean {
   if (isClearYes(message) || saysNothingNew(message)) return true;
-  const known = [...numbersOf(receipt), ...own];
-  return onlyAsksAboutBill(message, known) && !OTHER_SIZE.test(plain(message)) && numbersIn(message).every((number) => known.includes(number));
+  // A limit of 30 minutes or an arrival in 19 is no number of portions: "how much is it for 30?".
+  const [sums, minutes] = [sumsIn(message), minutesIn(message)];
+  const [portions, prices] = [receipt?.items.map(({ quantity }) => quantity) ?? [], receipt?.items.map(({ unit_price }) => unit_price) ?? []];
+  const all = portions.reduce((sum, quantity) => sum + quantity, 0);
+  const isKnown = (number: number) => [...portions, ...prices, all, receipt?.total].includes(number) || (own.includes(number) && [...sums, ...minutes].includes(number))
+    || (number === receipt?.delivery.eta_minutes && minutes.includes(number));
+  return onlyAsksAboutBill(message, [...numbersOf(receipt), ...own]) && !OTHER_SIZE.test(plain(message)) && numbersIn(message).every(isKnown);
 }

@@ -36,7 +36,8 @@ function receiptFor(profile: Profile, content: CartContent, limits: Limits): Rec
   });
 }
 
-const tooDear = ({ cap, lines }: CartContent) => refuseDear(cap?.max_price, lines.map(({ dish }) => dish), NAMED_IN_CHAT);
+/** The price per dish is a wish of the host for the own dishes. Friends choose theirs, and the total still holds for all. */
+const tooDear = ({ cap, lines }: CartContent) => refuseDear(cap?.max_price, lines.filter(({ friend }) => !friend).map(({ dish }) => dish), NAMED_IN_CHAT);
 
 const printOf = (profile: Profile, content: CartContent) => fingerprint({
   profile, cartVersion: content.version,

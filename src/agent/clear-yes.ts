@@ -50,5 +50,12 @@ export function isClearYes(message: string): boolean {
   const text = wordsOf(message);
   return HAS_YES.test(text) && onlyKnown(text);
 }
-/** A yes with other words around it, as in "ok add that one". */
-export const holdsYes = (message: string): boolean => HAS_YES.test(wordsOf(message));
+/** "Ji" and "ya" are too small to be a yes inside a sentence. */
+const SOME_YES = new RegExp(`(?:^| )(?:${longestFirst(YES.filter((word) => !['ji', 'जी', 'ya', 'ha', 'हा', 'han'].includes(word)))})(?= |$)`, 'u');
+const HARMLESS = /(?<!\p{L})(?:no (?:problem|worries|issues?)|not (?:a problem|too|very|so) ?\p{L}*|koi baat nahi+n?|कोई बात नहीं)(?!\p{L})/gu;
+const DECLINES = /(?<![\p{L}\p{M}])(?:no|nope|nah|not|never|\p{L}+n't|dont|nahi+n?|mat|instead|(?:something|anything) else|kuchh? aur|नहीं|मत|कुछ और|vaddu|voddu|వద్దు|వేరే)(?![\p{L}\p{M}])/u;
+/** A yes with other words around it, as in "ok add that one". "No thanks, it's ok" is none. */
+export function holdsYes(message: string): boolean {
+  const text = wordsOf(message);
+  return SOME_YES.test(text) && !DECLINES.test(text.replace(HARMLESS, ' '));
+}

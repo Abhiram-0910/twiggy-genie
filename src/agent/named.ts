@@ -84,6 +84,8 @@ export function namedDishes(message: string, profile: Profile, asked: AskedFor |
   return { impossible, only: open ? [] : only, open };
 }
 
+/** "Under ₹500", "your 500 budget": a limit and no price. */
+const A_LIMIT = /\b(?:under|below|within|less than|up ?to|limit of|budget of|max(?:imum)?) (?:your |the )?(?:limit |budget )?(?:of )?(?:₹|rs\.?)? ?\d+|(?:₹|rs\.?)? ?\d+ (?:rupees? )?(?:budget|limit|se kam)\b/gu;
 /** In place of the ids when the offer fits no dish or several: then a yes to it agrees to none. */
 export const UNCLEAR = 'unclear';
 type Offer = { text: string; /** Dishes that Genie wanted to add at once. */ tried: string[]; /** Dishes that his searches found. */ seen: string[]; /** Limits of the user, which are no prices. */ own: number[] };
@@ -97,8 +99,13 @@ export function offeredDishes({ text, tried, seen, own }: Offer, profile: Profil
   const rules = addRules(profile, asked);
   const here = catalog.dishes.filter((dish) => openIn.get(dish.restaurant_id) === profile.city && checkDish(rules, dish).allowed);
   const said = plain(text);
-  const sums = sumsIn(withoutKitchens(text)).filter((sum) => !own.includes(sum));
-  const priced = (rows: Dish[]) => (sums.length ? rows.filter(({ price }) => sums.includes(price)) : rows);
+  // The price of the offer can be the same as a limit of the user: "… for ₹272" with a limit of 272.
+  const sums = sumsIn(withoutKitchens(text).replace(A_LIMIT, ' '));
+  const priced = (rows: Dish[]) => {
+    const real = sums.filter((sum) => !own.includes(sum));
+    const wanted = real.length ? real : sums.filter((sum) => rows.some(({ price }) => price === sum));
+    return wanted.length ? rows.filter(({ price }) => wanted.includes(price)) : rows;
+  };
   /** Takes the closer description when there is one. */
   const closer = (rows: Dish[], fits: (dish: Dish) => boolean) => { const some = rows.filter(fits); return some.length ? some : rows; };
   let rest = said;

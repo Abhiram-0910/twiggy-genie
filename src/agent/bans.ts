@@ -80,6 +80,9 @@ const DENIED = [
   `@\\w+ (?:is |are )(?:fine|ok|okay|good|no problem|allowed)`,
 ].map((words) => new RegExp(words, 'gu'));
 const IS_ALLERGY = new RegExp(SPEAKS, 'u');
+/** "I want paneer", "eggs please": a wish and no warning. A clause that also warns stays. */
+const WISHES = new RegExp(`${START}(?:want|like|love|give|get|order|add|need|prefer|show|find|craving|chahiye|chaiye|kavali|चाहिए|కావాలి)${END}|@\\w+(?: \\p{L}+)? please`, 'u');
+const WARNS = new RegExp(`${SPEAKS}|${START}(?:no|not|never|without|avoid\\p{L}*|\\p{L}+n't|dont|cant|careful|watch|note|sick|ill|react\\p{L}*|problem|trouble|bad|hurts?|kills?|die|nahi+n?|mat|नहीं|मत|vaddu|వద్దు)${END}`, 'u');
 const ONLY_FOODS = new RegExp(`^(?:${AND}|${OR}|also|\\s|[.;!]|@\\w+)+$`, 'u');
 
 /**
@@ -87,16 +90,17 @@ const ONLY_FOODS = new RegExp(`^(?:${AND}|${OR}|also|\\s|[.;!]|@\\w+)+$`, 'u');
  * sentence then counts, or those right after it. Too strict costs one more message, too loose can hurt somebody.
  */
 function unknownAllergies(sentences: string[], anyRule: boolean): string[] {
-  const rest = sentences.map((sentence) => DENIED.reduce((left, words) => left.replace(words, ' '), sentence));
+  const rest = sentences.map((sentence) => DENIED.reduce((left, words) => left.replace(words, ' '), sentence)
+    .split(/(?<=,)/).filter((clause) => !WISHES.test(clause) || WARNS.test(clause)).join(''));
   return rest.flatMap((sentence, index) => {
     if (!IS_ALLERGY.test(sentence)) return [];
-    if (listAfter(sentence, ALLERGIC, true).length || listBefore(sentence, true).length) return [...sentence.matchAll(ADDED)].map(([, food]) => food!);
-    const wanted = (text: string) => foodsIn(text.replace(new RegExp(`@(?!(?:${[...ALWAYS].join('|')})${END})\\w+ (?:@\\w+ )?(?:${DISH})${END}`, 'gu'), ' '));
-    const here = wanted(sentence);
-    if (here.length) return here;
     const after = rest.slice(index + 1);
     const end = after.findIndex((next) => !ONLY_FOODS.test(next));
     const list = foodsIn(after.slice(0, end < 0 ? undefined : end).join(' '));
+    if (listAfter(sentence, ALLERGIC, true).length || listBefore(sentence, true).length) return [...[...sentence.matchAll(ADDED)].map(([, food]) => food!), ...list];
+    const wanted = (text: string) => foodsIn(text.replace(new RegExp(`@(?!(?:${[...ALWAYS].join('|')})${END})\\w+ (?:@\\w+ )?(?:${DISH})${END}`, 'gu'), ' '));
+    const here = wanted(sentence);
+    if (here.length) return [...here, ...list];
     return list.length || anyRule ? list : wanted(rest.join(' '));
   });
 }
@@ -119,9 +123,11 @@ export function readBans(message: string): AskInput {
   text = text.replace(/@tree_@nuts/g, '@tree_nuts')
     // "Dairy: no" refuses it. Behind a food any other pause parts it from what follows, elsewhere a pause says nothing.
     .replace(/(@\w+) \| (?:no|none|never)(?= ?(?:$|[.,;!|]))/g, '$1 nahi').replace(new RegExp(`(@\\w+) \\|(?= (?:${NOT_AFTER}|${ALLERGY_AFTER}))`, 'gu'), '$1')
-    .replace(/(@\w+)(?: \|)+/g, '$1,').replace(/(^|[.,;!?] )no \| (?!@)/g, '$1no, ').replace(/ ?\| ?/g, ' ').replace(/ ([,.;!?])/g, '$1')
-    .replace(new RegExp(`, ?(?=(?:${OR}|and|aur|और|mariyu|మరియు) (?:also |to )?@)`, 'gu'), ' ').trim();
-  const sentences = text.split(/(?<=[.!?;।])\s*/).filter(Boolean);
+    .replace(/(@\w+)(?: \|)+/g, '$1,').replace(/(^|[.,;!?] )no \| (?!@)/g, '$1no, ').replace(/ ?\| ?/g, ' ').replace(/ ([,.;!?])/g, '$1').trim();
+  // "Milk, eggs, and peanuts" is one list. In "no peanuts, and paneer" the comma may begin a wish.
+  const oxford = new RegExp(`, ?(?=(?:${OR}|and|aur|और|mariyu|మరియు) (?:also |to )?@)`, 'gu');
+  const sentences = text.split(/(?<=[.!?;।])\s*/).filter(Boolean)
+    .map((sentence) => sentence.replace(oxford, (comma, at: number) => (IS_ALLERGY.test(sentence) || /@\w+, ?@\w+$/.test(sentence.slice(0, at)) ? ' ' : comma)));
   const sure = sentences.flatMap((sentence) => [...listAfter(sentence, BEFORE, false), ...listAfter(sentence, ALLERGIC, true), ...listBefore(sentence, true), ...listBefore(sentence, false)]);
   const found = new Set([...sure, ...unknownAllergies(sentences, sure.length > 0)]);
 

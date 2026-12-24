@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readBans } from '@/agent/bans';
+import { isClearYes } from '@/agent/clear-yes';
 import { keepsBill } from '@/agent/keeps-bill';
 import { readLimits } from '@/agent/limits';
 import { namedDishes, offeredDishes, UNCLEAR } from '@/agent/named';
@@ -10,6 +11,7 @@ import { hearMessage, NEW_CHAT } from '@/agent/state';
 import type { Profile, Receipt } from '@/contract';
 import { parseAllergies } from '@/domain/guard';
 import { addToCart, viewCart } from '@/server/cart';
+import { catalog } from '@/server/catalog';
 import { previewOrder } from '@/server/checkout';
 import { listOrders } from '@/server/orders';
 import { must } from '../server/helpers';
@@ -57,6 +59,25 @@ describe('a price for one dish', () => {
     expect(await addToCart(user.id, { dish_id: paneer, quantity: 1, replace_cart: false })).toMatchObject(refused);
     await send('any price is fine', null);
     expect(await byHand(user.id)).toMatchObject({ ok: true });
+  });
+
+  it('would have refused no dish that Genie added in the stored runs', () => {
+    let adds = 0;
+    for (const run of readdirSync('evals/runs')) {
+      const { results } = JSON.parse(readFileSync(`evals/runs/${run}/report.json`, 'utf8')) as { results: { id: string; turns: { message: string; reply: { tool_calls: { name: string; args: { dish_id?: string } }[] } }[] }[] };
+      for (const { id, turns } of results) {
+        let state = NEW_CHAT;
+        for (const { message, reply } of turns) {
+          state = hearMessage(state, message, isClearYes(message));
+          for (const { args } of reply.tool_calls.filter(({ name }) => name === 'add_to_cart')) {
+            adds += 1;
+            const dish = catalog.dishes.find((row) => row.id === args.dish_id);
+            expect(dish?.price ?? 0, `${run} ${id}: ${message}`).toBeLessThanOrEqual(state.limits.max_price ?? Infinity);
+          }
+        }
+      }
+    }
+    expect(adds).toBeGreaterThan(150);
   });
 
   it('says the food rule first, and lets go of the limit after a yes to more', async () => {

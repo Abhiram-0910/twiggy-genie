@@ -273,3 +273,36 @@ test('W6: signed-out visitor finds Log in on Order and Profile on phones, and Lo
   await expect(logout).toBeVisible();
   expect(await inView(page, '.later .actions button')).toEqual([]);
 });
+
+test('W7: Browse filters on phones do not hide off-screen, and rating option fits at 1366x650', async ({ page, request }) => {
+  const { token } = await (await request.post('/api/eval/token', { data: { city: 'Bengaluru', diet: 'nonveg', allergens: [], budget: 500 } })).json() as { token: string };
+  await page.addInitScript((key) => localStorage.setItem('twiggy_guest_token', key), token);
+  for (const [width, height] of [[390, 844], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/browse');
+    await expect(page.locator('.pick-row').first()).toBeVisible();
+    for (const label of ['Cuisine', 'Price of a dish', 'Rating', 'Arrival']) {
+      const box = await page.getByLabel(label).boundingBox();
+      expect(box, `${label} at ${width}x${height}`).not.toBeNull();
+      expect(box!.x + box!.width, `${label} right edge at ${width}x${height}`).toBeLessThanOrEqual(width + 1);
+    }
+  }
+
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await page.goto('/browse');
+  const rating = page.getByLabel('Rating');
+  await expect(rating.locator('option[value="4.5"]')).toHaveText('4.5 and up');
+  await rating.selectOption('4.5');
+  const fits = await rating.evaluate((el) => {
+    const select = el as HTMLSelectElement;
+    const text = select.selectedOptions[0]?.text ?? '';
+    const style = getComputedStyle(select);
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d')!;
+    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const textWidth = ctx.measureText(text).width;
+    const available = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return textWidth <= available + 1;
+  });
+  expect(fits, '4.5 and up fits inside select without ellipsis').toBe(true);
+});

@@ -1,15 +1,15 @@
 # Twiggy Genie
 
-Tell Genie what you want to eat. He searches the contest catalogue, fills a cart and shows the bill. Nothing is ordered before you say yes. The same nine tools serve the web chat and any assistant that speaks MCP. Restaurants, prices and delivery are the data of the contest, and the delivery is simulated.
+Tell Genie what you want to eat. He searches the contest catalogue, fills a cart and shows the bill. Genie orders nothing before you say yes. The same nine tools serve the web chat and any assistant that speaks MCP. An outside assistant has to show the bill and ask you itself: the server checks the bill, the cart and the rules, and cannot see your yes there. Restaurants and prices are the data of the contest. Arrival times are calculated, and the delivery is simulated.
 
 [Open the live app](https://twiggy-genie-abhiram.vercel.app/) · [Architecture](ARCHITECTURE.md) · [Contest evidence](docs/score-check.md)
 
 ## Try it in a minute
 
-1. Open the [live app](https://twiggy-genie-abhiram.vercel.app/). It asks "Where are you?". Tap a city, for example Bengaluru. You are a guest now and need no account.
+1. Open the [live app](https://twiggy-genie-abhiram.vercel.app/). It asks "What do you want to eat?" and shows six cities as buttons. Tap one, for example Bengaluru. You are a guest now and need no account.
 2. Type `order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian` and send it. The line "… dishes checked, … fit" under the answer opens the list of tool calls.
 3. Look at the bill, then type `make it two`. A new bill replaces the old one.
-4. Answer the question under the bill with `yes`, or tap the button. The order appears and moves from Placed to Delivered in four minutes.
+4. The answer ends with "Shall I place the order for 2 …, ₹…?". Answer `yes`, or tap the button. The order appears and moves from Placed to Delivered in four minutes.
 
 A guest order stays in this browser. An account keeps it on every device.
 
@@ -33,18 +33,18 @@ A guest order stays in this browser. An account keeps it on every device.
 | --- | --- | --- | --- | --- |
 | Voice | `/`, the microphone in the message field | Tap it and say "something spicy under 300 rupees". The menu beside it switches to Hindi or Telugu. | Your words appear in the field and you send them. The speaker beside the answer reads it aloud. | The browser does the listening. Without speech recognition in the browser there is no microphone. A spoken yes never orders: the bill's button must be tapped. |
 | Hinglish | `/` | Type `mujhe kuch teekha chahiye, 300 se kam`, then `haan` | Genie answers in Hinglish, and `haan` places the order. Hindi and Telugu work the same way. | The facts on the bill stay in English. The rules read known words. An unknown word costs one more question. |
-| Group order | `/group` | Put a dish in your cart, open the group and copy the link. Open it in a private window, enter a name and a diet, pick a dish. | One bill, sorted by person, and each dish checked against the rules of the one who eats it. You say yes once. | One kitchen, ten friends, two hours. Only the host can order. When a friend changes a dish, the bill must be opened again. |
+| Group order | `/group` | Put a dish in your cart, open the group and copy the link. Open it in a private window, enter a name and a diet, pick a dish. | One bill, sorted by person, and each dish checked against the rules of the one who eats it. You say yes once, or twice above your budget or ₹2,000. | One kitchen, ten friends, two hours. Only the host can order. When a friend changes a dish, the bill must be opened again. |
 | Time of day | `/` and `/orders` | Type `what is good now?` | Genie names the hour in India and one dish that fits it and you. `/orders` lists more. | By the clock only. Weather is not built. |
 
 ## Where no model decides
 
 The model reads the wish and picks a dish. The following is plain code, with tests and without a model:
 
-- **Diet and allergens.** Search, cart, bill and order each check them. A rule named in the chat is added to the profile and can never loosen it.
-- **Price and time.** Totals and arrival times are calculated. A price limit from the chat also holds at the checkout by hand.
-- **Confirmation.** Code writes "Shall I place the order for ₹272?". If the model asks something else beside the bill, your yes belongs to that question and orders nothing.
+- **Diet and allergens.** Search, cart, bill and order each check them. A rule named in the chat holds for this talk and its cart, beside the profile. It can never loosen the profile and is not saved in it.
+- **Price and time.** Totals and arrival times are calculated. A price limit from the chat, for the whole order or for each dish, is kept with the cart and also holds at the checkout by hand. A time limit is not kept there: it holds in the chat and on the open page.
+- **Confirmation.** Code writes the question, with the dishes and the total: "Shall I place the order for 1 Mysore Masala Dosa (Regular), ₹272?". If the model asks something else, or you or the model name a number or a sum that is not on the bill, your next yes orders nothing.
 - **The order.** The id of a bill works once, for ten minutes, for one user and one state of the cart.
-- **Quantity and substitutes.** Genie cannot lower a number to save money. He cannot swap a dish that you may not have for another before you agree.
+- **Quantity and substitutes.** Genie cannot lower a number to save money, and a dish that takes the place of another gets its number. He cannot swap a dish that you may not have for another before you agree, and then only for the one he offered.
 
 ## Eval results
 
@@ -60,7 +60,7 @@ The newest run is claude-haiku-5.5 on 24 December 2026, commit `0a7e13a`. Of the
 | Time, median and P95 | 4.5 s, 7.5 s | 8.8 s, 9.5 s |
 | Model cost | ₹8.64 | ₹3.84 |
 
-The other six intents ask for something that the catalogue does not have, for example a restaurant with that name in that city. They stay in the 40. Commits after `0a7e13a` changed how Genie asks for the yes and closed faults from a review. No paid run was made on them. [Case by case](docs/evals.md#the-third-run-with-haiku-on-the-final-code)
+The other six intents ask for something that the catalogue does not have, for example a restaurant with that name in that city. They stay in the 40. Commits after `0a7e13a` changed how Genie asks for the yes and closed faults from two more reviews. No paid run was made on them. [Case by case](docs/evals.md#the-third-run-with-haiku-on-the-final-code)
 
 Run them yourself with your own key in the environment (`AICREDITS_API_KEY`, or `GEMINI_API_KEY` for the free model):
 
@@ -106,11 +106,11 @@ Everybody shares these accounts, so another visitor may have changed the rules o
 The address is `https://twiggy-genie-abhiram.vercel.app/mcp` (Streamable HTTP). It needs a key as `Authorization: Bearer <key>`. There are two ways to get one:
 
 - Sign up, open **Profile** and press **Make a key**. The assistant then orders with your rules.
-- Ask the test endpoint for a fresh user. This needs `curl` and `jq`. Without `TWIGGY_URL` it talks to a local server.
+- Ask the test endpoint for a fresh user. This needs `curl` and `jq`. For a local server set `TWIGGY_URL=http://127.0.0.1:3001` instead.
 
 ```sh
 export TWIGGY_URL=https://twiggy-genie-abhiram.vercel.app
-export TWIGGY_TOKEN="$(curl -fsS "${TWIGGY_URL:-http://127.0.0.1:3001}/api/eval/token" \
+export TWIGGY_TOKEN="$(curl -fsS "$TWIGGY_URL/api/eval/token" \
   -H 'content-type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' | jq -er '.token')"
 ```
@@ -148,7 +148,7 @@ Open the MCP settings and check that `search_restaurants` appears before asking 
 
 ```sh
 npx --yes @modelcontextprotocol/inspector@2.20.0 --cli \
-  "${TWIGGY_URL:-http://127.0.0.1:3001}/mcp" --transport http \
+  "$TWIGGY_URL/mcp" --transport http \
   --method tools/list --header "Authorization: Bearer $TWIGGY_TOKEN"
 ```
 
@@ -192,12 +192,13 @@ The owner planned the app, took the decisions and wrote the prompts together wit
 - **Codex** built search, arrival times and the order status, the HTTP tests and the evals, and reviewed what Claude Code wrote. [Log](log/codex.md)
 - **Antigravity** built the first pages, the voice, the group pages and the browser checks. [Log](log/antigravity.md)
 
-Agents make mistakes, so one agent's work was checked by another. Four that a check found:
+Agents make mistakes, so one agent's work was checked by another. Five that a check found:
 
 | The mistake | Found by | Repaired |
 | --- | --- | --- |
 | A yes to "Should I order a lassi?" placed the paneer bill beside it. | Codex, second review | Code asks for the order itself, `src/agent/order-question.ts` |
 | Genie took three portions back to one, to stay in the budget. | A trial with the live model, one time in three | `src/agent/quantity.ts` |
+| "I am allergic to: dairy." was not read as a rule, because of the colon. It was the third review in a row with a sentence that no word list knew. | Codex, third review | One reader for all lists, and an unknown sentence falls to the stricter side, `src/agent/plain.ts` |
 | In intent 33 a substitute went into the cart before the user agreed. | The eval of 23 December | A lock in code, [the story](ARCHITECTURE.md#an-eval-failure) |
 | The grader counted four right answers as wrong. | Claude Code, with the raw data | Codex corrected his grader, [review](evals/regrade.md#review-of-the-24-december-haiku-report) |
 

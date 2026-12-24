@@ -19,7 +19,12 @@ vi.mock(import('@/server/mcp'), async (original) => {
 });
 
 // On 1cef1f0 the closing sentence took a lost checkout reply for no order. Repaired.
-it('does not say nothing was ordered when the checkout response was lost before the answer broke off', async () => {
+it.each([
+  ['Is it very spicy?', 'It is a 4 out of 5.', 'I was checking your order and'],
+  ['What is the total?', 'The total is ₹272.', 'I sent the confirmation and'],
+  ['When will it arrive?', 'The estimate is 28 minutes.', 'The checkout service has'],
+  ['Does this have dairy?', 'Yes, it contains dairy.', 'I was waiting for the order to'],
+])('does not deny a saved order after losing the checkout response, following %s', async (question, answer, incomplete) => {
   const { user, send } = await talk({ budget: 1500 });
   const bill = await send('Kadai Paneer, please.', [
     [['add_to_cart', { dish_id: 'D0618' }]],
@@ -27,8 +32,8 @@ it('does not say nothing was ordered when the checkout response was lost before 
     'Shall I place it?',
   ]);
   expect(bill.receipt?.receipt.total).toBe(272);
-  await send('Is it very spicy?', ['It is a 4 out of 5.']);
-  const closed = await send('yes', [[['place_order']], { half: 'I was checking your order and', then: 'length' }]);
+  await send(question, [answer]);
+  const closed = await send('yes', [[['place_order']], { half: incomplete, then: 'length' }]);
 
   expect(must(await listOrders(user.id)).orders).toMatchObject([{ total: 272, status: 'PLACED' }]);
   expect(closed.text).toMatch(/cut off/i);

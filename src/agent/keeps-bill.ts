@@ -5,7 +5,7 @@ const END = '(?![\\p{L}\\p{M}\\p{N}])';
 const word = (alternatives: string) => new RegExp(`${START}(?:${alternatives})${END}`, 'u');
 
 const ASKS = new RegExp([
-  '\\?', '^(?:and |so |ok |but )?(?:is|are|does|do|did|was|has|will|how|what|why|when|where|who|which) ',
+  '\\?', '^(?:and |so |ok |but )?(?:is|are|does|do|did|was|has|will|how|what|why|when|where|who|which|explain) ',
   word('kya|kitn[aei]|kab|kais[aei]|kaun\\p{L}*|क्या|कितन[ाेी]|कब|कैस[ाेी]|कौन\\p{L}*').source,
   word('entha|yentha|eppudu|enduku|ela|em[iu]ti|ఎంత|ఎప్పుడు|ఎందుకు|ఎలా|ఏమిటి|ఏంటి').source,
 ].join('|'), 'u');
@@ -22,13 +22,17 @@ const WANTS = word([
   'maar?ch\\p{L}*|che[sy]\\p{L}*|vere|inko\\p{L}*|badulu|takkuva|tee?s\\p{L}*|vaddu|మార్చ[\\p{L}\\p{M}]*|చే[\\p{L}\\p{M}]*|చెయ్[\\p{L}\\p{M}]*|వేరే|ఇంకో[\\p{L}\\p{M}]*|బదులు|తక్కువ|తీస[\\p{L}\\p{M}]*|వద్దు|లేకుండా',
 ].join('|'));
 
+/** A plain question about the dish or the bill, without a word that may wish for something. Its answer changes no cart. */
+export function onlyAsksAboutBill(message: string): boolean {
+  const text = message.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+  return ASKS.test(text) && ABOUT.test(text) && !WANTS.test(text);
+}
+
 /**
  * False when a message may ask for a change. The bill from before it can then no longer be ordered, also when Genie shows no new one.
  * Only a plain question about the dish or the bill, or words like "thanks", keep it: a question that is missed costs one more
  * message, a change that is missed costs money.
  */
 export function keepsBill(message: string): boolean {
-  if (isClearYes(message) || saysNothingNew(message)) return true;
-  const text = message.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
-  return ASKS.test(text) && ABOUT.test(text) && !WANTS.test(text);
+  return isClearYes(message) || saysNothingNew(message) || onlyAsksAboutBill(message);
 }

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 
-const origin = 'http://127.0.0.1:3001';
+const origin = process.env.BASE_URL ?? 'http://127.0.0.1:3001';
 const run = promisify(execFile);
 
 function call(path, { method = 'GET', body, cookie } = {}) {
@@ -53,11 +53,10 @@ async function accountProfile(cookie) {
   return (await response.json()).profile;
 }
 
-test('demo provisioning preserves profiles it did not create, including a collision with the configured password', async () => {
+test('demo provisioning leaves an account with another password alone and puts the rules of its own one back', async () => {
   const password = randomUUID();
   const matching = await provision('veg@demo.twiggy.example', password);
   const different = await provision('jain@demo.twiggy.example', randomUUID());
-  const matchingBefore = await accountProfile(matching);
   const differentBefore = await accountProfile(different);
 
   await assert.rejects(run('npm', ['run', 'demo:accounts'], {
@@ -70,5 +69,6 @@ test('demo provisioning preserves profiles it did not create, including a collis
     return true;
   });
   assert.deepEqual(await accountProfile(different), differentBefore, 'the different-password collision is left intact');
-  assert.deepEqual(await accountProfile(matching), matchingBefore, 'an unrelated account with the same password is left intact');
+  // The same address and the same password: that is the demo account itself, and a second run is there to restore it.
+  assert.equal((await accountProfile(matching)).diet, 'veg');
 });

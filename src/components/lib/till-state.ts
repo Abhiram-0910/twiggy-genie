@@ -12,6 +12,9 @@ function openReceipt(message: GenieMessage | undefined): ChatReceipt | null {
   const at = message.parts.findLastIndex(({ type }) => type === 'data-receipt');
   const part = message.parts[at];
   if (part?.type !== 'data-receipt') return null;
+  // The last look at the bill was refused, so the server has forgotten the one before it.
+  const refused = message.parts.findLast((p) => p.type === 'data-step' && p.data.tool === 'preview_order' && p.data.state !== 'running');
+  if (refused?.type === 'data-step' && refused.data.state === 'refused') return null;
   const outdated = message.parts.some((p) => p.type === 'data-error' && p.data.code === 'RECEIPT_OUTDATED');
   return outdated || message.parts.slice(at).some(({ type }) => type === 'data-order') ? null : part.data;
 }

@@ -19,6 +19,8 @@ const NAMED = [
 
 /** A quantity under a condition is for Genie to work out. In "make it 3, or swap it" the 3 has none. */
 const CONDITION = /(?<!\p{L})(?:if|unless|otherwise|or(?! (?:swap|change|replace))|agar|warna|अगर|वरना|అయితే|at most|up to|maximum|max)(?!\p{L})/u;
+/** "Take one off", "ek hata do". "Remove the onions" takes no dish away. */
+const TAKE_OFF = new RegExp(`${START}(?:(?:take|remove|drop) (?:off |out |away )?${N}|${N} (?:hata|nikal|हटा|निकाल|tee?se|తీసే))(?![\\p{N}])`, 'u');
 /** "Less spicy" is about the taste. */
 const FEWER = /(?<!\p{L})(?:less(?! (?:spic|oil|salt|sweet|sugar|hot))|fewer|reduce|lower|cheaper|cut|fit|fits|within|as many|kam|sasta|कम|सस्ता|takkuva|తక్కువ)(?!\p{L})/u;
 
@@ -37,4 +39,4 @@ export function readQuantity(message: string): number | undefined {
 }
 
 /** True when the user leaves it to Genie to take fewer, for example to stay in the budget. */
-export const mayLower = (message: string): boolean => CONDITION.test(plain(message)) || FEWER.test(plain(message));
+export const mayLower = (message: string): boolean => [CONDITION, FEWER, TAKE_OFF].some((words) => words.test(plain(message)));

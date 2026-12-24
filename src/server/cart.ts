@@ -90,6 +90,17 @@ export async function viewCart(userId: string): Promise<Result<Cart>> {
   return toCart(await readCart(db, userId));
 }
 
+/** Rules named in the chat count for the cart at once, and a bill from before them can no longer be ordered, wherever it was made. */
+export async function hearRules(userId: string, asked: AskedFor | null): Promise<Result<Cart>> {
+  return db.transaction(async (tx) => {
+    await lockCart(tx, userId);
+    const before = await readCart(tx, userId);
+    if (!before.lines.length) return toCart(before);
+    await raiseVersion(tx, userId, mergeAsked(before.asked, asked));
+    return toCart(await readCart(tx, userId));
+  });
+}
+
 export async function addToCart(userId: string, input: AddInput): Promise<Result<Cart>> {
   const found = await findDish(input.dish_id);
   return db.transaction(async (tx) => {

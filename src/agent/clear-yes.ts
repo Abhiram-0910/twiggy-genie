@@ -36,6 +36,12 @@ function onlyKnown(text: string): boolean {
 const plain = (message: string) => message.normalize('NFC').toLowerCase().replace(/👍|✅/gu, ' yes ')
   .replace(/[.,!।\s\u200b-\u200d\ufe0f]+/gu, ' ').replace(/\p{Emoji_Modifier}/gu, '').trim();
 
+/** "Shall I place it?", "Order kar doon?", also in Hindi and Telugu. */
+const TO_PLACE = /\b(?:place|order|confirm|book|proceed|go ahead)\b|^\W*(?:so )?(?:(?:shall|should|may|can) i|(?:is (?:that|this|it) |all |looks |sound(?:s)? )?(?:ok|okay|good|fine|right|correct)|theek hai)\W*$|ऑर्डर|आर्डर|ఆర్డర్/iu;
+const MORE = /\b(?:add|also|too|as well|else|other|another|more|extra|with (?:it|that)|bhi|aur|kuch|inka|inko)\b|भी|और|कुछ|కూడా|ఇంకా|ఇంకో|మరో/iu;
+/** The text beside a bill asks something other than if the bill shall be ordered. An unknown question counts: that costs one more message. */
+export const asksForMore = (text: string): boolean => (text.match(/[^.!?।\n]+(?=[?？])/gu) ?? []).some((question) => !TO_PLACE.test(question) || MORE.test(question));
+
 /** "Thanks", "looks good": it wishes nothing, and it is no yes either. */
 export const saysNothingNew = (message: string): boolean => onlyKnown(plain(message));
 

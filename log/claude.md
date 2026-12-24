@@ -488,3 +488,19 @@ Red before with a scripted model in 19 of 20 cases: an error in the stream, the 
 - **src/components/lib/read-turns.ts, Talk.tsx**: when the stream itself is lost in the middle of a text, or the user stops it, the page says that the answer did not reach its end.
 - When only the main model breaks off and the spare finishes, half a sentence of the first one still stands above the whole answer.
 - Question: why does an unknown reason after a whole sentence not count? Gateways invent reasons, and nothing is missing then.
+
+### Review of Codex (fca1cfe, "review: codex ready"), merged into foundation
+His tests, his raw report of f723ab2 and his grader correction (intent 3 on 0227202: 31 of 40) are taken over. Each fault was run against my code first; B had already closed none of them.
+
+| Fault | Checked | Result |
+|---|---|---|
+| An old bill made by hand still orders a dairy dish after "I am allergic to dairy" in the chat | real, his browser test | fixed: `hearRules` (src/server/cart.ts) puts a new rule or limit of the chat on the cart and ends every older bill, and the page is told |
+| A typed yes to "a dessert too?" beside a bill places the order | real | fixed: `asksForMore` (src/agent/clear-yes.ts). The button still means the bill |
+| A second preview refused for the ceiling of 200 leaves the bill of 272 open | real | fixed: a refused preview ends the bill, on the server and in the till |
+| A question about the bill lowers the quantity | real | fixed: such a question changes no cart, whatever the model tries |
+| "Make it three" sent as an add gives four | real | fixed: it becomes the total |
+| "Take one off" is refused above the budget | real | fixed, also Hindi, Hinglish, Telugu |
+| `npm run demo:accounts` overwrites an account with the same address and password | true, and meant | not changed: that is the demo account, and a second run is there to put its rules back. His test now says so |
+| Bill stands in the till after the cart was emptied or changed elsewhere; new total beside old checks while the next bill loads; "Only Chinese" with a wrong cuisine from the model; "Yes — go ahead."; a second question in prose | real, but the server refuses or it costs one message | under Bugs in STATE.md, his tests stand as expected failures |
+
+- Question: why does a limit end a bill made by hand, but "is it spicy?" not? Only a rule changes what the bill was checked against.

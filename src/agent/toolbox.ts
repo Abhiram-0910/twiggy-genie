@@ -6,9 +6,11 @@ import {
   type SearchResult, type ToolName, TOOLS,
 } from '@/contract';
 import { mergeAsked, rulesInForce } from '@/domain/guard';
+import { renameArguments } from '@/server/aliases';
 import { logFault, withRequestId } from '@/server/fault';
 import { serveMcp } from '@/server/mcp';
 import { brief, describeCall, isFriendLine } from './describe';
+import { onlyAsksAboutBill } from './keeps-bill';
 import { mayLower, readQuantity } from './quantity';
 import { sentencesIn } from './sentences';
 import { type ChatState, tighten, totalLimit } from './state';
@@ -33,6 +35,7 @@ const KEEP_QUANTITY = 'Blocked by code: the user did not ask for fewer. Keep the
 /** A substitute is a choice of the user (D164). After a question Genie may not ask again (D39), so he offers without one. */
 const noSubstitute = (dishes: string[], asked: boolean) => `Blocked by code: the user wants ${dishes.join(' and ')}, which is not possible, and has not agreed to another dish. `
   + `Add nothing now. Say why it is not possible and name the nearest dish that fits, with its price${asked ? '. Do not ask a question: say that you add it when the user says yes.' : ', and ask once if you should add it.'}`;
+const ONLY_ASKS = 'Blocked by code: the user only asks about the bill and wishes no change. Leave the cart as it is and answer the question.';
 const OPEN_QUESTION = 'Blocked by code: a question to the user is open. Wait for the answer.';
 const CHANGES: ToolName[] = ['add_to_cart', 'update_cart_item', 'preview_order', 'place_order'];
 
@@ -56,6 +59,7 @@ export async function openToolbox({ token, profile, message, not_possible, state
   let items = cartBefore.item_count;
   let lines = cartBefore.items;
   const quantity = readQuantity(message);
+  const onlyAsks = cartBefore.items.length > 0 && onlyAsksAboutBill(message);
   /** The last receipt of this answer was above the budget or a limit, so fewer dishes would be Genie's way to save money. */
   let tooDear = false;
   // Dishes added in this answer. When the spare model takes over it may repeat the call, and the user asked only once.
@@ -111,6 +115,8 @@ export async function openToolbox({ token, profile, message, not_possible, state
   function learn(name: ToolName, id: string, facts: Facts, args: Record<string, unknown>) {
     const { state } = log;
     if (!facts.ok) {
+      // A bill from before this one was not checked against what this one was refused for.
+      if (name === 'preview_order') forgetReceipt();
       if (facts.refusal.code === 'OVER_LIMIT') {
         state.offered.push('price');
         tooDear = true;
@@ -186,13 +192,24 @@ export async function openToolbox({ token, profile, message, not_possible, state
     added.push('quantity');
   }
 
-  async function call(name: ToolName, given: Record<string, unknown>, id: string = crypto.randomUUID()) {
+  /** "Make it three" names the number the dish shall have. Adding three to the one that is there would make four. */
+  function totalNotMore(name: ToolName, given: Record<string, unknown>): [ToolName, Record<string, unknown>] {
+    const own = cartBefore.items.filter(({ name: dish }) => !isFriendLine(dish));
+    const [line] = lines.filter(({ name: dish }) => !isFriendLine(dish));
+    const { dish_id } = renameArguments(name, given);
+    const isTotal = name === 'add_to_cart' && quantity !== undefined && own.length === 1 && own[0]!.dish_id === dish_id && line?.dish_id === dish_id;
+    return isTotal ? ['update_cart_item', { dish_id, quantity }] : [name, given];
+  }
+
+  async function call(asked: ToolName, wanted: Record<string, unknown>, id: string = crypto.randomUUID()) {
+    const [name, given] = totalNotMore(asked, wanted);
     if (CHANGES.includes(name)) {
       const { to_ask } = log.state;
       if (to_ask.length && !before.asked && !log.question && name !== 'place_order') {
         ask(say.unlabelled(to_ask));
       }
       if (log.question) return refuse('INVALID_INPUT', OPEN_QUESTION);
+      if (onlyAsks && (name === 'add_to_cart' || name === 'update_cart_item')) return refuse('INVALID_INPUT', ONLY_ASKS);
     }
     // The model has no confirmation id, and one that it makes up must not reach the page or the log.
     const { args, added } = tighten(name, name === 'place_order' ? {} : given, log.state, items);

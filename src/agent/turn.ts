@@ -1,10 +1,11 @@
+import { isDeepStrictEqual } from 'node:util';
 import { isStepCount, type ModelMessage, streamText } from 'ai';
 import type { ChatError, ChatErrorCode, ChatInput, ChatUsage, Profile } from '@/contract';
-import { viewCart } from '@/server/cart';
+import { hearRules, viewCart } from '@/server/cart';
 import { logFault } from '@/server/fault';
 import { withShortToken } from '@/server/tokens';
 import { clarification, leavesTheChoice } from './clarify';
-import { isClearYes } from './clear-yes';
+import { asksForMore, isClearYes } from './clear-yes';
 import { readCuisines } from './cuisines';
 import { hintsFor } from './hints';
 import { keepsBill } from './keeps-bill';
@@ -45,9 +46,11 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     const proposed = asked ? readCuisines([log.question?.question ?? text, ...(log.question?.options ?? [])].join(', ')) : [];
     // After another question a yes belongs to that question, and after a wish for a change it belongs to the change. The receipt from before is over.
     const receipt = (asked || !keepsBill(input.message)) && !log.receipt ? null : after.receipt;
+    // "A dessert too?" beside the bill: a typed yes is the answer to that, so it does not place the order.
+    const besides = Boolean(log.receipt) && asksForMore(text);
     return {
       turn: { ...facts, text, outcome, error, usage: { ...usage, ms: Date.now() - started } },
-      chat: { ...chat, state: { ...after, receipt, asked, proposed, just_shown: Boolean(log.receipt) && log.question?.kind !== 'clarify' }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
+      chat: { ...chat, state: { ...after, receipt, asked: asked || besides, proposed, just_shown: Boolean(log.receipt) && log.question?.kind !== 'clarify' && !besides }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
     };
   };
   const spokenBy = (text: string): ModelMessage[] => (text ? [{ role: 'assistant', content: text }] : []);
@@ -61,8 +64,10 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   // Beside a question about something else, a typed or spoken yes answers that question. The button still means the receipt.
   const elsewhere = state.asked && !state.just_shown && !input.receipt_id;
   return withShortToken(userId, async (token) => {
-    const cart = await viewCart(userId);
+    const newRules = !isDeepStrictEqual([state.bans, state.limits], [chat.state.bans, chat.state.limits]);
+    const cart = newRules ? await hearRules(userId, state.bans) : await viewCart(userId);
     if (!cart.ok) throw new Error(cart.refusal.message);
+    if (newRules && cart.item_count) emit({ type: 'data-cart', id: 'cart', data: cart }); // the page takes a bill away that was made by hand
     const { impossible, only } = namedDishes(input.message, profile, state.bans);
     const box = await openToolbox({ token, profile, message: input.message, not_possible: only, state, mayOrder: clearYes && !input.spoken && !elsewhere, cart, emit });
     try {

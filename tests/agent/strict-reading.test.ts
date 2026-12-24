@@ -21,7 +21,7 @@ import { type Script, talk } from './fake';
 const paneer = 'D0618'; // Kadai Paneer (Regular), ₹272
 const rice = 'D0606'; // Jeera Rice, same kitchen
 const profile = { city: 'Bengaluru', diet: 'nonveg', allergens: ['egg'], unlabelled_allergies: [], budget: null, address: null } as Profile;
-const receipt = { total: 272, delivery: { eta_minutes: 19 }, items: [{ name: 'Kadai Paneer (Regular)', quantity: 1, unit_price: 272, line_total: 272 }] } as Receipt;
+const receipt = { total: 272, restaurant: { name: 'Sweet Corner 85' }, delivery: { eta_minutes: 19 }, items: [{ name: 'Kadai Paneer (Regular)', quantity: 1, unit_price: 272, line_total: 272 }] } as Receipt;
 const byHand = (id: string) => previewOrder(id, {} as Parameters<typeof previewOrder>[1]);
 const linesOf = async (id: string) => must(await viewCart(id)).items.map(({ dish_id, quantity }) => [dish_id, quantity]);
 const toBill = (quantity = 1): Script => [[['add_to_cart', { dish_id: paneer, quantity }]], [['preview_order']], 'A rich curry.'];
@@ -251,5 +251,13 @@ describe('what the code review of this round found', () => {
     const turn = await send('add jeera rice', [[['add_to_cart', { dish_id: rice }]], [['preview_order']], 'It is too dear.']);
     expect(turn.receipt).toBeNull();
     expect(turn.tool_calls.at(-1)).toMatchObject({ name: 'preview_order', refusal_code: 'OVER_LIMIT' });
+  });
+
+  it('a kitchen written in other letters is no price (seen with Gemini, 24 Dec)', () => {
+    const answer = 'మీరు కోరిన మైసూర్ మసాలా దోసను స్వీట్ కార్నర్ 85 నుండి కార్ట్‌కు జోడించాను.';
+    expect(namesOther(answer, receipt, [])).toBe(false);
+    expect(namesOther(`${answer} లస్సీ ₹85.`, receipt, [])).toBe(true);
+    expect(offeredDishes({ text: 'స్వీట్ కార్నర్ 85 నుండి ₹272', tried: [rice], seen: [], own: [] }, profile, null)).toEqual([rice]);
+    expect(offeredDishes({ text: 'స్వీట్ కార్నర్ 85 నుండి', tried: [rice], seen: [], own: [] }, profile, null)).toEqual([rice]);
   });
 });

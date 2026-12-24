@@ -79,10 +79,10 @@ const MONEY = '(?:₹|rs\\.?|inr)';
 const MONEY_AFTER = '(?:rupees?|rs|inr|bucks|rupaye|rupay|रुपये|रुपए|रूपये|रु|రూపాయల?లు?|రూ)';
 /** Below this a bare number may be a spice level, a rating or a number of dishes. */
 const BARE_MONEY = 60;
-/** The sums in rupees that a text names. "3,264" alone is one too, "within 90 minutes" is none. */
-export const sumsIn = (text: string): number[] => (
+/** The sums in rupees that a text names. "3,264" alone is one too, "within 90 minutes" is none. `bare` false: only those with ₹ or a word for it. */
+export const sumsIn = (text: string, bare = true): number[] => (
   [...plain(text).matchAll(new RegExp(`(?<![\\p{L}\\p{N}.])(${MONEY})? ?(\\d+(?:\\.\\d+)?)(?!\\d|\\.\\d)( ?${MONEY_AFTER}(?![\\p{L}\\p{M}]))?(?! ?(?:min|मिनट|నిమిష|km|kcal|cal|gram|g\\b|ml|%|percent))`, 'gu'))]
-    .filter(([, before, value, after]) => before || after || Number(value) >= BARE_MONEY).map(([, , value]) => Number(value))
+    .filter(([, before, value, after]) => before || after || (bare && Number(value) >= BARE_MONEY)).map(([, , value]) => Number(value))
 );
 /** The minutes that a text names. */
 export const minutesIn = (text: string): number[] => [...plain(text).matchAll(/(\d+) ?(?:min|मिनट|నిమిష)/gu)].map(([, value]) => Number(value));

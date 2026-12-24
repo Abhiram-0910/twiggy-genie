@@ -100,7 +100,9 @@ export function offeredDishes({ text, tried, seen, own }: Offer, profile: Profil
   const here = catalog.dishes.filter((dish) => openIn.get(dish.restaurant_id) === profile.city && checkDish(rules, dish).allowed);
   const said = plain(text);
   // The price of the offer can be the same as a limit of the user: "… for ₹272" with a limit of 272.
-  const sums = sumsIn(withoutKitchens(text).replace(A_LIMIT, ' '));
+  // A bare number that is no price of a dish belongs to something else, as in the name of a kitchen in Telugu letters.
+  const money = withoutKitchens(text).replace(A_LIMIT, ' ');
+  const sums = sumsIn(money).filter((sum) => sumsIn(money, false).includes(sum) || here.some(({ price }) => price === sum));
   const priced = (rows: Dish[]) => {
     const real = sums.filter((sum) => !own.includes(sum));
     const wanted = real.length ? real : sums.filter((sum) => rows.some(({ price }) => price === sum));

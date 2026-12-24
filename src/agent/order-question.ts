@@ -62,12 +62,15 @@ export const withoutKitchens = (text: string) => plain(text).replace(KITCHENS, '
  * The text beside a bill names a number of portions or a sum that does not stand on it: "twelve portions would be ₹3,264". A yes to that
  * is no yes to this bill (D199). `own`: the limits of the user. One portion always counts as known, because prices are named for one.
  */
-export function namesOther(text: string, bill: Pick<Receipt, 'items' | 'total' | 'delivery'>, own: number[]): boolean {
+export function namesOther(text: string, bill: Pick<Receipt, 'items' | 'total' | 'delivery' | 'restaurant'>, own: number[]): boolean {
   const names = [...new Set(bill.items.flatMap(({ name }) => [name, name.replace(/\s*\(.*\)$/, '')]).map((name) => plain(name)))].sort((a, b) => b.length - a.length);
   const rest = names.reduce((left, name) => left.replaceAll(name, ' # '), withoutKitchens(text)).replace(/\s+/g, ' ').replace(/# s(?!\p{L})/gu, '#');
   const known = [...numbersOf(bill), ...bill.items.map(({ line_total }) => line_total), ...own];
   const quantities = bill.items.map(({ quantity }) => quantity);
   // "₹343 × 2" stands on the bill as well.
   const counts = [1, ...quantities, quantities.reduce((sum, quantity) => sum + quantity, 0), ...bill.items.map(({ unit_price }) => unit_price)];
-  return sumsIn(rest).some((sum) => !known.includes(sum)) || portionsIn(rest).some((portions) => !counts.includes(portions));
+  // "స్వీట్ కార్నర్ 85": in other letters the name of the kitchen is not known, only its number.
+  const kitchen = Number(bill.restaurant.name.match(/\d+$/)?.[0]);
+  const marked = sumsIn(rest, false);
+  return sumsIn(rest).some((sum) => !known.includes(sum) && (sum !== kitchen || marked.includes(sum))) || portionsIn(rest).some((portions) => !counts.includes(portions));
 }

@@ -1,15 +1,27 @@
 import type { Profile } from '@/contract';
 import { authClient, clearGuestToken, clearSignedOut } from '@/components/lib/auth-client';
+import { timedFetch } from '@/components/lib/timed-fetch';
 
 type Input = { email: string; password: string; name?: string };
 const NO_NETWORK = 'I cannot reach the server. Check your connection and try again.';
 
-/** The rules of a guest go with them into the new account. Sent with the new cookie, before the guest token goes. */
+/** With the new cookie only, because the guest token would still speak for the guest. */
+async function ask(init?: RequestInit): Promise<{ ok: boolean; refusal?: { code: string } } | null> {
+  const res = await timedFetch('/api/profile', init);
+  return 'response' in res ? res.response.json().catch(() => null) as Promise<{ ok: boolean } | null> : null;
+}
+
+/**
+ * The rules of a guest go with them into an account that has none yet, before the guest token goes. That is a new one, and also
+ * one whose sign-up got no answer, so that its owner comes in by the login.
+ */
 async function takeRulesAlong({ city, diet, allergens, unlabelled_allergies, budget, address }: Profile): Promise<boolean> {
-  const sent = await fetch('/api/profile', {
+  const own = await ask();
+  if (own?.refusal?.code !== 'PROFILE_MISSING') return own?.ok ?? false;
+  const sent = await ask({
     method: 'PUT', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ city, diet, allergens: [...allergens, ...unlabelled_allergies], budget, address }),
-  }).catch(() => null);
+  });
   return sent?.ok ?? false;
 }
 
@@ -25,7 +37,7 @@ export async function enterAccount({ email, password, name }: Input, guest: Prof
       return { wrong: error.message ?? (error.status ? 'That did not work. Check your email and password.' : NO_NETWORK), made: false };
     }
     // The guest stays signed in here until the rules have arrived, so an allergy is never lost.
-    if (name && guest && !(await takeRulesAlong(guest))) return { wrong: RULES_LEFT, made: true };
+    if (guest && !(await takeRulesAlong(guest))) return { wrong: RULES_LEFT, made: true };
     clearSignedOut();
     clearGuestToken();
     return { wrong: null, made: true };

@@ -53,6 +53,8 @@ export function useCart(active: boolean) {
     const res = await call();
     setBusy(null);
     if (!res.ok && res.refusal.code !== 'SECOND_CONFIRMATION_NEEDED') setRefusal(res.refusal);
+    // No answer: the change may have been made, or is still on its way.
+    if (!res.ok && res.refusal.code === 'TEMPORARY_ERROR' && (what.what === 'add' || what.what === 'change')) for (const ms of [0, 5_000]) setTimeout(() => void load(), ms);
     return res;
   }
 

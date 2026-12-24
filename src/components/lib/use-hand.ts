@@ -21,7 +21,7 @@ type Options = {
   onCart: () => void;
   onPlaced: (order: Order, receipt: Receipt | null) => void;
   /** No answer came to a yes. */
-  onLost: () => void;
+  onLost: (receipt: Receipt | null) => void;
 };
 
 /** Number and total come from the bill that stands there, never from the change before it: a friend may have added something too. */
@@ -98,7 +98,7 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
   async function yes(confirmationId: string, receipt: Receipt | null) {
     const order = await cart.confirm(confirmationId);
     if (!order) return;
-    if (order === 'lost') return onLost();
+    if (order === 'lost') return onLost(receipt);
     setSays(`Done. One order is placed, ${rupees(order.total)}.`);
     onPlaced(order, receipt);
   }

@@ -1,4 +1,6 @@
+import type { Receipt } from '@/contract';
 import { isClearYes, saysNothingNew } from './clear-yes';
+import { numbersIn } from './quantity';
 
 const START = '(?<![\\p{L}\\p{M}\\p{N}])';
 const END = '(?![\\p{L}\\p{M}\\p{N}])';
@@ -24,13 +26,17 @@ const WANTS = word([
 
 /** "Do you know why", "do I pay": the English helper word, not the Hinglish two. */
 const HELPER = /^(?:and |so |ok |but )?do (?:you know|i|we|they|these|those)(?!\p{L})/u;
-/** A number in a question for the reason only repeats the bill: "why are there 3 dishes?". In "is 3 possible?" it is a wish. */
-const REASON = new RegExp(`^(?:and |so |ok |but )?how (?:much|long)(?!\\p{L})|${word('why|kyu\\p{L}*|kyon|enduku|क्यों|ఎందుకు').source}`, 'u');
+/** A number in a question for the reason only repeats the bill: "why are there 3 dishes?". */
+const REASON = word('why|kyu\\p{L}*|kyon|enduku|क्यों|ఎందుకు');
+/** The numbers that a question can repeat from the bill. Any other one is a wish: "how much is it for 2?" beside a bill for one. */
+export const numbersOf = (receipt: Pick<Receipt, 'items' | 'total' | 'delivery'> | undefined | null): number[] => (
+  receipt ? [receipt.total, receipt.delivery.eta_minutes, receipt.items.reduce((sum, { quantity }) => sum + quantity, 0), ...receipt.items.flatMap(({ quantity, unit_price }) => [quantity, unit_price])] : []
+);
 
 /** A plain question about the dish or the bill, without a word that may wish for something. Its answer changes no cart. */
-export function onlyAsksAboutBill(message: string): boolean {
+export function onlyAsksAboutBill(message: string, known: number[]): boolean {
   const text = message.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
-  return ASKS.test(text) && ABOUT.test(text) && !WANTS.test(text.replace(HELPER, '')) && (!/\d/.test(text) || REASON.test(text));
+  return ASKS.test(text) && ABOUT.test(text) && !WANTS.test(text.replace(HELPER, '')) && (REASON.test(text) || numbersIn(text).every((number) => known.includes(number)));
 }
 
 /**
@@ -38,6 +44,6 @@ export function onlyAsksAboutBill(message: string): boolean {
  * Only a plain question about the dish or the bill, or words like "thanks", keep it: a question that is missed costs one more
  * message, a change that is missed costs money.
  */
-export function keepsBill(message: string): boolean {
-  return isClearYes(message) || saysNothingNew(message) || onlyAsksAboutBill(message);
+export function keepsBill(message: string, receipt: Receipt | undefined | null): boolean {
+  return isClearYes(message) || saysNothingNew(message) || onlyAsksAboutBill(message, numbersOf(receipt));
 }

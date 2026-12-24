@@ -20,7 +20,7 @@ const NAMED = [
 /** A quantity under a condition is for Genie to work out. In "make it 3, or swap it" the 3 has none. */
 const CONDITION = /(?<!\p{L})(?:if|unless|otherwise|or(?! (?:swap|change|replace))|agar|warna|अगर|वरना|అయితే|at most|up to|maximum|max)(?!\p{L})/u;
 /** "Take one off", "ek hata do". "Remove the onions" takes no dish away. */
-const TAKE_OFF = new RegExp(`${START}(?:(?:take|remove|drop) (?:off |out |away )?${N}|${N} (?:hata|nikal|हटा|निकाल|tee?se|తీసే))(?![\\p{N}])`, 'u');
+const TAKE_OFF = new RegExp(`${START}(?:(?:take|remove|drop) (?:off |out |away )?(?:${N}|an?(?! (?:bit|little|lot)))|${N} (?:hata|nikal|हटा|निकाल|tee?se|తీసే))(?![\\p{N}])`, 'u');
 /** "Less spicy" is about the taste. */
 const FEWER = /(?<!\p{L})(?:less(?! (?:spic|oil|salt|sweet|sugar|hot))|fewer|reduce|lower|cheaper|cut|fit|fits|within|as many|kam|sasta|कम|सस्ता|takkuva|తక్కువ)(?!\p{L})/u;
 
@@ -43,8 +43,10 @@ export const mayLower = (message: string): boolean => [CONDITION, FEWER, TAKE_OF
 
 /** "Do you know" is no two, and "this one" is no one. */
 const NO_NUMBER = /(?<!\p{L})(?:do (?:you|i|we|they|not|the|these|those)|(?:which|this|that|the|first|second|third|last|other|another|each|every|any|no) one)(?!\p{L})/gu;
-/** The message says this number at all: "just one for me". Then taking dishes away down to it is the user's own wish. */
-export const namesNumber = (message: string, quantity: number): boolean => (
-  [...plain(message).replace(NO_NUMBER, ' ').matchAll(new RegExp(`${START}${N}(?![\\p{L}\\p{M}\\p{N}])`, 'gu'))]
-    .some(([, word]) => (/^\d/.test(word!) ? Number(word) : NUMBERS.findIndex((names) => new RegExp(`^(?:${names})$`, 'u').test(word!)) + 1) === quantity)
+/** Every number in the message, in digits or as a word up to ten. */
+export const numbersIn = (message: string): number[] => (
+  [...plain(message).replace(/(\d),(?=\d)/g, '$1').replace(NO_NUMBER, ' ').matchAll(new RegExp(`${START}${N}(?![\\p{L}\\p{M}\\p{N}])`, 'gu'))]
+    .map(([, word]) => (/^\d/.test(word!) ? Number(word) : NUMBERS.findIndex((names) => new RegExp(`^(?:${names})$`, 'u').test(word!)) + 1))
 );
+/** The message says this number at all: "just one for me". Then taking dishes away down to it is the user's own wish. */
+export const namesNumber = (message: string, quantity: number): boolean => numbersIn(message).includes(quantity);

@@ -61,7 +61,13 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     void loadHistory();
   }, [dismiss, loadSuggestions, loadGroup, loadHistory]);
   const orders = useChatOrders({ billRef, syncCart: loadCart, onNewOrder });
-  const { beginMessage } = orders;
+  const { beginMessage, knowOlder } = orders;
+  const older = useRef(true);
+  useEffect(() => {
+    if (!older.current || !history.orders) return;
+    older.current = false;
+    knowOlder(history.orders);
+  }, [history.orders, knowOlder]);
 
   const chat = useStreamingChat({
     onCartPart: (next) => {

@@ -87,19 +87,48 @@ test('a refused dish does not bring back the sentence of an older bill', async (
   await expect(says(page)).not.toContainText('The bill');
 });
 
-test('no answer to a yes by hand: the page never says "try again", and an order that went through is found', async ({ page }) => {
-  let wentThrough = false;
-  await replay(page, { '/api/chat': genie(), '/api/orders/preview': { ok: true, ...buildPreviewFromCart(buildCartFromDish(dish, 2)) }, 'PATCH /api/cart': { ok: true, ...buildCartFromDish(dish, 2) } });
-  await page.route('**/api/orders', (route) => {
-    if (route.request().method() === 'POST') return route.abort();
-    return route.fulfill({ json: { ok: true, orders: wentThrough ? [{ ...recorded.order, placed_at: new Date().toISOString() }] : [] } });
-  });
+const two = buildPreviewFromCart(buildCartFromDish(dish, 2));
+const newest = () => ({ ...recorded.order, total: two.receipt.total, restaurant: two.receipt.restaurant, items: two.receipt.items, placed_at: new Date().toISOString() });
+/** `orders` is what the server says about the orders of this person. A yes gets no answer. */
+async function yesWithoutAnswer(page: Page, orders: () => object[]) {
+  await replay(page, { '/api/chat': genie(), '/api/orders/preview': { ok: true, ...two }, 'PATCH /api/cart': { ok: true, ...buildCartFromDish(dish, 2) } });
+  await page.route('**/api/orders', (route) => (
+    route.request().method() === 'POST' ? route.abort() : route.fulfill({ json: { ok: true, orders: orders() } })
+  ));
   await askGenie(page);
   await sheet(page).getByRole('button', { name: /^One more/ }).click();
   await yesButton(page).click();
   await expect(page.getByText('I cannot say if it went through')).toBeVisible();
   await expect(yesButton(page)).toHaveCount(0);
+}
+const FOUND = 'This order went through although the answer was cut off.';
+
+test('no answer to a yes by hand: the page never says "try again", and an order that went through is found', async ({ page }) => {
+  let wentThrough = false;
+  await yesWithoutAnswer(page, () => (wentThrough ? [newest()] : []));
   wentThrough = true; // the page looks again after 5 seconds
-  await expect(page.getByText('This order went through although the answer was cut off.')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(FOUND)).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText('I cannot say if it went through')).toHaveCount(0);
+  await expect(page.locator('.checks li').first()).toBeAttached(); // its bill came along, folded
+});
+
+test('no answer to a yes by hand: an order from before the page was opened is not taken for the new one', async ({ page }) => {
+  await yesWithoutAnswer(page, () => [newest()]);
+  await page.waitForTimeout(6_000); // the second look comes after 5 seconds
+  await expect(page.getByText(FOUND)).toHaveCount(0);
+  await expect(page.getByText('I cannot say if it went through')).toBeVisible();
+});
+
+test('no answer to a dish that was added: the page does not say "try again" alone, and shows the cart as it is', async ({ page }) => {
+  let added = false;
+  await replay(page, { '/api/chat': genie() });
+  await askGenie(page);
+  await page.route('**/api/cart', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { ok: true, ...buildCartFromDish(dish, added ? 2 : 1) } });
+    added = true;
+    return route.abort();
+  });
+  await sheet(page).getByRole('button', { name: /^One more/ }).click();
+  await expect(page.getByText('look if it was done')).toBeVisible();
+  await expect(sheet(page).locator('.qty').first()).toContainText('2');
 });

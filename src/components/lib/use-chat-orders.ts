@@ -50,21 +50,24 @@ export function useChatOrders({ billRef, syncCart, onNewOrder }: Options) {
     onNewOrder();
   }, [billRef, loadPeople, onNewOrder]);
 
-  /** Loads cart and orders. Shows an order that the page has not heard of. */
-  const lookAtServer = useCallback(async () => {
+  /** Orders from before this page was opened are no news. */
+  const knowOlder = useCallback((older: Order[]) => older.forEach(({ order_id }) => known.current.add(order_id)), []);
+
+  /** Loads cart and orders. Shows an order that the page has not heard of. `shown`: its bill, which leaves the till together with the dishes. */
+  const lookAtServer = useCallback(async (shown = billRef.current) => {
     const [cart, res] = await Promise.all([syncCart(), fetchOrders()]);
     const newest = res.ok ? res.orders[0] : undefined;
     const isNew = Boolean(newest && !known.current.has(newest.order_id) && Date.now() - new Date(newest.placed_at).getTime() < RECENT_MS);
     if (newest && isNew) {
       setRecovered(newest.order_id);
-      hearOrder(newest);
+      hearOrder(newest, shown);
     }
     return { cart, isNew };
-  }, [syncCart, hearOrder]);
+  }, [billRef, syncCart, hearOrder]);
 
-  const lookAgain = useCallback(() => {
-    for (const ms of LOOK_AGAIN_MS) setTimeout(() => void lookAtServer(), ms);
-  }, [lookAtServer]);
+  const lookAgain = useCallback((shown = billRef.current) => {
+    for (const ms of LOOK_AGAIN_MS) setTimeout(() => void lookAtServer(shown), ms);
+  }, [billRef, lookAtServer]);
 
   async function cancel(orderId: string) {
     setCancellingId(orderId);
@@ -90,7 +93,7 @@ export function useChatOrders({ billRef, syncCart, onNewOrder }: Options) {
 
   return {
     orders, receipts, people, inTill, recovered, cancellingId, cancelRefusal,
-    hearOrder, loadPeople, lookAtServer, lookAgain, cancel, beginMessage, clearTill, forget,
+    hearOrder, knowOlder, loadPeople, lookAtServer, lookAgain, cancel, beginMessage, clearTill, forget,
   };
 }
 

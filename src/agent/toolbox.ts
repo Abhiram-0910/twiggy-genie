@@ -12,7 +12,7 @@ import { logFault, withRequestId } from '@/server/fault';
 import { serveMcp } from '@/server/mcp';
 import { wishedCuisine } from './cuisines';
 import { brief, describeCall, isFriendLine } from './describe';
-import { onlyAsksAboutBill } from './keeps-bill';
+import { numbersOf, onlyAsksAboutBill } from './keeps-bill';
 import { readLimits } from './limits';
 import { mayLower, namesNumber, readQuantity } from './quantity';
 import { sentencesIn } from './sentences';
@@ -66,7 +66,7 @@ export async function openToolbox({ token, profile, message, not_possible, agree
   let items = cartBefore.item_count;
   let lines = cartBefore.items;
   const quantity = readQuantity(message);
-  const onlyAsks = cartBefore.items.length > 0 && onlyAsksAboutBill(message);
+  const onlyAsks = cartBefore.items.length > 0 && onlyAsksAboutBill(message, [cartBefore.item_count, cartBefore.total, ...lines.flatMap((line) => [line.quantity, line.unit_price]), ...numbersOf(before.receipt?.receipt)]);
   const wished = wishedCuisine(message);
   /** The bill is above the budget or a limit, so fewer dishes would be Genie's way to save money. "Keep it under 300" is the user's own way. */
   let tooDear = secondQuestion(cartBefore.total, profile.budget).needed && readLimits(message).max_price === undefined;

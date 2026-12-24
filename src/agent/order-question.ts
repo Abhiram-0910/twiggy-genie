@@ -20,10 +20,12 @@ const WORDS = new Set([
 
 type Bill = Pick<Receipt, 'total'> & { items: Pick<Receipt['items'][number], 'name' | 'quantity'>[] };
 
+const bare = (text: string) => plain(text.replace(/[()]/g, ' '));
+
 /** The names of the bill say nothing new. A number must be its total or one of its quantities. */
 function isAboutBill(question: string, bill?: Bill): boolean {
-  const names = [...new Set((bill?.items ?? []).map(({ name }) => plain(name.replace(/\s*\(.*\)$/, ''))))].sort((a, b) => b.length - a.length);
-  const text = names.reduce((rest, name) => rest.replaceAll(name, ' '), plain(question.replace(/(\d),(?=\d)/g, '$1').replaceAll('₹', ' ')));
+  const names = [...new Set((bill?.items ?? []).flatMap(({ name }) => [name, name.replace(/ \(Friend \d+\)$/, ''), name.replace(/\s*\(.*\)$/, '')]).map(bare))].sort((a, b) => b.length - a.length);
+  const text = names.reduce((rest, name) => rest.replaceAll(name, ' '), bare(question.replace(/(\d),(?=\d)/g, '$1').replaceAll('₹', ' ')));
   const numbers = [bill?.total, ...(bill?.items ?? []).map(({ quantity }) => quantity)];
   const words = text.split(' ').filter((word) => word && !(/^\d+$/.test(word) && numbers.includes(Number(word))));
   return !words.length || onlyKnown(words.join(' '), WORDS);

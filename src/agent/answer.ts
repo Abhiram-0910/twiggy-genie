@@ -21,7 +21,7 @@ export async function answerIn({ userId, profile, input, brain }: Question): Pro
         return turn;
       } catch (error) {
         const { chat } = opened;
-        await closeChat(keepsBill(input.message) ? chat : { ...chat, state: { ...chat.state, receipt: null } }, NO_USAGE);
+        await closeChat(keepsBill(input.message, chat.state.receipt?.receipt) ? chat : { ...chat, state: { ...chat.state, receipt: null } }, NO_USAGE);
         throw error;
       }
     },

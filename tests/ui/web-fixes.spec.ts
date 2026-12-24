@@ -146,7 +146,7 @@ test('W2b: a read-only GET retries once by itself, while orders, carts and messa
 
   await page.locator('.sheet').getByRole('button', { name: 'Show the bill' }).click();
   await page.locator('.sheet .foot .live.ready').click();
-  await expect(page.getByText('order error')).toBeVisible();
+  await expect(page.getByText('I cannot say if it went through')).toBeVisible();
   expect(orderPostCalls).toBe(1);
 });
 
@@ -366,4 +366,37 @@ test('W9: stranger typing the brief sentence without a city and with model off k
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Pick by hand' })).toHaveAttribute('href', '/browse');
   }
+});
+
+test('a guest whose sign-up got no answer comes in by the login, and the peanut rule comes along', async ({ page, request }) => {
+  const [email, password] = [`w8-${Date.now()}@example.com`, 'a long password'];
+  const { token } = await (await request.post('/api/eval/token', { data: { city: 'Bengaluru', diet: 'veg', allergens: ['peanut'], budget: 500 } })).json() as { token: string };
+  await request.post('/api/auth/sign-up/email', { data: { name: 'Ada', email, password } }); // the server made the account, the page never heard of it
+  await page.addInitScript((key) => { if (!sessionStorage.getItem('begun')) localStorage.setItem('twiggy_guest_token', key); sessionStorage.setItem('begun', '1'); }, token);
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.locator('form').getByRole('button', { name: 'Log in' }).click();
+  await page.waitForURL((url) => url.pathname === '/');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('twiggy_guest_token'))).toBeNull();
+  const own = await page.evaluate(async () => (await fetch('/api/profile')).json() as Promise<{ profile: object }>);
+  expect(own.profile).toMatchObject({ city: 'Bengaluru', diet: 'veg', allergens: ['peanut'], budget: 500 });
+});
+
+test('after a logout the same person can come back in another tab, and this one follows', async ({ page, context }) => {
+  const [email, password] = [`w8-${Date.now()}@example.com`, 'a long password'];
+  await page.goto('/signup');
+  await page.getByLabel('Your name').fill('Ada');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Create my account' }).click();
+  await page.waitForURL('**/profile');
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await page.waitForURL((url) => url.pathname === '/');
+  await expect(page.getByText('Your account')).toHaveCount(0);
+  await context.request.post('/api/auth/sign-in/email', { data: { email, password }, headers: { origin: new URL(page.url()).origin } });
+  await expect(async () => {
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.getByText('Your account')).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
 });

@@ -42,18 +42,20 @@ function buildHeaders(extra?: HeadersInit): Headers {
 async function requestJson<T extends object>(path: string, init: RequestInit, headers: Headers): Promise<Result<T>> {
   const deadline = Date.now() + REQUEST_TIMEOUT_MS;
   const maxAttempts = canAutoRetry(path, init) ? 2 : 1;
-  let lastError: Result<T> = refuse('TEMPORARY_ERROR', 'Could not reach the server. Check that the app is running and try again.');
+  const isRead = (init.method ?? 'GET').toUpperCase() === 'GET';
+  // A change may have been made although its answer never came. Once more could do it twice.
+  const late = refuse('TEMPORARY_ERROR', isRead ? 'That took too long. Please try again.' : 'That took too long, so I cannot say if it was done. Look first, then try again.');
+  const unreached = refuse('TEMPORARY_ERROR', `Could not reach the server. Check your connection${isRead ? '' : ' and look if it was done'}, then try again.`);
+  let lastError: Result<T> = unreached;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const remaining = deadline - Date.now();
-    if (remaining <= 0) {
-      return refuse('TEMPORARY_ERROR', 'That took too long. Please try again.');
-    }
+    if (remaining <= 0) return late;
     const res = await timedFetch(path, { ...init, headers }, remaining);
     if (!('response' in res)) {
-      if (res.timedOut) return refuse('TEMPORARY_ERROR', 'That took too long. Please try again.');
+      if (res.timedOut) return late;
       if (init.signal?.aborted) return lastError;
-      lastError = refuse('TEMPORARY_ERROR', 'Could not reach the server. Check that the app is running and try again.');
+      lastError = unreached;
       continue;
     }
     const data = await res.response.json().catch(() => null);

@@ -9,6 +9,7 @@ import { isClearYes } from './clear-yes';
 import { readCuisines } from './cuisines';
 import { hintsFor } from './hints';
 import { keepsBill } from './keeps-bill';
+import { readLimits } from './limits';
 import { type Brain, costInRupees } from './models';
 import { namedDishes, offeredDishes } from './named';
 import { asksElse, lastEnd, withoutOrderQuestion } from './order-question';
@@ -41,7 +42,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   // Beside a question about something else, a typed or spoken yes answers that question. The button still means the receipt.
   const elsewhere = state.asked && !state.just_shown && !input.receipt_id;
   // After a wish for a change a yes belongs to the change, and a yes to another question belongs to that one. The receipt from before is over.
-  const keeps = keepsBill(input.message) && !(clearYes && elsewhere);
+  const keeps = keepsBill(input.message, state.receipt?.receipt) && !(clearYes && elsewhere);
   const finish = (log: TurnLog, text: string, error: ChatError | null, answer: ModelMessage[]) => {
     if (error) emit({ type: 'data-error', data: error });
     const bill = openBill(log, keeps);
@@ -72,7 +73,8 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
 
   return withShortToken(userId, async (token) => {
     // The limit on the cart may come from another chat, so a yes beyond it must reach the cart also when this chat has none.
-    const newLimit = lifts(chat.state, input.message, clearYes, 'price')
+    // The same amount named again counts for the cart as it is now.
+    const newLimit = lifts(chat.state, input.message, clearYes, 'price') || readLimits(input.message).max_total !== undefined
       || state.limits.max_total !== chat.state.limits.max_total || state.limits.whole_order !== chat.state.limits.whole_order;
     const newRules = newLimit || !isDeepStrictEqual([state.bans, state.limits], [chat.state.bans, chat.state.limits]);
     const cart = newRules ? await hearRules(userId, state.bans, newLimit ? state.limits : undefined) : await viewCart(userId);
@@ -192,9 +194,9 @@ async function think({ brain, box, messages, usage, emit, say, keeps }: Thinking
     const end = whole || !bill ? all.length : lastEnd(all);
     held = all.slice(end);
     const delta = bill ? withoutOrderQuestion(all.slice(0, end), bill) : all.slice(0, end);
+    if (all.slice(0, end).trim()) spoke = true; // also when it was only the question that code asks itself
     if (!delta) return;
     texts[texts.length - 1] += delta;
-    if (delta.trim()) spoke = true;
     emit({ type: 'text-delta', id: `text-${texts.length}`, delta });
   };
   const result = streamText({

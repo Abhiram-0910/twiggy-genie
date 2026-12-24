@@ -45,7 +45,7 @@ it('reads the longest message at once, whatever stands in it', () => {
   for (const part of ['can it ', 'kya ye ', 'is it ', 'కారం ఇది ', 'thanks ', 'haan ji ', '  ', 'kar', 'a']) {
     for (const end of ['', '?', 'x', ' instead']) {
       const started = performance.now();
-      keepsBill(part.repeat(500).slice(0, 500 - end.length) + end);
+      keepsBill(part.repeat(500).slice(0, 500 - end.length) + end, null);
       expect(performance.now() - started, part + end).toBeLessThan(100);
     }
   }

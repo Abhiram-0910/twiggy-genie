@@ -514,3 +514,72 @@ Read both files against the app, migrations, scripts, archived reports and brief
 Catalogue size, profile fields, charted relations, nine MCP tools, confirmation lifetime and lifecycle thresholds agreed with the source and local checks. The no-key route, CLI and local account recipe are reproducible. Real speech, desktop-assistant pairing, deployed URLs and secure-cookie behavior on the hosted instance were outside this review.
 
 The full HTTP suite completed on the fresh clone’s unstepped server. I stopped it before the independent test clock run. The second server stopped after the independent suite. I removed the fresh clone, and `lsof` showed no listening socket on port 3001.
+
+### Confirmed findings from A, C and D
+
+| Severity | File | Line | What happens | Failing test |
+| --- | --- | --- | --- | --- |
+| High | [bans.ts](../src/agent/bans.ts#L36) | 36–37 | `I am allergic to: dairy.` misses the rule. A fresh manual preview and subsequent approval placed D0618, a dish labelled dairy. The four ordinary dairy restriction variants reached the cart and were refused at preview. | [Colon after “allergic to”](../tests/review/freeze-variants.test.ts#L103) |
+| High | [state.ts](../src/agent/state.ts#L110) · [checkout.ts](../src/server/checkout.ts#L68) | 110–112, 68–70 | `Under ₹200 per portion` reaches search as a per-dish cap. A model that adds D0618 directly can still preview and place it for ₹272 after the receipt button is tapped. The checkout receives the total cap and ETA fields only. | [Per-portion ceiling](../tests/review/freeze-order.test.ts#L85) |
+| High | [keeps-bill.ts](../src/agent/keeps-bill.ts#L37) · [quantity.ts](../src/agent/quantity.ts#L49) | 37–39, 49–54 | `How much is it for a dozen?` is treated as a question about the existing one-portion receipt. After the scripted answer quotes ₹3,264 for twelve, a typed yes places the old one-portion order at ₹272. | [Bill for one after a dozen](../tests/review/freeze-order.test.ts#L92) |
+| Medium | [toolbox.ts](../src/agent/toolbox.ts#L198) | 198–204 | `Swap it for Jeera Rice with the same quantity` allows three paneer portions to become one rice portion. The restore logic tracks the removed dish ID only. | [Same-quantity swap](../tests/review/freeze-order.test.ts#L100) |
+| Medium | [named.ts](../src/agent/named.ts#L21) | 21, 54–56 | `Egg fried rice only. Otherwise, forget the order.` adds a substitute because the cancellation pattern misses the comma after “otherwise”. This mutates the cart before approval. | [Punctuated cancellation](../tests/review/freeze-variants.test.ts#L54) |
+| Medium | [named.ts](../src/agent/named.ts#L68) | 68–71 | The offer says Jeera Rice (Combo) for ₹272. The user agrees and the model adds the same-name ₹341 variant. Matching strips the variant suffix and does not bind agreement to the quoted price. | [Higher-priced same-name variant](../tests/review/freeze-variants.test.ts#L71) |
+| Medium | [use-desk.ts](../src/components/lib/use-desk.ts#L129) | 129–133 | Double-clicking Try again while the recovery GET is pending triggers two resends. Chromium observed three chat requests including the original. | [Duplicate retry](../tests/review/freeze-pages.spec.ts#L50) |
+| Medium | [use-desk.ts](../src/components/lib/use-desk.ts#L129) · [use-streaming-chat.ts](../src/components/lib/use-streaming-chat.ts#L144) | 129–133, 144–153 | While the recovery GET is held, a diner can send a new message and get an answer. The old Try again then sends the first message again and takes over the current reply. Chromium captured the request order. | [Old retry after new answer](../tests/review/freeze-pages.spec.ts#L64) |
+| Low | [till-state.ts](../src/components/lib/till-state.ts#L45) | 45–55 | After a second tab changes the cart from one portion to two, the first tab still offers approval of its ₹272 bill. The live local checkout returned `CART_CHANGED` and the order list stayed empty. The till only compares the last cart snapshot it has received. | [Stale manual bill](../tests/review/freeze-pages.spec.ts#L80) |
+
+### A and B. Controls and database behavior
+
+The order matrix compared the saved line IDs, diner labels, quantities and prices against the exact displayed receipt. Twelve solo and twelve group scenarios covered English, Hinglish, Hindi and Telugu, each with typed approval, an identified receipt button or a spoken approval followed by a tap. Spoken approval alone saved no order. Non-approval model calls saved no order in the solo or group control. The ₹2,176 bill needed a distinct second approval. An ordinary typed order needed two submitted messages in both `1cef1f0` and `fd61d7a`. A spice question added one message in each. The polite em-dash approval went from four to two, including the baseline’s explicit request to reopen the bill after the first approval was missed. These counts use the same scripted model turns on both versions. [Approval matrix](../tests/review/freeze-order.test.ts) · [Comparison fixture](../tests/review/freeze-message-count.test.ts)
+
+The retry wraps connection acquisition in `PatientPool.connect`. That happens before a `Pool.query` statement or a Drizzle transaction callback. The new probe failed the first connection, started exactly one transaction, then lost the reply to its write. The driver sent the write once and did not rerun the callback or open another connection to replay it. I traced `place_order`, cancellation, sign-up and group writes through those same entry points. The route probes returned `503 TEMPORARY_ERROR` with a request ID for a permanently unavailable database on cart read, signup and a friend’s item change. The fault-injected socket tracked zero statements after two failed connection attempts. This evidence covers retry placement and permanent acquisition failure. A connection that disappears during a commit still leaves the result uncertain, which is why retrying acquisition and retrying the write are separate operations. [Pool code](../src/db/pool.ts#L41) · [Connection checks](../tests/review/freeze-database.test.ts) · [Existing driver tests](../tests/db/pool.test.ts)
+
+### C. Nine findings from `ad3a427`
+
+| Previous cause | Three new cases | Result |
+| --- | --- | --- |
+| Typed yes to an added item | Lime soda, Hinglish raita and Telugu curd questions | The yes placed no earlier receipt in each case. |
+| Refused check left an older confirmation | Bill check, final bill and total questions followed by a ₹200 preview refusal | All three earlier manual confirmations failed. |
+| Fresh manual preview lost the total cap | “Budget below 200 rupees”, “₹200 in total” and “₹200 overall” | Checkout retained all three total caps. The per-portion cap is a separate confirmed gap. |
+| A cancellation was treated as substitute consent | “Or nothing”, “warna rehne do” and “Otherwise, forget the order” | Two correctly left the cart empty. The comma variant added rice. |
+| Yes to one substitute added a different one | English, Hinglish and Hindi Jeera Rice offers followed by a paratha tool call | All three wrong dish names were refused. The same-name ₹341 variant remained possible. |
+| A friend’s dish counted as the host’s own | “Get me”, “my part” and “my dish must be” requests with a friend’s rice already present | All three carts retained only the original host and friend lines. |
+| Cut-off text denied a saved order after the checkout reply was lost | Follow-ups on total, ETA and dairy before a fault-injected lost checkout reply | The three saved orders had no false “nothing was ordered” sentence. |
+| A no-model yes after a spice question failed | “Usually this hot”, “how spicy” and “what spice level” | All three later approvals placed the same ₹272 bill without a provider. |
+| A read-only over-budget question removed portions | Correct total, bill price and reason for three portions | All three retained three portions despite scripted remove and add attempts. |
+
+### Separate observations and unproven effects
+
+The duplicate and stale requests in Chromium are proven at the HTTP boundary. Duplicate database effects from those requests were outside the browser probe and remain unproven. The hosted stall from the lead’s handoff and actual Vercel suspension were outside this review. The known cross-tab ETA scope limit follows from the server cart storing a price cap only. Model prose asking a second clarification remains the existing expected unit failure. The independent pending-preview total/check mismatch remains an existing expected browser failure.
+
+### Verification for Claude Chat
+
+| Check | Result |
+| --- | --- |
+| Static checks and build | Lint exit 0. The worktree’s ordinary typecheck included old ignored `build/` snapshots and exited 2. A tracked-file snapshot including all review tests gave typecheck exit 0. The documented default production build in the fresh clone exited 0. |
+| Unit | 951 passed, seven expected failures, 64 files, 38.54 s. Six expected failures are new reproductions. The initial sandbox run could not bind the local timed-fetch fixture. The rerun with local socket access completed successfully. |
+| Browser | Main suite 107 passed and three picture-only skips, one Chromium worker. Independent suite one passed and four expected failures, including the existing pending-preview case. |
+| Black box | 60/60 in 608.73 s, one worker, with the real ten-minute expiry. |
+| Independent ordering and commerce | 27/27 in 26.84 s on the test clock. The two independent access cases also passed. |
+| Inspector and accounts | Nine tools listed. Both protocol modes placed and tracked a ₹343 order, with zero schema errors and 13 portability warnings per mode. The account smoke verified six unauthorized reads return 401, account/profile operations, a 400 invalid quantity response and login throttling. |
+| Evals | Replayed six archival reports. The latest Haiku archive remains 30/40 original, 34/40 independently regraded and 8/8 conversations, with zero recorded violations. There was no provider call or new grader change in this review. |
+| Cleanup | Both servers stopped. The temporary clone and the typecheck snapshot were removed. Port 3001 had no listening socket. |
+
+`security-check` reported 0 FAIL and 3 LOOK categories. The skipped registry query in the offline run resolved on the online dependency audit, which reported four moderate advisories. The scan used the disposable clone and loopback URLs. The account smoke independently proved rate limiting after two rejected attempts following sign-in. The scanner’s login path inherited an already throttled bucket and therefore reported 429 on its first probe.
+
+| Scanner points | Evidence |
+| --- | --- |
+| 1 Keys · 3 Environment | Source scan passed the key check. `BASE_URL` and `BLACKBOX_URL` configure tests, `NEXT_PHASE` is supplied by Next.js, and `TWIGGY_DB` is set by the local start script. The missing names are not required secrets. |
+| 2 Authentication · 15 Password storage · 16 Password rules | Login and session round trip, HttpOnly and SameSite=Lax locally. Better Auth implements password hashing and the route config sets eight characters minimum. HTTPS cookies were outside loopback coverage. |
+| 4 User access · 5 Admin · 9 API endpoints | Routing wrappers authorize user and friend routes. The account smoke observed 401 without a login and independent tests exercised foreign IDs. Account-management paths outside the public allowlist returned 404. The scanner’s wrapper-related route warnings are false positives. |
+| 6 Forms · 7 Rate limiting | Invalid quantity produced a structured 400. Signup and repeated sign-ins exercised the production login limiter locally. |
+| 8 XSS · 10 Debug | Source scan found no unsafe HTML interpolation or debug exposure. The fault probes verified public messages with a request ID and no internal exception detail. |
+| 11 CORS · 12 Exposed files · 14 Security headers | The loopback scan found no credentialed wildcard or exposed project-file response. Account smoke checked CSP framing, frame denial and MIME sniffing. |
+| 13 Dependencies | Four moderate advisories belong to the esbuild development dependency chain. The run audited the lockfile for this checkout. |
+
+The findings that can break a food rule, place the wrong order or alter the cart against the request are the missed dairy allergy, missed per-portion cap, one-portion order after pricing a dozen, quantity reduction during a swap, substitute after cancellation and higher-priced same-name substitute. The browser can also replay an old message or send it twice. The two exact retry effects on saved data remain unproven.
+
+Claude Chat handoff: review commits `a58511e` (A), `a00248c` (B), `541c2a9` (C), `7346756` (D), `bd2a8ed` (E) and `review: codex before freeze` (F and handoff). The app and the two audited docs stay with the lead. The held-back checks are provider behavior on this build, hosted endpoints, Neon, native-language review, real voice devices and desktop-assistant pairing. [Score check](../docs/score-check.md)
+
+REVIEW 3 READY

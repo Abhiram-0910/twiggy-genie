@@ -583,3 +583,22 @@ The findings that can break a food rule, place the wrong order or alter the cart
 Claude Chat handoff: review commits `a58511e` (A), `a00248c` (B), `541c2a9` (C), `7346756` (D), `bd2a8ed` (E) and `review: codex before freeze` (F and handoff). The app and the two audited docs stay with the lead. The held-back checks are provider behavior on this build, hosted endpoints, Neon, native-language review, real voice devices and desktop-assistant pairing. [Score check](../docs/score-check.md)
 
 REVIEW 3 READY
+
+## Fourth review, brief save 45
+
+### C. README and architecture
+
+Reviewed the changed lines from `8a3836b` to `f2e408e` and followed up the previous table E. The local browser opened the production build, displayed all six city choices and created a Bengaluru guest. With a scripted model running the current agent, the exact README request opened the tool trace with five eligible dishes and showed a ₹272 dosa bill. “make it two” replaced it with a two-portion ₹544 bill. A typed yes saved those two portions for ₹544. Chromium showed Placed, then Delivered when the test supplied the saved order’s status at 240 seconds. The test drives browser rendering with that clock step. The independent HTTP commerce suite exercises the server's SSE lifecycle. [Browser walkthrough](../tests/review/last-demo.spec.ts)
+
+| Changed claim or prior table E item | Review |
+| --- | --- |
+| README opening and assistant setup | The text now explains what the server can verify for external MCP clients. The local origin override works. Both Inspector protocol modes listed nine tools and placed and tracked a ₹343 order. |
+| README group approval | The second approval matches the checkout policy when the group total exceeds the host's budget or ₹2,000. |
+| README guardrails and ARCHITECTURE bill flow | Cart-row locking, the distinct chat receipt ID and manual confirmation ID, and the cart-only scope of saved price and food rules match the code. The guarantees about allergy lists, combined price limits and contradictory quantities need the findings below. ETA remains scoped to chat and the open page. |
+| README historical runs and ARCHITECTURE case 33 | The changed dates use IST and the archive figures remain historical. The tested substitute variants now distinguish the ₹272 and ₹341 Combo dish IDs. The name-and-price binding belongs to round 2. Commit `954cbde` introduced the earlier substitute lock. |
+| README test logins and AI log | The three shared logins are documented. Hosted credentials were not checked because this review was local. The owner's first-person AI paragraph is still marked at README line 205. |
+| ARCHITECTURE provider fallback | Line 25 still needs “when both keys are set”. The paid-only configuration has no Gemini spare. |
+| ARCHITECTURE pool timing | Two acquisition attempts at five seconds each match the driver limit and the earlier fault-injection evidence. |
+| Keyless build | The README's default `npm run build` compiled 27 static pages. The optional Webpack attempt failed in the existing client import chain from `Checks.tsx` through `receipt.ts` to `node:crypto`. That chain also exists at `8a3836b`. |
+
+The README and ARCHITECTURE remained with the lead. This review recorded corrections here and updated the linked contest evidence.

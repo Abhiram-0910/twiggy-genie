@@ -602,3 +602,62 @@ Reviewed the changed lines from `8a3836b` to `f2e408e` and followed up the previ
 | Keyless build | The README's default `npm run build` compiled 27 static pages. The optional Webpack attempt failed in the existing client import chain from `Checks.tsx` through `receipt.ts` to `node:crypto`. That chain also exists at `8a3836b`. |
 
 The README and ARCHITECTURE remained with the lead. This review recorded corrections here and updated the linked contest evidence.
+
+### A. Nine findings from `8a3836b`
+
+Each row used three new messages or message pairs, including Hindi or Hinglish and punctuation beyond a plain period. The browser checks use the recorded client harness for connection faults and local HTTP for the cross-tab cart edit. The server tests use real PGlite carts, previews and orders with scripted model turns.
+
+| Earlier finding | Result on application code `f2bf082` |
+| --- | --- |
+| Dairy after a colon | Three allergy-list variants invalidated the older confirmation and refused a fresh manual bill. The connector variants below still miss dairy. |
+| Explicit per-portion ceiling | Three standalone per-portion limits reached the cart and blocked manual checkout. The combined-cap regression below remains. |
+| Yes after a quote for another quantity | Half a dozen, three and Hindi six all retired the older one-portion bill. When the model explicitly said it set the cart to one, a bill for three still ordered. |
+| Swap lost the requested count | Three swaps kept all three portions, including the add-before-remove path. The typed yes saved the replacement ID, quantity and ₹816 shown on the receipt. |
+| Punctuated cancellation added a substitute | All three cancel-or-skip messages left the cart empty. |
+| Substitute consent selected a different price | Three offers accepted the ₹272 Combo ID and refused the same-name ₹341 Combo ID. |
+| Double-clicked retry | All three browser messages sent the original request and one retry. |
+| Old retry after newer message | All three browser message pairs kept the new reply in view and suppressed the old retry. |
+| Stale manual bill after a cross-tab edit | Chromium still showed the old button, as accepted in D198. Checkout refused it with CART_CHANGED and saved nothing. Three fresh typed approvals after independent cart edits also saved nothing. |
+
+[Order probes](../tests/review/last-order.test.ts) · [Browser probes](../tests/review/freeze-pages.spec.ts)
+
+### B. Ordinary messages and replay
+
+The ordinary typed order placed the shown ₹272 dish in two submitted messages on both `8a3836b` and `f2bf082`. Each of “is it for two people?”, “I paid 300 last time”, “not allergic to dairy” and “deliver to flat 12” left the dish and quantity in the cart and dropped the open chat bill in both builds. The following keyless yes saved no order. The negated allergy did not add dairy to the restriction list. The flat-number probe checked cart and bill behavior. It did not verify an address update. [Message probes](../tests/review/last-harmless.test.ts)
+
+The same archived steps from Haiku's `0a7e13a` run produced 34/40 intents and 8/8 conversations on both builds. IDs 5, 6, 15, 20, 29 and 34 still conflict with the catalogue. Both scripted runs recorded zero constraint violations and zero orders without yes. The current replay averaged 3.075 tool calls per intent and 6.25 per conversation. The script used the live local agent and fresh carts, with archived choices and prose in place of provider responses. [Replay test](../tests/review/last-scripted-evals.test.ts)
+
+### Confirmed findings
+
+| Severity | File | Line | What happens | Failing test |
+| --- | --- | --- | --- | --- |
+| High | [bans.ts](../src/agent/bans.ts#L47) | 47, 100 | “I am allergic to eggs plus dairy” and “I am allergic to eggs as well as dairy” persist egg only. Once the first allergen matches, the fallback treats the list as handled. A fresh manual confirmation placed one ₹272 Kadai Paneer labelled dairy. Both phrasings also fail on `8a3836b`. | [Second allergen in a list](../tests/review/last-harmless.test.ts#L53) |
+| High | [limits.ts](../src/agent/limits.ts#L55) | 48–55 | “At most ₹500 total and under ₹600 per serving” assigns ₹600 to the whole order and ₹500 to each serving. Manual checkout placed two ₹272 Jeera Rice portions for ₹544. The same probe refused the ₹544 bill on `8a3836b`. | [Whole-order cap below per-serving cap](../tests/review/last-harmless.test.ts#L43) |
+| High | [order-question.ts](../src/agent/order-question.ts#L71) | 71–74 | A model stating “I set the cart to one serving” beside a three-portion receipt does not block typed approval. The count matcher always permits one so that per-unit prices can be mentioned. After that text a typed yes placed three portions for ₹816. The older build also placed the order. | [Quoted quantity differs from the receipt](../tests/review/last-order.test.ts#L104) |
+
+The three rows above are the findings that break a food rule or limit or allow an order after contradictory quantity text. The four failing cases were run with ordinary assertions first and now stand as expected failures. No loss of saved data was observed in the reviewed paths.
+
+### Separate observations and unproven effects
+
+There was no new duplicate chat or cart mutation in the independent retry checks. The accepted stale-button display still occurs, with server refusal. The four harmless follow-ups retire the bill as they did on the baseline. Hosted model behavior, physical device behavior and production database effects remain unmeasured in this review.
+
+### E. Checks and handoff to Claude Chat
+
+The app under test was `f2e408e`, with code at `f2bf082`. The worktree fast-forwarded from `8a3836b` with no local changes or merge conflict. Used `code-map` for affected functions and tests, and `writing-not-slop` for the contest evidence.
+
+| Check | Result |
+| --- | --- |
+| `npm run build` | Exit 0, 27 static pages, Node 22.23.1. Used an isolated tracked-file snapshot and cached dependencies. The optional Webpack build failed on the client import of `node:crypto`. |
+| `npm run lint`, `npm run typecheck` | Exit 0 each. |
+| `npm test -- --maxWorkers=4` | 1,125 passed and five expected failures across 68 files in 43.11 s. |
+| Independent browser, one worker | 10/10 in 12.9 s, including the four README steps. The current chat agent used a scripted model and the browser test stepped the status event using the saved order. |
+| Quick black box, one worker | 59 passed and one real-time expiry case skipped in 5.76 s. Used Claude Code's 60/60 full run for this build. |
+| Independent ordering and commerce | 27/27 in 26.47 s with the stepped local clock, including every server-sent order status and confirmation expiry. |
+| Inspector and account smoke | Both protocol modes placed and tracked a ₹343 order. Each showed zero schema errors and 13 portability warnings. The compact Inspector list hash was `f47806a6…b216`, matching the prior Inspector record. Account smoke passed the signup, login, private route, profile, header and rate limit checks. |
+| Scripted evals | 34/40 intents and 8/8 conversations. Zero constraint violations and zero unapproved orders in those cases. |
+| Outside this run | The full UI suite and long black box were not repeated. No provider calls, Neon access, live endpoint requests, physical device checks or release scan. |
+| Cleanup | Both isolated servers stopped. Port 3001 had no listener. |
+
+Review commits are `85d5c2e` for the nine findings, `182588f` for harmless follow-ups and eval replay, `27b0b2b` for the browser and documentation audit, and `beb7a1b` for [contest evidence](../docs/score-check.md). The final handoff is committed as `review: codex last` on `extras-codex`. No application files were changed. The three findings above are open.
+
+REVIEW 4 READY

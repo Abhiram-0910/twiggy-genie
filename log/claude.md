@@ -521,3 +521,10 @@ Black box on e4c4554 with the real ten-minute expiry: 60 of 60, 613 s.
 - What the push carries: contains the live commit f160893, no migration, no new variable, no env file, no AI trailer, gitleaks finds nothing. npm audit: the same four moderate ones, not in the built app.
 - ship-safely, what this app still lacks and why it can wait for a contest demo: no error service (the log of Vercel only), no uptime monitor, no backup of our own beside Neon, no privacy page, no button to delete an account. Not a professional test.
 - main moved to foundation locally. My servers on 3000 and 3001 are stopped; 3002 was left alone.
+
+### I. The release, after the owner's word "push"
+- One push, f160893 to 1cef1f0. All results stand in STATE.md, "Run on the live link".
+- Broke: my first measurement said 30.8 s to the bill. The script had waited 30 s for a click that was not needed. The times of the browser itself say 6.5 s for the chat and 10.4 s for making the guest. The second number is real and unexplained (bug 80).
+- The hidden tests stopped at their own guard before the first request. Their run printed exit code 0 from the filter behind it; the log says 2 of 2 files failed.
+- Left in the live database: the test users and orders of the black box and one guest without an order. The Neon check deleted all of its own.
+- My servers and the browser are stopped.

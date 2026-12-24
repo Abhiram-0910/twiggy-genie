@@ -132,6 +132,9 @@ async function askForTap(box: Box, receipt: NonNullable<ChatState['receipt']>, s
 
 type Thinking = { brain: Brain; box: Box; messages: ModelMessage[]; usage: ChatUsage; emit: Emit; say: Say };
 
+/** A provider that names an unknown reason after a whole sentence has not broken off. */
+const WHOLE_SENTENCE = /[.!?।…]["'”’)\s]*$/;
+
 /** The loop of the model: at most 8 steps, one tool at a time, and a question ends it. */
 async function think({ brain, box, messages, usage, emit, say }: Thinking) {
   const texts: string[] = [];
@@ -140,6 +143,7 @@ async function think({ brain, box, messages, usage, emit, say }: Thinking) {
   /** The model has said something since its last tool call. */
   let spoke = false;
   let error: ChatErrorCode | null = null;
+  let ended = '';
   let request: string | undefined;
   const result = streamText({
     model: brain.model, instructions: PROMPT, messages, tools: await box.forModel(),
@@ -168,18 +172,22 @@ async function think({ brain, box, messages, usage, emit, say }: Thinking) {
       emit({ type: 'text-delta', id: `text-${texts.length}`, delta: part.text });
     } else if (part.type === 'text-end') emit({ type: 'text-end', id: `text-${texts.length}` });
     else if (part.type === 'tool-call') spoke = false;
+    else if (part.type === 'finish-step') ended = part.finishReason;
     else if (part.type === 'abort') error = 'TIME_LIMIT';
     else if (part.type === 'error') error = 'MODEL_UNAVAILABLE';
   }
   let text = texts.map((piece) => piece.trim()).filter(Boolean).join('\n');
   const { question, receipt, order } = box.log;
-  const closing = question?.kind === 'second_yes' ? say.look_again : question ? null : receipt ? say.closing : order ? say.placed : null;
-  if (closing && (error || !spoke)) {
-    // Only the closing words are missing. Receipt and order were made by code and are real, so this is no error for the user.
+  const cutOff = spoke && (error !== null || (ended !== 'stop' && ended !== 'tool-calls' && !WHOLE_SENTENCE.test(text)));
+  const facts = question?.kind === 'second_yes' ? say.look_again : question ? null : receipt ? say.closing : order ? say.placed : null;
+  const closing = [cutOff && (order ? say.cut_off : say.cut_off_nothing), facts].filter(Boolean).join(' ');
+  if (closing && (error || cutOff || !spoke)) {
     emitText(emit, 'closing', closing);
     text = [text, closing].filter(Boolean).join('\n');
     answer.push({ role: 'assistant', content: closing });
-    error = null;
+    // Only the closing words are missing. Receipt and order were made by code and are real, so this is no error for the user.
+    if (facts) error = null;
+    else error ??= 'TEMPORARY_ERROR';
   }
   if (!error && !question && !receipt && !order) {
     if (step >= MAX_STEPS) error = 'STEP_LIMIT';

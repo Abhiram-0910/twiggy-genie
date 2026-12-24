@@ -9,6 +9,8 @@ export type Answer = {
   errors: ChatError[];
   /** A bill, a question, an order or an error is there: the counter must not hold it up. */
   settled: boolean;
+  /** The last text has no end. When the answer is over, the stream broke in the middle of it. */
+  half: boolean;
   usage?: ChatUsage;
 };
 export type Turn = { id: string; asked: string; answer: Answer | null };
@@ -31,6 +33,7 @@ function readAnswer(message: GenieMessage): Answer {
     questions,
     errors: parts.flatMap((part) => (part.type === 'data-error' ? [part.data] : [])),
     settled: parts.some(({ type }) => ['data-receipt', 'data-question', 'data-order', 'data-error'].includes(type)),
+    half: parts.findLast((part) => part.type === 'text')?.state === 'streaming',
     usage: message.metadata,
   };
 }

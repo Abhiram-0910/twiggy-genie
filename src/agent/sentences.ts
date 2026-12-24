@@ -10,6 +10,9 @@ type Sentences = {
   new_receipt: string;
   check_orders: string;
   closing: string;
+  /** Behind half a sentence, when the model broke off. `placed` follows on `cut_off` when the order was placed. */
+  cut_off: string;
+  cut_off_nothing: string;
   spoken_yes: string;
   food_question: string;
   item_question: string;
@@ -31,6 +34,8 @@ const SENTENCES: Record<Language, Sentences> = {
     new_receipt: 'Here is the new receipt. Shall I place it?',
     check_orders: 'Check your orders before you try again.',
     closing: 'Here is your receipt. Say yes when I should place it.',
+    cut_off: 'My answer was cut off here.',
+    cut_off_nothing: 'My answer was cut off here, and nothing was ordered with it.',
     spoken_yes: 'I heard your yes, but I never order by voice alone. Nothing is ordered yet. Please tap the yes button below the receipt.',
     food_question: 'What do you feel like eating?',
     item_question: 'Which dish do you want to change?',
@@ -55,6 +60,8 @@ const SENTENCES: Record<Language, Sentences> = {
     new_receipt: 'Yeh nayi receipt hai. Order kar doon?',
     check_orders: 'Dobara try karne se pehle apne orders dekh lijiye.',
     closing: 'Yeh aapki receipt hai. Order karna ho to haan boliye.',
+    cut_off: 'Mera jawab yahin kat gaya.',
+    cut_off_nothing: 'Mera jawab yahin kat gaya, aur isse kuch order nahi hua.',
     spoken_yes: 'Maine aapki haan suni, par sirf awaaz se order nahi hota. Abhi kuch order nahi hua. Receipt ke neeche yes button tap kijiye.',
     food_question: 'Aaj kya khane ka mann hai?',
     item_question: 'Kaunsi dish badalni hai?',
@@ -82,6 +89,8 @@ const SENTENCES: Record<Language, Sentences> = {
     new_receipt: 'यह नई रसीद है। ऑर्डर कर दूँ?',
     check_orders: 'दोबारा कोशिश करने से पहले अपने ऑर्डर देख लीजिए।',
     closing: 'यह आपकी रसीद है। ऑर्डर करना हो तो हाँ कहिए।',
+    cut_off: 'मेरा जवाब यहीं कट गया।',
+    cut_off_nothing: 'मेरा जवाब यहीं कट गया, और इससे कुछ ऑर्डर नहीं हुआ।',
     spoken_yes: 'मैंने आपकी हाँ सुनी, पर सिर्फ़ आवाज़ से ऑर्डर नहीं होता। अभी कुछ ऑर्डर नहीं हुआ। रसीद के नीचे दिया बटन दबाइए।',
     food_question: 'आज क्या खाने का मन है?',
     item_question: 'आप कौन सी डिश बदलना चाहते हैं?',
@@ -109,6 +118,8 @@ const SENTENCES: Record<Language, Sentences> = {
     new_receipt: 'ఇది కొత్త రసీదు. ఆర్డర్ చేయనా?',
     check_orders: 'మళ్లీ ప్రయత్నించే ముందు మీ ఆర్డర్లు చూడండి.',
     closing: 'ఇది మీ రసీదు. ఆర్డర్ చేయాలంటే అవును అని చెప్పండి.',
+    cut_off: 'నా జవాబు ఇక్కడే ఆగిపోయింది.',
+    cut_off_nothing: 'నా జవాబు ఇక్కడే ఆగిపోయింది, దీనితో ఏమీ ఆర్డర్ కాలేదు.',
     spoken_yes: 'మీ అవును విన్నాను, కానీ మాటతో మాత్రమే ఆర్డర్ చేయను. ఇంకా ఏమీ ఆర్డర్ కాలేదు. రసీదు కింద ఉన్న బటన్ నొక్కండి.',
     food_question: 'ఈ రోజు ఏం తినాలని ఉంది?',
     item_question: 'మీరు ఏ వంటకాన్ని మార్చాలనుకుంటున్నారు?',

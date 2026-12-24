@@ -12,13 +12,15 @@ import { NothingFits, Problems } from './Notices';
 import type { OrderView } from './use-order-view';
 import { useShownDishes } from './use-shown-dishes';
 
+const NO_END = 'That answer did not reach its end. Check your cart and your orders before you send it again.';
+
 /** No bill, order or end of an answer stands there without a sentence. A notice on the stage says it already. */
 function withoutWords({ turns, chat, cart, gone, dropNote }: ReturnType<typeof useTheDesk>, { state, bill }: OrderView): string {
   if (state === 'placed') return 'Your order is placed.';
   if (state === 'over') return 'Nothing is ordered yet. Please look at the total once more.';
   if (bill) return 'Here is the bill. Look at it, then say yes.';
   const told = !turns.length || chat.error || dropNote || gone || cart.refusal || cart.swap || turns.at(-1)?.answer?.errors.length;
-  return told ? '' : 'That answer did not reach its end. Check your cart and your orders before you send it again.';
+  return told ? '' : NO_END;
 }
 
 type TalkProps = { view: OrderView; voice: ReturnType<typeof useVoice> };
@@ -34,7 +36,9 @@ export function Talk({ view, voice }: TalkProps) {
   const search = answer?.searches.at(-1)?.result;
   const placed = view.state === 'placed';
   const byHand = hand.says !== null;
-  const says = !byHand ? answer?.text || (chat.isBusy ? '' : withoutWords(desk, view))
+  // The server explains an answer that the model broke off. This one was lost on its way, or stopped by the user.
+  const said = answer?.half && !chat.isBusy && !chat.error ? `${answer.text}\n${NO_END}` : answer?.text;
+  const says = !byHand ? said || (chat.isBusy ? '' : withoutWords(desk, view))
     : view.bill && !view.checking ? `${hand.says} ${billWords(view.bill.receipt, view.state === 'over')}`.trim() : hand.says!.trim();
   const question = answer?.questions.at(-1);
   const checked = search?.counts[0]?.dishes_left;

@@ -66,4 +66,9 @@ test('no bill and no end of an answer without a sentence', async ({ page }) => {
   await page.reload();
   await send();
   await expect(says(page)).toContainText('did not reach its end');
+  // Half a sentence, and then the stream is over.
+  await replay(page, { '/api/chat': stream({ type: 'text-start', id: 't' }, { type: 'text-delta', id: 't', delta: 'The best one is Kad' }).split('data: {"type":"finish"')[0]!, '/api/cart': recorded.cart });
+  await page.reload();
+  await send();
+  await expect(says(page)).toContainText(/The best one is Kad\s*That answer did not reach its end/);
 });

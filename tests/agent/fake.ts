@@ -9,12 +9,20 @@ import { loadProfile } from '@/server/users';
 import { newUser } from '../server/helpers';
 
 /** One step of a fake model: it says a text, or calls tools. A function sees the call and decides. */
-type Step = string | [tool: string, args?: object][] | Error;
+type Step = string | [tool: string, args?: object][] | Error | HalfStep;
+/** A text that breaks off: with an error in the stream, with a reason other than "stop", or without any end. */
+type HalfStep = { half: string; then: Error | 'length' | 'other' | 'nothing' };
 export type Script = (Step | ((options: LanguageModelV4CallOptions) => Step))[];
 
 const usage = { inputTokens: { total: 1000, noCache: 600, cacheRead: 400, cacheWrite: undefined }, outputTokens: { total: 100, text: 100, reasoning: undefined } };
 
 function partsOf(step: Exclude<Step, Error>): LanguageModelV4StreamPart[] {
+  if (typeof step === 'object' && 'half' in step) {
+    const begun: LanguageModelV4StreamPart[] = [{ type: 'text-start', id: '0' }, { type: 'text-delta', id: '0', delta: step.half }];
+    if (step.then === 'nothing') return begun;
+    if (step.then instanceof Error) return [...begun, { type: 'error', error: step.then }];
+    return [...begun, { type: 'text-end', id: '0' }, { type: 'finish', finishReason: { unified: step.then, raw: undefined }, usage }];
+  }
   if (typeof step === 'string') {
     return [
       { type: 'text-start', id: '0' }, { type: 'text-delta', id: '0', delta: step }, { type: 'text-end', id: '0' },

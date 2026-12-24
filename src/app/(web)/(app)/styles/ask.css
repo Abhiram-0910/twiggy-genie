@@ -48,6 +48,8 @@
 .v-fit[data-expanded=true] { gap: .25rem; }
 .v-fit[data-expanded=true] .talk { flex: 1 1 auto; mask-image: none; padding-bottom: .25rem; }
 .talk .me { align-self: flex-end; }
+/* A row of chips reaches 4px out of its box. At the end of the answer that counted as cut text. */
+.talk > .chips { margin-bottom: 0; }
 .answer-row { display: flex; align-items: flex-start; gap: .75rem; }
 .answer-row .it { flex: 0 1 auto; }
 .talk-end { display: flex; flex-wrap: wrap; gap: 0 1.25rem; flex: none; }

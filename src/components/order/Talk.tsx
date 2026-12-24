@@ -77,7 +77,7 @@ export function Talk({ view, voice }: TalkProps) {
             <button type="button" className="btn round" aria-label={voice.speakingId ? 'Stop reading' : 'Read it to me'} onClick={() => voice.toggleSpeaking(turn?.id ?? 'hand', says)}><Icon name={voice.speakingId ? 'stop' : 'sound'} /></button>
           )}
         </div>
-        {question?.kind === 'clarify' && !chat.isBusy && (
+        {question?.kind === 'clarify' && question.options.length > 0 && !chat.isBusy && (
           <div className="chips wrap">{question.options.map((option) => <button type="button" className="chip" key={option} onClick={() => send(option)}>{option}</button>)}</div>
         )}
         {nothing && <NothingFits result={search} />}

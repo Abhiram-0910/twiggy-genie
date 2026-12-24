@@ -33,7 +33,7 @@ export async function replay(page: Page, over: Record<string, object | string | 
     if (pathname === '/api/auth/get-session') return route.fulfill({ json: null });
     if (pathname === '/api/choices') return route.continue();
     if (pathname === '/api/chat') return chat(recorded.chat[message++]!);
-    if (pathname === '/api/chips') return json({ ok: true, chips: [], fitting: 60, dishes: 500 });
+    if (pathname === '/api/chips') return json({ ok: true, chips: [], fitting: 450, dishes: 500 });
     if (pathname === '/api/orders/preview') return json(recorded.preview);
     if (pathname.endsWith('/stream')) {
       const next = { ...recorded.order, status: 'PREPARING', next_status: 'OUT_FOR_DELIVERY', seconds_to_next: 60, can_cancel: false };

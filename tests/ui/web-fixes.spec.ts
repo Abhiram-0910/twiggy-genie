@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { buildBengaluruFiveResult, buildCartFromDish, buildMenuFor, buildPreviewFromCart, dishById } from './fixtures';
-import { inView, MESSAGES, recorded, replay, setup, stream } from './helpers';
+import { buildBengaluruFiveResult, buildCartFromDish, buildMenuFor, buildOrderFromCart, buildPreviewFromCart, dishById } from './fixtures';
+import { inView, MESSAGES, recorded, replay, setup, shoot, stream } from './helpers';
 
 test.use({ ...setup });
 
@@ -224,23 +224,11 @@ test('W4: dish cards at 844x390 and 1366x650 never cut name, kitchen, price, tim
 
 test('W5: at 1366x650 on /orders, Order this again is fully visible without scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 650 });
-  const dish = dishById('D0618');
-  const cart = buildCartFromDish(dish, 2);
+  // Four real dishes of one kitchen, so that the lines and the total belong together.
+  const lines = ['D0618', 'D0602', 'D0605', 'D0603'].map((id) => buildCartFromDish(dishById(id), 2));
+  const cart = { ...lines[0]!, items: lines.map(({ items }) => items[0]!), total: lines.reduce((sum, { total }) => sum + total, 0) };
   const { receipt } = buildPreviewFromCart(cart);
-  const order = {
-    ...(recorded.order as object),
-    status: 'CANCELLED',
-    can_cancel: false,
-    next_status: null,
-    seconds_to_next: null,
-    address: 'Flat 402, Indiranagar 12th Main, Bengaluru 560038',
-    items: [
-      cart.items[0]!,
-      { ...cart.items[0]!, dish_id: 'D0619', name: 'Paneer Butter Masala' },
-      { ...cart.items[0]!, dish_id: 'D0620', name: 'Dal Makhani' },
-      { ...cart.items[0]!, dish_id: 'D0621', name: 'Aloo Paratha' },
-    ],
-  };
+  const order = { ...buildOrderFromCart(cart, 'CANCELLED'), address: 'Flat 402, Indiranagar 12th Main, Bengaluru 560038' };
   await replay(page, {
     '/api/orders': { ok: true, orders: [order] },
     '/api/chat': stream({ type: 'data-receipt', data: { receipt_id: 'r1', expires_at: new Date(Date.now() + 600_000).toISOString(), receipt } }, { type: 'data-order', id: 'o', data: order }),
@@ -399,4 +387,37 @@ test('after a logout the same person can come back in another tab, and this one 
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(page.getByText('Your account')).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 20_000 });
+});
+
+test('Read all stands only beside an answer that is really cut', async ({ page }) => {
+  const question = (options: string[]) => ({ '/api/chat': stream({ type: 'data-question', data: { kind: 'clarify', question: 'What do you feel like eating?', options } }) });
+  for (const [width, height] of [[1536, 775], [390, 844], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const options of [[], ['Dosa', 'Biryani']]) {
+      await replay(page, question(options));
+      await page.goto('/');
+      await page.locator('textarea').fill('something nice');
+      await page.locator('.say form button[type=submit]').click();
+      await expect(page.locator('.it')).toHaveText('What do you feel like eating?');
+      await page.waitForTimeout(300);
+      await expect(page.locator('.read-all'), `${options.length} options at ${width}x${height}`).toHaveCount(0);
+      expect(await inView(page, '.it')).toEqual([]);
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+    }
+  }
+});
+
+test('the note about the kitchen begins with the food, on a bill of the real server', async ({ page, request }) => {
+  const { token } = await (await request.post('/api/eval/token', { data: { city: 'Bengaluru', diet: 'veg', allergens: ['peanut'], budget: 500 } })).json() as { token: string };
+  expect((await request.post('/api/cart', { headers: { authorization: `Bearer ${token}` }, data: { dish_id: 'D2707', quantity: 1 } })).ok()).toBe(true);
+  await page.addInitScript((value) => localStorage.setItem('twiggy_guest_token', value), token);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Show the bill', exact: true }).click();
+  await expect(page.locator('.note summary')).toHaveText(/^Peanut: this kitchen also cooks with it/);
+  for (const [width, height] of [[390, 844], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await inView(page, '.note summary'), `${width}x${height}`).toEqual([]);
+  }
+  await shoot(page, 'order-20-kitchen-note');
 });

@@ -40,8 +40,7 @@ test('revokes the manual bill when a chat turn adds a food restriction', async (
   }
 });
 
-// Open, STATE.md bugs: the new total stands beside the old checks, dimmed and without a yes, until the new bill is there.
-test.fail('a pending preview never pairs a new total with the previous total check', async ({ page, request }) => {
+test('a pending preview never pairs a new total with the previous total check', async ({ page, request }) => {
   await previewOne(page, request);
   const release = Promise.withResolvers<void>();
   await page.route('**/api/orders/preview', async (route) => {
@@ -55,7 +54,8 @@ test.fail('a pending preview never pairs a new total with the previous total che
     await expect(page.getByRole('button', { name: 'Checking the new bill', exact: true })).toBeVisible();
     const body = page.locator('.bill-body');
     const total = await body.locator('.total').innerText();
-    if (total.includes('544')) await expect(body.locator('.checks')).not.toContainText('₹272');
+    expect(total).toContain('544');
+    await expect(body.locator('.checks')).not.toContainText('₹272');
   } finally {
     release.resolve();
   }

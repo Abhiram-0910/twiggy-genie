@@ -1,12 +1,13 @@
-import { longCheck, shortCheck } from '@/components/lib/rule-words';
+import { CHECK_NAMES, longCheck, shortCheck } from '@/components/lib/rule-words';
 import { Icon, Tick } from '@/components/parts/Icon';
 import type { Receipt } from '@/contract';
 import { unlabelledFood } from '@/domain/receipt';
 
-/** The five checks of the server. The total is hot when a second question will come. */
-export const Checks = ({ receipt }: { receipt: Receipt }) => (
+/** The five checks of the server. The total is hot when a second question will come. `checking`: the cart has changed, so the old results say nothing. */
+export const Checks = ({ receipt, checking }: { receipt: Receipt; checking?: boolean }) => (
   <ul className="checks">
     {receipt.checks.map((check) => {
+      if (checking) return <li key={check.rule}><Tick on={false} /><span>{CHECK_NAMES[check.rule]}: checking</span></li>;
       const hot = !check.passed || (check.rule === 'total' && receipt.second_question.needed);
       return (
         <li key={check.rule} className={hot ? 'hot' : ''} title={check.based_on}>

@@ -26,7 +26,7 @@ export function BillSheet({ bill, checking, asksAgain }: BillProps) {
       <div className="bill-body">
         <Lines items={now.items} people={people} busy={busy} onChange={(line, quantity) => void hand.change(line, quantity)} />
         <div className="total"><span>Total, dishes only</span><Roll big>{rupees(now.total)}</Roll></div>
-        <Checks receipt={receipt} />
+        <Checks receipt={receipt} checking={checking} />
         {!asksAgain && <NotKnown notes={receipt.not_known} />}
       </div>
       <div className="foot">

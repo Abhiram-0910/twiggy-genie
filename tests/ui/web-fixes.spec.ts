@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { buildBengaluruFiveResult, buildCartFromDish, buildMenuFor, buildPreviewFromCart, dishById } from './fixtures';
-import { recorded, replay, setup, stream } from './helpers';
+import { inView, MESSAGES, recorded, replay, setup, stream } from './helpers';
 
 test.use({ ...setup });
 
@@ -148,4 +148,27 @@ test('W2b: a read-only GET retries once by itself, while orders, carts and messa
   await page.locator('.sheet .foot .live.ready').click();
   await expect(page.getByText('order error')).toBeVisible();
   expect(orderPostCalls).toBe(1);
+});
+
+test('W3: at 390x844 after each message, Read all and Start new are reachable and bill stays in view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await replay(page);
+  await page.goto('/');
+  for (const message of MESSAGES) {
+    await page.locator('textarea').fill(message);
+    await page.locator('.say form button[type=submit]').click();
+    await expect(page.locator('.sheet .foot .live.ready')).toBeEnabled();
+    await page.waitForTimeout(450);
+    expect(await inView(page, '.fresh')).toEqual([]);
+    const readAll = page.getByRole('button', { name: 'Read all' });
+    await expect(readAll).toBeVisible();
+    expect(await inView(page, 'button[aria-controls="full-answer"], .read-all')).toEqual([]);
+    await readAll.click();
+    await expect(page.locator('.it')).toContainText('Say yes when I should place it.');
+    expect(await inView(page, '.it')).toEqual([]);
+    expect(await inView(page, '.total')).toEqual([]);
+    expect(await inView(page, '.checks li')).toEqual([]);
+    expect(await inView(page, '.sheet .foot .live')).toEqual([]);
+    await page.getByRole('button', { name: 'Show dishes' }).click();
+  }
 });

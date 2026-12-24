@@ -33,7 +33,7 @@
   .txt .facts { display: block; }
 }
 /* Little room: a question that must be answered goes before the cards. */
-@container stage (max-height: 340px) { .talk .me, .talk .trace, .talk .steps { display: none; } .talk .it { font-size: 1.0625rem; line-height: 1.3; } .v-fit:has(.notice) .fan, .talk:has(.notice) .answer-row { display: none; } }
+@container stage (max-height: 340px) { .talk .me, .trace, .talk .steps { display: none; } .talk .it { font-size: 1.0625rem; line-height: 1.3; } .v-fit:has(.notice) .fan, .talk:has(.notice) .answer-row { display: none; } }
 @container stage (max-height: 260px) {
   .talk .it { font-size: 1.0625rem; }
   .v-fit { gap: .5rem; }

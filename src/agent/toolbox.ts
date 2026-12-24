@@ -8,7 +8,7 @@ import {
 import { mergeAsked, rulesInForce } from '@/domain/guard';
 import { logFault, withRequestId } from '@/server/fault';
 import { serveMcp } from '@/server/mcp';
-import { brief, describeCall } from './describe';
+import { brief, describeCall, isFriendLine } from './describe';
 import { mayLower, readQuantity } from './quantity';
 import { sentencesIn } from './sentences';
 import { type ChatState, tighten, totalLimit } from './state';
@@ -30,7 +30,9 @@ const EMPTY_CART: Cart = { restaurant: null, items: [], item_count: 0, total: 0 
 const NO_YES = 'Blocked by code: an order needs a receipt from an earlier answer and a newest message that is a clear yes. Show a receipt with preview_order and ask.';
 
 const KEEP_QUANTITY = 'Blocked by code: the user did not ask for fewer. Keep the quantity and show the receipt with preview_order. Above the budget the user is asked for a second yes.';
-const FRIEND_LINE = / \(Friend \d+\)$/;
+/** A substitute is a choice of the user (D164). After a question Genie may not ask again (D39), so he offers without one. */
+const noSubstitute = (dishes: string[], asked: boolean) => `Blocked by code: the user wants ${dishes.join(' and ')}, which is not possible, and has not agreed to another dish. `
+  + `Add nothing now. Say why it is not possible and name the nearest dish that fits, with its price${asked ? '. Do not ask a question: say that you add it when the user says yes.' : ', and ask once if you should add it.'}`;
 const OPEN_QUESTION = 'Blocked by code: a question to the user is open. Wait for the answer.';
 const CHANGES: ToolName[] = ['add_to_cart', 'update_cart_item', 'preview_order', 'place_order'];
 
@@ -42,11 +44,11 @@ const connect = (token: string) => createMCPClient({
   },
 });
 
-/** `mayOrder`: the newest message is a clear yes that was typed or tapped. */
-type Start = { token: string; profile: Profile; message: string; state: ChatState; mayOrder: boolean; cart: Cart; emit: Emit };
+/** `mayOrder`: the newest message is a clear yes that was typed or tapped. `not_possible`: the only dishes it wishes for, and none can be had. */
+type Start = { token: string; profile: Profile; message: string; not_possible: string[]; state: ChatState; mayOrder: boolean; cart: Cart; emit: Emit };
 
 /** All tools of one answer. Every call goes through `call`: rules of the user added, place_order guarded, the page told. */
-export async function openToolbox({ token, profile, message, state: before, mayOrder, cart: cartBefore, emit }: Start) {
+export async function openToolbox({ token, profile, message, not_possible, state: before, mayOrder, cart: cartBefore, emit }: Start) {
   const mcp = await connect(token);
   const log: TurnLog = { state: { ...before, offered: [] }, tool_calls: [], searches: [], question: null, receipt: null, order: null };
   // Only a receipt from an earlier answer can be ordered, and only while this answer has not changed the cart.
@@ -128,7 +130,7 @@ export async function openToolbox({ token, profile, message, state: before, mayO
       takenOut.delete(args.dish_id);
     }
     if (name === 'update_cart_item' && args.quantity === 0) {
-      takenOut.set(args.dish_id, lines.find(({ dish_id, name: dish }) => dish_id === args.dish_id && !FRIEND_LINE.test(dish))?.quantity ?? 0);
+      takenOut.set(args.dish_id, lines.find(({ dish_id, name: dish }) => dish_id === args.dish_id && !isFriendLine(dish))?.quantity ?? 0);
     }
     if (name === 'search_restaurants') {
       const search = facts as unknown as SearchResult;
@@ -167,7 +169,7 @@ export async function openToolbox({ token, profile, message, state: before, mayO
     if (typeof args.quantity !== 'number' || args.quantity < 1) return false; // 0 removes a dish, as in a swap
     const now = lines.find(({ dish_id }) => dish_id === args.dish_id)?.quantity ?? 0;
     // The number counts for one dish. With more dishes of the user it is not known for which, so nothing is forced.
-    if (quantity === undefined || lines.filter(({ name }) => !FRIEND_LINE.test(name)).length !== 1) return tooDear && args.quantity < now && !mayLower(message);
+    if (quantity === undefined || lines.filter(({ name }) => !isFriendLine(name)).length !== 1) return tooDear && args.quantity < now && !mayLower(message);
     if (args.quantity === quantity) return false;
     if (now === quantity) return true;
     args.quantity = quantity;
@@ -195,7 +197,11 @@ export async function openToolbox({ token, profile, message, state: before, mayO
     // The model has no confirmation id, and one that it makes up must not reach the page or the log.
     const { args, added } = tighten(name, name === 'place_order' ? {} : given, log.state, items);
     if (name === 'update_cart_item' && takesFewer(args, added)) return refuse('INVALID_INPUT', KEEP_QUANTITY);
-    if (name === 'add_to_cart') putBack(args, added);
+    if (name === 'add_to_cart') {
+      // What stood in the cart before is no substitute and may come back.
+      if (not_possible.length && !cartBefore.items.some(({ dish_id }) => dish_id === args.dish_id)) return refuse('INVALID_INPUT', noSubstitute(not_possible, before.asked));
+      putBack(args, added);
+    }
     const step: ChatStep = { tool: name, says: describeCall(name, args), state: 'running', args, added };
     emit({ type: 'data-step', id, data: step });
     const repeated = name === 'add_to_cart' && justAdded.has(args.dish_id);

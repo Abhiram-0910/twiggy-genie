@@ -463,3 +463,10 @@ Scripted model on the real server: a bill, a message, an answer with neither a q
 **src/agent/keeps-bill.ts**: only a plain question about the dish or the bill ("is it very spicy?", "yeh kitne ka hai") and words that wish nothing ("thanks", "looks good") keep the bill. After anything else it is over, unless the answer shows a new one. The same when the server itself fails in the middle (answer.ts).
 - Question: why a list of what keeps the bill and not of what ends it? A missed question costs one more message, a missed change orders the wrong thing.
 - The model still sees "receipt: shown earlier" while it answers, so its behaviour does not change.
+
+### C. Point 63 (D164), a substitute needs the user's agreement: a lock in the toolbox
+**src/agent/named.ts** now also says which impossible dish the message really wishes for, and only when it names nothing else that this user can get. **toolbox.ts** then refuses `add_to_cart` for every other dish in that answer and tells the model to name the nearest dish and ask once, or, when the last answer was a question already, to offer it without a question (D39). A dish that stood in the cart before may come back.
+- tests/agent/substitute.test.ts: intent 33 with a scripted model, then "yes": the dish goes in with a bill and without `ask_user`. "no egg fried rice, a dosa please" adds the dosa at once.
+- Against the ordinary orders: over the 40 intents the lock is on in 3, 5, 12, 15, 19, 26, 29, 33, 40, in each of which the dish does not exist there or holds the allergen; in the 8 conversations never.
+- Limit: names of dishes in Latin letters only, as before. A cuisine that cannot be had (10, 17, 24, 31, 38) is not locked: D164 speaks of a dish.
+- Question: why not let the prompt do it? It stood there already, and in the eval the model passed over it.

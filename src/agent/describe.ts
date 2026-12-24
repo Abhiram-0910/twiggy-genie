@@ -3,6 +3,9 @@ import { catalog } from '@/server/catalog';
 
 type Args = Record<string, unknown>;
 
+/** Dishes of friends carry their label in the name. Only the friend can change them. */
+export const isFriendLine = (name: string) => / \(Friend \d+\)$/.test(name);
+
 /** The name with its id, because names repeat within one restaurant. An id that does not exist stays alone. */
 const named = (rows: { id: string; name: string }[], id: unknown) => {
   const found = rows.find((row) => row.id === id);

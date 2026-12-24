@@ -9,7 +9,7 @@ import { readCuisines } from './cuisines';
 import { hintsFor } from './hints';
 import { keepsBill } from './keeps-bill';
 import { type Brain, costInRupees } from './models';
-import { impossibleDishes } from './named';
+import { namedDishes } from './named';
 import { PROMPT, recent, situation } from './prompt';
 import { chatError, sentencesIn } from './sentences';
 import { type ChatState, hearMessage } from './state';
@@ -63,7 +63,8 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   return withShortToken(userId, async (token) => {
     const cart = await viewCart(userId);
     if (!cart.ok) throw new Error(cart.refusal.message);
-    const box = await openToolbox({ token, profile, message: input.message, state, mayOrder: clearYes && !input.spoken && !elsewhere, cart, emit });
+    const { impossible, only } = namedDishes(input.message, profile, state.bans);
+    const box = await openToolbox({ token, profile, message: input.message, not_possible: only, state, mayOrder: clearYes && !input.spoken && !elsewhere, cart, emit });
     try {
       // The button, or a yes right after the receipt, has only one meaning. No model is needed, so none can get it wrong.
       if (clearYes && state.receipt && !elsewhere && (input.receipt_id || state.just_shown || input.spoken)) {
@@ -87,7 +88,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         return finish(box.log, '', null, spokenBy(question));
       }
       if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE', language, logFault('Genie without a model key', undefined)), []);
-      const facts = situation(profile, cart, state, impossibleDishes(input.message, profile, state.bans), 
+      const facts = situation(profile, cart, state, impossible,
         await hintsFor(userId, input.message, state.bans, state.asked && leavesTheChoice(input.message)));
       const messages: ModelMessage[] = [...recent(chat.messages), { role: 'user', content: `Situation (from the server): ${facts}\n\nMessage: ${input.message}` }];
       const { text, error, request, answer } = await think({ brain, box, messages, usage, emit, say });

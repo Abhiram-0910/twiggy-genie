@@ -1,5 +1,5 @@
 import type { Order } from '@/contract';
-import { logFault } from './fault';
+import { inTime, logFault } from './fault';
 import { trackOrder } from './orders';
 
 /** Vercel ends a function after 300 seconds. We end first, and the page connects again. */
@@ -8,7 +8,6 @@ const STREAM_MS = 280_000;
 const LOOK_MS = 5_000;
 /** The driver can wait for ever on a connection that died without an error. Then the page heard nothing, not even an end. */
 const ANSWER_MS = 5_000;
-const tooLate = () => new Promise<never>((_, reject) => setTimeout(reject, ANSWER_MS, new Error('the database did not answer')));
 const isOver = ({ status }: Order) => status === 'DELIVERED' || status === 'CANCELLED';
 
 /** The order now and at each change of status, as server-sent events. Ends after the last status or after 280 seconds. */
@@ -26,7 +25,7 @@ export function orderStream(userId: string, first: Order, streamMs = STREAM_MS):
       };
       const look = async (last: Order) => {
         try {
-          const now = await Promise.race([trackOrder(userId, last.order_id), tooLate()]);
+          const now = await inTime(trackOrder(userId, last.order_id), ANSWER_MS);
           if (!now.ok) return controller.close();
           if (now.status !== last.status) send(now);
           else controller.enqueue(text.encode(': still here\n\n'));

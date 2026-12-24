@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as login } from '@/app/api/auth/[...all]/route';
 import { POST as mcp } from '@/app/mcp/route';
 import { db } from '@/db/client';
+import { LOAD_MS } from '@/server/fault';
 import { userRoute } from '@/server/http';
 import { newUser, pick } from './helpers';
 import { talk } from '../agent/fake';
@@ -74,5 +75,26 @@ describe('a fault of ours', () => {
     expect(error).toMatchObject({ code: 'MODEL_UNAVAILABLE' });
     expect(logged()).toContain(`request=${idIn(error!.message)} error=AI_APICallError HTTP 429`);
     expect(logged()).not.toContain(SECRET);
+  });
+
+  it('ends a call that only loads data after 12 seconds, and never one that changes something', async () => {
+    const { token } = await newUser();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let isInside = 0;
+      const handler = userRoute(() => { isInside++; return new Promise(() => undefined); });
+      const call = (method: string) => handler(new Request('http://localhost/api/cart', { method, headers: { authorization: `Bearer ${token}` } }), { params: Promise.resolve({}) });
+      const [loads, changes] = [call('GET'), call('POST')];
+      await vi.waitUntil(() => isInside === 2);
+      await vi.advanceTimersByTimeAsync(LOAD_MS);
+      const answer = await loads;
+      expect(answer.status).toBe(503);
+      expect(idIn(await answer.text())).toBeTruthy();
+      expect(logged()).toMatch(/GET \/api\/cart failed\. request=[0-9a-f]{8} error=Error ETIMEDOUT/);
+      await vi.advanceTimersByTimeAsync(LOAD_MS);
+      expect(await Promise.race([changes, Promise.resolve('still at work')])).toBe('still at work');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

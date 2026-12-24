@@ -29,6 +29,18 @@ export function logFault(where: string, error: unknown): string {
   return id;
 }
 
+/** For a call that only loads data. Whoever waits longer gets the error with its number and can try again. */
+export const LOAD_MS = 12_000;
+
+/** The answer, or an error after so many milliseconds. The work itself goes on, so only for what may be left unfinished. */
+export async function inTime<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(reject, ms, Object.assign(new Error('no answer in time'), { code: 'ETIMEDOUT' }));
+  });
+  try { return await Promise.race([work, late]); } finally { clearTimeout(timer); }
+}
+
 export const withRequestId = (text: string, id: string) => `${text} (Request ${id})`;
 
 export const ourFault = (where: string, error: unknown) => refuse('TEMPORARY_ERROR', withRequestId(SORRY, logFault(where, error)));

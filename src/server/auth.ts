@@ -3,7 +3,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { betterAuth } from 'better-auth';
 import { db, isLocal } from '@/db/client';
 import * as schema from '@/db/schema';
-import { kindOf, ourFault } from './fault';
+import { inTime, kindOf, LOAD_MS, ourFault } from './fault';
 
 /** Local runs and the build need no key: they get a random secret per process. A live server without one must not start. */
 function readSecret(): string {
@@ -44,7 +44,7 @@ export async function serveAuth(request: Request): Promise<Response> {
   const where = `${request.method} ${pathname}`;
   let fault: ReturnType<typeof ourFault>;
   try {
-    const answer = await auth.handler(request);
+    const answer = await (request.method === 'GET' ? inTime(auth.handler(request), LOAD_MS) : auth.handler(request));
     if (answer.status < 500) return answer;
     fault = ourFault(`${where}, status ${answer.status},`, undefined);
   } catch (error) {

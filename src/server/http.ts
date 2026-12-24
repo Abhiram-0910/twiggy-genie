@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import { type RefusalCode, refuse, type Result } from '@/contract';
 import { auth } from './auth';
-import { ourFault } from './fault';
+import { inTime, LOAD_MS, ourFault } from './fault';
 import { findToken } from './tokens';
 
 const STATUS: Partial<Record<RefusalCode, number>> = {
@@ -38,11 +38,14 @@ function patternOf(request: Request, { id }: Partial<Params> = {}) {
 function route(whoIs: (request: Request) => Promise<string | undefined>, nobody: string, handler: Handler) {
   return async (request: Request, context: { params: Promise<unknown> }): Promise<Response> => {
     const params = (await context.params) as Params;
-    try {
+    const answer = async () => {
       const who = await whoIs(request);
       if (!who) return reply(refuse('UNAUTHENTICATED', nobody));
-      const answer = await handler(who, request, params);
-      return answer instanceof Response ? answer : reply(answer);
+      const result = await handler(who, request, params);
+      return result instanceof Response ? result : reply(result);
+    };
+    try {
+      return await (request.method === 'GET' ? inTime(answer(), LOAD_MS) : answer());
     } catch (error) {
       return reply(ourFault(patternOf(request, params), error));
     }

@@ -609,3 +609,12 @@ Skills: code-map, engineering-standards, playwright-cli, writing-not-slop, /code
 
 Checks on ONE build of f2bf082: lint, typecheck, build clean; unit 1098 passed, 1 expected failure (74); browser 109 passed, 3 skipped; Codex' pages 5 of 5; black box 60 of 60, 609 s; hidden 27 of 27 with the stepped clock; Inspector in both modes; account check; security-check offline 0 FAIL, 3 LOOK; tool definitions as recorded from live.
 Not run: a paid model, Neon, the live link, phone, microphone, Claude Desktop, Cursor.
+
+## Part 2, night of 24 to 25 December
+
+Skills: code-map, genai-project, /code-review, security-check, writing-not-slop.
+
+- **A (f469e53, 32c1611, 1955b2b)** Codex' three findings. Two code reviews of my repairs found 13 and 15 more, most of them caused by the repair before. Cutting the message into parts lost price limits that were read before, so that went out again. What ended the chain was measuring: every shape with every food and price, old code against new (tests/agent/reading-grid.test.ts).
+- **B (ee34ebf)** Haiku once on 1955b2b: 33 of 40, 8 of 8, nothing broken, 12.61 rupees.
+- **C** Local main moved forward, key scan and security-check clean.
+- Not run: a third code review, Neon, the live link.

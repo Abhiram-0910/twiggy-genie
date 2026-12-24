@@ -1,6 +1,6 @@
 # Contest score check
 
-23 December 2026. Requirements come from [the brief and scoring sheet](../CONTEXT.md#11-problem-statement-psmd). The points in the headings are the published weights for each area. Runs target the local production build with seeded PGlite unless the result says otherwise. The tables assign no contest points.
+23 December 2026. Requirements come from [the brief and scoring sheet](../CONTEXT.md#11-problem-statement-psmd). The points in the headings are the published weights for each area. Runs target the local production build with seeded PGlite unless the result says otherwise. The tables assign no contest points. The [second frozen review](#second-frozen-review-of-1cef1f0-24-december) has the newest local evidence.
 
 ## Auth and data model · 10
 
@@ -53,8 +53,8 @@
 
 | Demand | Implementation | Test | Run today | Result | Gap |
 | --- | --- | --- | --- | --- | --- |
-| At least 25 intents end to end | `evals/cli.ts`, `evals/runner.ts`, `evals/runs/` | 40 sample intents plus a separate eight-case suite in prior runs | Gemini | Three archived runs and the run of 23 December each completed all 40 cases. Gemini on 0227202 recorded 30/40 and 8/8. The offline correction gives 31/40 and 8/8, with 1 violation and 0 orders without a yes. | TODO Lead runs Haiku on frozen code. |
-| Reproducibility and honest metrics | `evals/grade.ts`, `evals/verify.ts`, `evals/regrade.ts` | `tests/evals/`, archive replay | Unit, archive | Unit passed. Archived sample counts reproduced at 31/40, 34/40 and 31/40. | Old reports lack raw state snapshots. New runs record them. |
+| At least 25 intents end to end | `evals/cli.ts`, `evals/runner.ts`, `evals/runs/` | 40 sample intents and eight scripted cases | Archived Haiku and offline replay | The frozen app archive recorded 30/40 sample and 8/8 scripted. The offline regrade gives 34/40 and 8/8. | Six sample requests conflict with the catalogue and stay in the denominator. |
+| Reproducibility and honest metrics | `evals/grade.ts`, `evals/verify.ts`, `evals/regrade.ts` | `tests/evals/`, `tests/review/second-grades.test.ts`, archive replay | Unit, offline | All six archives replayed. Reported scores are kept beside the offline scores. | The earliest archives omit saved-state snapshots. Newer runs record them. |
 | Datasets include unavailable requests | `evals/expectations.ts`, `evals/regrade.md` | `tests/evals/grading.test.ts` | Unit | Passed | Six source conflicts remain in the original denominator of 40. |
 
 ## Engineering · 10
@@ -85,7 +85,7 @@
 | M3 MCP | `src/server/mcp.ts`, `src/server/checkout.ts` | Inspector, black-box protocol and expiry | Inspector, black box | Inspector legacy and modern flows passed. | TODO Owner tests Desktop and Cursor live. |
 | M4 Genie | `src/agent/turn.ts` | `tests/agent/genie.test.ts`, Gemini intents | Unit, Gemini | Unit passed. Gemini on 0227202 recorded 30/40 and 8/8. The offline correction gives 31/40 and 8/8, with 1 violation and 0 orders without a yes. | TODO Owner checks the merged conversation UI. |
 | M5 Guardrails | `src/domain/guard.ts`, `src/domain/confirm.ts` | Ordering and descriptions suites | Ordering, black box | All 25 ordering tasks passed. | External clients must send conversation rules as tool arguments. |
-| M6 Evals | `evals/cli.ts`, `evals/runs/` | Historical reports and fresh 40-intent run | Archive, Gemini | Historical reports replayed. Gemini on 0227202 recorded 30/40 and 8/8. The offline correction gives 31/40 and 8/8, with 1 violation and 0 orders without a yes. | TODO Frozen-code Haiku. |
+| M6 Evals | `evals/cli.ts`, `evals/runs/` | 40 sample intents, eight scripted cases and independent archival replay | Archived Haiku, offline | Frozen application Haiku recorded 30/40 and 8/8. Offline regrade gives 34/40 and 8/8. Both have zero recorded violations and zero orders without a yes. | [Original run and comparisons](../evals/regrade.md#review-of-the-24-december-haiku-report) |
 
 ## G1–G3
 
@@ -192,3 +192,22 @@ The build used only tracked files, PGlite on port 3001 and empty provider keys. 
 | 500-character confirmation check | Repeated Hinglish with a rejected last word returned false. With the parser warmed before 1,000 measurements, the median was 0.037 ms, P95 was 0.046 ms, and the slowest measured call was 0.860 ms. |
 | Offline eval replay | Replayed all five archived runs. `0227202` was 30/40 sample and 8/8 scripted with the previous grader, and 31/40 and 8/8 after the wording correction for intent 3. The independent check covered 38 receipts and 30 saved orders, with zero unapproved orders and zero diet, labelled allergy or budget breaches. [Before and after for each run](../evals/regrade.md#review-of-the-23-december-gemini-reports) |
 | `tests/hidden` ordering and commerce, controlled clock | 27/27. This includes confirmation expiry and the complete order-status stream on the test clock. |
+
+## Second frozen review of `1cef1f0`, 24 December
+
+The production build is the exact frozen checkout at `1cef1f0`, with the same application tree as the archived Haiku run on `0a7e13a`. The server used PGlite on port 3001 with both provider keys empty. Lint, typecheck and unit tests include the new review tests and grader changes in a clean clone. [Findings, earlier faults and document audit](../log/codex.md#second-review-of-1cef1f0-24-december-2026-brief-save-39)
+
+| Check | This build |
+| --- | --- |
+| Fresh setup | Node 22.23.1. `npm ci`, the README’s default `TWIGGY_DB=pglite npm run build` and the documented production start succeeded. The local homepage returned 200. |
+| Static checks | `npm run lint` and `npm run typecheck` each exited 0. |
+| Unit and review | 803 passed and 19 expected failures across 55 files in 34.34 s. Fourteen expected cases are newly reproduced probes. The other five are already tracked in STATE. |
+| Browser | 91 passed and three picture-only cases skipped, with one browser worker. The two independent browser cases produced one pass and one expected failure. |
+| Full HTTP and MCP black box | 60/60 across nine files in 608.89 s. This includes the real ten-minute expiry. |
+| Independent ordering and commerce | 27/27 in 26.62 s on the test clock, including expiry and the full lifecycle stream. |
+| Inspector | The README’s CLI listing worked. Legacy and modern each listed nine tools and placed and tracked the ₹343 test order. Each reported zero schema errors and 13 portability warnings. The modern tool listing SHA-256 was `f47806a6623a00b5881410debd2fb5660cc721d8b940fb1333e0772a737fb216`, identical to the recorded baseline. |
+| Accounts | Account smoke and both access probes passed. Unauthenticated reads returned 401, the login limiter returned 429 after two rejected sign-ins following a valid sign-in, and local signup and profile writes worked. Both demo setup runs worked with `DEMO_URL` pointing to port 3001. |
+| Historical Haiku, same app code | 30/40 original sample, 34/40 independently regraded, 8/8 scripted, zero recorded violations and zero orders without a yes. Sample mean 3.075 tools, median 4.508 s, P95 7.487 s. Scripted mean 6.25 tools, median 8.751 s, P95 9.503 s. Model accounting totals ₹12.4854, rounded to ₹12.49. The archived balance measurement was ₹12.54. [All six archives](../evals/regrade.md#review-of-the-24-december-haiku-report) |
+| Independent app regressions | Wrong-bill approval after a lassi question, continued use of a refused bill, loss of total caps on fresh manual previews, substitute consent, unexpected quantity edits, a later yes missing the no-model path, and false cut-off wording after the checkout response is lost. [Failing behaviors and controls](../log/codex.md#second-review-of-1cef1f0-24-december-2026-brief-save-39) |
+
+The hosted link, Neon, an external assistant connection, live-provider behavior, human language quality and physical devices were outside this local run. The live verification tasks above remain open.

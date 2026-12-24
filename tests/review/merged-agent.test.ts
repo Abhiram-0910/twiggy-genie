@@ -53,3 +53,26 @@ it('preserves the quantity when the user asks why an existing bill is over budge
   ]);
   expect(must(await viewCart(user.id)).item_count).toBe(3);
 });
+
+// The frozen question classifier misses an ordinary sentence opener and a quoted count.
+it.fails.each<{
+  question: string;
+  change: Script;
+}>([
+  { question: 'Do you know why the bill is so high?', change: [[['update_cart_item', { dish_id, quantity: 1 }]]] },
+  { question: 'Why are there 3 dishes on this bill?', change: [
+    [['update_cart_item', { dish_id, quantity: 0 }]],
+    [['add_to_cart', { dish_id, quantity: 1 }]],
+  ] },
+])('does not cut the quantity when asked "$question"', async ({ question, change }) => {
+  const { user, send } = await talk({ budget: 500 });
+  const original = await send('Kadai Paneer, please.', [
+    [['add_to_cart', { dish_id, quantity: 3 }]],
+    [['preview_order']],
+    'Say yes when I should place it.',
+  ]);
+  expect(original.receipt?.receipt.total).toBe(816);
+  expect(original.receipt?.receipt.second_question.needed).toBe(true);
+  await send(question, [...change, 'That is the quantity on the bill.']);
+  expect(must(await viewCart(user.id)).items).toMatchObject([{ dish_id, quantity: 3 }]);
+});

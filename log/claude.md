@@ -528,3 +528,32 @@ Black box on e4c4554 with the real ten-minute expiry: 60 of 60, 613 s.
 - The hidden tests stopped at their own guard before the first request. Their run printed exit code 0 from the filter behind it; the log says 2 of 2 files failed.
 - Left in the live database: the test users and orders of the black box and one guest without an order. The Neon check deleted all of its own.
 - My servers and the browser are stopped.
+
+## Round "connection, repairs, documents", 24 Dec (repair-claude-code-40.md)
+
+Skills: diagnosing-bugs, engineering-standards, security-check. Documentation of @vercel/functions through Context7, and its source 4.0.8.
+
+### A. The live link must not hang
+
+What was proven first, on the code that is live (1cef1f0):
+
+| Question | Test | Answer |
+|---|---|---|
+| A pooled connection that died | real driver, a socket that goes silent | 10.0 s, then an error |
+| A connection that never opens | the same, the socket never opens | still waiting after 25 s, and it keeps its place in the pool of five |
+| Does /api/choices wait for the database? | built app, a database address that never answers | No. 200 after 0.12 s, while /api/suggestions gave 503 after 10.7 s |
+| A cold or suspended function | live, five rounds after 6 idle minutes, four calls side by side | 0.3 to 1.5 s, no hang |
+| A queue in the browser | live, Browse opened six times in Chromium, not touched | none: 0 to 5 ms in the queue, 0.12 to 0.25 s for each call |
+
+So the database had two real faults, but the stall of 67 to 75 s is not explained by them alone: /api/choices was in it. All four calls ended in the second of the next click (browser record of Antigravity, 14:08:57 UTC). That fits a connection between browser and host that lost its answers until something new was sent. Not proven and not seen again.
+
+What changed:
+- **src/db/pool.ts**: the pool with our limits. `PatientClient` ends an attempt to connect after 5 s and says so at once. The driver closes the socket at that moment too, but then waits for the other side to agree, which a dead side never does. `PatientPool.connect` is the one door for single statements and transactions. There a connection that lay idle too long by the clock, or that never finished its last statement, is thrown away, and a failed attempt is repeated once. `attachDatabasePool` keeps the function awake until the idle connections are closed.
+- **src/server/fault.ts**: `inTime`, one time limit for all, and `LOAD_MS` of 12 s for a GET, used in http.ts and auth.ts. The status stream had its own copy of it before.
+- **tests/db/fake-neon.ts, pool.test.ts**: a socket below the real driver that answers, goes silent or never opens. It counts the statements, so "sent once" is a test and no hope.
+- Broke: a transaction that failed on a dead connection gave it back to the pool without an error (drizzle), so the next visitor got it. Found while writing the test.
+- Question: why is a statement never repeated after a timeout? Nobody knows if the database carried it out. An order could exist twice.
+- Question: why does a POST have no limit of 12 s? The work would go on, and the visitor would read "error" about an order that was placed.
+- Limit: 12 s is the limit of the server. When the answer is lost on the way, only the page itself can stop waiting (src/components/lib/api.ts, part E).
+
+Checks on ed183e0: lint, typecheck, build clean; unit 794 passed and 5 expected failures; quick black box 59 of 59; tool definitions byte for byte as on the live link. Built app on the real Neon database: same id twice 10 of 10 one order, two ids of one cart 10 of 10 one order, a friend against the host 10 of 10 never both; first call after 6 idle minutes 1.9 s, then 0.3 s; 31 test users made and deleted. security-check offline 0 FAIL, 2 LOOK as before. No migration, no new variable.

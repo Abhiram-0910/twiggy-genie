@@ -17,30 +17,25 @@ const POLITE = [
 
 const longestFirst = (words: string[]) => [...words].sort((a, b) => b.length - a.length).join('|');
 const KNOWN = new Set([...YES, ...POLITE]);
-const LONGEST = Math.max(...[...KNOWN].map((phrase) => phrase.split(' ').length));
 const HAS_YES = new RegExp(`(?:^| )(?:${longestFirst(YES)})(?= |$)`, 'u');
 
 /** Known phrases from the first word to the last. Not one pattern: "haan ji" is one phrase or two, and a pattern would try every mix of them. */
-function onlyKnown(text: string): boolean {
+export function onlyKnown(text: string, known: Set<string> = KNOWN): boolean {
   const words = text.split(' ');
+  const longest = Math.max(...[...known].map((phrase) => phrase.split(' ').length));
   const reached = new Set([0]);
   for (let from = 0; from < words.length; from += 1) {
     if (!reached.has(from)) continue;
-    for (let to = from + 1; to <= Math.min(from + LONGEST, words.length); to += 1) {
-      if (KNOWN.has(words.slice(from, to).join(' '))) reached.add(to);
+    for (let to = from + 1; to <= Math.min(from + longest, words.length); to += 1) {
+      if (known.has(words.slice(from, to).join(' '))) reached.add(to);
     }
   }
   return reached.has(words.length);
 }
 
-const plain = (message: string) => message.normalize('NFC').toLowerCase().replace(/👍|✅/gu, ' yes ')
-  .replace(/[.,!।\s\u200b-\u200d\ufe0f]+/gu, ' ').replace(/\p{Emoji_Modifier}/gu, '').trim();
-
-/** "Shall I place it?", "Order kar doon?", also in Hindi and Telugu. */
-const TO_PLACE = /\b(?:place|order|confirm|book|proceed|go ahead)\b|^\W*(?:so )?(?:(?:shall|should|may|can) i|(?:is (?:that|this|it) |all |looks |sound(?:s)? )?(?:ok|okay|good|fine|right|correct)|theek hai)\W*$|ऑर्डर|आर्डर|ఆర్డర్/iu;
-const MORE = /\b(?:add|also|too|as well|else|other|another|more|extra|with (?:it|that)|bhi|aur|kuch|inka|inko)\b|भी|और|कुछ|కూడా|ఇంకా|ఇంకో|మరో/iu;
-/** The text beside a bill asks something other than if the bill shall be ordered. An unknown question counts: that costs one more message. */
-export const asksForMore = (text: string): boolean => (text.match(/[^.!?।\n]+(?=[?？])/gu) ?? []).some((question) => !TO_PLACE.test(question) || MORE.test(question));
+/** Lower case, one space between words. A dash between two words is a pause: "Yes — go ahead". */
+export const plain = (message: string) => message.normalize('NFC').toLowerCase().replace(/👍|✅/gu, ' yes ')
+  .replace(/[.,!।—–\-\s\u200b-\u200d\ufe0f]+/gu, ' ').replace(/\p{Emoji_Modifier}/gu, '').trim();
 
 /** "Thanks", "looks good": it wishes nothing, and it is no yes either. */
 export const saysNothingNew = (message: string): boolean => onlyKnown(plain(message));

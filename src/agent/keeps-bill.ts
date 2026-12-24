@@ -17,15 +17,20 @@ const ABOUT = word([
 /** Words with which a question asks for something else: "can you make it milder?" */
 const WANTS = word([
   'can|could|would|should|possible|make|change|swap|switch|replace|add|remove|cancel|get|give|bring|order|want|need|prefer|instead|another|others?|else|different',
-  'something|anything|more|less|fewer|without|about|cheaper|milder|spicier|hotter|lighter|smaller|bigger|better|faster|options?|alternatives?|or|\\d+',
+  'something|anything|more|less|fewer|without|about|cheaper|milder|spicier|hotter|lighter|smaller|bigger|better|faster|options?|alternatives?|or|not \\d+',
   'sak\\p{L}*|badal\\p{L}*|kar\\p{L}*|do|dusr\\p{L}*|doosr\\p{L}*|aur|kam|jagah|hata\\p{L}*|bina|alag|chahiye|सक\\p{L}*[\\p{L}\\p{M}]*|बदल[\\p{L}\\p{M}]*|कर[\\p{L}\\p{M}]*|दो|दूसर[\\p{L}\\p{M}]*|और|कम|जगह|हटा[\\p{L}\\p{M}]*|बिना|अलग|चाहिए',
   'maar?ch\\p{L}*|che[sy]\\p{L}*|vere|inko\\p{L}*|badulu|takkuva|tee?s\\p{L}*|vaddu|మార్చ[\\p{L}\\p{M}]*|చే[\\p{L}\\p{M}]*|చెయ్[\\p{L}\\p{M}]*|వేరే|ఇంకో[\\p{L}\\p{M}]*|బదులు|తక్కువ|తీస[\\p{L}\\p{M}]*|వద్దు|లేకుండా',
 ].join('|'));
 
+/** "Do you know why", "do I pay": the English helper word, not the Hinglish two. */
+const HELPER = /^(?:and |so |ok |but )?do (?:you know|i|we|they|these|those)(?!\p{L})/u;
+/** A number in a question for the reason only repeats the bill: "why are there 3 dishes?". In "is 3 possible?" it is a wish. */
+const REASON = new RegExp(`^(?:and |so |ok |but )?how (?:much|long)(?!\\p{L})|${word('why|kyu\\p{L}*|kyon|enduku|क्यों|ఎందుకు').source}`, 'u');
+
 /** A plain question about the dish or the bill, without a word that may wish for something. Its answer changes no cart. */
 export function onlyAsksAboutBill(message: string): boolean {
   const text = message.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
-  return ASKS.test(text) && ABOUT.test(text) && !WANTS.test(text);
+  return ASKS.test(text) && ABOUT.test(text) && !WANTS.test(text.replace(HELPER, '')) && (!/\d/.test(text) || REASON.test(text));
 }
 
 /**

@@ -40,3 +40,11 @@ export function readQuantity(message: string): number | undefined {
 
 /** True when the user leaves it to Genie to take fewer, for example to stay in the budget. */
 export const mayLower = (message: string): boolean => [CONDITION, FEWER, TAKE_OFF].some((words) => words.test(plain(message)));
+
+/** "Do you know" is no two, and "this one" is no one. */
+const NO_NUMBER = /(?<!\p{L})(?:do (?:you|i|we|they|not|the|these|those)|(?:which|this|that|the|first|second|third|last|other|another|each|every|any|no) one)(?!\p{L})/gu;
+/** The message says this number at all: "just one for me". Then taking dishes away down to it is the user's own wish. */
+export const namesNumber = (message: string, quantity: number): boolean => (
+  [...plain(message).replace(NO_NUMBER, ' ').matchAll(new RegExp(`${START}${N}(?![\\p{L}\\p{M}\\p{N}])`, 'gu'))]
+    .some(([, word]) => (/^\d/.test(word!) ? Number(word) : NUMBERS.findIndex((names) => new RegExp(`^(?:${names})$`, 'u').test(word!)) + 1) === quantity)
+);

@@ -20,6 +20,13 @@ const plain = (text: string) => text.normalize('NFC').replace(/[\s-]+/g, ' ');
 /** The text without the names of cuisines. */
 export const withoutCuisines = (text: string) => FINDERS.reduce((rest, [, finder]) => rest.replace(finder, ' '), plain(text));
 
+const NOT = /(?<!\p{L})(?:no|not|don['’]?t|never|without|except|instead of|rather than|other than|or|nahi+n?|mat|bina|vaddu|नहीं|मत|बिना|వద్దు|లేకుండా)(?!\p{L})/iu;
+/** The one cuisine that a message wishes for: "only Chinese food". Undefined with two of them, with an "or", or with a no in the message. */
+export function wishedCuisine(message: string): Cuisine | undefined {
+  const [cuisine, second] = readCuisines(message);
+  return second || NOT.test(message) ? undefined : cuisine;
+}
+
 /** The cuisines that a text names, in English, Hinglish, Hindi or Telugu. */
 export function readCuisines(text: string): Cuisine[] {
   return FINDERS.filter(([, finder]) => finder.test(plain(text))).map(([cuisine]) => cuisine);

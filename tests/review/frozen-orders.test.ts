@@ -35,8 +35,7 @@ it.each(['Yes, please!', 'Haan ji!', 'जी हाँ।', 'అవును అ
 it('accepts an unambiguous localized approval with ordinary punctuation', () => {
   expect(isClearYes('हाँ जी।')).toBe(true);
 });
-// Open, STATE.md bugs: costs one more message.
-it.fails('accepts an approval with a dash', () => {
+it('accepts an approval with a dash', () => {
   expect(isClearYes('Yes — go ahead.')).toBe(true);
 });
 

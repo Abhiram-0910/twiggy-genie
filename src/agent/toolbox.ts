@@ -5,13 +5,16 @@ import {
   type AskedFor, type Cart, type ChatQuestion, type ChatReceipt, type ChatRules, type ChatStep, type GenieMessage, type Order, type Preview, type Profile, type Refusal, refuse,
   type SearchResult, type ToolName, TOOLS,
 } from '@/contract';
+import { secondQuestion } from '@/domain/confirm';
 import { mergeAsked, rulesInForce } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
 import { logFault, withRequestId } from '@/server/fault';
 import { serveMcp } from '@/server/mcp';
+import { wishedCuisine } from './cuisines';
 import { brief, describeCall, isFriendLine } from './describe';
 import { onlyAsksAboutBill } from './keeps-bill';
-import { mayLower, readQuantity } from './quantity';
+import { readLimits } from './limits';
+import { mayLower, namesNumber, readQuantity } from './quantity';
 import { sentencesIn } from './sentences';
 import { type ChatState, tighten, totalLimit } from './state';
 
@@ -35,6 +38,7 @@ const KEEP_QUANTITY = 'Blocked by code: the user did not ask for fewer. Keep the
 /** A substitute is a choice of the user (D164). After a question Genie may not ask again (D39), so he offers without one. */
 const noSubstitute = (dishes: string[], asked: boolean) => `Blocked by code: the user wants ${dishes.join(' and ')}, which is not possible, and has not agreed to another dish. `
   + `Add nothing now. Say why it is not possible and name the nearest dish that fits, with its price${asked ? '. Do not ask a question: say that you add it when the user says yes.' : ', and ask once if you should add it.'}`;
+const NOT_AGREED = 'Blocked by code: the user agreed to the dish that you offered in your last answer, and to no other. Add that one. If it is not possible, say so and offer another.';
 const ONLY_ASKS = 'Blocked by code: the user only asks about the bill and wishes no change. Leave the cart as it is and answer the question.';
 const OPEN_QUESTION = 'Blocked by code: a question to the user is open. Wait for the answer.';
 const CHANGES: ToolName[] = ['add_to_cart', 'update_cart_item', 'preview_order', 'place_order'];
@@ -47,21 +51,27 @@ const connect = (token: string) => createMCPClient({
   },
 });
 
-/** `mayOrder`: the newest message is a clear yes that was typed or tapped. `not_possible`: the only dishes it wishes for, and none can be had. */
-type Start = { token: string; profile: Profile; message: string; not_possible: string[]; state: ChatState; mayOrder: boolean; cart: Cart; emit: Emit };
+/**
+ * `mayOrder`: the newest message is a clear yes that was typed or tapped. `not_possible`: the only dishes it wishes for, and none can be had.
+ * `agreed`: it says yes to an offer in place of such a dish, and these are the dishes of the offer.
+ */
+type Start = { token: string; profile: Profile; message: string; not_possible: string[]; agreed: string[]; state: ChatState; mayOrder: boolean; cart: Cart; emit: Emit };
 
 /** All tools of one answer. Every call goes through `call`: rules of the user added, place_order guarded, the page told. */
-export async function openToolbox({ token, profile, message, not_possible, state: before, mayOrder, cart: cartBefore, emit }: Start) {
+export async function openToolbox({ token, profile, message, not_possible, agreed, state: before, mayOrder, cart: cartBefore, emit }: Start) {
   const mcp = await connect(token);
-  const log: TurnLog = { state: { ...before, offered: [] }, tool_calls: [], searches: [], question: null, receipt: null, order: null };
+  const log: TurnLog = { state: { ...before, offered: [], instead: [] }, tool_calls: [], searches: [], question: null, receipt: null, order: null };
   // Only a receipt from an earlier answer can be ordered, and only while this answer has not changed the cart.
   let orderable = mayOrder ? before.receipt : null;
   let items = cartBefore.item_count;
   let lines = cartBefore.items;
   const quantity = readQuantity(message);
   const onlyAsks = cartBefore.items.length > 0 && onlyAsksAboutBill(message);
-  /** The last receipt of this answer was above the budget or a limit, so fewer dishes would be Genie's way to save money. */
-  let tooDear = false;
+  const wished = wishedCuisine(message);
+  /** The bill is above the budget or a limit, so fewer dishes would be Genie's way to save money. "Keep it under 300" is the user's own way. */
+  let tooDear = secondQuestion(cartBefore.total, profile.budget).needed && readLimits(message).max_price === undefined;
+  const maySink = (to: number) => mayLower(message) || namesNumber(message, to);
+  const ownBefore = cartBefore.items.filter(({ name }) => !isFriendLine(name));
   // Dishes added in this answer. When the spare model takes over it may repeat the call, and the user asked only once.
   const justAdded = new Set<unknown>();
   /** How many stood there of a dish that this answer took out. Putting it back with fewer is taking dishes away too. */
@@ -108,7 +118,8 @@ export async function openToolbox({ token, profile, message, not_possible, state
       return refuse('INVALID_INPUT', text);
     } catch (error) {
       const id = logFault(`Genie's call of ${name}`, error);
-      return refuse('TEMPORARY_ERROR', withRequestId('The tool did not answer. Its effect is not known: look at the cart before you go on.', id));
+      const look = name === 'place_order' ? 'The order may stand. Say that you do not know it and that the user must check the orders' : 'Look at the cart before you go on';
+      return refuse('TEMPORARY_ERROR', withRequestId(`The tool did not answer. Its effect is not known. ${look}.`, id));
     }
   }
 
@@ -175,7 +186,7 @@ export async function openToolbox({ token, profile, message, not_possible, state
     if (typeof args.quantity !== 'number' || args.quantity < 1) return false; // 0 removes a dish, as in a swap
     const now = lines.find(({ dish_id }) => dish_id === args.dish_id)?.quantity ?? 0;
     // The number counts for one dish. With more dishes of the user it is not known for which, so nothing is forced.
-    if (quantity === undefined || lines.filter(({ name }) => !isFriendLine(name)).length !== 1) return tooDear && args.quantity < now && !mayLower(message);
+    if (quantity === undefined || lines.filter(({ name }) => !isFriendLine(name)).length !== 1) return tooDear && args.quantity < now && !maySink(args.quantity);
     if (args.quantity === quantity) return false;
     if (now === quantity) return true;
     args.quantity = quantity;
@@ -187,17 +198,16 @@ export async function openToolbox({ token, profile, message, not_possible, state
   function putBack(args: Record<string, unknown>, added: string[]) {
     const before = takenOut.get(args.dish_id);
     const given = typeof args.quantity === 'number' ? args.quantity : 1;
-    if (before === undefined || given >= before || !(before === quantity || (tooDear && !mayLower(message)))) return;
+    if (before === undefined || given >= before || !(before === quantity || (tooDear && !maySink(given)))) return;
     args.quantity = before;
     added.push('quantity');
   }
 
   /** "Make it three" names the number the dish shall have. Adding three to the one that is there would make four. */
   function totalNotMore(name: ToolName, given: Record<string, unknown>): [ToolName, Record<string, unknown>] {
-    const own = cartBefore.items.filter(({ name: dish }) => !isFriendLine(dish));
     const [line] = lines.filter(({ name: dish }) => !isFriendLine(dish));
     const { dish_id } = renameArguments(name, given);
-    const isTotal = name === 'add_to_cart' && quantity !== undefined && own.length === 1 && own[0]!.dish_id === dish_id && line?.dish_id === dish_id;
+    const isTotal = name === 'add_to_cart' && quantity !== undefined && ownBefore.length === 1 && ownBefore[0]!.dish_id === dish_id && line?.dish_id === dish_id;
     return isTotal ? ['update_cart_item', { dish_id, quantity }] : [name, given];
   }
 
@@ -212,11 +222,16 @@ export async function openToolbox({ token, profile, message, not_possible, state
       if (onlyAsks && (name === 'add_to_cart' || name === 'update_cart_item')) return refuse('INVALID_INPUT', ONLY_ASKS);
     }
     // The model has no confirmation id, and one that it makes up must not reach the page or the log.
-    const { args, added } = tighten(name, name === 'place_order' ? {} : given, log.state, items);
+    const { args, added } = tighten(name, name === 'place_order' ? {} : given, log.state, items, wished);
     if (name === 'update_cart_item' && takesFewer(args, added)) return refuse('INVALID_INPUT', KEEP_QUANTITY);
     if (name === 'add_to_cart') {
-      // What stood in the cart before is no substitute and may come back.
-      if (not_possible.length && !cartBefore.items.some(({ dish_id }) => dish_id === args.dish_id)) return refuse('INVALID_INPUT', noSubstitute(not_possible, before.asked));
+      // What the user had in the cart before is no substitute and may come back.
+      const isNew = !ownBefore.some(({ dish_id }) => dish_id === args.dish_id);
+      if (not_possible.length && isNew) {
+        log.state.instead!.push(String(args.dish_id));
+        return refuse('INVALID_INPUT', noSubstitute(not_possible, before.asked));
+      }
+      if (agreed.length && isNew && !agreed.includes(String(args.dish_id))) return refuse('INVALID_INPUT', NOT_AGREED);
       putBack(args, added);
     }
     const step: ChatStep = { tool: name, says: describeCall(name, args), state: 'running', args, added };

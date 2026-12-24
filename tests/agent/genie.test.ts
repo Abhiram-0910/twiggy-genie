@@ -61,7 +61,7 @@ describe('the conversation of the brief', () => {
     const { user, send } = await talk();
     const steps = order1() as unknown[];
     const first = await send(BRIEF, [...steps.slice(0, 3), new Error('429 Too Many Requests')] as never);
-    expect(first).toMatchObject({ outcome: 'receipt', error: null, text: expect.stringContaining('Say yes') });
+    expect(first).toMatchObject({ outcome: 'receipt', error: null, text: 'Here is your receipt. Shall I place the order for ₹272?' });
     expect(await send('yes', [])).toMatchObject({ outcome: 'ordered' });
     expect(await ordersOf(user.id)).toHaveLength(1);
   });

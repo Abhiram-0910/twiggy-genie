@@ -55,6 +55,23 @@ export function mergeAsked(a: AskedFor | null, b: AskedFor | null): AskedFor | n
   };
 }
 
+/** The most that the order in the cart may cost, named in the chat. With `portions` it was meant for so many dishes and ends when there are more. */
+export type Cap = { max_total: number; portions?: number };
+/** What the row of the cart keeps. The cap stands apart from the rules about food, because the published field asked_for has no place for it. */
+export type StoredRules = AskedFor & { cap?: Cap };
+
+export function splitRules(stored: StoredRules | null): { asked: AskedFor | null; cap: Cap | null } {
+  if (!stored) return { asked: null, cap: null };
+  const { cap = null, ...food } = stored;
+  return { asked: food.diet || food.allergens.length || food.unlabelled_allergies.length ? food : null, cap };
+}
+export const joinRules = (asked: AskedFor | null, cap: Cap | null): StoredRules | null => (
+  cap ? { ...(asked ?? { diet: null, allergens: [], unlabelled_allergies: [] }), cap } : asked
+);
+export const capFor = (cap: Cap | null, dishes: number): number | undefined => (
+  cap && (cap.portions === undefined || dishes <= cap.portions) ? cap.max_total : undefined
+);
+
 /** The profile with the rules of this order on top: never looser than the profile itself. */
 export function addRules(profile: Profile, asked: AskedFor | null): Profile {
   if (!asked) return profile;

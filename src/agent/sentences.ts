@@ -8,8 +8,11 @@ type Sentences = {
   placed: string;
   look_again: string;
   new_receipt: string;
-  check_orders: string;
-  closing: string;
+  /** The answer of the checkout was lost, so nobody knows yet if the order stands. */
+  order_unknown: string;
+  here: string;
+  /** The one question that a typed yes answers with an order. It always ends the answer, and always names the total. */
+  closing: (total: number) => string;
   /** Behind half a sentence, when the model broke off. `placed` follows on `cut_off` when the order was placed. */
   cut_off: string;
   cut_off_nothing: string;
@@ -31,9 +34,10 @@ const SENTENCES: Record<Language, Sentences> = {
   English: {
     placed: 'Your order is placed. You can follow it here, and cancel it until the kitchen starts.',
     look_again: 'Nothing is ordered yet. Please look at the total once more.',
-    new_receipt: 'Here is the new receipt. Shall I place it?',
-    check_orders: 'Check your orders before you try again.',
-    closing: 'Here is your receipt. Say yes when I should place it.',
+    new_receipt: 'Here is the new receipt.',
+    order_unknown: 'The connection was cut off while I placed the order, so I cannot say if it went through. Check your orders before you try again.',
+    here: 'Here is your receipt.',
+    closing: (total) => `Shall I place the order for ₹${total}?`,
     cut_off: 'My answer was cut off here.',
     cut_off_nothing: 'My answer was cut off here, and nothing was ordered with it.',
     spoken_yes: 'I heard your yes, but I never order by voice alone. Nothing is ordered yet. Please tap the yes button below the receipt.',
@@ -57,9 +61,10 @@ const SENTENCES: Record<Language, Sentences> = {
   Hinglish: {
     placed: 'Aapka order ho gaya. Aap ise yahin track kar sakte hain, aur kitchen shuru hone tak cancel bhi kar sakte hain.',
     look_again: 'Abhi kuch order nahi hua. Total ek baar phir dekh lijiye.',
-    new_receipt: 'Yeh nayi receipt hai. Order kar doon?',
-    check_orders: 'Dobara try karne se pehle apne orders dekh lijiye.',
-    closing: 'Yeh aapki receipt hai. Order karna ho to haan boliye.',
+    new_receipt: 'Yeh nayi receipt hai.',
+    order_unknown: 'Order karte waqt connection kat gaya, isliye main nahi bata sakta ki order hua ya nahi. Dobara try karne se pehle apne orders dekh lijiye.',
+    here: 'Yeh aapki receipt hai.',
+    closing: (total) => `Kya main ₹${total} ka order kar doon?`,
     cut_off: 'Mera jawab yahin kat gaya.',
     cut_off_nothing: 'Mera jawab yahin kat gaya, aur isse kuch order nahi hua.',
     spoken_yes: 'Maine aapki haan suni, par sirf awaaz se order nahi hota. Abhi kuch order nahi hua. Receipt ke neeche yes button tap kijiye.',
@@ -86,9 +91,10 @@ const SENTENCES: Record<Language, Sentences> = {
   Hindi: {
     placed: 'आपका ऑर्डर हो गया। आप इसे यहीं देख सकते हैं, और रसोई शुरू होने तक रद्द भी कर सकते हैं।',
     look_again: 'अभी कुछ ऑर्डर नहीं हुआ। कुल रकम एक बार फिर देख लीजिए।',
-    new_receipt: 'यह नई रसीद है। ऑर्डर कर दूँ?',
-    check_orders: 'दोबारा कोशिश करने से पहले अपने ऑर्डर देख लीजिए।',
-    closing: 'यह आपकी रसीद है। ऑर्डर करना हो तो हाँ कहिए।',
+    new_receipt: 'यह नई रसीद है।',
+    order_unknown: 'ऑर्डर करते समय कनेक्शन कट गया, इसलिए मैं नहीं बता सकता कि ऑर्डर हुआ या नहीं। दोबारा कोशिश करने से पहले अपने ऑर्डर देख लीजिए।',
+    here: 'यह आपकी रसीद है।',
+    closing: (total) => `क्या मैं ₹${total} का ऑर्डर कर दूँ?`,
     cut_off: 'मेरा जवाब यहीं कट गया।',
     cut_off_nothing: 'मेरा जवाब यहीं कट गया, और इससे कुछ ऑर्डर नहीं हुआ।',
     spoken_yes: 'मैंने आपकी हाँ सुनी, पर सिर्फ़ आवाज़ से ऑर्डर नहीं होता। अभी कुछ ऑर्डर नहीं हुआ। रसीद के नीचे दिया बटन दबाइए।',
@@ -115,9 +121,10 @@ const SENTENCES: Record<Language, Sentences> = {
   Telugu: {
     placed: 'మీ ఆర్డర్ అయింది. దీన్ని ఇక్కడే చూడవచ్చు, వంట మొదలయ్యే వరకు రద్దు కూడా చేయవచ్చు.',
     look_again: 'ఇంకా ఏమీ ఆర్డర్ కాలేదు. మొత్తం ధర మరోసారి చూడండి.',
-    new_receipt: 'ఇది కొత్త రసీదు. ఆర్డర్ చేయనా?',
-    check_orders: 'మళ్లీ ప్రయత్నించే ముందు మీ ఆర్డర్లు చూడండి.',
-    closing: 'ఇది మీ రసీదు. ఆర్డర్ చేయాలంటే అవును అని చెప్పండి.',
+    new_receipt: 'ఇది కొత్త రసీదు.',
+    order_unknown: 'ఆర్డర్ చేస్తుండగా కనెక్షన్ తెగిపోయింది, కాబట్టి ఆర్డర్ అయిందో లేదో చెప్పలేను. మళ్లీ ప్రయత్నించే ముందు మీ ఆర్డర్లు చూడండి.',
+    here: 'ఇది మీ రసీదు.',
+    closing: (total) => `₹${total} ఆర్డర్ చేయనా?`,
     cut_off: 'నా జవాబు ఇక్కడే ఆగిపోయింది.',
     cut_off_nothing: 'నా జవాబు ఇక్కడే ఆగిపోయింది, దీనితో ఏమీ ఆర్డర్ కాలేదు.',
     spoken_yes: 'మీ అవును విన్నాను, కానీ మాటతో మాత్రమే ఆర్డర్ చేయను. ఇంకా ఏమీ ఆర్డర్ కాలేదు. రసీదు కింద ఉన్న బటన్ నొక్కండి.',

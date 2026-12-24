@@ -17,6 +17,9 @@ const NOT_WISHED = /(?:\b(?:no|not|without|except|instead of|rather than)|n['’
 /** The user leaves it to Genie to take something else. */
 const OR_ELSE = /\b(?:or|else|otherwise|similar|like it|ya|nahi to|warna)\b(?!\s*\|)/;
 
+/** "… or cancel": the other way out is no other dish. */
+const OR_NOTHING = /\b(?:or else|or|else|otherwise|nahi to|warna)\s+(?:just |then |please |mujhe )?(?:cancel|nothing|none|no (?:order|food|dish)|stop|skip|forget|leave it|don['’]?t|do not|kuchh? (?:nahi|mat)|rehne do|mat|order mat)\b/g;
+
 type Named = {
   /** Dishes of the message that this user cannot get, with the reason: not sold in the city, or against diet or allergens. */
   impossible: string[];
@@ -48,9 +51,22 @@ export function namedDishes(message: string, profile: Profile, asked: AskedFor |
     if (wished) only.push(name);
   }
   if (!only.length) return { impossible, only };
-  const wishes = rest.replace(/\b(?:no|without)\s+\p{L}+/gu, ' ');
+  const wishes = rest.replace(OR_NOTHING, ' ').replace(/\b(?:no|without)\s+\p{L}+/gu, ' ');
   other ||= OR_ELSE.test(wishes)
     || KINDS.some((kind) => new RegExp(`\\b${kind}s?\\b`).test(wishes) && canGet(here.filter((dish) => plain(dish.name).endsWith(kind))))
     || readCuisines(wishes).some((cuisine) => canGet(here.filter((dish) => cuisineOf.get(dish.restaurant_id) === cuisine)));
   return { impossible, only: other ? [] : only };
+}
+
+/**
+ * The dishes that an answer offers in place of one that cannot be had. A yes agrees to these and to no other.
+ * `tried`: those that Genie wanted to add at once. Without a known name in the text, as in Hindi letters, they count as the offer.
+ */
+export function offeredDishes(text: string, tried: string[], profile: Profile, asked: AskedFor | null): string[] {
+  const rules = addRules(profile, asked);
+  const said = text.toLowerCase();
+  const named = catalog.dishes.filter((dish) => openIn.get(dish.restaurant_id) === profile.city && said.includes(plain(dish.name)) && checkDish(rules, dish).allowed)
+    .map(({ id }) => id);
+  const both = named.filter((id) => tried.includes(id));
+  return both.length ? both : named.length ? named : tried;
 }

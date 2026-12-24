@@ -3,7 +3,8 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { ModelMessage } from 'ai';
 import type { ChatState } from '@/agent/state';
-import type { Allergen, AskedFor, City, Diet, Dish, PersonBill, Receipt, Restaurant } from '@/contract';
+import type { Allergen, City, Diet, Dish, PersonBill, Receipt, Restaurant } from '@/contract';
+import type { StoredRules } from '@/domain/guard';
 import { user } from './auth-schema';
 
 export * from './auth-schema';
@@ -64,8 +65,8 @@ export const apiToken = pgTable('api_token', {
 export const cart = pgTable('cart', {
   user_id: userId().primaryKey(),
   version: integer('version').default(0).notNull(),
-  /** Rules the user named for this order, on top of the profile. Null again when the cart is ordered or emptied. */
-  asked_for: jsonb('asked_for').$type<AskedFor>(),
+  /** Rules and price limit the user named for this order, on top of the profile. Null again when the cart is ordered or emptied. */
+  asked_for: jsonb('asked_for').$type<StoredRules>(),
 });
 
 export const cartItem = pgTable('cart_item', {

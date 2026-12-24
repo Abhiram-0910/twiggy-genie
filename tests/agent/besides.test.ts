@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asksForMore } from '@/agent/clear-yes';
+import { asksElse } from '@/agent/order-question';
 import { mayLower } from '@/agent/quantity';
 import { addToCart, viewCart } from '@/server/cart';
 import { placeOrder, previewOrder } from '@/server/checkout';
@@ -11,10 +11,10 @@ const previewArgs = {} as Parameters<typeof previewOrder>[1];
 
 describe('a question beside the bill', () => {
   it.each(['Shall I place it?', 'Should I place this order for you?', 'Kya main ise place kar doon?', 'क्या मैं ऑर्डर कर दूँ?', 'ఆర్డర్ చేయాలా?', 'Shall I?', 'Two of them. Okay?', 'Here it is.', ''])('"%s" is about the order', (text) => {
-    expect(asksForMore(text)).toBe(false);
+    expect(asksElse(text)).toBe(false);
   });
   it.each(['Shall I add a dessert too?', 'Would you like to order anything else?', 'Want a drink?', 'Here is the bill. Kuch aur order karna hai?', 'और कुछ ऑर्डर करना है?', 'ఇంకా ఏమైనా ఆర్డర్ చేయాలా?'])('"%s" is about something else', (text) => {
-    expect(asksForMore(text)).toBe(true);
+    expect(asksElse(text)).toBe(true);
   });
 });
 

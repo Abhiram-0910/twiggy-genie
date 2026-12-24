@@ -18,8 +18,8 @@ vi.mock(import('@/server/mcp'), async (original) => {
   };
 });
 
-// The frozen closing sentence assumes a lost checkout reply means no order was saved.
-it.fails('does not say nothing was ordered when the checkout response was lost before the answer broke off', async () => {
+// On 1cef1f0 the closing sentence took a lost checkout reply for no order. Repaired.
+it('does not say nothing was ordered when the checkout response was lost before the answer broke off', async () => {
   const { user, send } = await talk({ budget: 1500 });
   const bill = await send('Kadai Paneer, please.', [
     [['add_to_cart', { dish_id: 'D0618' }]],

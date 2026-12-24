@@ -92,7 +92,7 @@ describe('a cuisine that nobody named', () => {
     ['dakshina bharata vantalu kavali', 'South Indian'],
   ])('stays for "%s"', async (message, cuisine) => {
     expect(await cuisineIn(message, cuisine)).toBe(cuisine);
-    expect(await cuisineIn(message, 'Seafood')).toBeUndefined();
+    expect(await cuisineIn(message, 'Seafood')).toBe(cuisine);
   });
 
   it('stays for the rest of the chat, and when it answers a question of Genie', async () => {

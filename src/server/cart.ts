@@ -6,7 +6,7 @@ import {
 import { type Db, db } from '@/db/client';
 import { cart, cartItem, dish, restaurant } from '@/db/schema';
 import type { CartLine } from '@/domain/bill';
-import { addRules, checkDish, mergeAsked, readAsk } from '@/domain/guard';
+import { addRules, type Cap, checkDish, joinRules, mergeAsked, readAsk, splitRules, type StoredRules } from '@/domain/guard';
 import { toLine } from '@/domain/receipt';
 import { toRestaurantCard } from './catalog';
 import { type OpenGroup, readGroup } from './group-store';
@@ -16,6 +16,7 @@ import { loadProfile, PROFILE_MISSING } from './users';
 export type CartContent = {
   version: number;
   asked: AskedFor | null;
+  cap: Cap | null;
   restaurant: Restaurant | null;
   /** The dishes of the user first, then those of friends in a group order. */
   lines: CartLine[];
@@ -37,7 +38,7 @@ export async function readCart(tx: Db, userId: string): Promise<CartContent> {
     .orderBy(asc(dish.id));
   const group = await readGroup(tx, userId);
   const lines = [...rows.map(({ dish, quantity }) => ({ dish, quantity })), ...(group?.lines ?? [])];
-  return { version: row?.version ?? 0, asked: row?.asked_for ?? null, restaurant: rows[0]?.restaurant ?? (lines.length ? group!.restaurant : null), lines, group };
+  return { version: row?.version ?? 0, ...splitRules(row?.asked_for ?? null), restaurant: rows[0]?.restaurant ?? (lines.length ? group!.restaurant : null), lines, group };
 }
 
 export async function findDish(dishId: string) {
@@ -59,7 +60,7 @@ export const refuseClosed = ({ is_open, name }: Restaurant, dishId: string) => (
 );
 
 /** Every change raises the version, and with it every older confirmation id stops working. Without `asked_for` the rules stay. */
-export async function raiseVersion(tx: Db, userId: string, asked_for?: AskedFor | null): Promise<void> {
+export async function raiseVersion(tx: Db, userId: string, asked_for?: StoredRules | null): Promise<void> {
   await tx.update(cart).set({ version: sql`${cart.version} + 1`, asked_for }).where(eq(cart.user_id, userId));
 }
 
@@ -70,7 +71,7 @@ export async function storeAsk(tx: Db, userId: string, content: CartContent, inp
   const asked = mergeAsked(content.asked, ask);
   // Merging the stored rules with themselves gives them the same field order, so the texts can be compared.
   if (JSON.stringify(asked) === JSON.stringify(mergeAsked(content.asked, content.asked))) return content;
-  await raiseVersion(tx, userId, asked);
+  await raiseVersion(tx, userId, joinRules(asked, content.cap));
   return { ...content, asked, version: content.version + 1 };
 }
 
@@ -90,14 +91,30 @@ export async function viewCart(userId: string): Promise<Result<Cart>> {
   return toCart(await readCart(db, userId));
 }
 
-/** Rules named in the chat count for the cart at once, and a bill from before them can no longer be ordered, wherever it was made. */
-export async function hearRules(userId: string, asked: AskedFor | null): Promise<Result<Cart>> {
+/** The price limit of a chat: the whole order, or the dishes it was said for. */
+export type ChatLimit = { max_total?: number; whole_order?: boolean; portions?: number };
+export const countDishes = (lines: CartLine[]) => lines.reduce((sum, { quantity }) => sum + quantity, 0);
+const toCap = ({ max_total, whole_order, portions }: ChatLimit, lines: CartLine[]): Cap | null => (
+  max_total === undefined ? null : { max_total, ...(!whole_order && { portions: portions ?? countDishes(lines) }) }
+);
+
+/** Rules and price limit named in the chat count for the cart at once, and a bill from before them can no longer be ordered, wherever it was made. Without `limit` the one on the cart stays. */
+export async function hearRules(userId: string, asked: AskedFor | null, limit?: ChatLimit): Promise<Result<Cart>> {
   return db.transaction(async (tx) => {
     await lockCart(tx, userId);
     const before = await readCart(tx, userId);
     if (!before.lines.length) return toCart(before);
-    await raiseVersion(tx, userId, mergeAsked(before.asked, asked));
+    await raiseVersion(tx, userId, joinRules(mergeAsked(before.asked, asked), limit ? toCap(limit, before.lines) : before.cap));
     return toCart(await readCart(tx, userId));
+  });
+}
+
+/** Puts the price limit of the chat on a cart that the chat has just filled. Its bill was checked against the limit already, so it stays valid. */
+export async function keepLimit(userId: string, limit: ChatLimit): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockCart(tx, userId);
+    const { lines, asked } = await readCart(tx, userId);
+    if (lines.length) await tx.update(cart).set({ asked_for: joinRules(asked, toCap(limit, lines)) }).where(eq(cart.user_id, userId));
   });
 }
 

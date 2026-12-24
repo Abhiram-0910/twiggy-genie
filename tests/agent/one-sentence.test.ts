@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { single } from '@/agent/models';
+import type { Language } from '@/agent/language';
 import { sentencesIn } from '@/agent/sentences';
 import type { ToolName } from '@/contract';
 import { pick } from '../server/helpers';
@@ -7,6 +8,7 @@ import { fakeModel, type Script, talk } from './fake';
 
 const dish = pick(({ veg_type }, open, city) => veg_type === 'veg' && open && city === 'Bengaluru');
 const toBill: Script[number] = [['add_to_cart', { dish_id: dish.id }], ['preview_order']];
+const ending = (language: Language) => `${sentencesIn(language).here} ${sentencesIn(language).closing(dish.price)}`;
 const shown = (parts: { type: string; delta?: string }[]) => parts.map(({ delta }) => delta ?? '').join('');
 
 describe('an answer always says something', () => {
@@ -15,7 +17,7 @@ describe('an answer always says something', () => {
       const { parts, send } = await talk();
       const { text, outcome } = await send(message, [toBill, '']);
       expect(outcome).toBe('receipt');
-      expect(text).toBe(sentencesIn(language).closing);
+      expect(text).toBe(ending(language));
       expect(shown(parts)).toBe(text);
     });
 
@@ -34,12 +36,14 @@ describe('an answer always says something', () => {
         controller.close();
       } }),
     }));
-    expect((await send('a masala dosa', single(model))).text).toBe(`Let me look.\n${sentencesIn('English').closing}`);
+    expect((await send('a masala dosa', single(model))).text).toBe(`Let me look.\n${ending('English')}`);
   });
 
-  it('keeps the words of the model when it has some', async () => {
-    const { send } = await talk();
-    expect((await send('a masala dosa', [toBill, 'Here it is. Shall I?'])).text).toBe('Here it is. Shall I?');
+  it('keeps the words of the model when it has some, and asks for the order itself', async () => {
+    const { parts, send } = await talk();
+    const { text } = await send('a masala dosa', [toBill, 'A crisp dosa. Shall I?']);
+    expect(text).toBe(`A crisp dosa.\n${sentencesIn('English').closing(dish.price)}`);
+    expect(shown(parts)).not.toContain('Shall I?');
   });
 });
 

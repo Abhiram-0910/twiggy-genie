@@ -31,7 +31,7 @@ describe.each(ways)('an answer that breaks off by %s', (_name, broken) => {
     const { send, parts } = await talk({ budget: 5000 });
     const turn = await send('a curry please', broken(bill));
     expect(turn).toMatchObject({ outcome: 'receipt', error: null });
-    expect(onPage(parts)).toMatch(/cut off here, and nothing was ordered with it\. Here is your receipt\. Say yes when I should place it\.$/);
+    expect(onPage(parts)).toMatch(/cut off here, and nothing was ordered with it\. Here is your receipt\. Shall I place the order for ₹272\?$/);
     expect(await send('yes')).toMatchObject({ outcome: 'ordered' });
   });
 

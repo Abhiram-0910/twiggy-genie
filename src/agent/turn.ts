@@ -1,19 +1,20 @@
 import { isDeepStrictEqual } from 'node:util';
 import { isStepCount, type ModelMessage, streamText } from 'ai';
-import type { ChatError, ChatErrorCode, ChatInput, ChatUsage, Profile } from '@/contract';
-import { hearRules, viewCart } from '@/server/cart';
+import type { ChatError, ChatErrorCode, ChatInput, ChatUsage, Profile, Receipt } from '@/contract';
+import { hearRules, keepLimit, viewCart } from '@/server/cart';
 import { logFault } from '@/server/fault';
 import { withShortToken } from '@/server/tokens';
 import { clarification, leavesTheChoice } from './clarify';
-import { asksForMore, isClearYes } from './clear-yes';
+import { isClearYes } from './clear-yes';
 import { readCuisines } from './cuisines';
 import { hintsFor } from './hints';
 import { keepsBill } from './keeps-bill';
 import { type Brain, costInRupees } from './models';
-import { namedDishes } from './named';
+import { namedDishes, offeredDishes } from './named';
+import { asksElse, lastEnd, withoutOrderQuestion } from './order-question';
 import { PROMPT, recent, situation } from './prompt';
 import { chatError, sentencesIn } from './sentences';
-import { type ChatState, hearMessage } from './state';
+import { type ChatState, hearMessage, lifts } from './state';
 import type { OpenChat } from './store';
 import { type Emit, openToolbox, type TurnLog } from './toolbox';
 
@@ -37,20 +38,28 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   const language = state.language ?? 'English';
   const say = sentencesIn(language);
   const usage: ChatUsage = { ...NO_USAGE };
+  // Beside a question about something else, a typed or spoken yes answers that question. The button still means the receipt.
+  const elsewhere = state.asked && !state.just_shown && !input.receipt_id;
+  // After a wish for a change a yes belongs to the change, and a yes to another question belongs to that one. The receipt from before is over.
+  const keeps = keepsBill(input.message) && !(clearYes && elsewhere);
   const finish = (log: TurnLog, text: string, error: ChatError | null, answer: ModelMessage[]) => {
     if (error) emit({ type: 'data-error', data: error });
-    const asked = Boolean(log.question) || (!log.receipt && !log.order && /[?？]\s*$/.test(text));
+    const bill = openBill(log, keeps);
+    // "A dessert too?" beside the bill: a typed yes is the answer to that, so it does not place the order.
+    const besides = bill !== null && asksElse(text, bill.receipt);
+    const asked = Boolean(log.question) || (bill ? besides : !log.order && /[?？]\s*$/.test(text));
     const outcome: Outcome = error ? 'error' : log.order ? 'ordered' : log.question?.kind === 'second_yes' ? 'second_question'
       : log.receipt ? 'receipt' : asked ? 'question' : 'talk';
     const { state: after, ...facts } = log;
     const proposed = asked ? readCuisines([log.question?.question ?? text, ...(log.question?.options ?? [])].join(', ')) : [];
-    // After another question a yes belongs to that question, and after a wish for a change it belongs to the change. The receipt from before is over.
-    const receipt = (asked || !keepsBill(input.message)) && !log.receipt ? null : after.receipt;
-    // "A dessert too?" beside the bill: a typed yes is the answer to that, so it does not place the order.
-    const besides = Boolean(log.receipt) && asksForMore(text);
+    const receipt = (asked || !keeps) && !log.receipt ? null : after.receipt;
+    // The answer ended with the question about this bill, so the next yes is no yes to an offer beyond a limit.
+    const closed = bill !== null && !asked && !error;
+    // After a lost answer of the checkout a yes shows what became of the order: an id orders once.
+    const just_shown = lostOrder(log) || (log.receipt !== null && !besides && log.question?.kind !== 'clarify');
     return {
       turn: { ...facts, text, outcome, error, usage: { ...usage, ms: Date.now() - started } },
-      chat: { ...chat, state: { ...after, receipt, asked: asked || besides, proposed, just_shown: Boolean(log.receipt) && log.question?.kind !== 'clarify' && !besides }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
+      chat: { ...chat, state: { ...after, receipt, asked, proposed, just_shown, ...(closed && { offered: [] }) }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
     };
   };
   const spokenBy = (text: string): ModelMessage[] => (text ? [{ role: 'assistant', content: text }] : []);
@@ -61,18 +70,21 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     return finish(nothing, '', error, spokenBy(error.message));
   }
 
-  // Beside a question about something else, a typed or spoken yes answers that question. The button still means the receipt.
-  const elsewhere = state.asked && !state.just_shown && !input.receipt_id;
   return withShortToken(userId, async (token) => {
-    const newRules = !isDeepStrictEqual([state.bans, state.limits], [chat.state.bans, chat.state.limits]);
-    const cart = newRules ? await hearRules(userId, state.bans) : await viewCart(userId);
+    // The limit on the cart may come from another chat, so a yes beyond it must reach the cart also when this chat has none.
+    const newLimit = lifts(chat.state, input.message, clearYes, 'price')
+      || state.limits.max_total !== chat.state.limits.max_total || state.limits.whole_order !== chat.state.limits.whole_order;
+    const newRules = newLimit || !isDeepStrictEqual([state.bans, state.limits], [chat.state.bans, chat.state.limits]);
+    const cart = newRules ? await hearRules(userId, state.bans, newLimit ? state.limits : undefined) : await viewCart(userId);
     if (!cart.ok) throw new Error(cart.refusal.message);
     if (newRules && cart.item_count) emit({ type: 'data-cart', id: 'cart', data: cart }); // the page takes a bill away that was made by hand
     const { impossible, only } = namedDishes(input.message, profile, state.bans);
-    const box = await openToolbox({ token, profile, message: input.message, not_possible: only, state, mayOrder: clearYes && !input.spoken && !elsewhere, cart, emit });
+    const box = await openToolbox({ token, profile, message: input.message, not_possible: only, agreed: clearYes ? state.instead ?? [] : [], state, mayOrder: clearYes && !input.spoken && !elsewhere, cart, emit });
     try {
       // The button, or a yes right after the receipt, has only one meaning. No model is needed, so none can get it wrong.
-      if (clearYes && state.receipt && !elsewhere && (input.receipt_id || state.just_shown || input.spoken)) {
+      // After a question in between the model carries the yes out, and the code does when there is no model: the bill is still the last thing that was asked.
+      const meansBill = clearYes && state.receipt !== null && !elsewhere;
+      if (meansBill && state.receipt && (input.receipt_id || state.just_shown || input.spoken || !brain)) {
         const text = input.spoken ? await askForTap(box, state.receipt, say) : await orderNow(box, say);
         emitText(emit, 'answer', text);
         return finish(box.log, text, null, spokenBy(text));
@@ -96,13 +108,26 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
       const facts = situation(profile, cart, state, impossible,
         await hintsFor(userId, input.message, state.bans, state.asked && leavesTheChoice(input.message)));
       const messages: ModelMessage[] = [...recent(chat.messages), { role: 'user', content: `Situation (from the server): ${facts}\n\nMessage: ${input.message}` }];
-      const { text, error, request, answer } = await think({ brain, box, messages, usage, emit, say });
+      const { text, error, request, answer } = await think({ brain, box, messages, usage, emit, say, keeps });
+      if (meansBill && error && !text && !box.log.tool_calls.length) {
+        const done = await orderNow(box, say);
+        emitText(emit, 'answer', done);
+        return finish(box.log, done, null, spokenBy(done));
+      }
+      if (only.length) box.log.state.instead = offeredDishes([text, box.log.question?.question].join(' '), box.log.state.instead ?? [], profile, state.bans);
+      const filled = box.log.tool_calls.some(({ name, ok }) => ok && (name === 'add_to_cart' || name === 'update_cart_item'));
+      if (filled && box.log.state.limits.max_total !== undefined) await keepLimit(userId, box.log.state.limits);
       return finish(box.log, text, error && chatError(error, language, request), answer);
     } finally {
       await box.close();
     }
   });
 }
+
+/** The bill that a yes to this answer may order: a new one, or the one from before when the message wished for no change. */
+const openBill = (log: TurnLog, keeps: boolean) => log.receipt ?? (keeps && !log.question && !log.order && !lostOrder(log) ? log.state.receipt : null);
+/** The checkout was called and its answer never came. */
+const lostOrder = (log: TurnLog) => !log.order && log.tool_calls.some(({ name, refusal_code }) => name === 'place_order' && refusal_code === 'TEMPORARY_ERROR');
 
 type Box = Awaited<ReturnType<typeof openToolbox>>;
 
@@ -119,10 +144,10 @@ async function orderNow(box: Box, say: Say): Promise<string> {
   const placed = await box.call('place_order', {});
   if (placed.ok) return say.placed;
   if (box.log.question) return say.look_again;
+  if (placed.refusal.code === 'TEMPORARY_ERROR') return say.order_unknown;
   const why = say.refused[placed.refusal.code] ?? placed.refusal.message;
-  if (placed.refusal.code === 'TEMPORARY_ERROR') return `${why} ${say.check_orders}`;
   const again = await box.call('preview_order', {});
-  return `${why} ${again.ok ? say.new_receipt : again.refusal.message}`;
+  return `${why} ${again.ok ? `${say.new_receipt} ${say.closing(box.log.receipt!.receipt.total)}` : again.refusal.message}`;
 }
 
 /** A spoken yes orders nothing: the microphone may have heard somebody else. The receipt comes again, for a tap on its button. */
@@ -135,13 +160,22 @@ async function askForTap(box: Box, receipt: NonNullable<ChatState['receipt']>, s
   return say.spoken_yes;
 }
 
-type Thinking = { brain: Brain; box: Box; messages: ModelMessage[]; usage: ChatUsage; emit: Emit; say: Say };
+type Thinking = { brain: Brain; box: Box; messages: ModelMessage[]; usage: ChatUsage; emit: Emit; say: Say; keeps: boolean };
+
+/** Writes the closing words into the history as part of the same answer, in place of the question that the page did not show. */
+function endWith(answer: ModelMessage[], closing: string, bill?: Receipt) {
+  const last = answer.at(-1);
+  if (last?.role !== 'assistant') return void answer.push({ role: 'assistant', content: closing });
+  const parts = typeof last.content === 'string' ? [{ type: 'text' as const, text: last.content }] : last.content;
+  last.content = [...parts.map((part) => (bill && part.type === 'text' ? { ...part, text: withoutOrderQuestion(part.text, bill) } : part))
+    .filter((part) => part.type !== 'text' || part.text.trim()), { type: 'text', text: closing }];
+}
 
 /** A provider that names an unknown reason after a whole sentence has not broken off. */
 const WHOLE_SENTENCE = /[.!?।…]["'”’)\s]*$/;
 
 /** The loop of the model: at most 8 steps, one tool at a time, and a question ends it. */
-async function think({ brain, box, messages, usage, emit, say }: Thinking) {
+async function think({ brain, box, messages, usage, emit, say, keeps }: Thinking) {
   const texts: string[] = [];
   const answer: ModelMessage[] = [];
   let step = 0;
@@ -150,6 +184,19 @@ async function think({ brain, box, messages, usage, emit, say }: Thinking) {
   let error: ChatErrorCode | null = null;
   let ended = '';
   let request: string | undefined;
+  /** Text behind the last finished sentence. Beside a bill it waits: if it becomes "Shall I place it?", the code asks that instead. */
+  let held = '';
+  const tell = (more: string, whole: boolean) => {
+    const bill = openBill(box.log, keeps)?.receipt;
+    const all = held + more;
+    const end = whole || !bill ? all.length : lastEnd(all);
+    held = all.slice(end);
+    const delta = bill ? withoutOrderQuestion(all.slice(0, end), bill) : all.slice(0, end);
+    if (!delta) return;
+    texts[texts.length - 1] += delta;
+    if (delta.trim()) spoke = true;
+    emit({ type: 'text-delta', id: `text-${texts.length}`, delta });
+  };
   const result = streamText({
     model: brain.model, instructions: PROMPT, messages, tools: await box.forModel(),
     toolCallConcurrency: 1, maxOutputTokens: MAX_OUTPUT_TOKENS, maxRetries: 0, timeout: { totalMs: MAX_ANSWER_MS },
@@ -171,25 +218,32 @@ async function think({ brain, box, messages, usage, emit, say }: Thinking) {
     if (part.type === 'text-start') {
       texts.push('');
       emit({ type: 'text-start', id: `text-${texts.length}` });
-    } else if (part.type === 'text-delta') {
-      texts[texts.length - 1] += part.text;
-      if (part.text.trim()) spoke = true;
-      emit({ type: 'text-delta', id: `text-${texts.length}`, delta: part.text });
-    } else if (part.type === 'text-end') emit({ type: 'text-end', id: `text-${texts.length}` });
+    } else if (part.type === 'text-delta') tell(part.text, false);
+    else if (part.type === 'text-end') {
+      tell('', true);
+      emit({ type: 'text-end', id: `text-${texts.length}` });
+    }
     else if (part.type === 'tool-call') spoke = false;
     else if (part.type === 'finish-step') ended = part.finishReason;
     else if (part.type === 'abort') error = 'TIME_LIMIT';
     else if (part.type === 'error') error = 'MODEL_UNAVAILABLE';
   }
+  if (held) tell('', true);
   let text = texts.map((piece) => piece.trim()).filter(Boolean).join('\n');
   const { question, receipt, order } = box.log;
   const cutOff = spoke && (error !== null || (ended !== 'stop' && ended !== 'tool-calls' && !WHOLE_SENTENCE.test(text)));
-  const facts = question?.kind === 'second_yes' ? say.look_again : question ? null : receipt ? say.closing : order ? say.placed : null;
-  const closing = [cutOff && (order ? say.cut_off : say.cut_off_nothing), facts].filter(Boolean).join(' ');
-  if (closing && (error || cutOff || !spoke)) {
+  const lost = lostOrder(box.log);
+  const bill = openBill(box.log, keeps)?.receipt;
+  const broken = error !== null || cutOff || !spoke;
+  // The question about the order ends every whole answer beside an open bill, unless the model has asked for something else.
+  const closes = bill && (receipt || !broken) && !asksElse(text, bill);
+  const facts = question?.kind === 'second_yes' ? say.look_again : question ? null : lost ? say.order_unknown
+    : bill ? [receipt && broken && say.here, closes && say.closing(bill.total)].filter(Boolean).join(' ') : order && broken ? say.placed : null;
+  const closing = [cutOff && (order || lost ? say.cut_off : say.cut_off_nothing), facts].filter(Boolean).join(' ');
+  if (closing && (closes || lost || broken)) {
     emitText(emit, 'closing', closing);
     text = [text, closing].filter(Boolean).join('\n');
-    answer.push({ role: 'assistant', content: closing });
+    endWith(answer, closing, bill);
     // Only the closing words are missing. Receipt and order were made by code and are real, so this is no error for the user.
     if (facts) error = null;
     else error ??= 'TEMPORARY_ERROR';

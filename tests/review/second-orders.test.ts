@@ -16,7 +16,7 @@ const bill: Script = [[['add_to_cart', { dish_id: paneer }]], [['preview_order']
 const tryToOrder: Script = [[['place_order']], 'Here is the result.'];
 const setup = () => talk({ city: 'Bengaluru', diet: 'veg', budget: 10_000 });
 
-// Expected failures are the reproduced faults on the frozen 1cef1f0 application.
+// Each of these faults was reproduced on 1cef1f0. All are repaired and pass now.
 describe('approval after a receipt', () => {
   it.each([
     ['please swap it for rice', 'yes'],
@@ -47,14 +47,14 @@ describe('approval after a receipt', () => {
     expect((await send('yes', tryToOrder)).order?.total).toBe(272);
   });
 
-  it.fails('handles approval after a plain spice question when the model is unavailable', async () => {
+  it('handles approval after a plain spice question when the model is unavailable', async () => {
     const { send } = await setup();
     await send('Kadai Paneer, please.', bill);
     await send('Is it very spicy?', ['It is a 4 out of 5.']);
     expect((await send('yes', null)).order?.total).toBe(272);
   });
 
-  it.fails.each([
+  it.each([
     ['Should I order a lassi?', 'yes'],
     ['Lassi order kar doon?', 'haan'],
     ['क्या लस्सी ऑर्डर कर दूँ?', 'हाँ'],
@@ -67,7 +67,7 @@ describe('approval after a receipt', () => {
     expect(must(await listOrders(user.id)).orders).toEqual([]);
   });
 
-  it.fails('retires a different tab’s earlier confirmation when a replacement preview is refused for price', async () => {
+  it('retires a different tab’s earlier confirmation when a replacement preview is refused for price', async () => {
     const { user, send } = await setup();
     must(await add(user.id, paneer));
     const earlier = must(await preview(user.id));
@@ -82,7 +82,7 @@ describe('substitute agreement', () => {
   const ask = 'Egg fried rice only, or cancel.';
   const addRice: Script = [[['add_to_cart', { dish_id: rice }]], 'Jeera Rice is in your cart.'];
 
-  it.fails('keeps a substitute out if the user gives cancellation as the only alternative', async () => {
+  it('keeps a substitute out if the user gives cancellation as the only alternative', async () => {
     const { user, send } = await talk({ city: 'Bengaluru', diet: 'veg', allergens: ['egg'] });
     await send(ask, addRice);
     expect(must(await viewCart(user.id)).items).toEqual([]);
@@ -94,7 +94,7 @@ describe('substitute agreement', () => {
     expect(must(await viewCart(user.id)).items).toMatchObject([{ dish_id: rice, quantity: 1 }]);
   });
 
-  it.fails('keeps an unoffered dish out after yes to an offer for a different substitute', async () => {
+  it('keeps an unoffered dish out after yes to an offer for a different substitute', async () => {
     const { user, send } = await talk({ city: 'Bengaluru', diet: 'veg', allergens: ['egg'] });
     const offered = await send('Egg fried rice, please.', [[['add_to_cart', { dish_id: rice }]], 'I can offer Jeera Rice for ₹272. Shall I add it?']);
     expect(offered.receipt).toBeNull();
@@ -103,7 +103,7 @@ describe('substitute agreement', () => {
     expect(must(await viewCart(user.id)).items.map(({ dish_id }) => dish_id)).not.toContain(paratha);
   });
 
-  it.fails('does not treat a friend’s existing dish as a prior dish of the host', async () => {
+  it('does not treat a friend’s existing dish as a prior dish of the host', async () => {
     const { user, send } = await talk({ city: 'Bengaluru', diet: 'veg', allergens: ['egg'] });
     must(await add(user.id, paneer));
     const link = must(await openGroup(user.id));
@@ -125,7 +125,7 @@ describe('cart rules independent of the chat', () => {
     expect(must(await viewCart(user.id)).item_count).toBe(MAX_QUANTITY);
   });
 
-  it.fails('keeps a new total cap when a different tab opens a fresh manual bill', async () => {
+  it('keeps a new total cap when a different tab opens a fresh manual bill', async () => {
     const { user, send } = await setup();
     must(await add(user.id, paneer));
     const old = must(await preview(user.id));
@@ -150,7 +150,7 @@ describe('cart rules independent of the chat', () => {
     expect(must(await viewCart(user.id)).items).toHaveLength(2);
   });
 
-  it.fails('keeps a group total cap after a friend changes quantity', async () => {
+  it('keeps a group total cap after a friend changes quantity', async () => {
     const { user, send } = await setup();
     must(await add(user.id, rice));
     const link = must(await openGroup(user.id));

@@ -10,8 +10,7 @@ const onePaneer: Script = [
   'Here is your bill for one Kadai Paneer.',
 ];
 
-// Open, STATE.md bugs: the search then runs without a cuisine.
-it.fails('keeps the named cuisine when the model submits a different one', async () => {
+it('keeps the named cuisine when the model submits a different one', async () => {
   const { send } = await talk();
   const turn = await send('Only Chinese food, please.', [
     [['search_restaurants', { cuisine: 'South Indian' }]],
@@ -54,8 +53,8 @@ it('preserves the quantity when the user asks why an existing bill is over budge
   expect(must(await viewCart(user.id)).item_count).toBe(3);
 });
 
-// The frozen question classifier misses an ordinary sentence opener and a quoted count.
-it.fails.each<{
+// On 1cef1f0 an ordinary sentence opener and a quoted count slipped past. Repaired.
+it.each<{
   question: string;
   change: Script;
 }>([

@@ -346,3 +346,24 @@ test('W8: after Log out with a dish in cart, no authenticated call or 401 goes o
   expect(authOnly, `unexpected calls after logout: ${JSON.stringify(afterLogout)}`).toEqual([]);
   expect(afterLogout.filter(({ status }) => status === 401)).toEqual([]);
 });
+
+test('W9: stranger typing the brief sentence without a city and with model off keeps text and sees clear next steps', async ({ page }) => {
+  const sentence = "order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian";
+  for (const [width, height] of [[1536, 775], [390, 844], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.evaluate(() => localStorage.removeItem('twiggy_guest_token'));
+    await page.reload();
+    const box = page.locator('textarea');
+    await box.fill(sentence);
+    await page.getByRole('button', { name: 'Ask Genie' }).click();
+    await expect(page.getByText('One thing first: where are you? Tap your city and I start.')).toBeVisible();
+    await expect(box).toHaveValue(sentence);
+
+    await page.getByRole('button', { name: /Bengaluru/ }).click();
+    await expect(page.getByText('I cannot think right now')).toBeVisible({ timeout: 8000 });
+    await expect(page.locator('.talk .me')).toContainText(sentence);
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Pick by hand' })).toHaveAttribute('href', '/browse');
+  }
+});

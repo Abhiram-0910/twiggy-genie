@@ -25,7 +25,7 @@ describe('rules named only in the conversation', () => {
     const less = must(await search(user, { ...base, ...noPeanuts, diet: 'veg' }));
     expect(less.fitting_dishes).toBeLessThan(all.fitting_dishes);
     expect(must(await search(user, base)).fitting_dishes).toBe(all.fitting_dishes);
-    expect(must(await search(user, { ...base, exclude_allergens: ['fish'] })).not_known?.[0]).toContain('Not labelled');
+    expect(must(await search(user, { ...base, exclude_allergens: ['fish'] })).not_known?.[0]).toMatch(/^Fish: not labelled/);
   });
 
   it('reach the web route as text', async () => {
@@ -84,7 +84,7 @@ describe('preview and place', () => {
     must(await add(fine.id));
     const { receipt, confirmation_id } = must(await previewOrder(user, { diet: 'veg', exclude_allergens: ['peanuts', 'fish'] }));
     expect(receipt.asked_for).toEqual({ diet: 'veg', allergens: ['peanut'], unlabelled_allergies: ['fish'] });
-    expect(receipt.not_known.join(' ')).toMatch(/Not labelled: .*fish/);
+    expect(receipt.not_known.join(' ')).toMatch(/Fish: not labelled/);
     expect(receipt.checks.find((check) => check.rule === 'allergens')?.says).toContain('Asked for in this order: no peanut');
     must(await placeOrder(user, confirmation_id));
     expect(must(await viewCart(user))).not.toHaveProperty('asked_for');

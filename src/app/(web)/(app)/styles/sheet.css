@@ -53,6 +53,7 @@ form.part > .foot { margin-top: .5rem; }
 .note summary span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: var(--one-line); }
 .note[open] summary span { white-space: normal; }
 .far { display: var(--far); }
+.note[open] .far { display: none; }
 .note summary .icon, .fold summary .icon { width: 1rem; height: 1rem; transition: rotate .25s var(--out); }
 .note[open] summary .icon, .fold[open] summary .icon:last-child { rotate: 180deg; }
 .note ul { display: grid; gap: .4rem; padding-bottom: .75rem; }

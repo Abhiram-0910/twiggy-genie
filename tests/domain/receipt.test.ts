@@ -52,8 +52,7 @@ describe('receipt', () => {
       delivery: { ...input().delivery, measured_to: 'city_middle', address: null },
     }));
     const text = receipt.not_known.join(' ');
-    expect(text).toContain('Not labelled');
-    expect(text).toContain('fish');
+    expect(receipt.not_known[0]).toMatch(/^Fish: not labelled\./);
     expect(text).toContain('same kitchen also cooks dishes with peanut');
     expect(text).toContain('middle of the city');
   });

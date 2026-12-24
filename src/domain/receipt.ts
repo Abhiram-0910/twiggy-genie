@@ -52,10 +52,11 @@ export function buildReceipt(input: ReceiptInput): Receipt {
   };
 }
 
-/** Every food the data does not label gets this sentence, never the word safe. */
-export const notLabelled = (food: string) => (
-  `Not labelled: the data does not say which dishes contain ${food}. Ask the restaurant before you order.`
-);
+const NOT_LABELLED = ': not labelled. The data does not say which dishes contain it. Ask the restaurant before you order.';
+/** Every food the data does not label gets this sentence, never the word safe. The food stands first, so that no small screen cuts it off. */
+export const notLabelled = (food: string) => food.charAt(0).toUpperCase() + food.slice(1) + NOT_LABELLED;
+/** The food of such a sentence. Undefined for every other note. */
+export const unlabelledFood = (note: string) => (note.endsWith(NOT_LABELLED) ? note.slice(0, -NOT_LABELLED.length) : undefined);
 
 /** Every line is judged by the rules of the person who eats it. Without friends that is always the user. */
 const verdictOf = (profile: Profile, { dish, friend }: CartLine) => checkDish(friend ?? profile, dish);

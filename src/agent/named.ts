@@ -12,7 +12,7 @@ const NAMES = [...new Set(catalog.dishes.flatMap(({ name }) => [plain(name), pla
 
 /** "Dosa", "biryani": the last word of a name is a wish too. */
 const KINDS = [...new Set(catalog.dishes.map(({ name }) => plain(name).split(' ').at(-1)!))];
-/** "No egg fried rice", "instead of the egg fried rice", "you don't have egg fried rice": named, and not wished for. */
+/** "No …", "instead of the …", "you don't have …": the dish is named, and not wished for. */
 const NOT_WISHED = /(?:\b(?:no|not|without|except|instead of|rather than)|n['’]t (?:want|have|like|need))\s+(?:(?:the|an?|any|that)\s+)?$/;
 /** The user leaves it to Genie to take something else. */
 const OR_ELSE = /\b(?:or|else|otherwise|similar|like it|ya|nahi to|warna)\b(?!\s*\|)/;

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { catalog, buildBengaluruFiveResult, buildCartFromDish, buildMenuFor, buildOrderFromCart, buildPreviewFromCart } from './fixtures';
 import { notLabelled } from '../../src/domain/receipt';
-import { recorded, replay, setup, shoot, stream } from './helpers';
+import { inView, recorded, replay, setup, shoot, stream } from './helpers';
 
 // States that a real server shows only now and then. Each answer has the shape of the contract, with rows of the dataset.
 test.use({ ...setup, viewport: { width: 1366, height: 768 } });
@@ -69,6 +69,29 @@ test('a food without a label is kept as a rule and the bill says that it is not 
   await ask(page);
   await expect(sheet(page).locator('.note')).toContainText(note);
   await shoot(page, 'order-12-not-labelled');
+});
+
+test('the closed note begins with the foods without a label, and none is lost at any size', async ({ page }) => {
+  const { receipt } = buildPreviewFromCart(cart);
+  const cases: [string[], string][] = [
+    [['mustard'], 'Mustard: not labelled'], [['mustard', 'sesame'], 'Mustard, Sesame: not labelled'],
+    [['mustard', 'sesame', 'fish', 'onion', 'garlic'], 'Mustard and 4 more: not labelled'],
+  ];
+  for (const [foods, line] of cases) {
+    const not_known = [...foods.map(notLabelled), 'The data has no delivery fee, tax or discount. The total is the sum of the dishes.'];
+    await replay(page, { '/api/chat': answer({ type: 'data-receipt', data: { receipt_id: 'r1', expires_at: new Date(Date.now() + 600_000).toISOString(), receipt: { ...receipt, not_known } } }, ...words('Two.')) });
+    await ask(page);
+    const shut = sheet(page).locator('.note summary > span');
+    for (const [width, height] of [[1536, 775], [390, 844], [844, 390], [360, 640]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(shut).toContainText(line);
+      expect(await shut.evaluate((el) => el.scrollWidth <= el.clientWidth), `${line} at ${width}x${height} is cut off`).toBe(true);
+      await expect.poll(() => inView(page, '.sheet .foot .live'), `${width}x${height}`).toEqual([]); // the parts move to their new places first
+    }
+    await sheet(page).locator('.note summary').click();
+    for (const food of foods) await expect(sheet(page).locator('.note li', { hasText: notLabelled(food) })).toBeVisible();
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  }
 });
 
 test('the question above the budget comes in the same sheet, and "Change it" brings a new bill', async ({ page }) => {

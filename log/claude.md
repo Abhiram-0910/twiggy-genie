@@ -475,3 +475,16 @@ Scripted model on the real server: a bill, a message, an answer with neither a q
 - "from Bengaluru in 30 minutes", "from vegetarian restaurant", "from North Indian cuisine" are no names. Cities, cuisines (in all their words, src/agent/cuisines.ts) and diets are taken from the data; new in the list is only the word "cuisine". "Vegas", "Punjabi Dhaba" and "Bengaluru Bistro" are still asked about.
 - "Make it two" in a group means the one dish of the host. With none or two of his own the question stays.
 - The two A5 tests of Antigravity are in tests/agent/clarify.test.ts.
+
+### E. Point 67 (D165), the note about a food without a label begins with the food
+- The sentence of the server: "Mustard: not labelled. The data does not say which dishes contain it. Ask the restaurant before you order." (src/domain/receipt.ts), also in the search results for assistants. The schemas are untouched.
+- The closed line (src/components/order/Checks.tsx): "Mustard: not labelled", "Mustard, Sesame: not labelled", "Mustard and 4 more: not labelled". Open, every food has its own sentence.
+- Measured at 1536 x 775, 390 x 844, 844 x 390 and 360 x 640: not cut, the yes button in view (tests/ui/states.spec.ts). A single food of 40 letters can still be cut on a phone, in its own name; a tap opens it.
+- Pictures of order-12 and order-14 in three sizes: /mnt/c/Users/drona/Downloads/pages-check-4. Looked at.
+
+### F. Point 65, the small part: no half sentence without a word about it
+Red before with a scripted model in 19 of 20 cases: an error in the stream, the output limit, an unknown reason of the provider, a stream without an end, main and spare model breaking one after the other, the spare alone.
+- **src/agent/turn.ts**: behind half a sentence code writes "My answer was cut off here, and nothing was ordered with it.", beside a bill also the words for the bill, after an order "My answer was cut off here. Your order is placed. ...". In four languages (the Telugu, Hindi and Hinglish ones need the same reader as point 21). Without a bill or an order it counts as an error with "Try again". No automatic second try.
+- **src/components/lib/read-turns.ts, Talk.tsx**: when the stream itself is lost in the middle of a text, or the user stops it, the page says that the answer did not reach its end.
+- When only the main model breaks off and the spare finishes, half a sentence of the first one still stands above the whole answer.
+- Question: why does an unknown reason after a whole sentence not count? Gateways invent reasons, and nothing is missing then.

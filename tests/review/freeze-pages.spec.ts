@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { replay, stream } from '../ui/helpers';
 
-const original = 'Kadai Paneer, please.';
-const next = 'Tell me about Dosa Co 25.';
+const turns = [
+  ['Could I get Kadai Paneer, please?', 'Can I see the menu instead?'],
+  ['Kadai Paneer — [Regular], please!', 'Wait — show the menu first.'],
+  ['कड़ाही पनीर दीजिए।', 'पहले मेनू दिखाइए।'],
+] as const;
 const answer = (text: string) => ({
   headers: { 'content-type': 'text/event-stream; charset=utf-8', 'x-vercel-ai-ui-message-stream': 'v1' },
   body: stream({ type: 'text-start', id: 'answer' }, { type: 'text-delta', id: 'answer', delta: text }, { type: 'text-end', id: 'answer' }),
@@ -13,7 +16,7 @@ async function submit(page: Page, text: string) {
   await page.locator('.say form button[type=submit]').click();
 }
 
-async function interruptedChat(page: Page) {
+async function interruptedChat(page: Page, original: string) {
   await replay(page);
   const release = Promise.withResolvers<void>();
   const checking = Promise.withResolvers<void>();
@@ -47,33 +50,35 @@ async function interruptedChat(page: Page) {
   return { sent, retry, release, checking };
 }
 
-test('two quick Try again clicks submit one retry', async ({ page }) => {
-  const { sent, retry, release, checking } = await interruptedChat(page);
-  try {
-    await retry.dblclick();
-    await checking.promise;
-  } finally {
-    release.resolve();
-  }
-  await expect(page.locator('.it')).toHaveText('Reply to the original message.');
-  await page.waitForTimeout(350);
-  expect(sent).toEqual([original, original]);
-});
+for (const [original, next] of turns) {
+  test(`two quick Try again clicks submit one retry for ${original}`, async ({ page }) => {
+    const { sent, retry, release, checking } = await interruptedChat(page, original);
+    try {
+      await retry.dblclick();
+      await checking.promise;
+    } finally {
+      release.resolve();
+    }
+    await expect(page.locator('.it')).toHaveText('Reply to the original message.');
+    await page.waitForTimeout(350);
+    expect(sent).toEqual([original, original]);
+  });
 
-test('an earlier retry does not submit stale text after the user sends a new message', async ({ page }) => {
-  const { sent, retry, release, checking } = await interruptedChat(page);
-  try {
-    await retry.click();
-    await checking.promise;
-    await submit(page, next);
-    await expect(page.locator('.it')).toHaveText('Reply to the new message.');
-  } finally {
-    release.resolve();
-  }
-  await page.waitForTimeout(350);
-  expect.soft(sent).toEqual([original, next]);
-  await expect(page.locator('.it')).toHaveText('Reply to the new message.', { timeout: 1000 });
-});
+  test(`an earlier retry does not submit stale text after ${next}`, async ({ page }) => {
+    const { sent, retry, release, checking } = await interruptedChat(page, original);
+    try {
+      await retry.click();
+      await checking.promise;
+      await submit(page, next);
+      await expect(page.locator('.it')).toHaveText('Reply to the new message.');
+    } finally {
+      release.resolve();
+    }
+    await page.waitForTimeout(350);
+    expect.soft(sent).toEqual([original, next]);
+    await expect(page.locator('.it')).toHaveText('Reply to the new message.', { timeout: 1000 });
+  });
+}
 
 // D198: the page does not hear of a change in another tab, so the old button may still stand there. The server refuses it.
 test('a bill by hand orders nothing after the cart changed in another tab', async ({ page, request, context }) => {

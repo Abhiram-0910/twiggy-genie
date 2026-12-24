@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { AskInput, Cart, Order, Preview, PreviewInput, Refusal } from '@/contract';
 import { addToCart, fetchCart, placeOrder, previewOrder, updateCartItem } from './api';
 import { useFirstLoad } from './use-first-load';
@@ -24,13 +24,18 @@ export function useCart(active: boolean) {
   const [swap, setSwap] = useState<(PickedDish & { quantity: number }) | null>(null);
   const [busy, setBusy] = useState<Busy | null>(null);
 
+  /** Counts the news of the cart, so that a slow answer never puts an older cart over a newer one. */
+  const news = useRef(0);
   const hear = useCallback((next: Cart) => {
+    news.current += 1;
     setCart(next);
     setProblem(null);
   }, []);
   const load = useCallback(async () => {
     setProblem(null);
+    const mine = ++news.current;
     const res = await fetchCart();
+    if (mine !== news.current) return res.ok ? res : null;
     if (res.ok) hear(res);
     else setProblem(res.refusal);
     return res.ok ? res : null;

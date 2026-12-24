@@ -1,4 +1,4 @@
-import { ALLERGENS, type Allergen, type AskedFor, type AskInput, type Diet, type Dish, type Profile, type Rules } from '@/contract';
+import { ALLERGENS, type Allergen, type AskedFor, type AskInput, type Diet, type Dish, type Profile, refuse, type Rules } from '@/contract';
 
 /** Everyday words for the allergens the data labels. "nuts" is unclear, so it blocks both kinds. */
 const ALLERGY_WORDS: Record<string, Allergen[]> = {
@@ -55,8 +55,11 @@ export function mergeAsked(a: AskedFor | null, b: AskedFor | null): AskedFor | n
   };
 }
 
-/** The most that the order in the cart may cost, named in the chat. With `portions` it was meant for so many dishes and ends when there are more. */
-export type Cap = { max_total: number; portions?: number };
+/**
+ * The price limits of the order in the cart, named in the chat. `max_total` with `portions` was meant for so many dishes and ends when
+ * there are more. `max_price` is for each dish, "under 200 per portion", and holds for any number of them.
+ */
+export type Cap = { max_total?: number; portions?: number; max_price?: number };
 /** What the row of the cart keeps. The cap stands apart from the rules about food, because the published field asked_for has no place for it. */
 export type StoredRules = AskedFor & { cap?: Cap };
 
@@ -68,6 +71,11 @@ export function splitRules(stored: StoredRules | null): { asked: AskedFor | null
 export const joinRules = (asked: AskedFor | null, cap: Cap | null): StoredRules | null => (
   cap ? { ...(asked ?? { diet: null, allergens: [], unlabelled_allergies: [] }), cap } : asked
 );
+/** Refuses a dish that costs more than the user wants to pay for one. */
+export const refuseDear = (max_price: number | undefined, dishes: Pick<Dish, 'id' | 'name' | 'price'>[], hint = '') => {
+  const dear = max_price === undefined ? undefined : dishes.find(({ price }) => price > max_price);
+  return dear && refuse('OVER_LIMIT', `${dear.name} costs ${dear.price} rupees, above your limit of ${max_price} for one dish.${hint}`, { dish_ids: [dear.id] });
+};
 export const capFor = (cap: Cap | null, dishes: number): number | undefined => (
   cap && (cap.portions === undefined || dishes <= cap.portions) ? cap.max_total : undefined
 );

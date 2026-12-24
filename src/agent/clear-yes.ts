@@ -1,3 +1,5 @@
+import { plain } from './plain';
+
 /** Words that say yes to a receipt. English, Hinglish, Hindi, Telugu. Longer ones first, so "ok" does not cut "okay". */
 const YES = [
   'yes', 'yess', 'yeah', 'yep', 'yup', 'ya', 'ok', 'okay', 'okey', 'sure', 'confirm', 'confirmed', 'i confirm', 'go ahead', 'do it', 'place it',
@@ -33,12 +35,11 @@ export function onlyKnown(text: string, known: Set<string> = KNOWN): boolean {
   return reached.has(words.length);
 }
 
-/** Lower case, one space between words. A dash between two words is a pause: "Yes — go ahead". */
-export const plain = (message: string) => message.normalize('NFC').toLowerCase().replace(/👍|✅/gu, ' yes ')
-  .replace(/[.,!।—–\-\s\u200b-\u200d\ufe0f]+/gu, ' ').replace(/\p{Emoji_Modifier}/gu, '').trim();
+/** Only the words: "Yes — go ahead!" is "yes go ahead". */
+export const wordsOf = (message: string) => plain(message.replace(/👍|✅/gu, ' yes ').replace(/\p{Emoji_Modifier}/gu, '')).replace(/[.,!।\s]+/gu, ' ').trim();
 
 /** "Thanks", "looks good": it wishes nothing, and it is no yes either. */
-export const saysNothingNew = (message: string): boolean => onlyKnown(plain(message));
+export const saysNothingNew = (message: string): boolean => onlyKnown(wordsOf(message));
 
 /**
  * True only when the whole message is a yes. Every word must be known here, so "yes, but make it two", "yes?" and
@@ -46,6 +47,8 @@ export const saysNothingNew = (message: string): boolean => onlyKnown(plain(mess
  */
 export function isClearYes(message: string): boolean {
   if (message.includes('?')) return false;
-  const text = plain(message);
+  const text = wordsOf(message);
   return HAS_YES.test(text) && onlyKnown(text);
 }
+/** A yes with other words around it, as in "ok add that one". */
+export const holdsYes = (message: string): boolean => HAS_YES.test(wordsOf(message));

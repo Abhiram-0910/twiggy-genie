@@ -82,14 +82,14 @@ it('requires a second distinct approval for a ₹2,176 bill', async () => {
   expect((await send('yes', null, again.receipt?.receipt_id)).order?.total).toBe(2176);
 });
 
-it.fails('applies an explicit per-portion ceiling to the receipt and order', async () => {
+it('applies an explicit per-portion ceiling to the receipt and order', async () => {
   const { user, send } = await orderChat();
   const turn = await send('Kadai Paneer please, under ₹200 per portion.', bill);
   if (turn.receipt) await send('yes', null, turn.receipt.receipt_id);
   expect(must(await listOrders(user.id)).orders).toEqual([]);
 });
 
-it.fails('retires a bill for one after a question about the price for a dozen', async () => {
+it('retires a bill for one after a question about the price for a dozen', async () => {
   const { user, send } = await orderChat();
   await send('Kadai Paneer, please.', bill);
   await send('How much is it for a dozen?', ['Twelve portions would cost ₹3,264.']);
@@ -97,7 +97,7 @@ it.fails('retires a bill for one after a question about the price for a dozen', 
   expect(must(await listOrders(user.id)).orders).toEqual([]);
 });
 
-it.fails('keeps the original quantity when the user asks only to switch dishes', async () => {
+it('keeps the original quantity when the user asks only to switch dishes', async () => {
   const { user, send } = await orderChat(false, 500);
   await send('Three portions of Kadai Paneer, please.', [
     [['add_to_cart', { dish_id: paneer, quantity: 3 }]], [['preview_order']], 'Shall I place it?',

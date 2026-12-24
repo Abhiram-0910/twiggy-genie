@@ -52,6 +52,9 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
   const [dropNote, setDropNote] = useState<string | null>(null);
   const billRef = useRef<Receipt | null>(null);
   const pendingTaken = useRef(false);
+  /** Counts what the user sent, and which of it is being tried again right now. */
+  const sends = useRef(0);
+  const retrying = useRef(-1);
 
   const onNewOrder = useCallback(() => {
     setFromGenie(null); // limits end with the order, foods hold for the whole talk
@@ -98,6 +101,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
 
   /** Every new message goes through here. A retry does not, so the mark stays at the cart of the first try. */
   const begin = useCallback(() => {
+    sends.current += 1;
     setCartAtSend(contents(cart.cart));
     setDropNote(null);
     forgetHand();
@@ -127,7 +131,12 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
 
   /** After a lost connection the server may have done the work already. Sending again would do it twice. */
   async function retry() {
+    const mine = sends.current;
+    if (retrying.current === mine) return; // a second click while the first one still looks
+    retrying.current = mine;
     const { cart: now, isNew } = await orders.lookAtServer();
+    if (sends.current !== mine) return; // the user has sent something newer, so the old message is over
+    retrying.current = -1;
     if (!isNew && !orders.recovered && !(now && contents(now) !== cartAtSend)) return void chat.retryLast();
     chat.clearError();
     setDropNote('I had already done something when the connection broke, so your message was not sent again. Look at the bill and your orders, then go on.');
@@ -156,6 +165,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     orders.lookAgain();
   };
   const startOver = useCallback(() => {
+    sends.current += 1;
     if (isBusy) orders.lookAgain();
     chat.startNewChat();
     setFromGenie(null);

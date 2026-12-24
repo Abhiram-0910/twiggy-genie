@@ -1,4 +1,5 @@
 import type { AskInput, Diet } from '@/contract';
+import { plain } from './plain';
 
 /** Everyday names of foods, and the English word that parseAllergies in domain/guard.ts sorts further. */
 const FOODS: Record<string, string> = {
@@ -21,7 +22,7 @@ const END = '(?![\\p{L}\\p{M}\\p{N}])';
 const word = (alternatives: string) => new RegExp(`${START}(?:${alternatives})${END}`, 'giu');
 const ALIASES = Object.entries(FOODS).map(([food, names]) => [food, word(names)] as const);
 
-const BEFORE = "(?:no|without|avoid|exclud(?:e|ing)|(?:do not|don't|dont|can't|cant|cannot|can not|never|won't) (?:want|eat|have|like|add|put|take|include)|bina|बिना)";
+const BEFORE = "(?:no|without|w/o|avoid|exclud(?:e|ing)|(?:do not|don't|dont|can't|cant|cannot|can not|never|won't) (?:want|eat|have|like|add|put|take|include)|bina|बिना)";
 const ALLERGIC = "(?<!not |n't |no longer )(?:allergic|intolerant) (?:to|of)|(?<!no |not an |any )(?:allergy|intolerance) (?:to|of|from)";
 const NOT_AFTER = "(?:ke bina|के बिना|(?:nahi+n?|nai|नहीं|नही|mat|मत)(?! (?:hai|h|hain|mila|aaya|है|हैं|मिला))|vadd?h?u|voddu|వద్దు|lekunda|లేకుండా|[- ]?free)";
 const ALLERGY_AFTER = '(?:(?:se |ki |की |से )?(?:allergy|allergies|allergic|intolerant|intolerance|एलर्जी|అలర్జీ|ఎలర్జీ))';
@@ -29,12 +30,18 @@ const ALLERGY_AFTER = '(?:(?:se |ki |की |से )?(?:allergy|allergies|aller
 const DISH = 'masala|curry|rice|fried|biryani|bhaji|pav|puri|dosa|tikka|roll|fry|noodles|makhani|paratha|naan|kulcha|sandwich|burger|pizza|shake|salad|soup|bowl|chilli|65';
 const ALWAYS = new Set(['peanuts', 'nuts', 'tree_nuts', 'shellfish', 'gluten']);
 const OR = '(?:or|nor|and no|ya|या|లేదా|leda)';
-const AND = '(?:and|aur|और|mariyu|మరియు|&|,|/)';
+const AND = '(?:and|aur|और|mariyu|మరియు|&|\\+|,|/)';
+/** "Nut allergy, dairy too". */
+const ADDED = /@(\w+) (?:too|also|as well|bhi|kooda|भी|కూడా)(?=$|[.,;!?])/gu;
+/** "Avoid anything with dairy", "allergic to the following". */
+const FILLER = '(?:(?:any|the|added|extra|all|my|both|following|kinds? of|anything|food|dishes|things|products|with|containing) ){0,4}';
+
+const foodsIn = (text: string) => [...text.matchAll(/@(\w+)/g)].map(([, food]) => food!);
 
 /** Foods named after "no", "without", "allergic to". Later ones after a comma or "and" may start a new wish: "no peanuts, paneer please". */
 function listAfter(text: string, start: string, isAllergy: boolean): string[] {
   const found: string[] = [];
-  const first = new RegExp(`${START}(?:${start}) (?:(?:any|the|added|extra|all|my) )?@(\\w+)`, 'gu');
+  const first = new RegExp(`${START}(?:${start}) ${FILLER}@(\\w+)`, 'gu');
   for (const match of text.matchAll(first)) {
     let food = match[1]!;
     let rest = text.slice(match.index + match[0].length);
@@ -42,7 +49,7 @@ function listAfter(text: string, start: string, isAllergy: boolean): string[] {
     if (!isAllergy && new RegExp(`^ ?${ALLERGY_AFTER}`, 'u').test(rest)) continue;
     for (;;) {
       if (isAllergy || ALWAYS.has(food) || !new RegExp(`^ (?:@\\w+ )?(?:${DISH})${END}|^ @`, 'u').test(rest)) found.push(food);
-      const next = rest.match(new RegExp(`^ ?(${OR}|${AND}) ?(?:no )?@(\\w+)`, 'u'));
+      const next = rest.match(new RegExp(`^ ?(${OR}|${AND}${isAllergy ? '(?: (?:also|even|to|as well as|plus))*' : ''}) ?(?:no )?@(\\w+)`, 'u'));
       if (!next) break;
       rest = rest.slice(next[0].length);
       const sure = isAllergy || new RegExp(`^${OR}$`, 'u').test(next[1]!) || /no @/.test(next[0]);
@@ -54,20 +61,47 @@ function listAfter(text: string, start: string, isAllergy: boolean): string[] {
 }
 
 /** "peanut free", "moongfali nahi", "palli vaddu", "nut allergy", also as a list: "gluten and dairy free". */
-function listBefore(text: string): string[] {
+function listBefore(text: string, isAllergy: boolean): string[] {
   const list = `((?:@\\w+ ?(?:${AND}|${OR}) ?)*@\\w+)`;
   const found: string[] = [];
-  for (const [whole, tail, commas] of [[list, `${ALLERGY_AFTER}${END}`, true], [list, `${NOT_AFTER}${END}`, false]] as const) {
-    for (const match of text.matchAll(new RegExp(`(?<!${START}no )${whole}(?: (?:wala|wale|wali|bhi|ko))? ?${tail}`, 'gu'))) {
-      // "paneer, peanut nahi": only the last one is refused.
-      const refused = commas || / ?free$/.test(match[0]) ? match[1]! : match[1]!.split(',').at(-1)!;
-      found.push(...[...refused.matchAll(/@(\w+)/g)].map((hit) => hit[1]!));
-    }
+  for (const match of text.matchAll(new RegExp(`(?<!${START}no )${list}(?: (?:wala|wale|wali|bhi|ko))? ?${isAllergy ? `${ALLERGY_AFTER}(?! (?:nahi+n?|नहीं|नही|ledu|లేదు))` : NOT_AFTER}${END}`, 'gu'))) {
+    // "paneer, peanut nahi": only the last one is refused.
+    const refused = isAllergy || / ?free$/.test(match[0]) ? match[1]! : match[1]!.split(',').at(-1)!;
+    found.push(...foodsIn(refused));
   }
   return found;
 }
 
-const SELF = "(?:i am|i'm|im|we are|we're|main|mein|hum|nenu|memu|मैं|हम|నేను|మేము)(?: (?:a|an|pure|strict|strictly|also|only))*";
+const SPEAKS = `${START}(?:allerg(?!en)\\p{L}*|allergens?(?= (?:are |is )?@)|intoleran\\p{L}*|एलर्जी|एलर्जिक|అలర్జీ|ఎలర్జీ)`;
+/** "Not allergic to dairy", "no allergies", "allergy nahi hai", "dairy is fine". No food stands between the no and the allergy. */
+const DENIED = [
+  `(?:${START}(?:not|no|never|without)|n't)(?: \\p{L}+){0,2} ${SPEAKS}(?: (?:to|of|from|with|against))?(?: ${FILLER}@\\w+(?: ?(?:${AND}|${OR}) ?@\\w+)*)?`,
+  `${START}no @\\w+ ${SPEAKS}`, `(?:@\\w+ (?:se |ki )?)?${SPEAKS} (?:nahi+n?|नहीं|नही|ledu|లేదు)`, `${START}not (?:to )?@\\w+(?: ?(?:${AND}|${OR}) ?@\\w+)*`,
+  `@\\w+ (?:is |are )(?:fine|ok|okay|good|no problem|allowed)`,
+].map((words) => new RegExp(words, 'gu'));
+const IS_ALLERGY = new RegExp(SPEAKS, 'u');
+const ONLY_FOODS = new RegExp(`^(?:${AND}|${OR}|also|\\s|[.;!]|@\\w+)+$`, 'u');
+
+/**
+ * An allergy whose sentence no pattern above knows: "Allergies: dairy", "I have two: milk and eggs, both allergies". Every food in the
+ * sentence then counts, or those right after it. Too strict costs one more message, too loose can hurt somebody.
+ */
+function unknownAllergies(sentences: string[], anyRule: boolean): string[] {
+  const rest = sentences.map((sentence) => DENIED.reduce((left, words) => left.replace(words, ' '), sentence));
+  return rest.flatMap((sentence, index) => {
+    if (!IS_ALLERGY.test(sentence)) return [];
+    if (listAfter(sentence, ALLERGIC, true).length || listBefore(sentence, true).length) return [...sentence.matchAll(ADDED)].map(([, food]) => food!);
+    const wanted = (text: string) => foodsIn(text.replace(new RegExp(`@(?!(?:${[...ALWAYS].join('|')})${END})\\w+ (?:@\\w+ )?(?:${DISH})${END}`, 'gu'), ' '));
+    const here = wanted(sentence);
+    if (here.length) return here;
+    const after = rest.slice(index + 1);
+    const end = after.findIndex((next) => !ONLY_FOODS.test(next));
+    const list = foodsIn(after.slice(0, end < 0 ? undefined : end).join(' '));
+    return list.length || anyRule ? list : wanted(rest.join(' '));
+  });
+}
+
+const SELF = "(?:i am|i'm|im|we are|we're|main|mein|hum|nenu|memu|मैं|हम|నేను|మేము|(?:my )?diet(?: is)?)(?: (?:a|an|pure|strict|strictly|also|only))*";
 const VEG = '(?:veg|vegetarian|shakahari|shaakahari|शाकाहारी|वेज|శాఖాహారి|శాకాహారి|వెజ్)';
 const MEAL = '(?:food|meal|dinner|lunch|breakfast|snack|khana|only|hoon|hun|hu|hain|हूँ|हूं|खाना)';
 /** Statements about the person or the whole meal. "veg biryani" is only the name of a dish. */
@@ -80,10 +114,16 @@ const IS_VEGAN = new RegExp(`${START}(?:${SELF} vegan|vegan ${MEAL}|only vegan)$
 
 /** Clear food rules in one message. A dish name that contains a food ("peanut chutney dosa") is a wish and no rule. */
 export function readBans(message: string): AskInput {
-  let text = message.normalize('NFC').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
+  let text = plain(message, '|');
   for (const [food, names] of ALIASES) text = text.replace(names, `@${food}`);
-  text = text.replace(/@tree_@nuts/g, '@tree_nuts').replace(/ ?- ?(?=free)/g, ' ');
-  const found = new Set([...listAfter(text, BEFORE, false), ...listAfter(text, ALLERGIC, true), ...listBefore(text)]);
+  text = text.replace(/@tree_@nuts/g, '@tree_nuts')
+    // "Dairy: no" refuses it. Behind a food any other pause parts it from what follows, elsewhere a pause says nothing.
+    .replace(/(@\w+) \| (?:no|none|never)(?= ?(?:$|[.,;!|]))/g, '$1 nahi').replace(new RegExp(`(@\\w+) \\|(?= (?:${NOT_AFTER}|${ALLERGY_AFTER}))`, 'gu'), '$1')
+    .replace(/(@\w+)(?: \|)+/g, '$1,').replace(/(^|[.,;!?] )no \| (?!@)/g, '$1no, ').replace(/ ?\| ?/g, ' ').replace(/ ([,.;!?])/g, '$1')
+    .replace(new RegExp(`, ?(?=(?:${OR}|and|aur|और|mariyu|మరియు) (?:also |to )?@)`, 'gu'), ' ').trim();
+  const sentences = text.split(/(?<=[.!?;।])\s*/).filter(Boolean);
+  const sure = sentences.flatMap((sentence) => [...listAfter(sentence, BEFORE, false), ...listAfter(sentence, ALLERGIC, true), ...listBefore(sentence, true), ...listBefore(sentence, false)]);
+  const found = new Set([...sure, ...unknownAllergies(sentences, sure.length > 0)]);
 
   let diet: Diet | undefined;
   if (/(?<!non[ -]?)(?<![\p{L}\p{M}])(?:jain|जैन|జైన్)(?![\p{L}\p{M}])/u.test(text)) diet = 'jain';

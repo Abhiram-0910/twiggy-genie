@@ -57,7 +57,6 @@ test('two quick Try again clicks submit one retry', async ({ page }) => {
   }
   await expect(page.locator('.it')).toHaveText('Reply to the original message.');
   await page.waitForTimeout(350);
-  test.fail();
   expect(sent).toEqual([original, original]);
 });
 
@@ -72,12 +71,12 @@ test('an earlier retry does not submit stale text after the user sends a new mes
     release.resolve();
   }
   await page.waitForTimeout(350);
-  test.fail();
   expect.soft(sent).toEqual([original, next]);
   await expect(page.locator('.it')).toHaveText('Reply to the new message.', { timeout: 1000 });
 });
 
-test('an external cart edit retires a manual bill when the diner returns to its tab', async ({ page, request, context }) => {
+// D198: the page does not hear of a change in another tab, so the old button may still stand there. The server refuses it.
+test('a bill by hand orders nothing after the cart changed in another tab', async ({ page, request, context }) => {
   const issued = await request.post('/api/eval/token', { data: { city: 'Bengaluru', diet: 'veg', allergens: [], budget: 1000 } });
   expect(issued.ok()).toBe(true);
   const { token } = await issued.json() as { token: string };
@@ -93,13 +92,9 @@ test('an external cart edit retires a manual bill when the diner returns to its 
   await other.goto('/browse');
   expect((await request.patch('/api/cart', { headers, data: { dish_id: 'D0618', quantity: 2 } })).ok()).toBe(true);
   await page.bringToFront();
-  const staleButton = await yes.isVisible();
-  if (staleButton) {
-    const attempted = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/orders' && res.request().method() === 'POST');
-    await yes.click();
-    expect(await (await attempted).json()).toMatchObject({ ok: false, refusal: { code: 'CART_CHANGED' } });
-  }
+  const attempted = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/orders' && res.request().method() === 'POST');
+  await yes.click();
+  expect(await (await attempted).json()).toMatchObject({ ok: false, refusal: { code: 'CART_CHANGED' } });
+  await expect(yes).toBeHidden();
   expect(await (await request.get('/api/orders', { headers })).json()).toMatchObject({ orders: [] });
-  test.fail();
-  expect(staleButton).toBe(false);
 });

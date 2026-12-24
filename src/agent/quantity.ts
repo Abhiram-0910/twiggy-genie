@@ -1,14 +1,18 @@
 import { MAX_QUANTITY } from '@/contract';
+import { plain } from './plain';
 
 const NUMBERS = [
   'one|ek|okati|oka|एक|ఒకటి|ఒక', 'two|do|rendu|दो|రెండు', 'three|teen|moodu|mudu|तीन|మూడు', 'four|ch(?:a|aa)r|nalugu|चार|నాలుగు',
-  'five|pa(?:a)?n?ch|aidu|ayidu|पा[ँं]च|ఐదు', 'six|chh?ah?|chhe|aaru|छह|छः|छे|ఆరు', 'seven|saat|edu|सात|ఏడు', 'eight|aath|enimidi|आठ|ఎనిమిది',
-  'nine|nau|tommidi|नौ|తొమ్మిది', 'ten|das|padi|दस|పది',
+  'five|pa(?:a)?n?ch|aidu|ayidu|पा[ँं]च|ఐదు', 'half (?:a )?dozen|aadha darjan|आधा दर्जन|six|chh?ah?|chhe|aaru|छह|छः|छे|ఆరు', 'seven|saat|edu|सात|ఏడు', 'eight|aath|enimidi|आठ|ఎనిమిది',
+  'nine|nau|tommidi|नौ|తొమ్మిది', 'ten|das|padi|दस|పది', 'eleven|gyarah|ग्यारह|పదకొండు', '(?:a )?dozen|twelve|darjan|baa?rah|pannendu|दर्जन|डज़?न|बारह|డజను?|పన్నెండు',
+  'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty|bees|iravai|बीस|ఇరవై',
 ];
-const N = `(\\d+|${NUMBERS.join('|')})`;
+/** A number in digits, or as a word up to twenty. */
+export const N = `(\\d+|${NUMBERS.join('|')})`;
+const valueOf = (word: string) => (/^\d/.test(word) ? Number(word) : NUMBERS.findIndex((names) => new RegExp(`^(?:${names})$`, 'u').test(word)) + 1);
 const START = '(?<![\\p{L}\\p{M}\\p{N}])';
-/** "15 minutes", "2 more", "10 cheaper" and "8 pm" are no quantity of the dish. */
-const END = '(?![.,]?\\d|[\\p{L}\\p{M}]| ?(?:min|hour|hr|rupee|rs|₹|%|star|percent|bucks|cheaper|off\\b|[ap]\\.?m\\b|more|extra|less|fewer|aur|और|inka|ఇంకా))';
+/** "15 minutes", "2 more", "2 dozen", "10 cheaper" and "8 pm" are no quantity of the dish. */
+const END = '(?![.,]?\\d|[\\p{L}\\p{M}]| ?(?:dozen|darjan|min|hour|hr|rupee|rs|₹|%|star|percent|bucks|cheaper|off\\b|[ap]\\.?m\\b|more|extra|less|fewer|aur|और|inka|ఇంకా))';
 const NOT_ADDED = '(?<!(?:aur|और|inka|inko|ఇంకా|ఇంకో) )';
 const NAMED = [
   `${START}(?:make|change|set|turn) (?:it|that|this|them|(?:the )?(?:quantity|number|amount))(?: to| into)? ${N}${END}`,
@@ -24,9 +28,6 @@ const TAKE_OFF = new RegExp(`${START}(?:(?:take|remove|drop) (?:off |out |away )
 /** "Less spicy" is about the taste. */
 const FEWER = /(?<!\p{L})(?:less(?! (?:spic|oil|salt|sweet|sugar|hot))|fewer|reduce|lower|cheaper|cut|fit|fits|within|as many|kam|sasta|कम|सस्ता|takkuva|తక్కువ)(?!\p{L})/u;
 
-const plain = (message: string) => message.normalize('NFC').toLowerCase().replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966))
-  .replace(/[౦-౯]/g, (digit) => String(digit.charCodeAt(0) - 0x0c66)).replace(/\s+/g, ' ').trim();
-
 /** The quantity one dish shall have after this message: "make it three", "teen kar do". Undefined when none is named clearly. */
 export function readQuantity(message: string): number | undefined {
   const text = plain(message);
@@ -34,19 +35,45 @@ export function readQuantity(message: string): number | undefined {
   const words = new Set(NAMED.flatMap((pattern) => [...text.matchAll(pattern)].map((found) => found[1]!)));
   const [word] = words;
   if (!word || words.size > 1) return undefined; // two numbers are for two dishes
-  const quantity = /^\d/.test(word) ? Number(word) : NUMBERS.findIndex((names) => new RegExp(`^(?:${names})$`, 'u').test(word)) + 1;
+  const quantity = valueOf(word);
   return quantity >= 1 && quantity <= MAX_QUANTITY ? quantity : undefined;
 }
 
 /** True when the user leaves it to Genie to take fewer, for example to stay in the budget. */
 export const mayLower = (message: string): boolean => [CONDITION, FEWER, TAKE_OFF].some((words) => words.test(plain(message)));
 
-/** "Do you know" is no two, and "this one" is no one. */
-const NO_NUMBER = /(?<!\p{L})(?:do (?:you|i|we|they|not|the|these|those)|(?:which|this|that|the|first|second|third|last|other|another|each|every|any|no) one)(?!\p{L})/gu;
-/** Every number in the message, in digits or as a word up to ten. */
+/** "Do you know" is no two, "this one" and "a milder one" are no one, and the "do" of "badal do" is a helper. */
+const NO_NUMBER = new RegExp([
+  'do (?:you|i|we|they|not|the|these|those)', '(?:which|this|that|the|first|second|third|last|other|another|each|every|any|no) one', '(?:an?|the|some|any) (?:(?!(?:for|to|with|of|from|just|only|is|it|and|or) )\\p{L}+ ){1,3}one',
+  '(?:kar|badal|de|bana|hata|nikal|mangwa|rakh|daal|dal|bhej|laga|bata) ?do', '(?:कर|बदल|दे|बना|हटा|निकाल|मंगवा|रख|डाल|भेज|लगा|बता) ?दो',
+].map((words) => `${START}(?:${words})(?![\\p{L}\\p{M}])`).join('|'), 'gu');
+/** Every number in the message, in digits or as a word. */
 export const numbersIn = (message: string): number[] => (
-  [...plain(message).replace(/(\d),(?=\d)/g, '$1').replace(NO_NUMBER, ' ').matchAll(new RegExp(`${START}${N}(?![\\p{L}\\p{M}\\p{N}])`, 'gu'))]
-    .map(([, word]) => (/^\d/.test(word!) ? Number(word) : NUMBERS.findIndex((names) => new RegExp(`^(?:${names})$`, 'u').test(word!)) + 1))
+  [...plain(message).replace(NO_NUMBER, ' ').matchAll(new RegExp(`${START}${N}(?![\\p{L}\\p{M}\\p{N}])`, 'gu'))].map(([, word]) => valueOf(word!))
 );
 /** The message says this number at all: "just one for me". Then taking dishes away down to it is the user's own wish. */
 export const namesNumber = (message: string, quantity: number): boolean => numbersIn(message).includes(quantity);
+
+/**
+ * The user leaves the number open when one dish takes the place of another: "swap it for something mild", "with the same quantity".
+ * A price or a time is no such number, and the number of the old dish is the same as none.
+ */
+export const leavesNumber = (message: string, before: number, limits: (number | undefined)[]): boolean => (
+  !CONDITION.test(plain(message)) && !/(?<!\p{L})(?:fewer|as many)(?!\p{L})/u.test(plain(message))
+  && numbersIn(message).every((number) => number === before || number > MAX_QUANTITY || limits.includes(number))
+);
+
+const PORTIONS = 'portions?|servings?|plates?|pieces?|helpings?|units?|x|×|#s?|प्लेट|पीस|ప్లేట్(?:లు)?|పీస్(?:లు)?';
+const MONEY = '(?:₹|rs\\.?|inr)';
+const MONEY_AFTER = '(?:rupees?|rs|inr|bucks|rupaye|rupay|रुपये|रुपए|रूपये|रु|రూపాయల?లు?|రూ)';
+/** Below this a bare number may be a spice level, a rating or a number of dishes. */
+const BARE_MONEY = 60;
+/** The sums in rupees that a text names. "3,264" alone is one too, "within 90 minutes" is none. */
+export const sumsIn = (text: string): number[] => (
+  [...plain(text).matchAll(new RegExp(`(?<![\\p{L}\\p{N}.])(${MONEY})? ?(\\d+(?:\\.\\d+)?)(?!\\d|\\.\\d)( ?${MONEY_AFTER}(?![\\p{L}\\p{M}]))?(?! ?(?:min|मिनट|నిమిష|km|kcal|cal|gram|g\\b|ml|%|percent))`, 'gu'))]
+    .filter(([, before, value, after]) => before || after || Number(value) >= BARE_MONEY).map(([, , value]) => Number(value))
+);
+/** The numbers of portions that a text names: "twelve portions", "2 x". `#` stands for the name of a dish. */
+export const portionsIn = (text: string): number[] => (
+  [...text.replace(NO_NUMBER, ' ').matchAll(new RegExp(`${START}${N} ?(?:more |large |full |extra )?(?:${PORTIONS})(?![\\p{L}\\p{M}])`, 'gu'))].map(([, word]) => valueOf(word!))
+);

@@ -1,5 +1,6 @@
 import type { AskedFor } from '@/contract';
 import { suggest } from '@/server/suggestions';
+import { plain } from './plain';
 
 const USUAL = /\b(?:my usual|the usual|usual (?:order|one|dish|food)|same as (?:last time|before|always|usual)|last time|(?:my )?last order|order again|reorder|hamesha|wahi wala|phir se wahi|pichh?l[aei]|eppudu|mamulu(?:ga)?|malli ade)\b|हमेशा|वही|पिछल|ఎప్పట|ఎప్పుడూ|మామూలు|మళ్లీ అదే/iu;
 const NOW = /\b(?:good (?:right )?now|(?:at|for) this (?:time|hour)|this time of (?:the )?day|(?:suggest|recommend) (?:me )?(?:something|anything|a dish|some food)|what (?:do|would|can) you (?:suggest|recommend)|what should i (?:eat|have|order)|abhi kya|is time kya|kya kha(?:oo|u|oon|un|na chahiye)|ippudu em|em tin(?:ali|amantav))|अभी क्या|क्या खा|ఇప్పుడు ఏ|ఏం తిన/iu;
@@ -9,7 +10,7 @@ const NOW = /\b(?:good (?:right )?now|(?:at|for) this (?:time|hour)|this time of
  * `choose`: the user answered a question with "anything".
  */
 export async function hintsFor(userId: string, message: string, bans: AskedFor | null, choose: boolean): Promise<object | null> {
-  const [usual, now] = [USUAL.test(message), NOW.test(message)];
+  const [usual, now] = [USUAL, NOW].map((words) => words.test(plain(message)));
   if (!usual && !now && !choose) return null;
   const facts = await suggest(userId, bans);
   if (!facts.ok) return null;

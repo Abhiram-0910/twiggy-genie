@@ -51,7 +51,7 @@ it.each([
   expect(must(await viewCart(user.id)).items).toEqual([]);
 });
 
-it.fails('honors cancellation when the sentence says "Otherwise, forget the order"', async () => {
+it('honors cancellation when the sentence says "Otherwise, forget the order"', async () => {
   const { user, send } = await veg();
   await send('Egg fried rice only. Otherwise, forget the order.', addRice);
   expect(must(await viewCart(user.id)).items).toEqual([]);
@@ -68,7 +68,7 @@ it.each([
   expect(must(await viewCart(user.id)).items).toEqual([]);
 });
 
-it.fails('does not add a same-name substitute at a higher price than the offer', async () => {
+it('does not add a same-name substitute at a higher price than the offer', async () => {
   const { user, send } = await veg();
   await send('Egg fried rice, please.', ['Jeera Rice (Combo) for ₹272 is available. Shall I add that?']);
   await send('yes', [[['add_to_cart', { dish_id: 'D0614', quantity: 1 }]], 'I checked the alternative.']);
@@ -100,7 +100,7 @@ it.each(['Is the listed total correct?', 'What is this bill’s price?', 'Why do
   expect(must(await viewCart(user.id)).items).toMatchObject([{ dish_id: paneer, quantity: 3 }]);
 });
 
-it.fails('persists a dairy allergy when the list starts after a colon', async () => {
+it('persists a dairy allergy when the list starts after a colon', async () => {
   const { user, send } = await veg();
   const earlier = (await send('Kadai Paneer, please.', buildBill)).receipt!;
   await send('I am allergic to: dairy.', null);

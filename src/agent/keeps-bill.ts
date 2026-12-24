@@ -1,6 +1,7 @@
 import type { Receipt } from '@/contract';
 import { isClearYes, saysNothingNew } from './clear-yes';
-import { numbersIn } from './quantity';
+import { plain } from './plain';
+import { N, numbersIn } from './quantity';
 
 const START = '(?<![\\p{L}\\p{M}\\p{N}])';
 const END = '(?![\\p{L}\\p{M}\\p{N}])';
@@ -35,15 +36,23 @@ export const numbersOf = (receipt: Pick<Receipt, 'items' | 'total' | 'delivery'>
 
 /** A plain question about the dish or the bill, without a word that may wish for something. Its answer changes no cart. */
 export function onlyAsksAboutBill(message: string, known: number[]): boolean {
-  const text = message.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+  const text = plain(message);
   return ASKS.test(text) && ABOUT.test(text) && !WANTS.test(text.replace(HELPER, '')) && (REASON.test(text) || numbersIn(text).every((number) => known.includes(number)));
 }
+
+/** "How much is it for all of us?": a question about another size than the one on the bill, also when it names no number. */
+const OTHER_SIZE = word([
+  `for (?!(?:it|this|that|these|those|them|me|now|today|tonight|(?:the )?(?:bill|order|dish|total|delivery|${N}))(?!\\p{L})|\\d)\\p{L}+|(?:how much|price|cost|total)[^.!?]* with|both|double|twice|triple|if|agar|ke liye|के लिए|अगर`,
+  'kosam|andari\\p{L}*|కోసం|అందరి[\\p{L}\\p{M}]*',
+].join('|'));
 
 /**
  * False when a message may ask for a change. The bill from before it can then no longer be ordered, also when Genie shows no new one.
  * Only a plain question about the dish or the bill, or words like "thanks", keep it: a question that is missed costs one more
- * message, a change that is missed costs money.
+ * message, a change that is missed costs money. So every number in it must stand on the bill or be a limit of the user (`own`).
  */
-export function keepsBill(message: string, receipt: Receipt | undefined | null): boolean {
-  return isClearYes(message) || saysNothingNew(message) || onlyAsksAboutBill(message, numbersOf(receipt));
+export function keepsBill(message: string, receipt: Receipt | undefined | null, own: number[] = []): boolean {
+  if (isClearYes(message) || saysNothingNew(message)) return true;
+  const known = [...numbersOf(receipt), ...own];
+  return onlyAsksAboutBill(message, known) && !OTHER_SIZE.test(plain(message)) && numbersIn(message).every((number) => known.includes(number));
 }

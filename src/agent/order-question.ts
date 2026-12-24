@@ -1,5 +1,9 @@
 import type { Receipt } from '@/contract';
-import { onlyKnown, plain } from './clear-yes';
+import { catalog } from '@/server/catalog';
+import { onlyKnown, wordsOf } from './clear-yes';
+import { numbersOf } from './keeps-bill';
+import { plain } from './plain';
+import { portionsIn, sumsIn } from './quantity';
 
 /**
  * Every word that a question about the bill itself may consist of. It is a closed list on purpose: with one other word in it,
@@ -16,17 +20,17 @@ const WORDS = new Set([
   'nenu', 'idi', 'deenni', 'dinni', 'ee', 'mee', 'ippudu', 'cheyana', 'cheyyana', 'cheyala', 'cheyyala', 'cheyamantara', 'cheyyamantara', 'cheseyana', 'pettana', 'pettala',
   'నేను', 'ఇది', 'దీన్ని', 'దీనిని', 'ఈ', 'మీ', 'మీకు', 'ఇప్పుడు', 'ఆర్డర్', 'ఆర్డర్‌ను', 'ప్లేస్', 'కన్ఫర్మ్', 'బుక్', 'చేయనా', 'చెయ్యనా', 'చేయాలా', 'చెయ్యాలా', 'చేయమంటారా', 'చెయ్యమంటారా', 'చేసేయనా',
   'పెట్టనా', 'పెట్టాలా', 'సరేనా', 'రూపాయలకు',
-].map(plain));
+  'dish', 'dishes', 'डिश', 'వంటకాలు',
+].map(wordsOf));
 
 type Bill = Pick<Receipt, 'total'> & { items: Pick<Receipt['items'][number], 'name' | 'quantity'>[] };
 
-const bare = (text: string) => plain(text.replace(/[()]/g, ' '));
-
 /** The names of the bill say nothing new. A number must be its total or one of its quantities. */
 function isAboutBill(question: string, bill?: Bill): boolean {
-  const names = [...new Set((bill?.items ?? []).flatMap(({ name }) => [name, name.replace(/ \(Friend \d+\)$/, ''), name.replace(/\s*\(.*\)$/, '')]).map(bare))].sort((a, b) => b.length - a.length);
-  const text = names.reduce((rest, name) => rest.replaceAll(name, ' '), bare(question.replace(/(\d),(?=\d)/g, '$1').replaceAll('₹', ' ')));
-  const numbers = [bill?.total, ...(bill?.items ?? []).map(({ quantity }) => quantity)];
+  const names = [...new Set((bill?.items ?? []).flatMap(({ name }) => [name, name.replace(/ \(Friend \d+\)$/, ''), name.replace(/\s*\(.*\)$/, '')]).map(wordsOf))].sort((a, b) => b.length - a.length);
+  const text = names.reduce((rest, name) => rest.replaceAll(name, ' '), wordsOf(question.replaceAll('₹', ' ')));
+  const quantities = (bill?.items ?? []).map(({ quantity }) => quantity);
+  const numbers = [bill?.total, ...quantities, quantities.reduce((sum, quantity) => sum + quantity, 0)];
   const words = text.split(' ').filter((word) => word && !(/^\d+$/.test(word) && numbers.includes(Number(word))));
   return !words.length || onlyKnown(words.join(' '), WORDS);
 }
@@ -49,3 +53,18 @@ export const lastEnd = (text: string): number => {
   const ends = [...text.matchAll(/[.!?？।]+["'”’)]*\s+|\n/g)].at(-1);
   return ends ? ends.index + ends[0].length : 0;
 };
+
+/** Names of kitchens end in a number that says nothing about the bill. */
+const KITCHENS = new RegExp(`(?<!\\p{L})(?:${catalog.restaurants.map(({ name }) => plain(name)).sort((a, b) => b.length - a.length).join('|')})(?!\\p{N})`, 'gu');
+export const withoutKitchens = (text: string) => plain(text).replace(KITCHENS, ' ');
+
+/**
+ * The text beside a bill names a number of portions or a sum that does not stand on it: "twelve portions would be ₹3,264". A yes to that
+ * is no yes to this bill (D199). `own`: the limits of the user. One portion always counts as known, because prices are named for one.
+ */
+export function namesOther(text: string, bill: Pick<Receipt, 'items' | 'total' | 'delivery'>, own: number[]): boolean {
+  const names = [...new Set(bill.items.flatMap(({ name }) => [name, name.replace(/\s*\(.*\)$/, '')]).map((name) => plain(name)))].sort((a, b) => b.length - a.length);
+  const rest = names.reduce((left, name) => left.replaceAll(name, ' # '), withoutKitchens(text)).replace(/\s+/g, ' ').replace(/# s(?!\p{L})/gu, '#');
+  const known = [...numbersOf(bill), ...bill.items.map(({ line_total }) => line_total), ...own];
+  return sumsIn(rest).some((sum) => !known.includes(sum)) || portionsIn(rest).some((portions) => portions !== 1 && !known.includes(portions));
+}

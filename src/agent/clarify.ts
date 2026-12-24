@@ -3,6 +3,7 @@ import { catalog } from '@/server/catalog';
 import { CITY_ALIASES } from '../../data/twiggy_genie_v1/labels';
 import { withoutCuisines } from './cuisines';
 import { isFriendLine } from './describe';
+import { plain } from './plain';
 
 const only = (...wishes: string[]) => new RegExp(`^(?:${wishes.join('|')})[\\s.!?।]*$`, 'iu');
 /** A wish that names no food, no taste and no limit, in the four languages. */
@@ -21,7 +22,7 @@ const YOUR_CHOICE = only(
   '(?:जो )?(?:आप|तुम) (?:ही )?(?:चाहो|चाहें|कहो|बताओ|बता दो|तय करो)|पता नहीं',
   'మీ ఇష్టం|మీరే (?:చెప్పండి|ఎంచుకోండి)|తెలియదు|m(?:ee|i) ishtam|meere cheppandi|teliyadu',
 );
-export const leavesTheChoice = (reply: string) => VAGUE.test(reply.trim()) || YOUR_CHOICE.test(reply.trim());
+export const leavesTheChoice = (reply: string) => [VAGUE, YOUR_CHOICE].some((words) => words.test(plain(reply)));
 /** Only when the message starts with it. In "a curry, and make it spicy" the dish is named. */
 const EDIT = /^(?:(?:please|ok(?:ay)?|now|then|and|no|yes|can you|could you)[,.]? )*(?:make|change|set|swap|replace|remove|double|triple|halve) it\b/iu;
 const RESTAURANT = /\bfrom (?:the )?["“']?([^,.!?;"”]+?)(?=\s+(?:please|under|within|in|by|around|without|with|and|or|so|but|tonight|today|tomorrow|now|for (?:me|two|three|four|\d+)|that (?:arrives|delivers))\b|[,.!?;"”]|$)/i;
@@ -57,7 +58,7 @@ export function clarification(message: string, profile: Profile, cart: Cart) {
     if (requested && missing) return { kind: 'restaurant', name: named } as const;
   }
   // In a group "it" is a dish of the host, because only a friend can change the friend's own.
-  if (EDIT.test(message) && cart.items.filter(({ name }) => !isFriendLine(name)).length !== 1) return { kind: 'item' } as const;
-  if (VAGUE.test(message.trim())) return { kind: 'food' } as const;
+  if (EDIT.test(plain(message)) && cart.items.filter(({ name }) => !isFriendLine(name)).length !== 1) return { kind: 'item' } as const;
+  if (VAGUE.test(plain(message))) return { kind: 'food' } as const;
   return null;
 }

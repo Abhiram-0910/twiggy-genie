@@ -13,7 +13,7 @@ import { type Script, talk } from './fake';
 const paneer = 'D0618'; // Kadai Paneer, ₹272
 const toBill = (quantity = 1): Script => [[['add_to_cart', { dish_id: paneer, quantity }]], [['preview_order']], 'A rich curry.'];
 const ordersOf = async (id: string) => must(await listOrders(id)).orders;
-const CLOSING = 'Shall I place the order for ₹272?';
+const CLOSING = 'Shall I place the order for 1 Kadai Paneer (Regular), ₹272?';
 
 describe('a number in a question beside a bill', () => {
   const bill = { total: 816, delivery: { eta_minutes: 19 }, items: [{ quantity: 3, unit_price: 272 }] } as Receipt;

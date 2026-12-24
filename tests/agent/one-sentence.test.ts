@@ -8,7 +8,7 @@ import { fakeModel, type Script, talk } from './fake';
 
 const dish = pick(({ veg_type }, open, city) => veg_type === 'veg' && open && city === 'Bengaluru');
 const toBill: Script[number] = [['add_to_cart', { dish_id: dish.id }], ['preview_order']];
-const ending = (language: Language) => `${sentencesIn(language).here} ${sentencesIn(language).closing(dish.price)}`;
+const ending = (language: Language) => `${sentencesIn(language).here} ${sentencesIn(language).closing({ total: dish.price, items: [{ name: dish.name, quantity: 1 }] })}`;
 const shown = (parts: { type: string; delta?: string }[]) => parts.map(({ delta }) => delta ?? '').join('');
 
 describe('an answer always says something', () => {
@@ -42,7 +42,7 @@ describe('an answer always says something', () => {
   it('keeps the words of the model when it has some, and asks for the order itself', async () => {
     const { parts, send } = await talk();
     const { text } = await send('a masala dosa', [toBill, 'A crisp dosa. Shall I?']);
-    expect(text).toBe(`A crisp dosa.\n${sentencesIn('English').closing(dish.price)}`);
+    expect(text).toBe(`A crisp dosa.\n${sentencesIn('English').closing({ total: dish.price, items: [{ name: dish.name, quantity: 1 }] })}`);
     expect(shown(parts)).not.toContain('Shall I?');
   });
 });

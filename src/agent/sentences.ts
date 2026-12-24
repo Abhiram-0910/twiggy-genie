@@ -1,7 +1,13 @@
-import { type ChatError, type ChatErrorCode, type ChatQuestion, type Refusal } from '@/contract';
+import type { ChatError, ChatErrorCode, ChatQuestion, Receipt, Refusal } from '@/contract';
 import { ASK_AGAIN_ABOVE, CHAT_MESSAGES_PER_DAY } from '@/contract/policy';
 import { withRequestId } from '@/server/fault';
 import type { Language } from './language';
+
+type Bill = Pick<Receipt, 'total'> & { items: Pick<Receipt['items'][number], 'name' | 'quantity'>[] };
+/** "1 Dosa, 2 Lassi". From three dishes on only their number, so that the question stays one line. */
+const what = (items: Bill['items'], dishes: string) => (
+  items.length > 2 ? `${items.reduce((sum, { quantity }) => sum + quantity, 0)} ${dishes}` : items.map(({ name, quantity }) => `${quantity} ${name}`).join(', ')
+);
 
 /** Everything Genie says without a model, in the language of the user. Facts of the receipt itself stay in English. */
 type Sentences = {
@@ -11,8 +17,8 @@ type Sentences = {
   /** The answer of the checkout was lost, so nobody knows yet if the order stands. */
   order_unknown: string;
   here: string;
-  /** The one question that a typed yes answers with an order. It always ends the answer, and always names the total. */
-  closing: (total: number) => string;
+  /** The one question that a typed yes answers with an order. It always ends the answer, and always names the dishes with their number and the total. */
+  closing: (bill: Bill) => string;
   /** Behind half a sentence, when the model broke off. `placed` follows on `cut_off` when the order was placed. */
   cut_off: string;
   cut_off_nothing: string;
@@ -37,7 +43,7 @@ const SENTENCES: Record<Language, Sentences> = {
     new_receipt: 'Here is the new receipt.',
     order_unknown: 'The connection was cut off while I placed the order, so I cannot say if it went through. Check your orders before you try again.',
     here: 'Here is your receipt.',
-    closing: (total) => `Shall I place the order for ₹${total}?`,
+    closing: ({ items, total }) => `Shall I place the order for ${what(items, 'dishes')}, ₹${total}?`,
     cut_off: 'My answer was cut off here.',
     cut_off_nothing: 'My answer was cut off here, and nothing was ordered with it.',
     spoken_yes: 'I heard your yes, but I never order by voice alone. Nothing is ordered yet. Please tap the yes button below the receipt.',
@@ -64,7 +70,7 @@ const SENTENCES: Record<Language, Sentences> = {
     new_receipt: 'Yeh nayi receipt hai.',
     order_unknown: 'Order karte waqt connection kat gaya, isliye main nahi bata sakta ki order hua ya nahi. Dobara try karne se pehle apne orders dekh lijiye.',
     here: 'Yeh aapki receipt hai.',
-    closing: (total) => `Kya main ₹${total} ka order kar doon?`,
+    closing: ({ items, total }) => `Kya main ${what(items, 'dishes')} ka order kar doon, ₹${total}?`,
     cut_off: 'Mera jawab yahin kat gaya.',
     cut_off_nothing: 'Mera jawab yahin kat gaya, aur isse kuch order nahi hua.',
     spoken_yes: 'Maine aapki haan suni, par sirf awaaz se order nahi hota. Abhi kuch order nahi hua. Receipt ke neeche yes button tap kijiye.',
@@ -94,7 +100,7 @@ const SENTENCES: Record<Language, Sentences> = {
     new_receipt: 'यह नई रसीद है।',
     order_unknown: 'ऑर्डर करते समय कनेक्शन कट गया, इसलिए मैं नहीं बता सकता कि ऑर्डर हुआ या नहीं। दोबारा कोशिश करने से पहले अपने ऑर्डर देख लीजिए।',
     here: 'यह आपकी रसीद है।',
-    closing: (total) => `क्या मैं ₹${total} का ऑर्डर कर दूँ?`,
+    closing: ({ items, total }) => `क्या मैं ${what(items, 'डिश')} का ऑर्डर कर दूँ, ₹${total}?`,
     cut_off: 'मेरा जवाब यहीं कट गया।',
     cut_off_nothing: 'मेरा जवाब यहीं कट गया, और इससे कुछ ऑर्डर नहीं हुआ।',
     spoken_yes: 'मैंने आपकी हाँ सुनी, पर सिर्फ़ आवाज़ से ऑर्डर नहीं होता। अभी कुछ ऑर्डर नहीं हुआ। रसीद के नीचे दिया बटन दबाइए।',
@@ -124,7 +130,7 @@ const SENTENCES: Record<Language, Sentences> = {
     new_receipt: 'ఇది కొత్త రసీదు.',
     order_unknown: 'ఆర్డర్ చేస్తుండగా కనెక్షన్ తెగిపోయింది, కాబట్టి ఆర్డర్ అయిందో లేదో చెప్పలేను. మళ్లీ ప్రయత్నించే ముందు మీ ఆర్డర్లు చూడండి.',
     here: 'ఇది మీ రసీదు.',
-    closing: (total) => `₹${total} ఆర్డర్ చేయనా?`,
+    closing: ({ items, total }) => `${what(items, 'వంటకాలు')} ఆర్డర్ చేయనా, ₹${total}?`,
     cut_off: 'నా జవాబు ఇక్కడే ఆగిపోయింది.',
     cut_off_nothing: 'నా జవాబు ఇక్కడే ఆగిపోయింది, దీనితో ఏమీ ఆర్డర్ కాలేదు.',
     spoken_yes: 'మీ అవును విన్నాను, కానీ మాటతో మాత్రమే ఆర్డర్ చేయను. ఇంకా ఏమీ ఆర్డర్ కాలేదు. రసీదు కింద ఉన్న బటన్ నొక్కండి.',

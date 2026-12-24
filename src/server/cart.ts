@@ -6,7 +6,7 @@ import {
 import { type Db, db } from '@/db/client';
 import { cart, cartItem, dish, restaurant } from '@/db/schema';
 import type { CartLine } from '@/domain/bill';
-import { addRules, type Cap, checkDish, joinRules, mergeAsked, readAsk, splitRules, type StoredRules } from '@/domain/guard';
+import { addRules, type Cap, checkDish, joinRules, mergeAsked, readAsk, refuseDear, splitRules, type StoredRules } from '@/domain/guard';
 import { toLine } from '@/domain/receipt';
 import { toRestaurantCard } from './catalog';
 import { type OpenGroup, readGroup } from './group-store';
@@ -91,12 +91,18 @@ export async function viewCart(userId: string): Promise<Result<Cart>> {
   return toCart(await readCart(db, userId));
 }
 
-/** The price limit of a chat: the whole order, or the dishes it was said for. */
-export type ChatLimit = { max_total?: number; whole_order?: boolean; portions?: number };
+/** The price limits of a chat: the whole order, the dishes it was said for, or each dish. */
+export type ChatLimit = { max_total?: number; whole_order?: boolean; portions?: number; max_price?: number };
+export const NAMED_IN_CHAT = ' You named it in the chat with Genie. Name a higher one there, or empty the cart.';
 export const countDishes = (lines: CartLine[]) => lines.reduce((sum, { quantity }) => sum + quantity, 0);
-const toCap = ({ max_total, whole_order, portions }: ChatLimit, lines: CartLine[]): Cap | null => (
-  max_total === undefined ? null : { max_total, ...(!whole_order && { portions: portions ?? countDishes(lines) }) }
-);
+/** "Under 300" gives the same number for one dish and for the total, and then only the total is kept here: more dishes by hand are no fault. */
+const toCap = ({ max_total, whole_order, portions, max_price }: ChatLimit, lines: CartLine[]): Cap | null => {
+  const cap: Cap = {
+    ...(max_total !== undefined && { max_total, ...(!whole_order && { portions: portions ?? countDishes(lines) }) }),
+    ...(max_price !== undefined && max_price !== max_total && { max_price }),
+  };
+  return Object.keys(cap).length ? cap : null;
+};
 
 /** Rules and price limit named in the chat count for the cart at once, and a bill from before them can no longer be ordered, wherever it was made. Without `limit` the one on the cart stays. */
 export async function hearRules(userId: string, asked: AskedFor | null, limit?: ChatLimit): Promise<Result<Cart>> {
@@ -137,7 +143,7 @@ export async function addToCart(userId: string, input: AddInput): Promise<Result
     if (found.restaurant.city !== profile.city) {
       return refuse('OUT_OF_AREA', `${found.restaurant.name} is in ${found.restaurant.city}, your profile says ${profile.city}.`, about);
     }
-    const closed = refuseClosed(found.restaurant, found.dish.id);
+    const closed = refuseClosed(found.restaurant, found.dish.id) ?? refuseDear(before.cap?.max_price, [found.dish], NAMED_IN_CHAT);
     if (closed) return closed;
     if (before.group && before.group.restaurant.id !== found.restaurant.id) {
       return refuse('OTHER_RESTAURANT_IN_CART',

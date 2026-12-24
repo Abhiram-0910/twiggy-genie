@@ -13,7 +13,7 @@ const rice = 'D0606'; // Jeera Rice, same kitchen
 const bill = { total: 272, items: [{ name: 'Kadai Paneer', quantity: 1 }] };
 const toBill = (quantity = 1): Script => [[['add_to_cart', { dish_id: paneer, quantity }]], [['preview_order']]];
 const ordersOf = async (id: string) => must(await listOrders(id)).orders;
-const CLOSING = 'Shall I place the order for ₹272?';
+const CLOSING = 'Shall I place the order for 1 Kadai Paneer (Regular), ₹272?';
 
 describe('who asked: the bill or something else', () => {
   // Every form that Haiku and Gemini wrote beside a bill in the recorded runs: 142 questions in 216 answers.
@@ -25,7 +25,7 @@ describe('who asked: the bill or something else', () => {
   });
 
   it.each(['English', 'Hinglish', 'Hindi', 'Telugu'] as const)('knows its own question in %s', (language) => {
-    expect(asksElse(sentencesIn(language).closing(272), bill)).toBe(false);
+    expect(asksElse(sentencesIn(language).closing(bill), bill)).toBe(false);
   });
 
   it.each(['Should I order a lassi?', 'Shall I order 2 Kadai Paneer?', 'Shall I place the order for ₹200?', 'Would you like it with naan?', 'Should I order the same again tomorrow?',
@@ -38,8 +38,8 @@ describe('who asked: the bill or something else', () => {
 describe('the closing question', () => {
   it('ends the answer with the total and takes the place of the model\'s own, on the page and in the history', async () => {
     const { send, parts } = await talk({ budget: 1500 });
-    const { text } = await send('kadai paneer', [...toBill(), 'There is a lassi for ₹60 as well. Should I order that for you?']);
-    expect(text).toBe(`There is a lassi for ₹60 as well.\n${CLOSING}`);
+    const { text } = await send('kadai paneer', [...toBill(), 'A rich curry. Should I order that for you?']);
+    expect(text).toBe(`A rich curry.\n${CLOSING}`);
     expect(parts.flatMap((part) => (part.type === 'text-delta' ? [part.delta] : [])).join('')).not.toContain('order that');
     await send('is it spicy?', [({ prompt }) => {
       const said = JSON.stringify(prompt);
@@ -47,6 +47,13 @@ describe('the closing question', () => {
       expect(said).not.toContain('order that for you');
       return 'It is 4 of 5.';
     }]);
+  });
+
+  it('is not asked beside a price that is not on the bill, because "that" can mean the other dish (D199)', async () => {
+    const { user, send } = await talk({ budget: 1500 });
+    expect((await send('kadai paneer', [...toBill(), 'There is a lassi for ₹60 as well. Should I order that for you?'])).text).toBe('There is a lassi for ₹60 as well.');
+    await send('yes', [[['place_order']], 'Let me look.']);
+    expect(await ordersOf(user.id)).toEqual([]);
   });
 
   it('is asked again after a question about the dish, and not after a wish for a change', async () => {

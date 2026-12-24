@@ -6,6 +6,7 @@ import { readBans } from './bans';
 import { type Cuisine, readCuisines } from './cuisines';
 import { type Language, languageOf } from './language';
 import { type Limits, readLifted, readLimits } from './limits';
+import { plain } from './plain';
 
 /** What the server remembers of a conversation besides its messages. Nothing in here comes from the browser or the model. */
 export type ChatState = {
@@ -20,7 +21,7 @@ export type ChatState = {
   limits: Limits & { portions?: number };
   /** Limits that Genie offered to loosen in the last answer, because nothing fits within them. */
   offered: ('price' | 'eta')[];
-  /** Dishes that the last answer offered in place of one that cannot be had. A yes agrees to these only. */
+  /** Dishes that Genie offered in place of one that cannot be had, or `UNCLEAR`. A yes agrees to these only, until the user names something else. */
   instead?: string[];
   /** Allergies that the data does not label and that Genie has not asked about yet. */
   to_ask: string[];
@@ -39,7 +40,7 @@ const ALLERGY = /allerg|intoleran|एलर्जी|అలర్జీ|ఎల�
 
 const ACCEPTS = /\b(?:that'?s (?:fine|ok|okay)|that one|go with|works for me|chalega|chalegi|koi baat nahi|parledu|parvaledu)\b/;
 
-const accepts = (message: string, clearYes: boolean) => clearYes || ACCEPTS.test(message.toLowerCase().replace(/’/g, "'"));
+export const accepts = (message: string, clearYes: boolean) => clearYes || ACCEPTS.test(plain(message));
 /** The user takes a limit back, in words or with a yes to an offer beyond it. */
 export const lifts = (state: ChatState, message: string, clearYes: boolean, rule: 'price' | 'eta'): boolean => (
   readLifted(message)[rule] || (accepts(message, clearYes) && state.offered.includes(rule))

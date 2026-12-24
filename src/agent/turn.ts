@@ -1,21 +1,22 @@
 import { isDeepStrictEqual } from 'node:util';
 import { isStepCount, type ModelMessage, streamText } from 'ai';
+import { ASK_AGAIN_ABOVE } from '@/contract/policy';
 import type { ChatError, ChatErrorCode, ChatInput, ChatUsage, Profile, Receipt } from '@/contract';
 import { hearRules, keepLimit, viewCart } from '@/server/cart';
 import { logFault } from '@/server/fault';
 import { withShortToken } from '@/server/tokens';
 import { clarification, leavesTheChoice } from './clarify';
-import { isClearYes } from './clear-yes';
+import { holdsYes, isClearYes } from './clear-yes';
 import { readCuisines } from './cuisines';
 import { hintsFor } from './hints';
 import { keepsBill } from './keeps-bill';
 import { readLimits } from './limits';
 import { type Brain, costInRupees } from './models';
-import { namedDishes, offeredDishes } from './named';
-import { asksElse, lastEnd, withoutOrderQuestion } from './order-question';
+import { namedDishes, offeredDishes, UNCLEAR } from './named';
+import { asksElse, lastEnd, namesOther, withoutOrderQuestion } from './order-question';
 import { PROMPT, recent, situation } from './prompt';
 import { chatError, sentencesIn } from './sentences';
-import { type ChatState, hearMessage, lifts } from './state';
+import { accepts, type ChatState, hearMessage, lifts } from './state';
 import type { OpenChat } from './store';
 import { type Emit, openToolbox, type TurnLog } from './toolbox';
 
@@ -42,12 +43,13 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   // Beside a question about something else, a typed or spoken yes answers that question. The button still means the receipt.
   const elsewhere = state.asked && !state.just_shown && !input.receipt_id;
   // After a wish for a change a yes belongs to the change, and a yes to another question belongs to that one. The receipt from before is over.
-  const keeps = keepsBill(input.message, state.receipt?.receipt) && !(clearYes && elsewhere);
+  const own = ownLimits(profile, state);
+  const keeps = keepsBill(input.message, state.receipt?.receipt, own) && !(clearYes && elsewhere);
   const finish = (log: TurnLog, text: string, error: ChatError | null, answer: ModelMessage[]) => {
     if (error) emit({ type: 'data-error', data: error });
     const bill = openBill(log, keeps);
     // "A dessert too?" beside the bill: a typed yes is the answer to that, so it does not place the order.
-    const besides = bill !== null && asksElse(text, bill.receipt);
+    const besides = bill !== null && isBesides(text, bill.receipt, own);
     const asked = Boolean(log.question) || (bill ? besides : !log.order && /[?？]\s*$/.test(text));
     const outcome: Outcome = error ? 'error' : log.order ? 'ordered' : log.question?.kind === 'second_yes' ? 'second_question'
       : log.receipt ? 'receipt' : asked ? 'question' : 'talk';
@@ -74,14 +76,14 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   return withShortToken(userId, async (token) => {
     // The limit on the cart may come from another chat, so a yes beyond it must reach the cart also when this chat has none.
     // The same amount named again counts for the cart as it is now.
-    const newLimit = lifts(chat.state, input.message, clearYes, 'price') || readLimits(input.message).max_total !== undefined
-      || state.limits.max_total !== chat.state.limits.max_total || state.limits.whole_order !== chat.state.limits.whole_order;
+    const newLimit = lifts(chat.state, input.message, clearYes, 'price') || readLimits(input.message).max_price !== undefined
+      || state.limits.max_total !== chat.state.limits.max_total || state.limits.max_price !== chat.state.limits.max_price || state.limits.whole_order !== chat.state.limits.whole_order;
     const newRules = newLimit || !isDeepStrictEqual([state.bans, state.limits], [chat.state.bans, chat.state.limits]);
     const cart = newRules ? await hearRules(userId, state.bans, newLimit ? state.limits : undefined) : await viewCart(userId);
     if (!cart.ok) throw new Error(cart.refusal.message);
     if (newRules && cart.item_count) emit({ type: 'data-cart', id: 'cart', data: cart }); // the page takes a bill away that was made by hand
-    const { impossible, only } = namedDishes(input.message, profile, state.bans);
-    const box = await openToolbox({ token, profile, message: input.message, not_possible: only, agreed: clearYes ? state.instead ?? [] : [], state, mayOrder: clearYes && !input.spoken && !elsewhere, cart, emit });
+    const { impossible, only, open } = namedDishes(input.message, profile, state.bans);
+    const box = await openToolbox({ token, profile, message: input.message, not_possible: only, agreed: !open && (accepts(input.message, clearYes) || holdsYes(input.message)) ? state.instead ?? [] : [], talked: chat.messages.length > 0, state, mayOrder: clearYes && !input.spoken && !elsewhere, cart, emit });
     try {
       // The button, or a yes right after the receipt, has only one meaning. No model is needed, so none can get it wrong.
       // After a question in between the model carries the yes out, and the code does when there is no model: the bill is still the last thing that was asked.
@@ -110,21 +112,35 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
       const facts = situation(profile, cart, state, impossible,
         await hintsFor(userId, input.message, state.bans, state.asked && leavesTheChoice(input.message)));
       const messages: ModelMessage[] = [...recent(chat.messages), { role: 'user', content: `Situation (from the server): ${facts}\n\nMessage: ${input.message}` }];
-      const { text, error, request, answer } = await think({ brain, box, messages, usage, emit, say, keeps });
+      const { text, error, request, answer } = await think({ brain, box, messages, usage, emit, say, keeps, own });
       if (meansBill && error && !text && !box.log.tool_calls.length) {
         const done = await orderNow(box, say);
         emitText(emit, 'answer', done);
         return finish(box.log, done, null, spokenBy(done));
       }
-      if (only.length) box.log.state.instead = offeredDishes([text, box.log.question?.question].join(' '), box.log.state.instead ?? [], profile, state.bans);
+      const tried = box.log.state.instead ?? [];
+      const added = box.log.tool_calls.some(({ name, ok }) => ok && name === 'add_to_cart');
+      if (only.length || tried.length || (state.instead?.length && !open && !added)) {
+        const seen = box.log.searches.flatMap(({ restaurants, nearest_miss }) => [...restaurants.flatMap(({ dishes }) => dishes), ...(nearest_miss ? [nearest_miss.dish] : [])]).map(({ dish_id }) => dish_id);
+        const offer = offeredDishes({ text: [text, box.log.question?.question].join(' '), tried, seen, own }, profile, state.bans);
+        // An answer to a question in between offers nothing new, so the offer from before stands.
+        box.log.state.instead = offer[0] === UNCLEAR && !only.length && !tried.length ? state.instead : offer;
+      }
       const filled = box.log.tool_calls.some(({ name, ok }) => ok && (name === 'add_to_cart' || name === 'update_cart_item'));
-      if (filled && box.log.state.limits.max_total !== undefined) await keepLimit(userId, box.log.state.limits);
+      if (filled && box.log.state.limits.max_price !== undefined) await keepLimit(userId, box.log.state.limits);
       return finish(box.log, text, error && chatError(error, language, request), answer);
     } finally {
       await box.close();
     }
   });
 }
+
+/** Numbers that the user or the rules set. They may stand beside a bill without being on it. */
+const ownLimits = ({ budget }: Profile, { limits }: ChatState): number[] => (
+  [budget, ASK_AGAIN_ABOVE, limits.max_price, limits.max_total, limits.max_eta_minutes].filter((number) => typeof number === 'number')
+);
+/** The text asks for something else, or names other numbers than the bill. The next typed yes then belongs to that and not to the bill (D188, D199). */
+const isBesides = (text: string, bill: Receipt, own: number[]) => asksElse(text, bill) || namesOther(text, bill, own);
 
 /** The bill that a yes to this answer may order: a new one, or the one from before when the message wished for no change. */
 const openBill = (log: TurnLog, keeps: boolean) => log.receipt ?? (keeps && !log.question && !log.order && !lostOrder(log) ? log.state.receipt : null);
@@ -149,7 +165,7 @@ async function orderNow(box: Box, say: Say): Promise<string> {
   if (placed.refusal.code === 'TEMPORARY_ERROR') return say.order_unknown;
   const why = say.refused[placed.refusal.code] ?? placed.refusal.message;
   const again = await box.call('preview_order', {});
-  return `${why} ${again.ok ? `${say.new_receipt} ${say.closing(box.log.receipt!.receipt.total)}` : again.refusal.message}`;
+  return `${why} ${again.ok ? `${say.new_receipt} ${say.closing(box.log.receipt!.receipt)}` : again.refusal.message}`;
 }
 
 /** A spoken yes orders nothing: the microphone may have heard somebody else. The receipt comes again, for a tap on its button. */
@@ -162,7 +178,7 @@ async function askForTap(box: Box, receipt: NonNullable<ChatState['receipt']>, s
   return say.spoken_yes;
 }
 
-type Thinking = { brain: Brain; box: Box; messages: ModelMessage[]; usage: ChatUsage; emit: Emit; say: Say; keeps: boolean };
+type Thinking = { brain: Brain; box: Box; messages: ModelMessage[]; usage: ChatUsage; emit: Emit; say: Say; keeps: boolean; own: number[] };
 
 /** Writes the closing words into the history as part of the same answer, in place of the question that the page did not show. */
 function endWith(answer: ModelMessage[], closing: string, bill?: Receipt) {
@@ -177,7 +193,7 @@ function endWith(answer: ModelMessage[], closing: string, bill?: Receipt) {
 const WHOLE_SENTENCE = /[.!?।…]["'”’)\s]*$/;
 
 /** The loop of the model: at most 8 steps, one tool at a time, and a question ends it. */
-async function think({ brain, box, messages, usage, emit, say, keeps }: Thinking) {
+async function think({ brain, box, messages, usage, emit, say, keeps, own }: Thinking) {
   const texts: string[] = [];
   const answer: ModelMessage[] = [];
   let step = 0;
@@ -238,9 +254,9 @@ async function think({ brain, box, messages, usage, emit, say, keeps }: Thinking
   const bill = openBill(box.log, keeps)?.receipt;
   const broken = error !== null || cutOff || !spoke;
   // The question about the order ends every whole answer beside an open bill, unless the model has asked for something else.
-  const closes = bill && (receipt || !broken) && !asksElse(text, bill);
+  const closes = bill && (receipt || !broken) && !isBesides(text, bill, own);
   const facts = question?.kind === 'second_yes' ? say.look_again : question ? null : lost ? say.order_unknown
-    : bill ? [receipt && broken && say.here, closes && say.closing(bill.total)].filter(Boolean).join(' ') : order && broken ? say.placed : null;
+    : bill ? [receipt && broken && say.here, closes && say.closing(bill)].filter(Boolean).join(' ') : order && broken ? say.placed : null;
   const closing = [cutOff && (order || lost ? say.cut_off : say.cut_off_nothing), facts].filter(Boolean).join(' ');
   if (closing && (closes || lost || broken)) {
     emitText(emit, 'closing', closing);

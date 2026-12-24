@@ -4,10 +4,10 @@ import { type Db, db } from '@/db/client';
 import { cartItem, confirmation, groupCart, order } from '@/db/schema';
 import { billOf } from '@/domain/bill';
 import { CONFIRMATION_MINUTES, decide, fingerprint } from '@/domain/confirm';
-import { addRules, capFor } from '@/domain/guard';
+import { addRules, capFor, refuseDear } from '@/domain/guard';
 import { deliveryPoint, distanceKm, etaMinutes, travelMinutes } from '@/domain/eta';
 import { buildReceipt, refusalOf } from '@/domain/receipt';
-import { type CartContent, countDishes, lockCart, raiseVersion, readCart, storeAsk } from './cart';
+import { type CartContent, countDishes, lockCart, NAMED_IN_CHAT, raiseVersion, readCart, storeAsk } from './cart';
 import { catalog, toRestaurantCard } from './catalog';
 import { toOrder } from './orders';
 import { withToolHint } from './refusals';
@@ -35,6 +35,8 @@ function receiptFor(profile: Profile, content: CartContent, limits: Limits): Rec
     },
   });
 }
+
+const tooDear = ({ cap, lines }: CartContent) => refuseDear(cap?.max_price, lines.map(({ dish }) => dish), NAMED_IN_CHAT);
 
 const printOf = (profile: Profile, content: CartContent) => fingerprint({
   profile, cartVersion: content.version,
@@ -70,11 +72,11 @@ export async function previewOrder(userId: string, input: PreviewInput): Promise
     const limits: Limits = { max_total: fromChat ? cap : input.max_total, max_eta_minutes: input.max_eta_minutes };
     const receipt = receiptFor(rules, content, limits);
     if (!receipt) return CART_EMPTY;
-    const refused = refusalOf(receipt, profile.city);
+    const refused = refusalOf(receipt, profile.city) ?? tooDear(content);
     if (refused) {
       // The newest look at this cart ended in a no, so a yes to an older bill of it no longer counts, in whichever tab that bill stands.
       await raiseVersion(tx, userId);
-      if (fromChat && refused.refusal.code === 'OVER_LIMIT') refused.refusal.message += ' You named it in the chat with Genie. Name a higher one there, or empty the cart.';
+      if (fromChat && refused.refusal.code === 'OVER_LIMIT' && !refused.refusal.message.endsWith(NAMED_IN_CHAT)) refused.refusal.message += NAMED_IN_CHAT;
       return refused;
     }
     const made = await newConfirmation(tx, userId, printOf(rules, content), limits, 1);
@@ -100,7 +102,7 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
     if (!decision.ok) return decision;
     if (!receipt) return CART_EMPTY;
     // Checked again now: the restaurant may have closed or its kitchen may have become slower since the preview.
-    const refused = refusalOf(receipt, profile.city);
+    const refused = refusalOf(receipt, profile.city) ?? tooDear(content);
     if (refused) return refused;
 
     const markUsed = (order_id: string | null) => tx.update(confirmation)

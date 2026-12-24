@@ -1,3 +1,5 @@
+import { plain } from './plain';
+
 export type Limits = {
   /** Rupees for one dish, always. */
   max_price?: number;
@@ -11,19 +13,25 @@ export type Limits = {
 const RUPEES = '(?:₹|rs\\.?|inr|rupees?|rupaye|rupay|rupaiye|rupayalu|bucks|रुपये|रुपए|रूपये|रु\\.?|రూపాయల?లు?|రూ\\.?)';
 const MINUTES = '(?:-| )?(?:minutes?|mins?|minat|nimishaa?l\\w*|मिनट|నిమిషా[\\p{L}\\p{M}]*)';
 const NUMBER = '(\\d+(?:\\.\\d+)?)';
-const BEFORE = "(?:under|below|less than|lower than|cheaper than|within|max(?:imum)?|up ?to|at most|no more than|not more than|not over|not above|budget|limit|<=?)(?: is| of|:| around| about)*";
-const AFTER = '(?:se kam|se niche|ke andar|ke under|tak|se zyada nahi|se jyada nahi|max(?:imum)?|or less|or below|or under|budget|lopu|lopala|kante takkuva|से कम|के अंदर|तक|లోపు|లోపల|కంటే తక్కువ)';
+const BEFORE = "(?:under|below|less than|lower than|cheaper than|within|max(?:imum)?|up ?to|at most|no more than|not more than|not over|not above|nothing (?:over|above|more than)|not exceeding|budget|limit|<=?)(?: is| of|:| around| about)*";
+const AFTER = '(?:se kam|se niche|ke andar|ke under|tak|se zyada nahi|se jyada nahi|max(?:imum)?|or less|or below|or under|budget|limit|lopu|lopala|kante takkuva|से कम|के अंदर|तक|లోపు|లోపల|కంటే తక్కువ)';
 /** Below this a bare number after "under" may just as well mean minutes or pieces. */
 const CLEARLY_MONEY = 60;
 
-function readMoney(text: string): number | undefined {
+const PIECE = '(?:person|head|plate|dish|piece|portion|serving|item)';
+const PER_PIECE = `(?: ?(?:/|per|an?|each|every) ?${PIECE}?)?`;
+
+function readMoney(text: string): number[] {
   const found: number[] = [];
   const keep = (value: string | undefined, sure: boolean) => { if (value && (sure || Number(value) >= CLEARLY_MONEY)) found.push(Number(value)); };
   const noTime = `(?!\\d|\\.\\d|${MINUTES}|(?:-| )?(?:hours?|hrs?|ghant))`;
   for (const [, mark, value, unit] of text.matchAll(new RegExp(`${BEFORE} ?(${RUPEES})? ?${NUMBER}${noTime} ?(${RUPEES})?`, 'gu'))) keep(value, Boolean(mark ?? unit));
-  for (const [, mark, value, unit] of text.matchAll(new RegExp(`(${RUPEES})? ?${NUMBER}${noTime} ?(${RUPEES})? ?${AFTER}`, 'gu'))) keep(value, Boolean(mark ?? unit));
-  return found.length ? Math.min(...found) : undefined;
+  for (const [, mark, value, unit] of text.matchAll(new RegExp(`(${RUPEES})? ?${NUMBER}${noTime} ?(${RUPEES})?${PER_PIECE} ?${AFTER}`, 'gu'))) keep(value, Boolean(mark ?? unit));
+  return found;
 }
+
+/** "Under 200 per portion", "200/plate", "200 rupees a piece". "A dish under 200" names no price for each. */
+const EACH = new RegExp(`\\b(?:each|apiece)\\b|(?:\\b(?:per|every|har|prati) |/ ?|\\d ?${RUPEES}? an? )${PIECE}\\b`, 'u');
 
 function readMinutes(text: string): number | undefined {
   const found: number[] = [];
@@ -36,15 +44,15 @@ function readMinutes(text: string): number | undefined {
 
 /** Price and time limits in one message, only where the words are clear. "over 300" and "a table for 4" give nothing. */
 export function readLimits(message: string): Limits {
-  const text = message.normalize('NFC').toLowerCase().replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966))
-    .replace(/[౦-౯]/g, (digit) => String(digit.charCodeAt(0) - 0x0c66))
-    .replace(/(\d),(?=\d{2,3}(?!\d))/g, '$1').replace(/\s+/g, ' ');
-  const money = readMoney(text);
+  const text = plain(message);
+  const sums = readMoney(text);
+  const money = sums.length ? Math.min(...sums) : undefined;
   const minutes = readMinutes(text);
-  const each = /\b(?:each|apiece|per (?:person|head|plate|dish|piece|portion))\b/.test(text);
+  const each = EACH.test(text);
   const whole = /\b(?:total|in all|altogether|overall|budget|sab mila(?:kar|ke)?)\b/.test(text);
   return {
-    ...(money && { max_price: money, ...(!each && { max_total: money }), ...(whole && { whole_order: true }) }),
+    // "Budget 500 in total, under 200 each": the higher one is for the whole order.
+    ...(money && { max_price: money, ...(!each ? { max_total: money } : whole && sums.length > 1 && { max_total: Math.max(...sums) }), ...(whole && { whole_order: true }) }),
     ...(minutes && { max_eta_minutes: minutes }),
   };
 }
@@ -54,6 +62,6 @@ const NO_PRICE_LIMIT = /\b(?:any price|no (?:price |budget )?limit|(?:price|mone
 
 /** What the user takes back in plain words. */
 export function readLifted(message: string): { price: boolean; eta: boolean } {
-  const text = message.toLowerCase().replace(/’/g, "'");
+  const text = plain(message);
   return { price: NO_PRICE_LIMIT.test(text), eta: NO_TIME_LIMIT.test(text) };
 }

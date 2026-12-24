@@ -91,7 +91,15 @@ The two rows of `0227202` add up the time of the model turns in each case, witho
 
 ## Test logins
 
-There is no shared login. Every city tap makes a fresh guest, and `/signup` takes any address, because no mail is sent.
+You need no login: every city tap makes a fresh guest, and `/signup` takes any address, because no mail is sent. To see how saved rules change the answers, log in at [/login](https://twiggy-genie-abhiram.vercel.app/login) with one of these. The password is `testing@2026` for all three.
+
+| Email | City | Rules |
+| --- | --- | --- |
+| `veg@demo.twiggy.example` | Bengaluru | Vegetarian, peanut allergy, budget ₹500 |
+| `jain@demo.twiggy.example` | Mumbai | Jain, budget ₹500 |
+| `all@demo.twiggy.example` | Hyderabad | Eats everything, budget ₹200 |
+
+Everybody shares these accounts, so another visitor may have changed the rules or left a dish in the cart. For a clean start, use a guest.
 
 ## Connect another assistant
 

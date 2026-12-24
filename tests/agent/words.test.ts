@@ -5,6 +5,12 @@ import { readLifted, readLimits } from '@/agent/limits';
 import { parseAllergies } from '@/domain/guard';
 
 describe('isClearYes', () => {
+  it.each(['haan ji ', 'order kar do ', 'theek hai ji haan '])('reads the longest message at once: %s', (words) => {
+    const start = performance.now();
+    expect(isClearYes(words.repeat(500).slice(0, 498) + ' x')).toBe(false);
+    expect(performance.now() - start).toBeLessThan(200);
+  });
+
   it.each(['yes', 'Yes!', 'yes please', 'ok', 'Okay, go ahead', 'sure, place the order', 'confirm', '👍', 'Yes, do it now', 'yes thank you',
     'haan', 'haan ji', 'theek hai, order kar do', 'kar do', 'हाँ', 'जी हाँ, ऑर्डर कर दो', 'ठीक है', 'avunu', 'sare, order cheyyi', 'అవును', 'సరే, ఆర్డర్ చేయండి'])('takes %s', (text) => {
     expect(isClearYes(text)).toBe(true);

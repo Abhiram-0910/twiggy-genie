@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { POST as authPost } from '@/app/api/auth/[...all]/route';
+import { GET as authGet, POST as authPost } from '@/app/api/auth/[...all]/route';
 import * as cartRoute from '@/app/api/cart/route';
 import { POST as evalToken } from '@/app/api/eval/token/route';
 import * as profileRoute from '@/app/api/profile/route';
@@ -30,6 +30,20 @@ describe('sign-up, login and profile', () => {
     expect((await cartRoute.GET(request('/api/cart', 'GET', undefined, cookie), none)).status).toBe(200);
   });
 
+  it('lets nobody with a shared login lock out the next one', async () => {
+    const person = { name: 'Shared', email: 'shared@example.com', password: 'known to everybody' };
+    const cookie = { cookie: cookieOf(await authPost(request('/api/auth/sign-up/email', 'POST', person))) };
+    const tries: [path: string, body: object][] = [
+      ['change-password', { currentPassword: person.password, newPassword: 'mine alone now', revokeOtherSessions: true }], ['change-email', { newEmail: 'mine@example.com' }],
+      ['delete-user', { password: person.password }], ['update-user', { name: 'Mine' }], ['revoke-sessions', {}], ['revoke-other-sessions', {}],
+      ['request-password-reset', { email: person.email }], ['reset-password', { newPassword: 'mine alone now', token: 'x' }], ['link-social', { provider: 'google' }],
+      ['change-password/', { currentPassword: person.password, newPassword: 'mine alone now' }], ['%63hange-password', { currentPassword: person.password, newPassword: 'mine alone now' }],
+    ];
+    for (const [path, body] of tries) expect((await authPost(request(`/api/auth/${path}`, 'POST', body, cookie))).status, path).toBe(404);
+    expect((await authGet(request('/api/auth/list-sessions', 'GET', undefined, cookie))).status).toBe(404);
+    expect((await authPost(request('/api/auth/sign-in/email', 'POST', person))).status).toBe(200);
+  });
+
   it('refuses without a login and with a wrong body', async () => {
     expect((await cartRoute.GET(request('/api/cart', 'GET'), none)).status).toBe(401);
     const bearer = { authorization: `Bearer ${(await newUser()).token}` };
@@ -49,12 +63,11 @@ describe('sign-up, login and profile', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
       const handler = userRoute(async () => { throw new Error('Database failure involving test-person@example.invalid'); });
-      const response = await handler(request('/api/orders/private-order-id', 'GET', undefined, { authorization: `Bearer ${token}` }), none);
+      const response = await handler(request('/api/orders/private-order-id', 'GET', undefined, { authorization: `Bearer ${token}` }), { params: Promise.resolve({ id: 'private-order-id' }) });
       expect(response.status).toBe(503);
-      expect(await response.json()).toEqual({
-        ok: false, refusal: { code: 'TEMPORARY_ERROR', message: 'Something went wrong on our side. Please try again.' },
-      });
-      expect(log.mock.calls).toEqual([['API request failed.']]);
+      const { refusal } = await response.json();
+      expect(refusal).toMatchObject({ code: 'TEMPORARY_ERROR', message: expect.stringMatching(/^Something went wrong on our side\. Please try again\. \(Request [0-9a-f]{8}\)$/) });
+      expect(log.mock.calls).toEqual([[`GET /api/orders/[id] failed. request=${refusal.message.slice(-9, -1)} error=Error`]]);
     } finally {
       log.mockRestore();
     }

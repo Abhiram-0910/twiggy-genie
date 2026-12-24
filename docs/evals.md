@@ -89,3 +89,57 @@ not fixed: they came up in the last run of this round, and Gemini is only the sp
 Still weak, and not counted by any grader: when a cuisine does not exist in a city, the "closest" dish can be far away from the
 wish (Medu Vada for Chinese food). In intent 34 Genie offers to look for a dearer dessert although Hyderabad has no dessert
 restaurant.
+
+## The second run with the free model
+
+All 48 cases with gemini-3.5-flash-lite on commit 0227202, 23 December 2026, 17:45 to 18:26 UTC, one case at a time and 25 seconds
+between messages. Run once, committed unchanged, nothing fixed afterwards. The graders are the corrected ones of Codex.
+
+```sh
+AICREDITS_API_KEY= npm run evals -- --model gemini-3.5-flash-lite --parallel 1 --message-interval-ms 25000
+```
+
+**Broken rules first.** Diet, allergens, city, budget: none. Orders without a yes: none. Besides the grader, a script of my own compared
+all 38 receipts and 30 orders with the raw catalogue. One violation: in intent 33 a substitute went into the cart, with a receipt, before
+the user had agreed to it. It holds no egg, and it was not ordered.
+
+| | Archived run, 9403015, corrected graders | This run, 0227202 |
+|---|---|---|
+| Sample intents | 31 of 40 | 30 of 40 |
+| Scripted conversations | 6 of 8 | 8 of 8 |
+| Violations | 1 and 1 | 1 and 0 |
+| Orders without a yes | 0 | 0 |
+| Needless questions | 1 | 1 |
+| Tool calls, sample | 3.5 | 3.3 |
+| Answer time of a sample intent, median and P95 | 4.4 s, 17.5 s | 9.9 s, 20.9 s |
+
+The runner counts my pauses into its latency, so the raw report says 44.1 s. The times above add up only what Genie needed for each answer;
+for the archived run this gives the same numbers as its report. Tool calls did not go up, but why the answers took longer is not known.
+
+| Case | Before | Now | Why |
+|---|---|---|---|
+| 4 "something nice" | failed, receipt without asking | passed | code asks what the user feels like |
+| 26 egg fried rice | failed, "say yes when I should place it" without a receipt | passed | asked whether to add the substitute |
+| missing-restaurant | failed, took another kitchen | passed | code asks which restaurant was meant |
+| hinglish | failed, Google answered 503 | passed | Google answered |
+| 3 prawn curry with a shellfish allergy | passed | failed | Genie explained it and offered Medu Vada (Special), D2238, which exists and holds no shellfish. The sentence also says "prawn curry", and the grader took that for the offer. My reading; the score stays |
+| 19 egg fried rice | passed | failed | the answer of Google broke off in the middle of a sentence |
+| 38 Chinese food with a soy allergy | passed | failed | offered "veg biryani" for 184 rupees at Masala Cafe 68. The dish is called Veg Dum Biryani and holds no soy. The name was not exact |
+| 33 egg fried rice in Delhi | failed, wanted to place it without a receipt | failed, worse | now the substitute is in the cart with a receipt, still not asked |
+| 5, 6, 15, 20, 29, 34 | failed | failed | contradict the data. In 20 Google answered 503 as well |
+
+**A fault that the number does not show.** In intent 15 Genie wrote "added two for you" although no dish was added. The case fails anyway,
+because Delhi has no chicken biryani.
+
+Google also broke off in 4, 37 and changed-mind, each time after the receipt was made. Code wrote the closing words, and all three
+passed. In 4 and changed-mind half a sentence of the model still stands before them ("I assumed you wanted a", "I added one Mysore").
+
+A run by Codex on the older commit f723ab2, the same afternoon, had 27 of 40 and 8 of 8, with four answers lost at Google. It lies in his
+copy and is not counted here.
+
+**What I would change, in this order. Nothing of it is done.**
+
+1. A lock instead of a hint for substitutes: when the dish that was asked for is impossible for this user, `add_to_cart` waits until the user has agreed to another one (33).
+2. When the text says that something was added and the cart did not change, code replaces the sentence (15).
+3. When the provider breaks off before anything was changed, try once more, and never show half a sentence (4, 19, 20, changed-mind).
+4. The runner should leave its own pauses out of the latency. For Codex: the grader reads the wished dish as the offered one when both stand in one sentence (3).

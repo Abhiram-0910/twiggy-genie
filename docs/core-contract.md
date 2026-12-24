@@ -107,7 +107,11 @@ jain, veg, eggetarian, nonveg.
 | `CONFIRMATION_USED` | used before; carries `order_id` if it placed an order | 409 |
 | `CART_CHANGED` | cart, price, address or a food rule changed since the preview | 409 |
 | `CANNOT_CANCEL` | PREPARING or later, or cancelled already | 409 |
-| `TEMPORARY_ERROR` | our fault; try again | 503 |
+| `TEMPORARY_ERROR` | our fault; try again. The message ends with `(Request 1a2b3c4d)` | 503 |
+
+The server log has one line for each of our faults, with the same request id: `POST /api/orders failed. request=1a2b3c4d
+error=DrizzleQueryError < DatabaseError 57P01`. It names route or tool, class and code, never the text of the error
+(`src/server/fault.ts`). Search the log for the id that the user reads out.
 
 ## 4. JSON API for the web app
 

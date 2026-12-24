@@ -16,8 +16,22 @@ const POLITE = [
 ];
 
 const longestFirst = (words: string[]) => [...words].sort((a, b) => b.length - a.length).join('|');
-const WHOLE = new RegExp(`^(?:(?:${longestFirst([...YES, ...POLITE])})(?: |$))+$`, 'u');
+const KNOWN = new Set([...YES, ...POLITE]);
+const LONGEST = Math.max(...[...KNOWN].map((phrase) => phrase.split(' ').length));
 const HAS_YES = new RegExp(`(?:^| )(?:${longestFirst(YES)})(?= |$)`, 'u');
+
+/** Known phrases from the first word to the last. Not one pattern: "haan ji" is one phrase or two, and a pattern would try every mix of them. */
+function onlyKnown(text: string): boolean {
+  const words = text.split(' ');
+  const reached = new Set([0]);
+  for (let from = 0; from < words.length; from += 1) {
+    if (!reached.has(from)) continue;
+    for (let to = from + 1; to <= Math.min(from + LONGEST, words.length); to += 1) {
+      if (KNOWN.has(words.slice(from, to).join(' '))) reached.add(to);
+    }
+  }
+  return reached.has(words.length);
+}
 
 /**
  * True only when the whole message is a yes. Every word must be known here, so "yes, but make it two", "yes?" and
@@ -27,5 +41,5 @@ export function isClearYes(message: string): boolean {
   if (message.includes('?')) return false;
   const text = message.normalize('NFC').toLowerCase().replace(/👍|✅/gu, ' yes ')
     .replace(/[.,!।\s\u200b-\u200d\ufe0f]+/gu, ' ').replace(/\p{Emoji_Modifier}/gu, '').trim();
-  return WHOLE.test(text) && HAS_YES.test(text);
+  return HAS_YES.test(text) && onlyKnown(text);
 }

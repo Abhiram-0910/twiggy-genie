@@ -7,8 +7,8 @@ const NUMBERS = [
 ];
 const N = `(\\d+|${NUMBERS.join('|')})`;
 const START = '(?<![\\p{L}\\p{M}\\p{N}])';
-/** "15 minutes", "2 more" and "one less" are no quantity of the dish. */
-const END = '(?![.,]?\\d|[\\p{L}\\p{M}]| ?(?:min|hour|hr|rupee|rs|₹|%|star|more|extra|less|fewer|aur|और|inka|ఇంకా))';
+/** "15 minutes", "2 more", "10 cheaper" and "8 pm" are no quantity of the dish. */
+const END = '(?![.,]?\\d|[\\p{L}\\p{M}]| ?(?:min|hour|hr|rupee|rs|₹|%|star|percent|bucks|cheaper|off\\b|[ap]\\.?m\\b|more|extra|less|fewer|aur|और|inka|ఇంకా))';
 const NOT_ADDED = '(?<!(?:aur|और|inka|inko|ఇంకా|ఇంకో) )';
 const NAMED = [
   `${START}(?:make|change|set|turn) (?:it|that|this|them|(?:the )?(?:quantity|number|amount))(?: to| into)? ${N}${END}`,
@@ -17,9 +17,10 @@ const NAMED = [
   `^${N}(?: of (?:it|them|those|these))?(?: please| pls)?[.! ]*$`,
 ].map((pattern) => new RegExp(pattern, 'gu'));
 
-/** A quantity under a condition is for Genie to work out. */
-const CONDITION = /(?<!\p{L})(?:if|unless|otherwise|or|agar|warna|अगर|वरना|అయితే|at most|up to|maximum|max)(?!\p{L})/u;
-const FEWER = /(?<!\p{L})(?:less|fewer|reduce|lower|cheaper|cut|fit|fits|within|as many|kam|sasta|कम|सस्ता|takkuva|తక్కువ)(?!\p{L})/u;
+/** A quantity under a condition is for Genie to work out. In "make it 3, or swap it" the 3 has none. */
+const CONDITION = /(?<!\p{L})(?:if|unless|otherwise|or(?! (?:swap|change|replace))|agar|warna|अगर|वरना|అయితే|at most|up to|maximum|max)(?!\p{L})/u;
+/** "Less spicy" is about the taste. */
+const FEWER = /(?<!\p{L})(?:less(?! (?:spic|oil|salt|sweet|sugar|hot))|fewer|reduce|lower|cheaper|cut|fit|fits|within|as many|kam|sasta|कम|सस्ता|takkuva|తక్కువ)(?!\p{L})/u;
 
 const plain = (message: string) => message.normalize('NFC').toLowerCase().replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x0966))
   .replace(/[౦-౯]/g, (digit) => String(digit.charCodeAt(0) - 0x0c66)).replace(/\s+/g, ' ').trim();

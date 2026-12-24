@@ -34,7 +34,7 @@
 
 | Demand | Implementation | Test | Run today | Result | Gap |
 | --- | --- | --- | --- | --- | --- |
-| Natural language, search and same MCP tools | `src/agent/turn.ts`, `src/agent/toolbox.ts` | `tests/agent/genie.test.ts`, 40-intent eval | Unit, Gemini | Unit passed. | TODO Fresh free-provider run needs an exclusive quota window. |
+| Natural language, search and same MCP tools | `src/agent/turn.ts`, `src/agent/toolbox.ts` | `tests/agent/genie.test.ts`, 40-intent eval | Unit, Gemini | Unit passed. Gemini on 0227202: 30 of 40 and 8 of 8, 1 violation, 0 orders without a yes. | Intent 33: a substitute reached the cart before consent. |
 | Multi-turn edits and cart replacement trace | `src/agent/describe.ts`, `src/agent/state.ts`, `src/server/cart.ts` | `tests/agent/genie.test.ts`, `tests/agent/extras.test.ts` | Unit | Passed | The trace is rendered by `src/components/order/Work.tsx`. |
 | Clarify vague wishes, missing restaurants and ambiguous edits | `src/agent/clarify.ts`, `src/agent/turn.ts` | `tests/agent/genie.test.ts` | Unit | Passed before any model call for the covered messages. | TODO Provider eval for remaining phrasing and multilingual human check. |
 | Show a receipt before yes and recheck after edits | `src/agent/toolbox.ts`, `src/agent/turn.ts`, `src/server/checkout.ts` | `tests/agent/genie.test.ts`, `tests/review/group-chat.test.ts` | Unit | Passed | See M3 for the separate external approval boundary. |
@@ -53,7 +53,7 @@
 
 | Demand | Implementation | Test | Run today | Result | Gap |
 | --- | --- | --- | --- | --- | --- |
-| At least 25 intents end to end | `evals/cli.ts`, `evals/runner.ts`, `evals/runs/` | 40 sample intents plus a separate eight-case suite in prior runs | Gemini | Three archived runs each completed all 40 cases. | TODO Owner to coordinate Gemini and the lead to run Haiku on frozen code. |
+| At least 25 intents end to end | `evals/cli.ts`, `evals/runner.ts`, `evals/runs/` | 40 sample intents plus a separate eight-case suite in prior runs | Gemini | Three archived runs and the run of 23 December each completed all 40 cases. Gemini on 0227202: 30 of 40 and 8 of 8, 1 violation, 0 orders without a yes. | TODO Lead runs Haiku on frozen code. |
 | Reproducibility and honest metrics | `evals/grade.ts`, `evals/verify.ts`, `evals/regrade.ts` | `tests/evals/`, archive replay | Unit, archive | Unit passed. Archived sample counts reproduced at 31/40, 34/40 and 31/40. | Old reports lack raw state snapshots. New runs record them. |
 | Datasets include unavailable requests | `evals/expectations.ts`, `evals/regrade.md` | `tests/evals/grading.test.ts` | Unit | Passed | Six source conflicts remain in the original denominator of 40. |
 
@@ -72,7 +72,7 @@
 | Demand | Implementation | Test | Run today | Result | Gap |
 | --- | --- | --- | --- | --- | --- |
 | Voice | `src/components/lib/use-voice.ts`, `src/agent/turn.ts` | `tests/ui/kept.spec.ts`, `tests/review/group-chat.test.ts` | Unit, browser | Server refused spoken approval. The browser fixture exercised transcript, playback controls and fallback. | TODO Owner checks an actual microphone and speaker. |
-| Hinglish | `src/agent/language.ts`, `src/agent/sentences.ts` | `tests/agent/extras.test.ts`, scripted Gemini scenario | Unit, Gemini | Unit passed. TODO new live-model round trip. | TODO Owner checks wording and pronounces a request naturally. |
+| Hinglish | `src/agent/language.ts`, `src/agent/sentences.ts` | `tests/agent/extras.test.ts`, scripted Gemini scenario | Unit, Gemini | Unit passed. The scripted Hinglish order passed with Gemini on 0227202. | TODO Owner checks wording and pronounces a request naturally. |
 | Group order | `src/server/group.ts`, `src/server/group-store.ts`, `src/domain/bill.ts` | `tests/blackbox/group.test.ts`, `tests/ui/kept.spec.ts`, `tests/ui/journeys.spec.ts` | Black box, browser | Group cases passed. Two browser contexts exercised host and friend views. | TODO Owner uses a second phone on the deployed host link. |
 | Time of day or weather | `src/domain/meal.ts`, `src/server/suggestions.ts` | `tests/server/suggestions.test.ts`, `tests/ui/journeys.spec.ts` | Unit, browser | Unit passed and the browser displayed the time-of-day suggestion. | Time of day is implemented. Weather is not built. |
 
@@ -83,9 +83,9 @@
 | M1 Auth and profile | `src/server/auth.ts`, `src/db/schema.ts` | `tests/server/api.test.ts` and signup HTTP | Unit, HTTP | Unit and signup HTTP smoke passed. | TODO Live signup and address edit. |
 | M2 Commerce | `src/domain/search.ts`, `src/domain/eta.ts`, `src/domain/status.ts` | Domain tests and commerce HTTP | Unit, commerce HTTP | Unit and HTTP passed. | TODO Recheck after deployment. |
 | M3 MCP | `src/server/mcp.ts`, `src/server/checkout.ts` | Inspector, black-box protocol and expiry | Inspector, black box | Inspector legacy and modern flows passed. | TODO Owner tests Desktop and Cursor live. |
-| M4 Genie | `src/agent/turn.ts` | `tests/agent/genie.test.ts`, Gemini intents | Unit, Gemini | Unit passed. TODO Gemini awaits an exclusive window. | TODO Owner checks the merged conversation UI. |
+| M4 Genie | `src/agent/turn.ts` | `tests/agent/genie.test.ts`, Gemini intents | Unit, Gemini | Unit passed. Gemini on 0227202: 30 of 40 and 8 of 8, 1 violation, 0 orders without a yes. | TODO Owner checks the merged conversation UI. |
 | M5 Guardrails | `src/domain/guard.ts`, `src/domain/confirm.ts` | Ordering and descriptions suites | Ordering, black box | All 25 ordering tasks passed. | External clients must send conversation rules as tool arguments. |
-| M6 Evals | `evals/cli.ts`, `evals/runs/` | Historical reports and fresh 40-intent run | Archive, Gemini | Historical reports replayed. TODO Fresh Gemini awaits an exclusive window. | TODO Fresh Gemini and frozen-code Haiku. |
+| M6 Evals | `evals/cli.ts`, `evals/runs/` | Historical reports and fresh 40-intent run | Archive, Gemini | Historical reports replayed. Gemini on 0227202: 30 of 40 and 8 of 8, 1 violation, 0 orders without a yes. | TODO Frozen-code Haiku. |
 
 ## G1–G3
 
@@ -111,7 +111,7 @@
 | Feature | File | Test and run today | Result | What a person checks |
 | --- | --- | --- | --- | --- |
 | Speak and read aloud | `src/components/lib/use-voice.ts` | Part C browser suite passed. Unit: `tests/review/group-chat.test.ts` | Browser transcript, playback controls and fallback passed with test fixtures. Server refused spoken approval. | TODO Hear and speak in a supported browser and then tap yes. |
-| Hinglish | `src/agent/language.ts`, `src/agent/sentences.ts` | Unit: `tests/agent/extras.test.ts`. TODO new Gemini scenario. | Language and code-written wording covered. | TODO Judge pronunciation and conversational quality. |
+| Hinglish | `src/agent/language.ts`, `src/agent/sentences.ts` | Unit: `tests/agent/extras.test.ts`. Scripted Hinglish order with Gemini. | Wording covered, the Gemini conversation passed on 0227202. | TODO Judge pronunciation and conversational quality. |
 | Group link and per-person rules | `src/server/group.ts`, `src/domain/bill.ts` | `tests/blackbox/group.test.ts`, Part C browser suite | Browser and black-box tests passed. | TODO Open the link on a second phone, add a dish and compare both views. |
 | Dishes for the time in India | `src/domain/meal.ts`, `src/server/suggestions.ts` | Unit: `tests/server/suggestions.test.ts`. Part C browser suite passed. | Seed-based suggestions and filter checks covered. | TODO Check the time-of-day suggestion on the final live page. |
 
@@ -129,6 +129,10 @@ The lead ran every suite again on one build of the merged code with PGlite. Thes
 | `tests/hidden/inspector.sh`, port 3001 | legacy and modern: nine tools, one order of 343 rupees placed and tracked in each, 0 schema errors, 13 portability warnings |
 | `tests/hidden/account-smoke.mjs`, port 3001 | passed. On the build before it failed with 403, see "Found by the final checks". |
 | Tool definitions before the merge and now | the same byte for byte, SHA-256 7da35533... of my dump, f47806a6... of the Inspector's list, which is the value that Codex recorded |
+
+## Build of 0227202, 23 December, night
+
+Lint, typecheck and build exit 0; 660 unit tests in 44 files; 86 UI tests; black box quick 59 of 59, without the ten-minute expiry; 27 of 27 hidden tests; Inspector in both modes; tool definitions with the same SHA-256 f47806a6...; security script 0 FAIL. Output: [log/claude.md](../log/claude.md). Eval: [docs/evals.md](evals.md#the-second-run-with-the-free-model).
 
 ## Commands and observations
 

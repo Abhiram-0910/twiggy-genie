@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import type { AskedFor, Cart, ChatRules, Order, Receipt, Suggestions } from '@/contract';
 import { refusalWords } from './refusal-words';
+import { asInput } from './rule-rows';
 import { isFriendLine, type LiveBill } from './till-state';
 import type { CartDesk, PickedDish } from './use-cart';
 import { rupees, withoutLabel } from './words';
@@ -33,10 +34,7 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
   const [counted, setCounted] = useState<number | null>(null);
   const portions = bill?.from === 'chat' ? bill.receipt.items.reduce((sum, { quantity }) => sum + quantity, 0) : counted;
 
-  const rules = {
-    ...(asked?.diet && { diet: asked.diet }),
-    ...(asked && asked.allergens.length + asked.unlabelled_allergies.length > 0 && { exclude_allergens: [...asked.allergens, ...asked.unlabelled_allergies] }),
-  };
+  const rules = asInput(asked);
   const begin = () => {
     setHeld(bill);
     if (chatReceiptId) onEdited(chatReceiptId);
@@ -72,7 +70,9 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
     const res = await cart.change(dish_id, quantity);
     if (!res.ok) return setHeld(null);
     onCart();
-    setSays(quantity ? `${quantity} ${name} now, ${rupees(res.total)} in all. The bill is new, so please look at it again.` : `${name} is off the bill.`);
+    // Number and total come from the cart that the server answered with, as the bill does.
+    const now = res.items.find((line) => line.dish_id === dish_id && !isFriendLine(line.name))?.quantity;
+    setSays(now ? `${now} ${name} now, ${rupees(res.total)} in all. The bill is new, so please look at it again.` : `${name} is off the bill.`);
     if (withBill) await newBill(res);
     else setHeld(null);
   }

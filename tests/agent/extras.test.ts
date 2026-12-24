@@ -68,7 +68,8 @@ describe('the language of the answer', () => {
     expect(promptOf(model)).toMatch(/answer_in[^,]*Hinglish/);
     expect((await send('Yes')).question?.question).toContain('Phir bhi order karoon?');
     expect((await send('Haan')).text).toContain('order ho gaya');
-    expect(await send('मुझे कुछ और चाहिए', null)).toMatchObject({ error: chatError('MODEL_UNAVAILABLE', 'Hindi') });
+    const { error } = await send('मुझे कुछ और चाहिए', null);
+    expect(error?.message).toContain(chatError('MODEL_UNAVAILABLE', 'Hindi').message);
   });
 });
 

@@ -179,7 +179,8 @@ export function buildPreviewFromCart(cart: Cart, secondNeeded = false, friends: 
   });
   const own = lines.filter(({ friend }) => !friend).map(({ dish }) => dish);
   const prep = Math.max(...lines.map(({ dish }) => dish.prep_minutes));
-  const budget = secondNeeded ? Math.min(500, cart.total - 1) : null;
+  // The profile of the recording has 500. A bill that hides a budget of the profile cannot come from the server.
+  const budget = secondNeeded ? Math.min(500, cart.total - 1) : 500;
   return {
     confirmation_id: 'conf_test_first_id_123456',
     expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),

@@ -11,6 +11,15 @@ import { NothingFits, Problems } from './Notices';
 import type { OrderView } from './use-order-view';
 import { useShownDishes } from './use-shown-dishes';
 
+/** No bill, order or end of an answer stands there without a sentence. A notice on the stage says it already. */
+function withoutWords({ turns, chat, cart, gone, dropNote }: ReturnType<typeof useTheDesk>, { state, bill }: OrderView): string {
+  if (state === 'placed') return 'Your order is placed.';
+  if (state === 'over') return 'Nothing is ordered yet. Please look at the total once more.';
+  if (bill) return 'Here is the bill. Look at it, then say yes.';
+  const told = !turns.length || chat.error || dropNote || gone || cart.refusal || cart.swap || turns.at(-1)?.answer?.errors.length;
+  return told ? '' : 'That answer did not reach its end. Check your cart and your orders before you send it again.';
+}
+
 type TalkProps = { view: OrderView; voice: ReturnType<typeof useVoice> };
 
 /** What was said, what Genie answered, what he did for it, and the dishes that fit. */
@@ -23,7 +32,7 @@ export function Talk({ view, voice }: TalkProps) {
   const answer = turn?.answer;
   const search = answer?.searches.at(-1)?.result;
   const placed = view.state === 'placed';
-  const says = hand.says ?? (answer?.text || (placed ? 'Your order is placed.' : !turn && view.bill ? 'Here is the bill. Look at it, then say yes.' : ''));
+  const says = hand.says ?? (answer?.text || (chat.isBusy ? '' : withoutWords(desk, view)));
   const question = answer?.questions.at(-1);
   const checked = search?.counts[0]?.dishes_left;
   const nothing = search?.fitting_dishes === 0 && !view.bill;

@@ -3,6 +3,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { betterAuth } from 'better-auth';
 import { db, isLocal } from '@/db/client';
 import * as schema from '@/db/schema';
+import { kindOf, ourFault } from './fault';
 
 /** Local runs and the build need no key: they get a random secret per process. A live server without one must not start. */
 function readSecret(): string {
@@ -22,8 +23,33 @@ export const auth = betterAuth({
   ...(isLocal && { trustedOrigins: ['http://localhost:*', 'http://127.0.0.1:*'] }),
   database: drizzleAdapter(db, { provider: 'pg', schema }),
   emailAndPassword: { enabled: true, minPasswordLength: 8 },
-  logger: { level: 'error', log: () => console.error('Authentication service reported an error.') },
+  logger: { level: 'error', log: (_level, _text, ...rest) => console.error('Login service:', kindOf(rest.find((part) => part instanceof Error))) },
+  // Otherwise the library prints the whole error, and with it the values of the query. serveAuth logs it instead.
+  onAPIError: { throw: true },
   // In the database, because serverless instances do not share memory. Active in production builds.
   // "Who is logged in?" is asked on every page and has nothing to guess, so many people behind one address do not lock each other out.
   rateLimit: { storage: 'database', customRules: { '/get-session': false } },
 });
+
+/**
+ * The only routes that the pages use. The library has many more: password, mail address, deleting the account, list and end the
+ * sessions of others. With a test login from the README one visitor could lock out the next, so they do not exist here.
+ */
+const OPEN = ['/sign-up/email', '/sign-in/email', '/sign-out', '/get-session'].map((path) => `/api/auth${path}`);
+
+/** The routes of the login library, with our log and an answer that carries the request id when we are at fault. */
+export async function serveAuth(request: Request): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  if (!OPEN.includes(pathname)) return Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 });
+  const where = `${request.method} ${pathname}`;
+  let fault: ReturnType<typeof ourFault>;
+  try {
+    const answer = await auth.handler(request);
+    if (answer.status < 500) return answer;
+    fault = ourFault(`${where}, status ${answer.status},`, undefined);
+  } catch (error) {
+    fault = ourFault(where, error);
+  }
+  // The page of the login reads `message`, as in every other answer of the library.
+  return Response.json({ code: fault.refusal.code, message: fault.refusal.message }, { status: 503 });
+}

@@ -1,8 +1,9 @@
 import { isStepCount, type ModelMessage, streamText } from 'ai';
 import type { ChatError, ChatErrorCode, ChatInput, ChatUsage, Profile } from '@/contract';
 import { viewCart } from '@/server/cart';
+import { logFault } from '@/server/fault';
 import { withShortToken } from '@/server/tokens';
-import { clarification } from './clarify';
+import { clarification, leavesTheChoice } from './clarify';
 import { isClearYes } from './clear-yes';
 import { readCuisines } from './cuisines';
 import { hintsFor } from './hints';
@@ -10,7 +11,6 @@ import { type Brain, costInRupees } from './models';
 import { impossibleDishes } from './named';
 import { PROMPT, recent, situation } from './prompt';
 import { chatError, sentencesIn } from './sentences';
-import { faultOf } from './spare';
 import { type ChatState, hearMessage } from './state';
 import type { OpenChat } from './store';
 import { type Emit, openToolbox, type TurnLog } from './toolbox';
@@ -46,7 +46,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     const receipt = asked && !log.receipt ? null : after.receipt;
     return {
       turn: { ...facts, text, outcome, error, usage: { ...usage, ms: Date.now() - started } },
-      chat: { ...chat, state: { ...after, receipt, asked, proposed, just_shown: Boolean(log.receipt) }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
+      chat: { ...chat, state: { ...after, receipt, asked, proposed, just_shown: Boolean(log.receipt) && log.question?.kind !== 'clarify' }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
     };
   };
   const spokenBy = (text: string): ModelMessage[] => (text ? [{ role: 'assistant', content: text }] : []);
@@ -57,13 +57,15 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     return finish(nothing, '', error, spokenBy(error.message));
   }
 
+  // Beside a question about something else, a typed or spoken yes answers that question. The button still means the receipt.
+  const elsewhere = state.asked && !state.just_shown && !input.receipt_id;
   return withShortToken(userId, async (token) => {
     const cart = await viewCart(userId);
     if (!cart.ok) throw new Error(cart.refusal.message);
-    const box = await openToolbox({ token, profile, message: input.message, state, mayOrder: clearYes && !input.spoken, cart, emit });
+    const box = await openToolbox({ token, profile, message: input.message, state, mayOrder: clearYes && !input.spoken && !elsewhere, cart, emit });
     try {
       // The button, or a yes right after the receipt, has only one meaning. No model is needed, so none can get it wrong.
-      if (clearYes && state.receipt && (input.receipt_id || state.just_shown || input.spoken)) {
+      if (clearYes && state.receipt && !elsewhere && (input.receipt_id || state.just_shown || input.spoken)) {
         const text = input.spoken ? await askForTap(box, state.receipt, say) : await orderNow(box, say);
         emitText(emit, 'answer', text);
         return finish(box.log, text, null, spokenBy(text));
@@ -83,11 +85,12 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         emit({ type: 'data-question', data: box.log.question });
         return finish(box.log, '', null, spokenBy(question));
       }
-      if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE', language), []);
-      const facts = situation(profile, cart, state, impossibleDishes(input.message, profile, state.bans), await hintsFor(userId, input.message, state.bans));
+      if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE', language, logFault('Genie without a model key', undefined)), []);
+      const facts = situation(profile, cart, state, impossibleDishes(input.message, profile, state.bans), 
+        await hintsFor(userId, input.message, state.bans, state.asked && leavesTheChoice(input.message)));
       const messages: ModelMessage[] = [...recent(chat.messages), { role: 'user', content: `Situation (from the server): ${facts}\n\nMessage: ${input.message}` }];
-      const { text, error, answer } = await think({ brain, box, messages, usage, emit, closing: say.closing });
-      return finish(box.log, text, error && chatError(error, language), answer);
+      const { text, error, request, answer } = await think({ brain, box, messages, usage, emit, say });
+      return finish(box.log, text, error && chatError(error, language, request), answer);
     } finally {
       await box.close();
     }
@@ -125,19 +128,22 @@ async function askForTap(box: Box, receipt: NonNullable<ChatState['receipt']>, s
   return say.spoken_yes;
 }
 
-type Thinking = { brain: Brain; box: Box; messages: ModelMessage[]; usage: ChatUsage; emit: Emit; closing: string };
+type Thinking = { brain: Brain; box: Box; messages: ModelMessage[]; usage: ChatUsage; emit: Emit; say: Say };
 
 /** The loop of the model: at most 8 steps, one tool at a time, and a question ends it. */
-async function think({ brain, box, messages, usage, emit, closing }: Thinking) {
+async function think({ brain, box, messages, usage, emit, say }: Thinking) {
   const texts: string[] = [];
   const answer: ModelMessage[] = [];
   let step = 0;
+  /** The model has said something since its last tool call. */
+  let spoke = false;
   let error: ChatErrorCode | null = null;
+  let request: string | undefined;
   const result = streamText({
     model: brain.model, instructions: PROMPT, messages, tools: await box.forModel(),
     toolCallConcurrency: 1, maxOutputTokens: MAX_OUTPUT_TOKENS, maxRetries: 0, timeout: { totalMs: MAX_ANSWER_MS },
     stopWhen: [isStepCount(MAX_STEPS), () => box.log.question !== null],
-    onError: ({ error: cause }) => console.error('Genie stopped:', faultOf(cause)),
+    onError: ({ error: cause }) => { request = logFault('Genie\'s model', cause); },
     onStepEnd: ({ usage: used, response }) => {
       step += 1;
       answer.push(...response.messages); // only those of this step
@@ -156,15 +162,18 @@ async function think({ brain, box, messages, usage, emit, closing }: Thinking) {
       emit({ type: 'text-start', id: `text-${texts.length}` });
     } else if (part.type === 'text-delta') {
       texts[texts.length - 1] += part.text;
+      if (part.text.trim()) spoke = true;
       emit({ type: 'text-delta', id: `text-${texts.length}`, delta: part.text });
     } else if (part.type === 'text-end') emit({ type: 'text-end', id: `text-${texts.length}` });
+    else if (part.type === 'tool-call') spoke = false;
     else if (part.type === 'abort') error = 'TIME_LIMIT';
     else if (part.type === 'error') error = 'MODEL_UNAVAILABLE';
   }
   let text = texts.map((piece) => piece.trim()).filter(Boolean).join('\n');
   const { question, receipt, order } = box.log;
-  if (receipt && (error === 'MODEL_UNAVAILABLE' || error === 'TIME_LIMIT')) {
-    // Only the closing words are missing. The receipt was made by code and can be ordered, so this is no error for the user.
+  const closing = question?.kind === 'second_yes' ? say.look_again : question ? null : receipt ? say.closing : order ? say.placed : null;
+  if (closing && (error || !spoke)) {
+    // Only the closing words are missing. Receipt and order were made by code and are real, so this is no error for the user.
     emitText(emit, 'closing', closing);
     text = [text, closing].filter(Boolean).join('\n');
     answer.push({ role: 'assistant', content: closing });
@@ -174,5 +183,6 @@ async function think({ brain, box, messages, usage, emit, closing }: Thinking) {
     if (step >= MAX_STEPS) error = 'STEP_LIMIT';
     else if (!text) error = 'TEMPORARY_ERROR';
   }
-  return { text, error, answer };
+  if (error) request ??= logFault(`Genie ended with ${error} and`, undefined);
+  return { text, error, request, answer };
 }

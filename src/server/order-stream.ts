@@ -1,4 +1,5 @@
 import type { Order } from '@/contract';
+import { logFault } from './fault';
 import { trackOrder } from './orders';
 
 /** Vercel ends a function after 300 seconds. We end first, and the page connects again. */
@@ -30,11 +31,14 @@ export function orderStream(userId: string, first: Order, streamMs = STREAM_MS):
           if (now.status !== last.status) send(now);
           else controller.enqueue(text.encode(': still here\n\n'));
           next(now);
-        } catch {
+        } catch (error) {
           // The page connects again, so a short fault of the database costs two seconds and no status.
-          console.error('Order stream failed.');
+          const id = logFault('GET /api/orders/[id]/stream', error);
           clearTimeout(timer);
-          try { controller.close(); } catch { /* the page is gone already */ }
+          try {
+            controller.enqueue(text.encode(`: request ${id} failed\n\n`));
+            controller.close();
+          } catch { /* the page is gone already */ }
         }
       };
       send(first);

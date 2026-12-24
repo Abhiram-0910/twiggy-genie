@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { sentencesIn } from '../../src/agent/sentences';
 import { MESSAGES, replay, setup, shoot, stream } from './helpers';
 
 // Only pictures, for the owner: SHOTS=<folder> npx playwright test. The other files add the states that they test.
@@ -28,8 +29,11 @@ test('the order page from start to placed', async ({ page }) => {
   await shoot(page, 'order-08-placed');
 });
 
+/** The question of the server, in its own form. */
+const ASKS = sentencesIn('English').food_question;
+
 test('Genie at work, and a question back', async ({ page }) => {
-  await replay(page, { '/api/chat': stream({ type: 'text-start', id: 't' }, { type: 'text-delta', id: 't', delta: 'How spicy may it be, and until what price?' }, { type: 'text-end', id: 't' }) });
+  await replay(page, { '/api/chat': stream({ type: 'data-question', data: { kind: 'clarify', question: ASKS, options: [] } }) });
   let answer = () => {};
   await page.route('**/api/chat', async (route) => { await new Promise<void>((done) => { answer = done; }); return route.fallback(); });
   await page.goto('/');
@@ -38,7 +42,7 @@ test('Genie at work, and a question back', async ({ page }) => {
   await expect(page.locator('.app')).toHaveAttribute('data-s', 'work');
   await shoot(page, 'order-03-work');
   answer();
-  await expect(page.locator('.talk')).toContainText('How spicy');
+  await expect(page.locator('.talk')).toContainText(ASKS);
   await shoot(page, 'order-19-question');
 });
 

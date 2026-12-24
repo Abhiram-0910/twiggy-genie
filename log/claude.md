@@ -346,3 +346,98 @@ The brief's sentence 7 times: 6 found five dishes and one dosa for 272 rupees, 1
 | `tests/hidden/inspector.sh`, port 3001 | legacy and modern: nine tools, one order of 343 rupees placed and tracked in each, 0 schema errors, 13 portability warnings |
 | `tests/hidden/account-smoke.mjs`, port 3001 | passed. On the build before it failed with 403, see "Found by the final checks". |
 | Tool definitions before the merge and now | the same byte for byte, SHA-256 7da35533... of my dump, f47806a6... of the Inspector's list, which is the value that Codex recorded |
+
+## Round "last fixes and the 40 intents", 23 Dec (fix-and-eval-claude-code-34.md)
+
+### Before A: Codex' copy, looked at only (17:21 UTC)
+~/NewProjects/.trees/twiggy-genie/extras-codex, branch extras-codex, on f723ab2.
+- Uncommitted: tests/review/merged-agent.test.ts, merged-bill.spec.ts, merged-receipt.test.ts, playwright.config.ts, and the folder evals/runs/2026-12-23T16-02-55-952Z-lankc8.
+- That folder is a complete fresh Gemini run, 40 of 40 and 8 of 8 cases, started 16:02 UTC, last written 17:18 UTC, on f723ab2: 27 of 40 intents, 8 of 8 conversations, 1 violation, 0 orders without a yes. Four cases failed only because Google did not answer.
+- Still running there: the built app on 127.0.0.1:3001 (pid 233546) and the window of Codex. No eval process. Nothing was changed, committed or stopped.
+
+### A. Server log
+**src/server/fault.ts**: one line for each fault of ours: route or tool, a random request id, class and code. The answer carries the same id, in the chat too.
+- Found on the way: the login library printed the whole error of a failed query, with its values, into the log. Now `serveAuth` catches it. The lost database connection was logged with its text too.
+- Question: why is the text of an error never logged? A database error holds the query and its values, for example an email address.
+
+### B. Contradictions in the pictures
+| Picture | Real server or test data | Proof and fix |
+|---|---|---|
+| order-07, "3 pieces, 686" beside a bill with 2 | test data: the invented server ignored the tap | On the real server sentence, bill and cart agree after each tap (tests/ui/contradictions.spec.ts). The sentence now reads number and total from the cart of the answer and not from the tap. The invented server follows the tap |
+| order-12, bill without a sentence | REAL. When the model stopped after preview_order without a word, the answer was empty (scripted model on the real server, 5 red tests) | Code now writes the closing words in the language of the user, also after an order, after the second question and when the only words came before the bill. The page has a sentence of its own for every bill and for an answer that broke off |
+| order-12 and 14, green tick over the budget | test data: the invented bill hid the budget of the profile | The real server says it, alone and by person (contradictions.spec.ts, tests/server/group.test.ts). Invented bills now have the 500 of the recorded profile |
+| order-19, two questions | test data; the server's own question was already one. REAL beside it: vague wishes in Hinglish, Hindi and Telugu did not reach that question | "What do you feel like eating?" in four languages, asked by code. After "you decide" or "kuch bhi" the model has no way to ask and gets dishes to choose from |
+
+Tried once with free Gemini: "something nice", "you decide" and "kuch accha khilao", "kuch bhi": one question, then a bill, both times.
+**src/agent/clarify.ts**: `VAGUE` is a wish that names nothing, `YOUR_CHOICE` counts only as an answer to a question.
+- Question: why can the model not ask twice? After a question the tool ask_user is missing, and code asks its own question only when the last answer was none.
+
+### C. Test logins
+`DEMO_PASSWORD=... npm run demo:accounts` against the built app with PGlite, twice: first "made" for all three, then "was there, rules put back". With a wrong password it stops and changes nothing. The password stands nowhere in the repo.
+**src/server/auth.ts**: only the four routes that the pages use are open. As a stranger with the veg login on the built app: change-password, change-email, delete-user, update-user, revoke-sessions, verify-password, request-password-reset and list-sessions all 404, and the login still works afterwards. Before, the library offered changing the password and ending the sessions of others.
+- What a stranger with such a login can still do: change the food rules, city and address, use up the 60 messages of the day, end the keys for /mcp, leave dishes in the cart. That is what a shared account is. The script puts the rules back.
+- Question: why a list of open routes and not of closed ones? A new version of the library may bring a new route, and that one is then closed too.
+
+### D. security-check
+Script `check.py` over the code and live against the built app with PGlite: 0 points FAIL, 13 PASS, 3 LOOK. The three, looked at:
+- 3 Env variables: BASE_URL, BLACKBOX_URL, NEXT_PHASE and TWIGGY_DB are set by npm scripts, tests or Next.js itself. No fault.
+- 9 API endpoints "without a visible login check": the check sits in `userRoute` and `friendRoute`. All 27 calls without a login, /mcp included, answered 401.
+- 13 Dependencies: the four known advisories below drizzle-kit, not in the built app (D143).
+
+By request, two fresh accounts A and B: A with B's confirmation id 409; A on B's order, its stream, bill and cancel 404; A opens a menu with B's chat 404; A writes into B's chat 404; quantity -1, 0, 1.5, a billion and a word 400.
+
+| Fault | Proof | Fix |
+| --- | --- | --- |
+| REAL, also on the live link. One chat message can hold up the server: `isClearYes` was one pattern in which "haan ji" is one phrase or two, so 500 characters of "haan ji haan ji ... x" tried every mix | stopped by hand after two minutes at full load, and again after 20 s | src/agent/clear-yes.ts walks over the words. Worst case now 0.6 ms. 300,000 random texts: the old and the new reader agree on every one, 121,775 of them a yes. tests/agent/words.test.ts |
+| REAL, small. An id in the path that is written in an encoded form reached the server log instead of `[id]` | new cases in tests/server/fault.test.ts | src/server/http.ts compares the decoded text |
+
+All other readers of a message, timed with 45 hostile texts of 500 characters, each with five ends: the slowest needs 31 ms.
+- Not a fault of ours: a lone `%` in the path makes Next.js itself answer "Internal Server Error" (500) without a detail, before our code runs.
+- Known and accepted: guests can become new users, so the daily budget of the key guards the money (D41).
+- Not tested: the live link, Neon. This is no professional test.
+- docs/release-steps.md: no migration and no new variable on Vercel since f160893, and the order of the steps.
+
+### Review by Antigravity (extras-antigravity, "review: antigravity ready", on f723ab2)
+Every fault ran as a test on the present code before anything was changed.
+
+| Finding | Seen by me | What became of it |
+| --- | --- | --- |
+| A yes to "Should I add a dessert too?" placed the bill beside that question | yes, orders wrongly | fixed, src/agent/turn.ts: beside another question a typed or spoken yes never orders, the button of the bill still does |
+| "make it 10 cheaper" set 10 pieces | yes, orders wrongly | fixed, src/agent/quantity.ts, also for "7 pm", "50 off", "20 percent", "bucks" |
+| "less spicy" and "3, or swap to dosa" switched the lock on the named quantity off | yes, orders wrongly | fixed, same file |
+| Out of the cart and back in with fewer got around the same lock | yes, orders wrongly | fixed, src/agent/toolbox.ts: the dish comes back as it was |
+| "biryanis" lost the cuisine that was named | yes, other dishes are offered | fixed, src/agent/cuisines.ts, also "sea foods" and "street foods" |
+| Browse counted and listed dishes against the foods named in the talk | yes, breaks a food rule on that page; the menu and the cart did block them | fixed, src/components/browse/use-browse.ts |
+| "from Bengaluru in 30 minutes" is taken for a missing restaurant | yes, a needless question | STATE.md, Bugs |
+| "make it two" in a group asks which dish although the host has one | yes, a needless question | STATE.md, Bugs |
+| After "Show the bill for everyone" Genie's sentence names the old total | yes; the bill and its button show the right one | STATE.md, Bugs |
+| "The bill is new" although the new bill was refused | yes | STATE.md, Bugs |
+| Empty sentence beside a bill | no longer, closed by part B | closed |
+| Password change in a shared account | no longer, closed by part C | closed |
+
+Taken over: tests/review/antigravity/part-a.test.ts (fixed cases, and six more of mine), part-b.test.ts (friends and foreign chats), the Browse test in tests/ui/kept.spec.ts. The tests of the open points stay on his branch.
+
+### All checks on one build (code of 0227202, PGlite, no model key), before the eval
+Run once, after the fixes of the review, because his "ready" was already there when D was finished.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `TWIGGY_DB=pglite npm run build` | exit 0, 0, 0 |
+| `npx vitest run --maxWorkers=4` | 44 files, 660 passed |
+| `npx playwright test --workers=5` | 86 passed, 3 skipped (they only take pictures and need SHOTS). First run: 85 passed, 1 failed. The number in the taken over Browse test was wrong: 291 counts open kitchens only, the page also lists closed ones. The test now counts the raw data (315); no app code changed |
+| Black box, quick (`BLACKBOX_QUICK=1`) | 59 passed, 1 skipped: the real ten-minute expiry |
+| `tests/hidden` ordering and commerce, stepped clock | 27 of 27 |
+| `tests/hidden/inspector.sh`, legacy and modern | both list nine tools and place, then track one order |
+| `tests/hidden/account-smoke.mjs` | all six lines as expected |
+| Tool definitions | the same byte for byte: SHA-256 f47806a6623a00b5881410debd2fb5660cc721d8b940fb1333e0772a737fb216 |
+
+Port 3001 belongs to the server of Codex, so the last two scripts ran as copies with port 3005. Nothing else in them was changed.
+The code is frozen from here until the eval is finished.
+
+### E. The 40 intents and 8 conversations with free Gemini
+`AICREDITS_API_KEY= npm run evals -- --model gemini-3.5-flash-lite --parallel 1 --message-interval-ms 25000`, once, 17:45 to 18:26 UTC, on 0227202. The complete report in the copy of Codex is on f723ab2, before the changes of this round, so it did not count as a report on the present code.
+- 40 of 40 and 8 of 8 cases ran. 30 of 40 and 8 of 8 passed. 1 violation (33), 0 orders without a yes. No case is missing.
+- A script of my own over the raw report and the catalogue: 38 receipts, 30 orders, no broken diet, allergen, city or budget.
+- Not changed: graders, prompt, code. Compared case by case in docs/evals.md, with what I would change.
+- `evals/regrade.ts` over all four reports: 24 to 31, 24 to 34, 28 to 31 as before, and 30 to 30 for the new one.
+- One combined command (commit, stop my servers, remove a scratch folder) was denied. I did the commit alone and stopped my four servers by their process ids. A small scratch folder outside the repo stays.

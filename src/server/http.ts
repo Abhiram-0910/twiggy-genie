@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import { type RefusalCode, refuse, type Result } from '@/contract';
 import { auth } from './auth';
+import { ourFault } from './fault';
 import { findToken } from './tokens';
 
 const STATUS: Partial<Record<RefusalCode, number>> = {
@@ -24,17 +25,26 @@ type Params = { id: string };
 /** `who` is the user id, or in a friend route the secret of the friend. A route that streams returns its own response. */
 type Handler = (who: string, request: Request, params: Params) => Promise<Result<object> | Response>;
 
+function decoded(text: string): string {
+  try { return decodeURIComponent(text); } catch { return text; }
+}
+/** `GET /api/orders/[id]`: the pattern of the route, because an id in the path belongs to a user. */
+function patternOf(request: Request, { id }: Partial<Params> = {}) {
+  const path = new URL(request.url).pathname.split('/');
+  return `${request.method} ${path.map((part) => (id !== undefined && decoded(part) === decoded(id) ? '[id]' : part)).join('/')}`;
+}
+
 /** Wraps an API route: first who is calling, then the service, and never a stack trace to the caller. */
 function route(whoIs: (request: Request) => Promise<string | undefined>, nobody: string, handler: Handler) {
   return async (request: Request, context: { params: Promise<unknown> }): Promise<Response> => {
+    const params = (await context.params) as Params;
     try {
       const who = await whoIs(request);
       if (!who) return reply(refuse('UNAUTHENTICATED', nobody));
-      const answer = await handler(who, request, (await context.params) as Params);
+      const answer = await handler(who, request, params);
       return answer instanceof Response ? answer : reply(answer);
-    } catch {
-      console.error('API request failed.');
-      return reply(refuse('TEMPORARY_ERROR', 'Something went wrong on our side. Please try again.'));
+    } catch (error) {
+      return reply(ourFault(patternOf(request, params), error));
     }
   };
 }

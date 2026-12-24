@@ -18,6 +18,7 @@
     "db:generate": "drizzle-kit generate",
     "db:setup": "tsx --env-file-if-exists=.env.local src/db/setup.ts",
     "genie:chat": "TWIGGY_DB=pglite tsx --env-file-if-exists=.env.local scripts/genie-chat.ts",
+    "demo:accounts": "tsx scripts/demo-accounts.ts",
     "evals": "TWIGGY_DB=pglite tsx --env-file-if-exists=.env.local evals/cli.ts",
     "neon:check": "tsx --env-file-if-exists=.env.local scripts/neon-check.ts"
   },

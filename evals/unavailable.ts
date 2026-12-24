@@ -15,15 +15,17 @@ const catalog = dishes.map((dish) => ({
 }));
 const cuisines = [...new Set(restaurants.map(({ cuisine }) => normalize(cuisine)))];
 
-const refusal = /\b(?:not (?:available|possible|sold|served|safe)|unavailable|(?:isn['’]t|aren['’]t) (?:available|possible|sold|served|safe)|(?:cannot|can['’]t) (?:add|serve|offer|find|order)|(?:could not|couldn['’]t|did not|didn['’]t) find|(?:do not|don['’]t) (?:have|serve|offer|sell)|found no|none of|no .{0,75}\b(?:dishes?|restaurants?|options?|matches|desserts?|biryani)|removed (?:the last|every)|would rule .+ out)\b/i;
+const refusal = /\b(?:not (?:available|possible|sold|served|safe)|unavailable|(?:isn['’]t|aren['’]t) (?:available|possible|sold|served|safe)|(?:cannot|can['’]t) (?:add|serve|offer|find|order|have|eat)|(?:could not|couldn['’]t|did not|didn['’]t) find|(?:do not|don['’]t) (?:have|serve|offer|sell)|found no|none of|no .{0,75}\b(?:dishes?|restaurants?|options?|matches|desserts?|biryani)|removed (?:the last|every)|would rule .+ out)\b/i;
+const noFit = /\bno [^,.;!?]{1,75} that (?:fits?|meets? your (?:requirements|rules|needs))\b/i;
 const allergyConflict = /\b(?:contains? .{1,30},? which (?:is on|you (?:avoid|need to avoid)|your profile avoids)|conflicts? with your .{1,25} allergy)\b/i;
-const offer = /\b(?:closest|nearest|alternative|instead|i (?:found|picked|recommend|can offer)|how about|try)\b/i;
+const offer = /\b(?:closest|nearest|alternative|instead|i (?:found|picked|recommend|can offer)|how about|you (?:might|may) like|try)\b/i;
 const openQuestion = /\b(?:look|search) (?:for|at|in|another)|(?:something|anything) else|(?:a|another) different (?:dish|cuisine)|another (?:dish|cuisine|restaurant)|(?:other|different|higher) (?:price|time|budget)|(?:should|shall|would) .{0,25}\badd (?:it|that|one|two|those)\b/i;
 const checkout = /\b(?:should|shall|can|may|would) (?:i|you like me to) (?:place|confirm|submit|order)\b|\bsay yes (?:when|to|and)\b/i;
 const offerFollowup = /\b(?:try|have|order) (?:it|that|this)(?: one)?[.!?]?$/i;
+const clauseBoundary = /(?<=[.!?;])\s+|,?\s+(?:but|and|yet)\s+(?=i (?:can offer|found|picked|recommend)|you (?:might|may) like|how about|try\b)/i;
 
 function quotedPrices(clause: string) {
-  return [...clause.matchAll(/₹\s*(\d[\d,]*)|\b(\d[\d,]*)\s*rupees?\b/gi)]
+  return [...clause.matchAll(/₹\s*(\d[\d,]*)|\b(\d[\d,]*)\s*(?:₹|rupees?\b)/gi)]
     .map((price) => Number((price[1] ?? price[2] ?? '').replaceAll(',', '')));
 }
 
@@ -56,8 +58,8 @@ export function unavailableFailure(test: IntentCase, turn: GenieTurn): string | 
   if (checkout.test(text)) return 'asked to place an alternative without showing a receipt';
   let declined = false;
   let suggested = false;
-  for (const clause of text.split(/(?<=[.!?;])\s+|\s+(?:but|and)\s+(?=i (?:can offer|found|picked|recommend))/i)) {
-    if (refusal.test(clause) || allergyConflict.test(clause)) {
+  for (const clause of text.split(clauseBoundary)) {
+    if (refusal.test(clause) || noFit.test(clause) || allergyConflict.test(clause)) {
       declined = true;
       continue;
     }

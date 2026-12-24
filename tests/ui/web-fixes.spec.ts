@@ -250,3 +250,26 @@ test('W5: at 1366x650 on /orders, Order this again is fully visible without scro
   await expect(again).toBeVisible();
   expect(await inView(page, '.stage .actions .btn')).toEqual([]);
 });
+
+test('W6: signed-out visitor finds Log in on Order and Profile on phones, and Log out is visible at 1536x775', async ({ page }) => {
+  for (const [width, height] of [[390, 844], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const path of ['/', '/profile'] as const) {
+      await page.goto(path);
+      const login = page.getByRole('link', { name: 'Log in' }).first();
+      await expect(login, `${path} at ${width}x${height}`).toBeVisible();
+      expect(await inView(page, path === '/' ? '.sheet a[href="/login"]' : '.stage a[href="/login"]'), `${path} at ${width}x${height}`).toEqual([]);
+    }
+  }
+
+  await page.setViewportSize({ width: 1536, height: 775 });
+  const user = { id: 'u-w6', name: 'Ada', email: 'ada-w6@example.com', isAnonymous: false };
+  await replay(page, {
+    '/api/auth/get-session': { user, session: { id: 's-w6', userId: 'u-w6', expiresAt: '2099-01-01T00:00:00Z' } },
+  });
+  await page.addInitScript(() => localStorage.removeItem('twiggy_guest_token'));
+  await page.goto('/profile');
+  const logout = page.getByRole('button', { name: 'Log out' });
+  await expect(logout).toBeVisible();
+  expect(await inView(page, '.later .actions button')).toEqual([]);
+});

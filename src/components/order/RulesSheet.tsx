@@ -12,6 +12,7 @@ export function RulesSheet() {
   const { profile, suggestions } = account;
   const rows = ruleRows({ profile, asked, fromGenie, typed: draft.text, askAgainAbove: limits.askAgainAbove });
   const usual = suggestions?.usual[0];
+  const hasFoot = Boolean((chips.facts && !turns.length) || (usual && !turns.length) || (identity.kind !== 'user' && identity.kind !== 'loading'));
   return (
     <div className="part">
       <h2>Your rules</h2>
@@ -21,12 +22,19 @@ export function RulesSheet() {
           <li key={id} className={on ? 'on' : ''} data-new={Boolean(draft.text)}><Icon name={icon} /><span><small className="soft">{name}</small><b key={value}>{value}</b></span><Tick on={on} /></li>
         ))}
       </ul>
-      <div className="foot extra">
-        {chips.facts && !turns.length && <p className="fits"><Roll big>{String(chips.facts.fitting)}</Roll><span className="soft">of {chips.facts.dishes} dishes fit right now</span></p>}
-        {usual && !turns.length ? (
-          <Button className="wide" busy={cart.busy !== null} disabled={!cart.cart} onClick={() => void hand.usual(usual)}>{usual.times > 1 ? 'My usual' : 'Same as last time'}: {usual.dish.name}, {rupees(usual.dish.price)}</Button>
-        ) : identity.kind !== 'user' && identity.kind !== 'loading' && <Link className="btn wide" href="/signup">Sign up to keep them</Link>}
-      </div>
+      {hasFoot && (
+        <div className="foot">
+          {chips.facts && !turns.length && <p className="fits extra"><Roll big>{String(chips.facts.fitting)}</Roll><span className="soft">of {chips.facts.dishes} dishes fit right now</span></p>}
+          {usual && !turns.length ? (
+            <Button className="wide" busy={cart.busy !== null} disabled={!cart.cart} onClick={() => void hand.usual(usual)}>{usual.times > 1 ? 'My usual' : 'Same as last time'}: {usual.dish.name}, {rupees(usual.dish.price)}</Button>
+          ) : identity.kind !== 'user' && identity.kind !== 'loading' && (
+            <div className="two">
+              <Link className="btn wide" href="/login">Log in</Link>
+              <Link className="btn wide" href="/signup">Sign up</Link>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

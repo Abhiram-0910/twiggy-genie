@@ -1,14 +1,14 @@
 # Twiggy Genie architecture
 
-Genie takes a shopping request to a receipt and an explicit approval. The browser and external MCP clients share the catalogue, cart and checkout services. The status simulator advances the order after placement.
+One set of rules, two ways in. The web page and any outside MCP assistant reach the same cart and the same checkout, and Genie himself is only a client of the MCP server. So a rule that holds for one holds for all.
 
 ```mermaid
 flowchart LR
   Browser["Browser and Better Auth session"] --> Chat["POST /api/chat"]
   Browser --> API["Commerce JSON API"]
-  Outside["External assistant with bearer token"] --> MCP["POST /mcp · Streamable HTTP"]
+  Outside["External assistant with bearer token"] --> MCP["/mcp · Streamable HTTP"]
   Chat --> Agent["Genie · AI SDK · short-lived bearer"]
-  Agent <--> Models["Haiku · Gemini fallback"]
+  Agent <--> Models["Haiku, then Gemini"]
   Agent --> MCP
   API --> Shop["Catalogue, cart, checkout and orders"]
   MCP --> Shop
@@ -20,7 +20,23 @@ flowchart LR
   Stream --> Shop
 ```
 
-Genie's MCP client makes protocol requests to the same handler in process via an injected fetch. External clients use HTTPS. The handler builds a fresh MCP server bound to the authenticated user. This makes legacy `initialize` and modern discovery usable without retaining a transport session between requests. The JSON API calls the same services with a Better Auth cookie or a bearer token.
+Genie calls the MCP handler inside the same process, with a key that lives for one message. Outside clients call it over HTTPS. The server keeps no MCP session between requests, so clients with and without the `initialize` handshake both work.
+
+Haiku answers when `AICREDITS_API_KEY` is set, and Gemini steps in when it fails. With only `GEMINI_API_KEY` Gemini does everything. With neither there is no chat, and search, cart and order still work by hand.
+
+## Where each demand is met
+
+| Demand | Enforced in | Proven by |
+| --- | --- | --- |
+| Carts and orders belong to one user | The owner stands in each query, `src/server` | `tests/blackbox/ordering.test.ts` |
+| Diet and allergens | `src/domain/guard.ts`, at search, cart, preview and order | `tests/blackbox/guardrails.test.ts` |
+| Budget, second yes above ₹2,000 | `src/domain/confirm.ts`, `src/server/checkout.ts` | `tests/blackbox/ordering.test.ts` |
+| No order without a valid id | One transaction in `src/server/checkout.ts`, a unique column in the database | `tests/blackbox/expiration.test.ts`, `scripts/neon-check.ts` |
+| Hidden instructions in restaurant data | Descriptions are left out of each tool result, `src/server/catalog.ts` | `tests/blackbox/descriptions.test.ts` |
+| Closed restaurants | `src/server/cart.ts`, again in `checkout.ts` | `tests/review/checkout.test.ts` |
+| One question when a wish is unclear | `src/agent/clarify.ts`, before a model is called | `tests/agent/genie.test.ts` |
+
+The demands M1 to M6 and G1 to G3 with their pages are in the [README](README.md#what-the-brief-asks-for).
 
 ## Web app
 
@@ -32,54 +48,118 @@ Genie's MCP client makes protocol requests to the same handler in process via an
 | `/orders`, `/profile` | Past orders, food rules and MCP keys | `src/components/orders`, `src/components/profile` |
 | `/login`, `/signup` | Account | `src/components/account` |
 
-`frame/Frame` holds the navigation, the stage, the message box and the sheet on every page. `frame/DeskProvider` holds what the pages share: user, cart, rules, chat, orders and group. The styles are plain CSS in twelve files under `src/app/(web)/(app)/styles`, without a component library, and only `frame.css` knows window shapes.
+`frame/Frame` holds the navigation, the stage, the message box and the sheet on every page. `frame/DeskProvider` holds what the pages share: user, cart, rules, chat, orders and group. The styles are plain CSS under `src/app/(web)/(app)/styles`, without a component library. `frame.css` arranges the page for each window shape, and the parts inside it adapt to their own container.
 
-The JSON API has routes for the profile, restaurants, menus, cart, preview, orders, group, suggestions and tokens. Two more only read: `GET /api/chips` offers wishes that find a dish for this user, and `GET /api/choices` lists the cities, cuisines and allergens of the data, so that no page repeats them.
+The JSON API has routes for the profile, restaurants, menus, cart, preview, orders, group, suggestions and tokens. `GET /api/chips` offers wishes that find a dish for this user. `GET /api/choices` lists the cities, cuisines and allergens of the data.
 
-## Stored data
+## Data model
 
-| Records | What they hold |
-| --- | --- |
-| Better Auth users, sessions, accounts and verification | Sign-in and session state. A profile attaches city, diet, dietary exclusions, budget and address to a user. |
-| API tokens | User, expiry and the token hash. Raw tokens are returned once. Genie's temporary token is removed at the end of a turn. |
-| Restaurants and dishes | Original catalogue IDs, recipe labels, hours, price, coordinates and preparation time. Search and menus use the bundled seed rows. Checkout reads the stored cart and corresponding rows. The seed test compares the two. |
-| Cart and cart items | One cart per user, one restaurant, quantities by dish ID, restrictions added for this order and a version that rises on changes. |
-| Confirmation | User, hash of the ID, fingerprint of the reviewed state, expiry, limits, stage, use time and any resulting order ID. |
-| Order | Owner, restaurant, saved receipt, optional bill by person, confirmation hash, placement and cancellation time. The lifecycle is derived from those timestamps. |
-| Chat and chat usage | Server-owned chat history, receipt state, conversation rules, recent order, per-turn usage and a busy lease. |
-| Group cart, friends and items | The host's restaurant and link expiry, each friend's key hash and restrictions, and that friend's dishes. A group member sees the group cart and their rules. |
+```mermaid
+erDiagram
+  user ||--o| profile : "city, diet, allergens, budget"
+  user ||--o{ api_token : "hash only"
+  user ||--o{ session : "web login"
+  user ||--o{ account : "password hash"
+  user ||--o| cart : "version, rules of the chat"
+  user ||--o{ cart_item : has
+  user ||--o{ confirmation : "shown bills"
+  user ||--o{ order : places
+  user ||--o{ chat : owns
+  user ||--o{ chat_usage : "messages per day"
+  user ||--o| group_cart : hosts
+  chat ||--o{ chat_usage : counts
+  restaurant ||--o{ dish : sells
+  restaurant ||--o{ order : receives
+  restaurant ||--o{ group_cart : "one kitchen"
+  dish ||--o{ cart_item : "is in"
+  dish ||--o{ group_item : "is in"
+  group_cart ||--o{ group_friend : "up to 10"
+  group_friend ||--o{ group_item : picks
+  cart {
+    text user_id PK
+    int version
+    jsonb asked_for
+  }
+  cart_item {
+    text user_id PK
+    text dish_id PK
+    int quantity
+  }
+  confirmation {
+    text id_hash PK
+    text user_id FK
+    text fingerprint
+    int stage
+    timestamp expires_at
+    timestamp used_at
+    text order_id
+  }
+  order {
+    text id PK
+    text user_id FK
+    text restaurant_id FK
+    text confirmation_hash UK
+    jsonb receipt
+    jsonb bill
+    timestamp placed_at
+    timestamp cancelled_at
+  }
+```
 
-## From a sentence to order status
+The source is `src/db/schema.ts`. Two tables of the login library, `verification` and `rate_limit`, have no relation and are left out.
 
-1. The browser sends the newest message and a conversation ID. The server checks its owner, opens the chat, records usage and extracts clear diet, allergy, price and time requests. Searches leave the cart alone.
-2. Code handles covered ambiguity before ordering tools run. It asks for a food preference on “something nice,” asks which restaurant the user meant when an explicit named source is unavailable, and asks which line to edit if “make it two” has no single cart item. A named food, taste and budget such as “spicy dosa under 200” can go to search. An unlabelled allergy can stop cart changes for a clarification. The model selects a dish when the request is actionable, and the tool layer adds restrictions it left out. The same layer keeps two choices with the user: a quantity such as “make it three” cannot be lowered by the model to save money, and a cuisine that the user neither named nor accepted is dropped from the search, because it would hide dishes that fit.
-3. The cart checks ownership, open status, one restaurant, diet and labelled allergens. When there is no exact cuisine match, the nearest-miss search stays within that cuisine. A full menu queried with the owned `chat_id` applies that conversation's food rules.
-4. Preview calculates the sum of price × quantity and longest prep plus travel. Travel uses straight-line distance × 1.3 at 25 km/h, rounded up to a minute. The address coordinates supply the destination when present. Otherwise it uses the mean location of that city's restaurants. The receipt explains the price, ETA and checks, including gaps in allergen labels and cross-contact information available from the catalogue.
-5. Preview issues a random confirmation ID that expires after ten minutes. Genie sends the browser a separate receipt ID and retains the confirmation ID on the server. A typed or tapped yes can order the prior preview. Spoken yes asks for a tap. Over the profile budget or ₹2,000, the first approval asks again and exchanges its ID for a fresh one.
-6. Checkout locks the cart, checks the current profile and cart version, repeats food and limit checks and consumes the ID with the order write. It empties the cart and closes any group link in the same transaction. The order stream emits the current status and later status changes. The clock moves the order from Placed to Accepted at 60 seconds, Preparing at 90, Out for delivery at 150 and Delivered at 240.
+- `cart.version` rises with each change. It is the lock for changes and orders of one user.
+- `cart.asked_for` holds the food rules and the price limit that were named in the chat.
+- Tokens, group links and confirmation ids are stored as hashes. The raw value is given out once.
+- `order.receipt` is the bill as it was shown. `order.bill` splits a group order by person. The status is calculated from `placed_at` and `cancelled_at`.
+- The history of a chat is kept on the server, because one sent by the browser could be forged.
+- `restaurant` and `dish` are filled from the contest files. Search reads the same rows from the bundle, and `tests/db/seed.test.ts` compares the two.
+
+## From a sentence to an order
+
+1. The browser sends the newest message and the id of the chat. The server checks who owns it and reads diet, allergies, price and time from the sentence. New food rules apply to a filled cart at once. A price limit applies to the cart too, also when the user then checks out by hand.
+2. Code asks back before a model is called when the wish is too open ("something nice"), when the named restaurant does not exist, or when "make it two" could mean several dishes.
+3. The model searches and picks. The tool layer adds the rules that it left out. It keeps the number that the user named, and it drops a cuisine that nobody asked for.
+4. The preview adds up the prices and takes the longest preparation plus the way. The way is the straight line × 1.3 at 25 km/h, rounded up to a minute. It ends at the coordinates of the address, or in the middle of the city's restaurants if there are none.
+5. The preview makes an id that is valid for ten minutes. Genie's server keeps it, and the browser gets the bill without it.
+6. Code writes the question under the bill, with the total: "Shall I place the order for ₹272?". A typed yes counts for this bill only if this question was the last one. If the model asked something else, the yes answers that and the bill ends.
+7. Above the budget of the profile or ₹2,000 the first yes leads to a second question. It has a new id with ten minutes of its own.
+8. Placing locks the cart, repeats each check and writes the order and the used id in one transaction. If the connection breaks at this point, Genie says that he does not know the result and sends the user to the orders.
+9. The status follows the clock: Accepted after 60 seconds, Preparing after 90, Out for delivery after 150, Delivered after 240. The server pushes each change.
+
+A spoken yes never orders. It needs a tap.
 
 ## Who can approve
 
-The confirmation belongs to the user and to one cart state. Its fingerprint covers version, dish IDs, quantities, prices and profile. A cart or profile edit changes that fingerprint even when a later edit restores the old values. The transaction and the unique confirmation hash on orders prevent two placements from a repeated approval. Expiry and ownership checks also happen in the server, which can judge these conditions without the model.
+An id belongs to one user and one state of the cart: version, dishes, quantities, prices and profile. After any change the id is dead, even if a later change restores the old cart. A preview that is refused ends the older bills too. Two calls with the same id give one order, because the hash of the id is unique in the table of orders.
 
-Genie checks its own stored receipt and the newest user message. An external assistant can show the receipt, collect a yes and send the supplied ID. MCP can validate the ID, the basket and the account, then record what happened. The external host owns the interaction with the human. An ID alone cannot establish that the host displayed the receipt or received a human yes.
+With Genie the server sees the user's own message, so it can judge the yes. With an outside assistant it cannot. It checks the id, the cart and the account. That the assistant showed the bill and asked is something it has to believe, and this gap stays open.
 
 ## An eval failure
 
-In the archived Gemini run, intent 4 returned a receipt after “something nice.” The separate missing-restaurant conversation also reached a receipt with a substitute kitchen. Both should have asked a question before cart edits. The clarification logic now uses the authenticated user's city and the seed catalogue for covered restaurant requests. Tests exercise both cases with no usable model, and a third case verifies that a specific food with a limit still reaches search. The archived results and their revised grades are kept separately. [Eval evidence](evals/regrade.md)
+Intent 33 asks for egg fried rice in Delhi, from a user with an egg allergy.
 
-## Trade-offs and remaining work
+In the first run (Haiku, `c37f0f3`, 22 December) Genie put Schezwan Fried Rice into the cart and showed a bill. It held no egg and it was not ordered. But the user had asked for another dish and nobody had asked them. The rule against this stood in the prompt only.
 
-| Choice | Reason and cost |
-| --- | --- |
-| One tool-calling agent and one rule implementation | Tool calls are easy to trace, and checkout behavior is shared across clients. A separate planner and executor would add model calls and another path to verify. |
-| Claude Haiku through AICredits, with Gemini Flash-Lite as fallback | Haiku was chosen for the deployed default and met the project budget in archived runs. Gemini keeps chat available after the paid allocation ends. Provider errors and model choices can still change the result. The eval runner selects one provider per run. |
-| Receipt snapshot in the order row | History keeps the prices and checks the user saw. The current app queries orders as a whole, so a dedicated order-line table had no reader. |
-| Live status from timestamps and SSE | Works without a background queue and supports reconnecting. Its times describe a simulation. Real dispatch would need kitchen and courier events. |
-| Catalogue data projected into public cards | Descriptions stay outside tool results, and the seed ID differentiates duplicate dish names. Browser and assistant clients rely on the accuracy of the supplied labels. |
-| Transactional Postgres and local PGlite | Local tests run without production credentials. PGlite serializes local database operations. Independent concurrent transaction evidence requires Neon. |
+The first repair was a better hint. `src/agent/named.ts` finds the named dish in the catalogue, sees that it is impossible for this user, and tells the model so, with the reason. The next Haiku run (`8321a0e`) passed, and [the notes of that day](docs/evals.md#fix-2-a-substitute-without-asking-intent-33) say "help for the model and not a lock".
 
-- TODO Lead to rerun deployment and Neon checks after the push. Owner to verify an incognito browser and pair Claude Desktop and Cursor.
-- TODO Owner to review spoken and written Hindi, Hinglish and Telugu on real devices, including a two-phone group order.
-- TODO Review model-generated allergen wording separately from the receipt's deterministic labels. Language and named-restaurant matching cover the expressions in the current tests.
-- TODO Establish checkout consent for external hosts if the product needs independent proof of human approval. [Customer launch gaps](docs/startup-gaps.md)
+It was not enough. On 23 December Gemini (`0227202`) got the same fact and again put a substitute into the cart without asking.
+
+So the second repair is a lock (`954cbde`). While the named dish is impossible, `add_to_cart` refuses any other dish until the user agrees, and then takes only the dish that was offered. `tests/agent/substitute.test.ts` proves it with a model that tries. In the run after it (Haiku, `0a7e13a`, 24 December) no substitute reached a cart before the yes. Gemini has not run the 40 intents again since then.
+
+[All failures, one by one](docs/evals.md) · [The review of the grades](evals/regrade.md)
+
+## Trade-offs
+
+| Choice | Reason | Cost |
+| --- | --- | --- |
+| One agent with tools | Each step can be read in the trace, and there is one place for the rules. | A long wish takes several calls to the model. |
+| Haiku first, Gemini Flash-Lite as spare | Haiku broke fewer rules in the stored runs. Gemini is free and covers a failure. | When the spare takes over in the middle, half a sentence of the first model can stay on the page. |
+| Word lists for yes, rules and questions | The same sentence always gives the same result, and tests can prove it. | An unknown word costs one more question. English, Hindi, Hinglish and Telugu only. |
+| The bill is stored inside the order | History shows what the user saw, also after a price changed. | No report by dish without reading the bills. |
+| Status from the clock, pushed by SSE | No queue and no worker. A page that reconnects gets the right status. | It is a simulation. A real kitchen would have to send events. |
+| No descriptions in tool results | Text that is not there cannot instruct a model. | Genie cannot answer a question about them. |
+| Postgres on Neon, PGlite for tests | Tests need no account and no network. | PGlite runs one transaction at a time. Real races are tested on Neon with `npm run neon:check`. |
+| Own time limits around the Neon driver | A connection that never opens or died in a pause is replaced once, `src/db/pool.ts`. | A bad moment can still cost five seconds. |
+
+[What is missing before real customers](docs/startup-gaps.md)

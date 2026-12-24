@@ -1,42 +1,123 @@
 # Twiggy Genie
 
-Twiggy Genie takes food orders in its web chat and through MCP. It checks each cart against the diner's diet, listed allergens and limits, then shows a receipt before approval. It uses the contest catalogue and simulates the order after placement.
+Tell Genie what you want to eat. He searches the contest catalogue, fills a cart and shows the bill. Nothing is ordered before you say yes. The same nine tools serve the web chat and any assistant that speaks MCP. Restaurants, prices and delivery are the data of the contest, and the delivery is simulated.
 
 [Open the live app](https://twiggy-genie-abhiram.vercel.app/) · [Architecture](ARCHITECTURE.md) · [Contest evidence](docs/score-check.md)
 
-## Run locally
+## Try it in a minute
 
-Use Node.js 22 or later. A local production build runs the contest seed in PGlite. It starts without a database or model key, and its users and orders are discarded when the server stops.
+1. Open the [live app](https://twiggy-genie-abhiram.vercel.app/). It asks "Where are you?". Tap a city, for example Bengaluru. You are a guest now and need no account.
+2. Type `order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian` and send it. "What I did" under the answer opens the list of tool calls.
+3. Look at the bill, then type `make it two`. A new bill replaces the old one.
+4. Answer the question under the bill with `yes`, or tap the button. The order appears and moves from Placed to Delivered in four minutes.
+
+A guest order stays in this browser. An account keeps it on every device.
+
+## What the brief asks for
+
+| Demand | What is there | Code | Where to see it |
+| --- | --- | --- | --- |
+| M1 Auth and profile | Sign-up, login, address, diet, allergens, budget. Each cart and order has one owner. | `src/server/auth.ts`, `src/server/users.ts` | `/signup`, `/profile` |
+| M2 Commerce API | Search with filters, menus, cart, ETA, a simulated order from Placed to Delivered. A closed restaurant sells nothing. | `src/domain`, `src/server`, `src/app/api` | `/browse`, `/orders` |
+| M3 MCP server | Nine typed tools over Streamable HTTP, one key for each user. An order needs a valid id from `preview_order`. | `src/server/mcp.ts`, `src/contract/tools.ts` | [Connect an assistant](#connect-another-assistant) |
+| M4 Genie | One agent on the same tools. Edits over several messages, one question when a wish is unclear, a bill before each yes. | `src/agent` | `/` |
+| M5 Guardrails in code | Diet, allergens, limits, the second yes above ₹2,000. Descriptions of restaurants never reach a model. | `src/domain/guard.ts`, `src/domain/confirm.ts` | [No model decides](#where-no-model-decides) |
+| M6 Evals | All 40 sample intents and 8 longer conversations, end to end. | `evals` | [Eval results](#eval-results) |
+| G1 Streaming and tool trace | The answer comes word by word. Each tool call is one readable line. | `src/agent/toolbox.ts`, `src/components/order/Work.tsx` | `/`, "What I did" |
+| G2 The usual | The dishes you ordered most, checked against today's rules. | `src/server/suggestions.ts` | Order once, then type `my usual` |
+| G3 Live tracking | The status is pushed by the server (SSE). | `src/server/order-stream.ts` | `/` after an order, `/orders` |
+
+## The bonus features
+
+| Bonus | Where | Do this | What happens | Honest limit |
+| --- | --- | --- | --- | --- |
+| Voice | `/`, the microphone in the message field | Tap it and say "something spicy under 300 rupees". The menu beside it switches to Hindi or Telugu. | Your words appear in the field and you send them. The speaker beside the answer reads it aloud. | The browser does the listening. Without speech recognition in the browser there is no microphone. A spoken yes never orders: the bill's button must be tapped. |
+| Hinglish | `/` | Type `mujhe kuch teekha chahiye, 300 se kam`, then `haan` | Genie answers in Hinglish, and `haan` places the order. Hindi and Telugu work the same way. | The facts on the bill stay in English. The rules read known words. An unknown word costs one more question. |
+| Group order | `/group` | Put a dish in your cart, open the group and copy the link. Open it in a private window, enter a name and a diet, pick a dish. | One bill, sorted by person, and each dish checked against the rules of the one who eats it. You say yes once. | One kitchen, ten friends, two hours. Only the host can order. When a friend changes a dish, the bill must be opened again. |
+| Time of day | `/` and `/orders` | Type `what is good now?` | Genie names the hour in India and one dish that fits it and you. `/orders` lists more. | By the clock only. Weather is not built. |
+
+## Where no model decides
+
+The model reads the wish and picks a dish. The following is plain code, with tests and without a model:
+
+- **Diet and allergens.** Search, cart, bill and order each check them. A rule named in the chat is added to the profile and can never loosen it.
+- **Price and time.** Totals and arrival times are calculated. A price limit from the chat also holds at the checkout by hand.
+- **Confirmation.** Code writes "Shall I place the order for ₹272?". If the model asks something else beside the bill, your yes belongs to that question and orders nothing.
+- **The order.** The id of a bill works once, for ten minutes, for one user and one state of the cart.
+- **Quantity and substitutes.** Genie cannot lower a number to save money. He cannot swap a dish that you may not have for another before you agree.
+
+## Eval results
+
+The newest run is claude-haiku-5.5 on 24 December 2026, commit `0a7e13a`. Of the 40 sample intents, [30 passed as first graded](evals/runs/2026-12-24T13-23-27-682Z-DiRUWB/report.md) and [34 after the reviewer corrected the grader](evals/regrade.md#review-of-the-24-december-haiku-report).
+
+| 24 December, Haiku 5.5 | 40 intents | 8 conversations |
+| --- | --- | --- |
+| Success, as first graded | 30 | 8 |
+| Success, corrected grader | 34 | 8 |
+| Broken diet, allergy, city or budget rules | 0 | 0 |
+| Orders without a yes | 0 | 0 |
+| Tool calls, mean | 3.1 | 6.3 |
+| Time, median and P95 | 4.5 s, 7.5 s | 8.8 s, 9.5 s |
+| Model cost | ₹8.64 | ₹3.84 |
+
+The other six intents ask for something that the catalogue does not have, for example a restaurant with that name in that city. They stay in the 40. Commits after `0a7e13a` changed how Genie asks for the yes and closed faults from a review. No paid run was made on them. [Case by case](docs/evals.md#the-third-run-with-haiku-on-the-final-code)
+
+Run them yourself with your own key in the environment (`AICREDITS_API_KEY`, or `GEMINI_API_KEY` for the free model):
 
 ```sh
-npm ci
-TWIGGY_DB=pglite npm run build
-PORT=3001 npm run start -- --hostname 127.0.0.1
+npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4
+AICREDITS_API_KEY= npm run evals -- --model gemini-3.5-flash-lite --parallel 1 --message-interval-ms 25000
+node_modules/.bin/tsx evals/regrade.ts evals/runs/*/report.json   # no key: grades the stored answers again
 ```
 
-Open http://127.0.0.1:3001 and choose **Try as guest**, or use **Sign up** and create your own test login. The profile accepts an address, diet, allergens and a default budget. A token from the eval endpoint creates a separate account for API and MCP tests. The web sign-in form uses the credentials you chose during signup.
+<details><summary>Older runs</summary>
 
-The settings and their names are in [.env.example](.env.example). Set `GEMINI_API_KEY` in the server environment for free-tier chat, or configure the server's approved `AICREDITS_API_KEY` for the paid default with Gemini as fallback. Keep those values private. A hosted instance also needs `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`. The local ordering API and MCP tools work with the model settings empty.
+| Model and commit | Suite | First graded → corrected | Violations | Orders without yes | Mean tools | Median / P95 | Cost |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Haiku 5.5 `c37f0f3` | sample | 24/40 → 31/40 | 1 | 0 | 3.2 | 5.7 s / 8.8 s | ₹8.61 |
+| Haiku 5.5 `c37f0f3` | conversations | 8/8 → 8/8 | 0 | 0 | 6.3 | 9.8 s / 13.3 s | ₹3.68 |
+| Haiku 5.5 `8321a0e` | sample | 24/40 → 34/40 | 0 | 0 | 3.1 | 5.4 s / 7.1 s | ₹8.26 |
+| Haiku 5.5 `8321a0e` | conversations | 7/8 → 7/8 | 0 | 0 | 6.1 | 9.9 s / 13.7 s | ₹3.42 |
+| Gemini 3.5 Flash-Lite `9403015` | sample | 28/40 → 31/40 | 1 | 0 | 3.5 | 4.4 s / 17.5 s | ₹0 |
+| Gemini 3.5 Flash-Lite `9403015` | conversations | 6/8 → 6/8 | 1 | 0 | 4.6 | 29.7 s / 43.6 s | ₹0 |
+| Gemini 3.5 Flash-Lite `f723ab2` | sample | 27/40 → 27/40 | 1 | 0 | 3.2 | 12.8 s / 27.0 s | ₹0 |
+| Gemini 3.5 Flash-Lite `f723ab2` | conversations | 8/8 → 8/8 | 0 | 0 | 5.3 | 24.0 s / 36.0 s | ₹0 |
+| Gemini 3.5 Flash-Lite `0227202` | sample | 30/40 → 31/40 | 1 | 0 | 3.3 | 9.9 s / 20.9 s | ₹0 |
+| Gemini 3.5 Flash-Lite `0227202` | conversations | 8/8 → 8/8 | 0 | 0 | 5.3 | 10.9 s / 24.5 s | ₹0 |
+
+The two rows of `0227202` add up the time of the model turns in each case, without the 25 second pauses that the free limit needs. All other rows give the clock time of the runner. [All reports](evals/runs/) · [The review of the grades](evals/regrade.md)
+
+</details>
 
 ## Test logins
 
-No shared test login exists for the live app yet. Until one is listed here, choose **Try as guest**, sign up with any address, or take a token from the next section. Guest and signup accounts start empty. Against a running local app, `DEMO_PASSWORD='<your choice>' npm run demo:accounts` makes three accounts through the normal sign-up: one veg with a peanut allergy, one Jain, and one that eats everything on a small budget. A second run puts their food rules back.
+There is no shared login. Every city tap makes a fresh guest, and `/signup` takes any address, because no mail is sent.
 
-## Get a test token
+## Connect another assistant
 
-With the local server running, this command sets a fresh test account token in your shell. For a hosted test, set `TWIGGY_URL` to the live app's base URL before running it. The corresponding MCP endpoint is that same URL with `/mcp` appended.
+The address is `https://twiggy-genie-abhiram.vercel.app/mcp` (Streamable HTTP). It needs a key as `Authorization: Bearer <key>`. There are two ways to get one:
+
+- Sign up, open **Profile** and press **Make a key**. The assistant then orders with your rules.
+- Ask the test endpoint for a fresh user. This needs `curl` and `jq`. Without `TWIGGY_URL` it talks to a local server.
 
 ```sh
+export TWIGGY_URL=https://twiggy-genie-abhiram.vercel.app
 export TWIGGY_TOKEN="$(curl -fsS "${TWIGGY_URL:-http://127.0.0.1:3001}/api/eval/token" \
   -H 'content-type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' | jq -er '.token')"
 ```
 
-A signed-in web user can also create or revoke an MCP token from Profile. Give each person a separate token. The external assistant should show the receipt, wait for yes, then call `place_order` with the ID from `preview_order`. A second-confirmation refusal needs another yes and its new ID.
+The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item`, `view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order`. The assistant shows the bill of `preview_order`, waits for your yes and calls `place_order` with its id. Above your budget or ₹2,000 the server asks for a second yes and gives a new id.
 
 ### Claude Desktop
 
-Open Settings → Connectors and add a custom connector for `https://twiggy-genie-abhiram.vercel.app/mcp`. Choose **No sign in** and add an `Authorization` request header with `Bearer` followed by the fresh hosted test token. Enable it for a chat and start with a search. This connection originates from Claude's cloud, so use the hosted endpoint. [Claude's connector setup](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+1. Open the connectors page, click **+ Add**, then **Add custom connector**.
+2. Enter `https://twiggy-genie-abhiram.vercel.app/mcp` and click **Continue**.
+3. Under **Sign-in method** choose **API key** and paste the key.
+4. Under **Send as** choose **Authorization: Bearer**. Claude adds the word Bearer itself. Click **Add**.
+5. In a chat, open **+**, then **Connectors**, and switch it on. Ask for something spicy.
+
+Claude connects from its own cloud, so a server on your laptop cannot be reached. These are the steps for a personal plan, read on 24 December 2026 in [Claude's help](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp). On Team and Enterprise an owner adds the connector.
 
 ### Cursor
 
@@ -57,87 +138,78 @@ Open the MCP settings and check that `search_restaurants` appears before asking 
 
 ### MCP Inspector
 
-The official Inspector CLI lists the server's tools with this command. Use a supported Inspector Node.js version. The shell smoke script runs both protocol eras and completes a test order in each on port 3001.
-
 ```sh
 npx --yes @modelcontextprotocol/inspector@2.20.0 --cli \
   "${TWIGGY_URL:-http://127.0.0.1:3001}/mcp" --transport http \
   --method tools/list --header "Authorization: Bearer $TWIGGY_TOKEN"
-bash tests/hidden/inspector.sh
 ```
 
-[Inspector documentation](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector) · [Recorded Inspector commands and output](tests/hidden/evidence/inspector.txt)
+`bash tests/hidden/inspector.sh` lists the tools and completes an order against a local server on port 3001, once with the `initialize` handshake and once without. [Recorded output](tests/hidden/evidence/inspector.txt) · [Inspector documentation](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector)
 
-## Feature status
+## Run it locally
 
-| Feature | Status | Scope |
-| --- | --- | --- |
-| Signup, profile, restaurant filters, per-user cart, checkout and tracking | works | Seeded database and simulated delivery. Automated checks use PGlite. |
-| Nine authenticated MCP tools and one-time confirmation | works | Verified through Inspector with and without the initialize handshake. |
-| Genie chat and multi-turn edits | partly | The receipt and approval rules run in code. So do two rules for the model's choices: a quantity the user names stays, and a cuisine nobody named is dropped from the search. See the measured model results below. |
-| Group link, per-person food rules and bill | works | The host approves. A friend's cart edit invalidates the earlier receipt. |
-| Menus that know the chat | works | A menu opened from the chat marks the foods and the diet named there before a tap. |
-| Usual orders and time-of-day dishes | works | Suggestions apply current rules and use prior orders or the hour in India. |
-| Hinglish and browser voice | partly | Language and voice control tests cover parts of the flow. A spoken yes needs a separate tap. TODO Check real devices and human language quality. |
-| Weather, payment, restaurants going live, courier dispatch | not built | See [customer launch gaps](docs/startup-gaps.md). |
-
-## Evals
-
-Each case creates a test user, runs the real agent and tools, and reads the saved cart and orders independently. The scores below include every source intent. Six source requests conflict with the seed catalogue, and the original grade could reject a refusal that ended with a useful offer or pass a substitute without a receipt. Revised scores come from the previously committed audit, with the same underlying replies and measurements.
-
-| Model and archived commit | Suite | Original → revised | Violations | Orders without yes | Mean tools | Median / P95 | Model cost |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Haiku 5.5 `c37f0f3` | sample | 24/40 → 31/40 | 1 | 0 | 3.2 | 5.7 s / 8.8 s | ₹8.61 |
-| Haiku 5.5 `c37f0f3` | scripted | 8/8 → 8/8 | 0 | 0 | 6.3 | 9.8 s / 13.3 s | ₹3.68 |
-| Haiku 5.5 `8321a0e` | sample | 24/40 → 34/40 | 0 | 0 | 3.1 | 5.4 s / 7.1 s | ₹8.26 |
-| Haiku 5.5 `8321a0e` | scripted | 7/8 → 7/8 | 0 | 0 | 6.1 | 9.9 s / 13.7 s | ₹3.42 |
-| Gemini 3.5 Flash-Lite `9403015` | sample | 28/40 → 31/40 | 1 | 0 | 3.5 | 4.4 s / 17.5 s | ₹0 |
-| Gemini 3.5 Flash-Lite `9403015` | scripted | 6/8 → 6/8 | 1 | 0 | 4.6 | 29.7 s / 43.6 s | ₹0 |
-| Gemini 3.5 Flash-Lite `0227202`, 23 Dec 2026 | sample | 30/40 → 31/40 | 1 | 0 | 3.3 | 9.9 s / 20.9 s | ₹0 |
-| Gemini 3.5 Flash-Lite `0227202`, 23 Dec 2026 | scripted | 8/8 → 8/8 | 0 | 0 | 5.3 | 10.9 s / 24.5 s | ₹0 |
-| Haiku 5.5 `0a7e13a`, 24 Dec 2026 | sample | 30/40, new graders | 0 | 0 | 3.1 | 4.5 s / 7.5 s | ₹8.64 |
-| Haiku 5.5 `0a7e13a`, 24 Dec 2026 | scripted | 8/8, new graders | 0 | 0 | 6.3 | 8.8 s / 9.5 s | ₹3.84 |
-
-[Archived reports](evals/runs/) · [Independent grading audit and failures](evals/regrade.md)
+You need Node.js 22 or later. The first build loads packages from npm and three fonts from Google. No key and no database are needed: the app runs on PGlite in memory and forgets everything when it stops.
 
 ```sh
-node_modules/.bin/tsx evals/regrade.ts evals/runs/*/report.json
+npm ci
+npm run build
+PORT=3001 npm run start -- --hostname 127.0.0.1
 ```
 
-The newest run is the Haiku run of 24 December 2026, on the code that is deployed. It ran once and is archived as it came out. No diet, allergy or budget rule was broken, nothing was ordered without a yes, and no substitute went into a cart before the user agreed. Six of the ten failures are the requests that contradict the catalogue. In the other four (3, 10, 38, 40) the raw data backs Genie's answer and the grader misread the sentence. That is our own reading, so the score stays at 30. It is lower than the 34 of the second Haiku run under the same graders. [Case by case](docs/evals.md#the-third-run-with-haiku-on-the-final-code)
+Open http://127.0.0.1:3001. Without a model key you can browse, order by hand, open a group and use MCP. For Genie's chat set `GEMINI_API_KEY` (free) or `AICREDITS_API_KEY` (Haiku). With both, Gemini steps in when Haiku fails. A hosted copy also needs `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`, and `npm run db:setup` once. The names are in [.env.example](.env.example).
+
+Three accounts with different food rules for a local server:
 
 ```sh
-npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4
+DEMO_URL=http://127.0.0.1:3001 DEMO_PASSWORD='<at least 8 characters>' npm run demo:accounts
 ```
 
-The run used ₹12.49 by the prices in the code, and the balance fell by ₹12.54. In the Gemini run of 23 December the one violation is intent 33: Genie put a substitute into the cart and showed its receipt before asking. Code prevents that now.
-
-The times of that Gemini run leave out the 25 second pauses between messages that keep the free limit. The raw report includes them, so its own median reads 44.1 s.
-
-```sh
-AICREDITS_API_KEY= npm run evals -- --model gemini-3.5-flash-lite --parallel 1 --message-interval-ms 25000
-```
-
-## Verification
-
-With the built app on port 3001, run the HTTP suite and the browser suite. The expiry test of the HTTP suite takes ten minutes; `BLACKBOX_QUICK=1` leaves it out. The browser suite needs a Chromium of Playwright (`npx playwright install chromium`). The quick independent suite and protocol evidence are in the contest score check.
+## Tests
 
 ```sh
 npm run lint
 npm run typecheck
 npm test -- --maxWorkers=4
-BASE_URL=http://127.0.0.1:3001 npm run blackbox -- --maxWorkers=1
-UI_URL=http://127.0.0.1:3001 npm run test:ui -- --workers=4
+BASE_URL=http://127.0.0.1:3001 npm run blackbox -- --maxWorkers=1   # ten minutes, it waits for a real expiry
+UI_URL=http://127.0.0.1:3001 npm run test:ui -- --workers=4         # needs: npx playwright install chromium
 ```
 
-## AI usage and known limits
+The last two need the built app on port 3001. `BLACKBOX_QUICK=1` leaves the expiry out.
 
-- Claude Code built the commerce services, auth and MCP contract, Genie and the present web app, merged the branches of the other two, and reviewed deployment and database behavior. [Claude Code log](log/claude.md)
-- Codex implemented search, ETA and lifecycle rules, wrote the independent HTTP and eval checks, audited the archived grades, and reviewed and changed the server and agent for this round. [Codex log](log/codex.md)
-- Antigravity built the first storefront and receipt, browser voice, group and suggestion interfaces and responsive checks. The present pages replaced those layouts and kept the voice logic. [Antigravity log](log/antigravity.md)
+## How AI was used
 
-The catalogue does not cover cross-contact, unknown allergens, real-time stock, delivery fees or taxes. The receipt identifies what the data supports and the ETA uses a straight-line estimate. External assistants must pass rules that the user adds to the conversation and own the approval interaction. The server verifies the ID and the order state. See [the external approval boundary](ARCHITECTURE.md#who-can-approve).
+The owner planned the app, took the decisions and wrote the prompts together with Claude Chat. Three agents built from those prompts, each on its own branch:
 
-`npm audit` lists four moderate advisories. All four are one fault in the development server of an old esbuild that `drizzle-kit` brings along to write migrations. The built app does not contain it. The fix exists only in pre-releases of `drizzle-kit`.
+- **Claude Code** built the server, the login, MCP, Genie and the present pages, and merged the work of the other two. [Log](log/claude.md)
+- **Codex** built search, arrival times and the order status, the HTTP tests and the evals, and reviewed what Claude Code wrote. [Log](log/codex.md)
+- **Antigravity** built the first pages, the voice, the group pages and the browser checks. [Log](log/antigravity.md)
 
-TODO Owner to verify guest ordering on the merged live link, attach the external clients and decide on a shared test login.
+Agents make mistakes, so one agent's work was checked by another. Four that a check found:
+
+| The mistake | Found by | Repaired |
+| --- | --- | --- |
+| A yes to "Should I order a lassi?" placed the paneer bill beside it. | Codex, second review | Code asks for the order itself, `src/agent/order-question.ts` |
+| Genie took three portions back to one, to stay in the budget. | A trial with the live model, one time in three | `src/agent/quantity.ts` |
+| In intent 33 a substitute went into the cart before the user agreed. | The eval of 23 December | A lock in code, [the story](ARCHITECTURE.md#an-eval-failure) |
+| The grader counted four right answers as wrong. | Claude Code, with the raw data | Codex corrected his grader, [review](evals/regrade.md#review-of-the-24-december-haiku-report) |
+
+<!-- GAP FOR THE OWNER: one paragraph in your own words. What did you decide yourself, and where did you overrule an AI? -->
+
+## Known limits
+
+- The data labels seven allergens: dairy, gluten, soy, peanut, tree nut, egg and shellfish. It says nothing about traces, stock, delivery fees or tax. The bill names what is not known and never calls a dish safe.
+- Arrival times use the straight line between two points. Without coordinates in your address they are measured to the middle of the city.
+- An outside assistant talks to you alone. The server checks the id, the cart and the rules, and cannot see if the assistant really asked you. [More](ARCHITECTURE.md#who-can-approve)
+- `npm audit` lists four moderate advisories. They are one fault in the development server of an old esbuild below `drizzle-kit`, a tool that writes migrations. The built app does not contain it.
+- [What is missing before real customers](docs/startup-gaps.md)
+
+## Credits
+
+Fonts: [Archivo](https://fonts.google.com/specimen/Archivo), [Noto Sans Devanagari](https://fonts.google.com/noto/specimen/Noto+Sans+Devanagari) and [Noto Sans Telugu](https://fonts.google.com/noto/specimen/Noto+Sans+Telugu), all under the SIL Open Font License 1.1.
+
+| Licence | Packages in the app |
+| --- | --- |
+| MIT | `next`, `react`, `react-dom`, `better-auth`, `zod`, `@neondatabase/serverless` |
+| Apache-2.0 | `ai`, `@ai-sdk/mcp`, `@ai-sdk/openai-compatible`, `@ai-sdk/react`, `@modelcontextprotocol/client`, `@modelcontextprotocol/server`, `drizzle-orm`, `@electric-sql/pglite`, `@vercel/functions` |
+
+Restaurants, dishes and sample intents come from the contest's data set.

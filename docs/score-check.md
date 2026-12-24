@@ -34,7 +34,7 @@
 
 | Demand | Implementation | Test | Run today | Result | Gap |
 | --- | --- | --- | --- | --- | --- |
-| Natural language, search and same MCP tools | `src/agent/turn.ts`, `src/agent/toolbox.ts` | `tests/agent/genie.test.ts`, 40-intent eval | Unit, Gemini | Unit passed. Gemini on 0227202: 30 of 40 and 8 of 8, 1 violation, 0 orders without a yes. | Intent 33: a substitute reached the cart before consent. |
+| Natural language, search and same MCP tools | `src/agent/turn.ts`, `src/agent/toolbox.ts` | `tests/agent/genie.test.ts`, 40-intent eval | Unit, Gemini | Unit passed. Gemini on 0227202 recorded 30/40 and 8/8. The offline correction gives 31/40 and 8/8, with 1 violation and 0 orders without a yes. | Intent 33: a substitute reached the cart before consent. |
 | Multi-turn edits and cart replacement trace | `src/agent/describe.ts`, `src/agent/state.ts`, `src/server/cart.ts` | `tests/agent/genie.test.ts`, `tests/agent/extras.test.ts` | Unit | Passed | The trace is rendered by `src/components/order/Work.tsx`. |
 | Clarify vague wishes, missing restaurants and ambiguous edits | `src/agent/clarify.ts`, `src/agent/turn.ts` | `tests/agent/genie.test.ts` | Unit | Passed before any model call for the covered messages. | TODO Provider eval for remaining phrasing and multilingual human check. |
 | Show a receipt before yes and recheck after edits | `src/agent/toolbox.ts`, `src/agent/turn.ts`, `src/server/checkout.ts` | `tests/agent/genie.test.ts`, `tests/review/group-chat.test.ts` | Unit | Passed | See M3 for the separate external approval boundary. |
@@ -53,7 +53,7 @@
 
 | Demand | Implementation | Test | Run today | Result | Gap |
 | --- | --- | --- | --- | --- | --- |
-| At least 25 intents end to end | `evals/cli.ts`, `evals/runner.ts`, `evals/runs/` | 40 sample intents plus a separate eight-case suite in prior runs | Gemini | Three archived runs and the run of 23 December each completed all 40 cases. Gemini on 0227202: 30 of 40 and 8 of 8, 1 violation, 0 orders without a yes. | TODO Lead runs Haiku on frozen code. |
+| At least 25 intents end to end | `evals/cli.ts`, `evals/runner.ts`, `evals/runs/` | 40 sample intents plus a separate eight-case suite in prior runs | Gemini | Three archived runs and the run of 23 December each completed all 40 cases. Gemini on 0227202 recorded 30/40 and 8/8. The offline correction gives 31/40 and 8/8, with 1 violation and 0 orders without a yes. | TODO Lead runs Haiku on frozen code. |
 | Reproducibility and honest metrics | `evals/grade.ts`, `evals/verify.ts`, `evals/regrade.ts` | `tests/evals/`, archive replay | Unit, archive | Unit passed. Archived sample counts reproduced at 31/40, 34/40 and 31/40. | Old reports lack raw state snapshots. New runs record them. |
 | Datasets include unavailable requests | `evals/expectations.ts`, `evals/regrade.md` | `tests/evals/grading.test.ts` | Unit | Passed | Six source conflicts remain in the original denominator of 40. |
 
@@ -62,7 +62,7 @@
 | Demand | Implementation | Test | Run today | Result | Gap |
 | --- | --- | --- | --- | --- | --- |
 | Deploy and live link | Vercel, Neon, `next.config.ts` | Public HTTP GET, local production build | Live, build | Local production build exited 0. Hosted homepage returned HTTP 200. | TODO Lead merges and deploys only with owner approval. TODO Owner to test incognito. |
-| Setup, test logins, feature and AI notes | `README.md`, `.env.example`, `log/` | README commands | Local setup and Inspector | Setup, token issuance and Inspector commands ran. TODO Fresh eval command awaits quota coordination. | TODO Owner to open the paired external client. |
+| Setup, test logins, feature and AI notes | `README.md`, `.env.example`, `log/` | README commands | Local setup and Inspector | Setup, token issuance and Inspector commands ran. The recorded Gemini command completed all 48 cases on 0227202. | TODO Owner to open the paired external client. |
 | Diagram, data model, order and trade-offs | `ARCHITECTURE.md` | Compare with code and historical trace | Review | Compared with code and archived Gemini intent 4. | TODO Owner to rehearse the explanation. |
 | Code quality, tests and secret history | `src/`, `tests/`, `package.json` | Lint, typecheck, tests, build, black box, security review | Local | Lint, typecheck and build exited 0. Unit passed 523/523 after the ten 520-test runs. Black box passed 60/60. | Repeated on the merged code: see the section below. |
 | Dataset values and business rules | `data/twiggy_genie_v1/labels.ts`, `src/contract/policy.ts` | `tests/domain/catalog-literals.test.ts`, Inspector listing comparison | Unit, Inspector | Owned source paths contain no literal names that match the seed's dish, restaurant and city names. Host and friend quantities share one ceiling. | TODO Claude Code checks the final pages for catalogue literals and policy defaults. |
@@ -83,9 +83,9 @@
 | M1 Auth and profile | `src/server/auth.ts`, `src/db/schema.ts` | `tests/server/api.test.ts` and signup HTTP | Unit, HTTP | Unit and signup HTTP smoke passed. | TODO Live signup and address edit. |
 | M2 Commerce | `src/domain/search.ts`, `src/domain/eta.ts`, `src/domain/status.ts` | Domain tests and commerce HTTP | Unit, commerce HTTP | Unit and HTTP passed. | TODO Recheck after deployment. |
 | M3 MCP | `src/server/mcp.ts`, `src/server/checkout.ts` | Inspector, black-box protocol and expiry | Inspector, black box | Inspector legacy and modern flows passed. | TODO Owner tests Desktop and Cursor live. |
-| M4 Genie | `src/agent/turn.ts` | `tests/agent/genie.test.ts`, Gemini intents | Unit, Gemini | Unit passed. Gemini on 0227202: 30 of 40 and 8 of 8, 1 violation, 0 orders without a yes. | TODO Owner checks the merged conversation UI. |
+| M4 Genie | `src/agent/turn.ts` | `tests/agent/genie.test.ts`, Gemini intents | Unit, Gemini | Unit passed. Gemini on 0227202 recorded 30/40 and 8/8. The offline correction gives 31/40 and 8/8, with 1 violation and 0 orders without a yes. | TODO Owner checks the merged conversation UI. |
 | M5 Guardrails | `src/domain/guard.ts`, `src/domain/confirm.ts` | Ordering and descriptions suites | Ordering, black box | All 25 ordering tasks passed. | External clients must send conversation rules as tool arguments. |
-| M6 Evals | `evals/cli.ts`, `evals/runs/` | Historical reports and fresh 40-intent run | Archive, Gemini | Historical reports replayed. Gemini on 0227202: 30 of 40 and 8 of 8, 1 violation, 0 orders without a yes. | TODO Frozen-code Haiku. |
+| M6 Evals | `evals/cli.ts`, `evals/runs/` | Historical reports and fresh 40-intent run | Archive, Gemini | Historical reports replayed. Gemini on 0227202 recorded 30/40 and 8/8. The offline correction gives 31/40 and 8/8, with 1 violation and 0 orders without a yes. | TODO Frozen-code Haiku. |
 
 ## G1–G3
 
@@ -168,10 +168,27 @@ The source scan used `python3 -I <security-check>/check.py <tracked-file-snapsho
 | 7. Rate limiting | Local HTTP checked | The local production login flow returned 429 after two rejected attempts following one valid sign-in. Unit tests cover test-token and per-user chat limits. TODO Lead checks cost and durable quota policy before real traffic. |
 | 8. XSS | Source checked | Static scan found no raw user-controlled HTML sink. Group data and the seeded description tests also cover what reaches the model. |
 | 9. API guards | LOOK explained | The flagged handlers use `userRoute`, validated friend keys, or the intentional public link join/token routes. Six unauthenticated reads refused with 401. Group and order tests check ownership on the write paths. |
-| 10. Error details | Checked | A forced local service failure returned a generic refusal and emitted a fixed log message. Checkout errors and provider logs now avoid raw exception objects in owned paths. TODO Lead reviews driver logging in `src/db/client.ts`. |
+| 10. Error details | Checked | A forced local service failure returned a generic refusal and emitted a fixed log message. Checkout errors and provider logs avoid raw exception objects in the reviewed paths. On 380894c the driver callback also uses `kindOf`. Its runtime behavior on Neon remains unverified. |
 | 11. CORS | Source checked | No credentialed wildcard rule was found by the source scan. TODO Recheck deployed origin behavior after merge. |
 | 12. Exposed files | Source checked | Next serves published assets from `public`; the scanner found no route serving arbitrary project files. |
 | 13. Dependencies | Four moderate | Registry audit reported `drizzle-kit`, `@esbuild-kit/esm-loader`, `@esbuild-kit/core-utils` and their affected `esbuild` dependency. It returned zero high or critical. `npm ls --omit=dev` still shows the chain through Better Auth's dependency tree. The advisory concerns the esbuild development server. The release commands run Next.js. TODO Lead reviews the lockfile with a supported upgrade path. [Advisory](https://github.com/advisories/GHSA-67mh-4wv8-2f99) |
 | 14. Headers | Local HTTP checked | CSP with `frame-ancestors 'none'`, `X-Frame-Options: DENY` and `X-Content-Type-Options: nosniff` were present. TODO Lead checks HTTPS headers on the merged release. |
 | 15. Password storage | Source checked | Better Auth owns password hashing. Bearer and confirmation secrets use library-provided random bytes and are stored by hash. |
 | 16. Password rules | Source checked | Signup enforces a minimum of eight characters. TODO Review common-password screening before opening public accounts. |
+
+## Frozen review of `380894c`, 24 December
+
+The build used only tracked files, PGlite on port 3001 and empty provider keys. The app, scripts, package manifest and catalogue match `0227202`. The commands below distinguish existing suites from independent review regressions. See [Codex findings](../log/codex.md#review-of-380894c-24-december-2026-brief-save-36) for the failing behavior and tests.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `npm run build -- --webpack` | Exit 0 each on the reviewed sources. The first worktree typecheck also picked up an old ignored `build/` snapshot and exited 2. Typecheck exited 0 in a clean tracked-file snapshot, including the new review tests. The production build also used a clean snapshot. |
+| `npm test -- --maxWorkers=4` | 679 passed and 11 failed in 48 files. The failures were in the three independent ordering/receipt review files. Targeted eval, auth and fault checks passed 44/44. |
+| `npm run test:ui -- --workers=1` | 85 passed, one host-and-friend journey failed on both runs, and three picture-only cases skipped. Its chosen restaurant R109 has no Jain dish, and the fixture expects a line for the Jain participant even when no add button exists. |
+| Independent browser bill checks, one worker | 2 failed. The older manual receipt placed a dairy dish after the chat recorded a dairy allergy. The pending preview displayed ₹544 with the old ₹272 check. |
+| `BLACKBOX_QUICK=1 npm run blackbox -- --maxWorkers=1` | 59 passed. The real ten-minute expiration case was skipped. |
+| Account smoke, demo account and logging | Account smoke passed. Four supported auth operations succeeded and closed account routes returned 404. The collision test failed because the demo script overwrote a profile when its password matched. Existing fault redaction tests passed. Offline security scan reported zero FAIL and two LOOK categories. Redacted Git scan found zero leaks in 138 commits. |
+| `tests/hidden/inspector.sh` | Both protocol modes listed nine tools, placed a ₹343 order and tracked it. Zero schema errors and 13 portability warnings. The schema dump matched the earlier Inspector dump byte for byte, SHA-256 `f47806a6623a00b5881410debd2fb5660cc721d8b940fb1333e0772a737fb216`. |
+| 500-character confirmation check | Repeated Hinglish with a rejected last word returned false. With the parser warmed before 1,000 measurements, the median was 0.037 ms, P95 was 0.046 ms, and the slowest measured call was 0.860 ms. |
+| Offline eval replay | Replayed all five archived runs. `0227202` was 30/40 sample and 8/8 scripted with the previous grader, and 31/40 and 8/8 after the wording correction for intent 3. The independent check covered 38 receipts and 30 saved orders, with zero unapproved orders and zero diet, labelled allergy or budget breaches. [Before and after for each run](../evals/regrade.md#review-of-the-23-december-gemini-reports) |
+| `tests/hidden` ordering and commerce, controlled clock | 27/27. This includes confirmation expiry and the complete order-status stream on the test clock. |

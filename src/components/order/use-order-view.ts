@@ -26,6 +26,6 @@ export function orderView({ cart, hand, bill: live, gone, orders, turns, chat }:
   if (chat.isBusy && !answer?.settled) return { ...base, sheet: 'rules', state: 'work' };
   // A bill that went away or a refusal needs its reason on the stage, also before the first message.
   const news = (gone && filled) || cart.refusal || cart.swap;
-  if (turns.length || chat.error || hand.says || news) return { ...base, state: filled ? 'fit' : 'talk' };
+  if (turns.length || chat.error || hand.says !== null || news) return { ...base, state: filled ? 'fit' : 'talk' };
   return { ...base, state: 'ask' };
 }

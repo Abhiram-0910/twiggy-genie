@@ -121,7 +121,10 @@ test('host and friend: own rules, one bill by person, one yes', async ({ page, b
   test.setTimeout(60_000);
   await page.goto('/group');
   await pickCity(page);
+  // A kitchen with Jain dishes and others. The ideas on the group page change with the hour, and some kitchens have none for Jains.
+  await page.goto('/browse?place=R001');
   await sheet(page).getByRole('button', { name: /^Add / }).first().click();
+  await page.getByRole('link', { name: 'Group' }).click();
   await page.getByRole('button', { name: /Open the group/ }).click();
   const link = await page.locator('.code code').innerText();
   expect(link).toContain('/group#');
@@ -137,10 +140,8 @@ test('host and friend: own rules, one bill by person, one yes', async ({ page, b
   await expect(friend.locator('.d').first()).toBeVisible();
   expect(await faults(friend)).toEqual([]);
   const add = friend.getByRole('button', { name: /^Add / });
-  if (await add.count()) {
-    await add.first().click();
-    await expect(friend.locator('.stage .qty')).toHaveCount(1);
-  }
+  await add.first().click();
+  await expect(friend.locator('.stage .qty')).toHaveCount(1);
   await expect(friend.locator('.d.no').first()).toContainText('Your own rules for this group block it');
   await expect(friend.locator('.d.no', { hasText: /profile/i })).toHaveCount(0);
 

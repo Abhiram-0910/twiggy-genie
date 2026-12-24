@@ -88,7 +88,7 @@ test('the question above the budget comes in the same sheet, and "Change it" bri
   await expect(sheet(page).locator('.checks li.hot')).toHaveCount(1); // said before the yes
   await page.locator('.card .add, .qty button:last-child').last().click();
   await expect(sheet(page).locator('.live.ready')).toBeVisible();
-  await expect(stage(page).locator('.it')).toContainText(`3 ${dish.name} now, ₹${(dish.price * 3).toLocaleString('en-IN')} in all`);
+  await expect(stage(page).locator('.it')).toContainText(`3 ${dish.name} now. The bill: 3 dishes, ₹${(dish.price * 3).toLocaleString('en-IN')} in all.`);
   await expect(sheet(page).locator('.qty')).toContainText('3');
   await sheet(page).locator('.live.ready').click();
   await expect(sheet(page)).toContainText('Nothing is ordered yet');

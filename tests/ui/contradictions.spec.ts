@@ -21,7 +21,7 @@ test('real server: a tap on more or less gives the same number and total in the 
   await expect(sheet(page).getByRole('button', { name: /^Yes, order for/ })).toBeEnabled();
   for (const [button, quantity] of [['last', 2], ['last', 3], ['first', 2]] as const) {
     await sheet(page).locator('.qty button')[button]().click();
-    await expect(says(page)).toContainText(`${quantity} ${dish.name} now, ${rupees(dish.price * quantity)} in all.`);
+    await expect(says(page)).toContainText(`${quantity} ${dish.name} now. The bill: ${quantity} dishes, ${rupees(dish.price * quantity)} in all.`);
     await expect(sheet(page).getByRole('button', { name: `Yes, order for ${rupees(dish.price * quantity)}` })).toBeEnabled();
     await expect(sheet(page).locator('.qty')).toContainText(String(quantity));
     expect(await (await request.get('/api/cart', { headers })).json()).toMatchObject({ item_count: quantity, total: dish.price * quantity });
@@ -48,7 +48,7 @@ test('the sentence follows the cart of the answer, also when the server kept ano
   await replay(page, { '/api/cart': { ok: true, ...kept }, '/api/orders/preview': { ok: true, ...buildPreviewFromCart(kept) } });
   await page.goto('/');
   await sheet(page).locator('.qty button').last().click();
-  await expect(says(page)).toContainText(`2 ${dish.name} now, ${rupees(kept.total)} in all.`);
+  await expect(says(page)).toContainText(`2 ${dish.name} now. The bill: 2 dishes, ${rupees(kept.total)} in all.`);
 });
 
 test('no bill and no end of an answer without a sentence', async ({ page }) => {

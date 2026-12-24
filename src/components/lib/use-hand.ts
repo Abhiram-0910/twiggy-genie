@@ -6,7 +6,7 @@ import { refusalWords } from './refusal-words';
 import { asInput } from './rule-rows';
 import { isFriendLine, type LiveBill } from './till-state';
 import type { CartDesk, PickedDish } from './use-cart';
-import { rupees, withoutLabel } from './words';
+import { many, rupees, withoutLabel } from './words';
 
 type Options = {
   cart: CartDesk;
@@ -22,13 +22,17 @@ type Options = {
   onPlaced: (order: Order, receipt: Receipt | null) => void;
 };
 
+/** Number and total come from the bill that stands there, never from the change before it: a friend may have added something too. */
+export const billWords = ({ items, total }: Receipt, asksAgain: boolean) => (
+  `The bill: ${many(items.reduce((sum, { quantity }) => sum + quantity, 0), 'dish', 'dishes')}, ${rupees(total)} in all. ${asksAgain ? 'Nothing is ordered yet.' : 'Look at it, then say yes.'}`
+);
 export const ownLines = (cart: Cart | null) => (cart?.items ?? []).filter(({ name }) => !isFriendLine(name));
 
 /** Everything a person does without Genie: add, change, look at the bill again, say yes. Each change brings a new bill at once. */
 export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, onCart, onPlaced }: Options) {
   /** The bill from before stays in the sheet, muted, until the new one is there. */
   const [held, setHeld] = useState<LiveBill | null>(null);
-  /** What happened, in the place of Genie's sentence, which is no longer true. */
+  /** What happened, in the place of Genie's sentence, which is no longer true. The page adds the words for the bill that stands there. */
   const [says, setSays] = useState<string | null>(null);
   /** How many dishes were on the bill that the price limit was named for. */
   const [counted, setCounted] = useState<number | null>(null);
@@ -48,6 +52,10 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
       ...rules, ...(keepsPrice && { max_total: limits.max_total }), ...(limits.max_eta_minutes !== undefined && { max_eta_minutes: limits.max_eta_minutes }),
     });
     if (res.ok && keepsPrice) setCounted(portions ?? now.item_count);
+    if (!res.ok && res.refusal.code !== 'UNAUTHENTICATED') {
+      cart.dismiss(); // the sentence says it, so no second notice
+      setSays((happened) => [happened, `There is no new bill: ${refusalWords(res.refusal)}`].filter(Boolean).join(' '));
+    }
     setHeld(null);
     return res;
   }
@@ -56,8 +64,10 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
   async function add(dish: PickedDish, { quantity = 1, replace = false, bill: withBill = true } = {}) {
     begin();
     const res = await cart.add(dish, { quantity, replace, rules });
-    setSays(res.ok ? `${dish.name} is in your cart. The bill is new, so please look at it again.` : null);
-    if (res.ok) onCart();
+    if (res.ok) {
+      setSays(`${dish.name} is in your cart.`);
+      onCart();
+    }
     if (res.ok && withBill) await newBill(res);
     else setHeld(null);
     return res.ok;
@@ -70,15 +80,16 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
     const res = await cart.change(dish_id, quantity);
     if (!res.ok) return setHeld(null);
     onCart();
-    // Number and total come from the cart that the server answered with, as the bill does.
+    // The number comes from the cart that the server answered with, not from the tap.
     const now = res.items.find((line) => line.dish_id === dish_id && !isFriendLine(line.name))?.quantity;
-    setSays(now ? `${now} ${name} now, ${rupees(res.total)} in all. The bill is new, so please look at it again.` : `${name} is off the bill.`);
+    setSays(now ? `${now} ${name} now.` : `${name} is out of your cart.`);
     if (withBill) await newBill(res);
     else setHeld(null);
   }
 
   const lookAgain = () => {
     begin();
+    setSays('');
     return newBill(cart.cart);
   };
 
@@ -114,7 +125,7 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
     }
     if (now) onCart();
     cart.dismiss();
-    setSays(now ? ['Your order from before, with the prices and rules of today.', ...missing].join('\n') : null);
+    if (now) setSays(['Your order from before, with the prices and rules of today.', ...missing, ''].join('\n'));
     await newBill(now);
     return { added: now?.items.length ?? 0, missing };
   }

@@ -441,3 +441,19 @@ The code is frozen from here until the eval is finished.
 - Not changed: graders, prompt, code. Compared case by case in docs/evals.md, with what I would change.
 - `evals/regrade.ts` over all four reports: 24 to 31, 24 to 34, 28 to 31 as before, and 30 to 30 for the new one.
 - One combined command (commit, stop my servers, remove a scratch folder) was denied. I did the commit alone and stopped my four servers by their process ids. A small scratch folder outside the repo stays.
+
+## Round "repairs, Haiku, one push", 24 Dec (fix-and-push-claude-code-36.md)
+Skills: diagnosing-bugs, engineering-standards, playwright-cli, genai-project, security-check, ship-safely. First the command of the last round that still ran ("Probe the built app without a login ...", 13 hours in a time loop of the old readers) was stopped, nothing else.
+
+### A. Points 58 and 59, the sentence beside a bill made by hand
+| Case, red before | Now |
+| --- | --- |
+| C1: "Show the bill for everyone" kept the sentence with ₹272 beside a bill of ₹816 | "The bill: 3 dishes, ₹816 in all." |
+| C1b: "The bill is new" although it was refused | "2 Kadai Paneer now. There is no new bill: Total 544 rupees, above your limit of 300." The notice with the same words is gone |
+| Mine: a dish added by hand named no number and no total | both, from the bill |
+| Mine: a refused dish brought back Genie's older sentence with the older total | the last true sentence stays |
+
+**src/components/lib/use-hand.ts** keeps only what happened ("2 Dosa now."). **Talk.tsx** adds the words for the bill, made from the bill that stands there at that moment. When a friend changes something and the bill goes, its words go too.
+- Question: why is the total not taken from the answer to the tap? In a group a friend can add a dish between the tap and the new bill.
+- Found on the way, not a fault of the app: the journey "host and friend" depended on the hour. At 18:25 the group page proposes a kitchen without a single Jain dish. Red on the old code too. The test now takes R001.
+- UI: tests/ui/by-hand.spec.ts, 4 of 4 red before.

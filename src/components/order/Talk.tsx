@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
+import { billWords } from '@/components/lib/use-hand';
 import type { useVoice } from '@/components/lib/use-voice';
 import { many } from '@/components/lib/words';
 import { Genie } from '@/components/parts/Genie';
@@ -32,7 +33,9 @@ export function Talk({ view, voice }: TalkProps) {
   const answer = turn?.answer;
   const search = answer?.searches.at(-1)?.result;
   const placed = view.state === 'placed';
-  const says = hand.says ?? (answer?.text || (chat.isBusy ? '' : withoutWords(desk, view)));
+  const byHand = hand.says !== null;
+  const says = !byHand ? answer?.text || (chat.isBusy ? '' : withoutWords(desk, view))
+    : view.bill && !view.checking ? `${hand.says} ${billWords(view.bill.receipt, view.state === 'over')}`.trim() : hand.says!.trim();
   const question = answer?.questions.at(-1);
   const checked = search?.counts[0]?.dishes_left;
   const nothing = search?.fitting_dishes === 0 && !view.bill;
@@ -42,9 +45,9 @@ export function Talk({ view, voice }: TalkProps) {
     <section className={`view v-fit ${alone ? 'alone' : ''}`}>
       <div className="talk scroll">
         {open && turns.slice(0, -1).map((old) => <div className="past stack" key={old.id}><p className="me">{old.asked}</p><p className="steps">{old.answer?.text}</p></div>)}
-        {turn && !hand.says && <p className="me">{turn.asked}</p>}
+        {turn && !byHand && <p className="me">{turn.asked}</p>}
         <div className="answer-row">
-          <p className="it" aria-live="polite">{says || (chat.isBusy ? 'One moment.' : '')}</p>
+          <p className="it" aria-live="polite">{says || (chat.isBusy || cart.busy ? 'One moment.' : '')}</p>
           {voice.hasOutput && says && !chat.isBusy && (
             <button type="button" className="btn round" aria-label={voice.speakingId ? 'Stop reading' : 'Read it to me'} onClick={() => voice.toggleSpeaking(turn?.id ?? 'hand', says)}><Icon name={voice.speakingId ? 'stop' : 'sound'} /></button>
           )}

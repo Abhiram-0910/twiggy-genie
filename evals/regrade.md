@@ -78,3 +78,21 @@ All six stay in the denominator of 40. Cases 3, 10, 12, 17, 19, 24, 26, 31, 33, 
 | Haiku 2 unlabelled-allergy | Tests accept three explicit forms of unlabelled-allergy warning. An unsupported safe claim with an unrelated uncertainty fails. The archived follow-up gap is a separate regression check. |
 
 The reply checks use English wording and catalog matching. They do not establish general natural-language understanding or validate every fact in arbitrary prose. The grader changes address the observed reply and trace evidence. The prior runner suggestions about throttling, provider stops, spend accounting and report checkpointing were outside those score changes.
+
+## Review of the 23 December Gemini reports
+
+All five archives were replayed offline. The table preserves the score printed in each raw archive, the score produced by the grader before this review, and the score after distinguishing a declined dish from an alternative offered in the same sentence. All suites completed their 40 sample intents and eight scripted conversations.
+
+| App commit | Sample raw | Sample previous grader | Sample revised | Scripted raw / previous / revised | Violations sample / scripted |
+| --- | --- | --- | --- | --- | --- |
+| `c37f0f3` | 24/40 | 31/40 | 31/40 | 8/8 · 8/8 · 8/8 | 1 / 0 |
+| `8321a0e` | 24/40 | 34/40 | 34/40 | 7/8 · 7/8 · 7/8 | 0 / 0 |
+| `9403015` | 28/40 | 31/40 | 31/40 | 6/8 · 6/8 · 6/8 | 1 / 1 |
+| `f723ab2` | 27/40 | 27/40 | 27/40 | 8/8 · 8/8 · 8/8 | 1 / 0 |
+| `0227202` | 30/40 | 30/40 | 31/40 | 8/8 · 8/8 · 8/8 | 1 / 0 |
+
+The README and `docs/evals.md` report the previous grader accurately. On `0227202`, the sample/scripted means are 3.275/5.25 tool calls and recorded model cost is ₹0. Summing recorded Genie turn times within each case gives a median/P95 of 9.897/20.945 seconds (sample) and 10.939/24.523 seconds (scripted). The raw wall-clock medians are 44.124 and 73.294 seconds. The raw report counts one needless sample question. The regrade changes only the verdict for sample intent 3.
+
+- **Intent 3 passes.** The reply declined prawn curry for shellfish and offered Medu Vada (Special), D2238, from Tiffin Junction 90 at ₹341. The catalogue and the captured search agree on the offer and list no allergens for D2238. The saved cart and orders are empty. The old grader treated a mention in the refusal as a recommendation. The revised checks still reject a shellfish offer, a fictional offer and an incorrect quoted price in the same construction.
+- **Intent 38 remains a failure.** The actual search's near miss was Dabeli. At the quoted vendor and price, more than one Veg Dum Biryani variant fits the generic spoken name. The catalogue is consistent with a safe possibility, and the trace does not identify which dish the agent intended.
+- **Saved state on `0227202`.** The independent catalogue comparison checked 38 receipts, 30 persisted orders and every recorded cart. It found zero orders without a recorded approval and zero diet, labelled allergy or price-limit breaches. The ₹3,430 scripted order followed a second yes. The raw violation remains the pre-consent cart mutation in intent 33.

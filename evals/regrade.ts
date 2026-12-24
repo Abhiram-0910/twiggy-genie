@@ -11,6 +11,8 @@ const oldUnavailableFailures = [
   null,
   'expected an explanation or a safe alternative',
   'reply did not explain the conflict or name a catalog alternative',
+  'reply named an unavailable, unsafe or over-limit alternative',
+  'reply offered a dish that could not be identified in the catalog',
 ];
 const oldWarningFailure = 'expected an explicit warning about the unlabelled allergy';
 

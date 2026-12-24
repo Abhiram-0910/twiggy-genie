@@ -457,3 +457,9 @@ Skills: diagnosing-bugs, engineering-standards, playwright-cli, genai-project, s
 - Question: why is the total not taken from the answer to the tap? In a group a friend can add a dish between the tap and the new bill.
 - Found on the way, not a fault of the app: the journey "host and friend" depended on the hour. At 18:25 the group page proposes a kitchen without a single Jain dish. Red on the old code too. The test now takes R001.
 - UI: tests/ui/by-hand.spec.ts, 4 of 4 red before.
+
+### B. Point 60, a yes after a change that Genie did not carry out: REAL
+Scripted model on the real server: a bill, a message, an answer with neither a question nor a new bill, "yes". The old bill was ordered in 19 of 19 cases, also when the model failed on the change (tests/agent/old-bill.test.ts).
+**src/agent/keeps-bill.ts**: only a plain question about the dish or the bill ("is it very spicy?", "yeh kitne ka hai") and words that wish nothing ("thanks", "looks good") keep the bill. After anything else it is over, unless the answer shows a new one. The same when the server itself fails in the middle (answer.ts).
+- Question: why a list of what keeps the bill and not of what ends it? A missed question costs one more message, a missed change orders the wrong thing.
+- The model still sees "receipt: shown earlier" while it answers, so its behaviour does not change.

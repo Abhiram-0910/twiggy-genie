@@ -7,6 +7,7 @@ import { clarification, leavesTheChoice } from './clarify';
 import { isClearYes } from './clear-yes';
 import { readCuisines } from './cuisines';
 import { hintsFor } from './hints';
+import { keepsBill } from './keeps-bill';
 import { type Brain, costInRupees } from './models';
 import { impossibleDishes } from './named';
 import { PROMPT, recent, situation } from './prompt';
@@ -42,8 +43,8 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
       : log.receipt ? 'receipt' : asked ? 'question' : 'talk';
     const { state: after, ...facts } = log;
     const proposed = asked ? readCuisines([log.question?.question ?? text, ...(log.question?.options ?? [])].join(', ')) : [];
-    // After another question a yes belongs to that question, so the receipt from before it can no longer be ordered.
-    const receipt = asked && !log.receipt ? null : after.receipt;
+    // After another question a yes belongs to that question, and after a wish for a change it belongs to the change. The receipt from before is over.
+    const receipt = (asked || !keepsBill(input.message)) && !log.receipt ? null : after.receipt;
     return {
       turn: { ...facts, text, outcome, error, usage: { ...usage, ms: Date.now() - started } },
       chat: { ...chat, state: { ...after, receipt, asked, proposed, just_shown: Boolean(log.receipt) && log.question?.kind !== 'clarify' }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },

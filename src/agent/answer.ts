@@ -1,4 +1,5 @@
 import type { ChatErrorCode, ChatInput, Profile, refuse } from '@/contract';
+import { keepsBill } from './keeps-bill';
 import type { Brain } from './models';
 import { closeChat, openChat } from './store';
 import type { Emit } from './toolbox';
@@ -19,7 +20,8 @@ export async function answerIn({ userId, profile, input, brain }: Question): Pro
         await closeChat(chat, turn.usage);
         return turn;
       } catch (error) {
-        await closeChat(opened.chat, NO_USAGE);
+        const { chat } = opened;
+        await closeChat(keepsBill(input.message) ? chat : { ...chat, state: { ...chat.state, receipt: null } }, NO_USAGE);
         throw error;
       }
     },

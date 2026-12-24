@@ -33,13 +33,18 @@ function onlyKnown(text: string): boolean {
   return reached.has(words.length);
 }
 
+const plain = (message: string) => message.normalize('NFC').toLowerCase().replace(/👍|✅/gu, ' yes ')
+  .replace(/[.,!।\s\u200b-\u200d\ufe0f]+/gu, ' ').replace(/\p{Emoji_Modifier}/gu, '').trim();
+
+/** "Thanks", "looks good": it wishes nothing, and it is no yes either. */
+export const saysNothingNew = (message: string): boolean => onlyKnown(plain(message));
+
 /**
  * True only when the whole message is a yes. Every word must be known here, so "yes, but make it two", "yes?" and
  * "haan do" (do = two) are not: a yes that is missed costs one more message, a yes that is made up costs money.
  */
 export function isClearYes(message: string): boolean {
   if (message.includes('?')) return false;
-  const text = message.normalize('NFC').toLowerCase().replace(/👍|✅/gu, ' yes ')
-    .replace(/[.,!।\s\u200b-\u200d\ufe0f]+/gu, ' ').replace(/\p{Emoji_Modifier}/gu, '').trim();
+  const text = plain(message);
   return HAS_YES.test(text) && onlyKnown(text);
 }

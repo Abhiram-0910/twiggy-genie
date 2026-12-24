@@ -20,6 +20,8 @@ type Options = {
   /** The cart has changed. A group shows the same dishes and has to follow. */
   onCart: () => void;
   onPlaced: (order: Order, receipt: Receipt | null) => void;
+  /** No answer came to a yes. */
+  onLost: () => void;
 };
 
 /** Number and total come from the bill that stands there, never from the change before it: a friend may have added something too. */
@@ -29,7 +31,7 @@ export const billWords = ({ items, total }: Receipt, asksAgain: boolean) => (
 export const ownLines = (cart: Cart | null) => (cart?.items ?? []).filter(({ name }) => !isFriendLine(name));
 
 /** Everything a person does without Genie: add, change, look at the bill again, say yes. Each change brings a new bill at once. */
-export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, onCart, onPlaced }: Options) {
+export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, onCart, onPlaced, onLost }: Options) {
   /** The bill from before stays in the sheet, muted, until the new one is there. */
   const [held, setHeld] = useState<LiveBill | null>(null);
   /** What happened, in the place of Genie's sentence, which is no longer true. The page adds the words for the bill that stands there. */
@@ -96,6 +98,7 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
   async function yes(confirmationId: string, receipt: Receipt | null) {
     const order = await cart.confirm(confirmationId);
     if (!order) return;
+    if (order === 'lost') return onLost();
     setSays(`Done. One order is placed, ${rupees(order.total)}.`);
     onPlaced(order, receipt);
   }

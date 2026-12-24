@@ -1,6 +1,6 @@
 export const REQUEST_TIMEOUT_MS = 12_000;
 
-/** Runs fetch with a hard timeout so a stalled connection never hangs past 12 seconds. */
+/** Runs fetch with a hard timeout so a stalled connection never hangs past 12 seconds, also when it stalls in the middle of the answer. */
 export async function timedFetch(
   input: RequestInfo | URL,
   init: RequestInit = {},
@@ -20,6 +20,7 @@ export async function timedFetch(
   }, Math.max(1, timeoutMs));
   try {
     const response = await fetch(input, { ...init, signal: controller.signal });
+    await response.clone().arrayBuffer();
     return { response, timedOut: false };
   } catch (error) {
     return { error, timedOut };

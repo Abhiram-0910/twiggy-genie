@@ -150,8 +150,12 @@ export const updateCartItem = (input: UpdateInput) =>
 export const previewOrder = (input: Partial<PreviewInput> = {}) =>
   apiFetch<Preview>('/api/orders/preview', { method: 'POST', body: JSON.stringify(input) });
 
-export const placeOrder = (confirmationId: string) =>
-  apiFetch<Order>('/api/orders', { method: 'POST', body: JSON.stringify({ confirmation_id: confirmationId }) });
+/** Without an answer nobody knows if the order went through, so this never says "try again". */
+export async function placeOrder(confirmationId: string): Promise<Result<Order>> {
+  const res = await apiFetch<Order>('/api/orders', { method: 'POST', body: JSON.stringify({ confirmation_id: confirmationId }) });
+  if (res.ok || res.refusal.code !== 'TEMPORARY_ERROR') return res;
+  return refuse('TEMPORARY_ERROR', 'The connection was cut off while I placed the order, so I cannot say if it went through. Check your orders before you try again.');
+}
 
 export const fetchOrders = () => apiFetch<{ orders: Order[] }>('/api/orders');
 

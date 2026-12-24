@@ -37,7 +37,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
   const active = hasAccount(identity);
   const account = useAccount(active);
   const cart = useCart(active);
-  const { load: loadCart, hear: hearCart, withdraw } = cart;
+  const { load: loadCart, hear: hearCart, withdraw, dismiss } = cart;
   const group = useHostGroup(active, loadCart);
   const { load: loadGroup } = group;
   const history = useHistory(active);
@@ -55,10 +55,11 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
 
   const onNewOrder = useCallback(() => {
     setFromGenie(null); // limits end with the order, foods hold for the whole talk
+    dismiss(); // also the notice about an order that got lost and is found now
     void loadSuggestions();
     void loadGroup();
     void loadHistory();
-  }, [loadSuggestions, loadGroup, loadHistory]);
+  }, [dismiss, loadSuggestions, loadGroup, loadHistory]);
   const orders = useChatOrders({ billRef, syncCart: loadCart, onNewOrder });
   const { beginMessage } = orders;
 
@@ -84,7 +85,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     billRef.current = bill?.receipt ?? null;
   });
   const hand = useHand({
-    cart, asked, limits: fromGenie?.limits ?? {}, bill, chatReceiptId, onEdited: setEditedId, onCart: () => { if (group.group) void loadGroup(); }, onPlaced: orders.hearOrder,
+    cart, asked, limits: fromGenie?.limits ?? {}, bill, chatReceiptId, onEdited: setEditedId, onCart: () => { if (group.group) void loadGroup(); }, onPlaced: orders.hearOrder, onLost: orders.lookAgain,
   });
   const { forget: forgetHand } = hand;
   const turns = useMemo(() => readTurns(messages), [messages]);

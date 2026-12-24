@@ -86,3 +86,20 @@ test('a refused dish does not bring back the sentence of an older bill', async (
   await expect(says(page)).not.toContainText('I picked');
   await expect(says(page)).not.toContainText('The bill');
 });
+
+test('no answer to a yes by hand: the page never says "try again", and an order that went through is found', async ({ page }) => {
+  let wentThrough = false;
+  await replay(page, { '/api/chat': genie(), '/api/orders/preview': { ok: true, ...buildPreviewFromCart(buildCartFromDish(dish, 2)) }, 'PATCH /api/cart': { ok: true, ...buildCartFromDish(dish, 2) } });
+  await page.route('**/api/orders', (route) => {
+    if (route.request().method() === 'POST') return route.abort();
+    return route.fulfill({ json: { ok: true, orders: wentThrough ? [{ ...recorded.order, placed_at: new Date().toISOString() }] : [] } });
+  });
+  await askGenie(page);
+  await sheet(page).getByRole('button', { name: /^One more/ }).click();
+  await yesButton(page).click();
+  await expect(page.getByText('I cannot say if it went through')).toBeVisible();
+  await expect(yesButton(page)).toHaveCount(0);
+  wentThrough = true; // the page looks again after 5 seconds
+  await expect(page.getByText('This order went through although the answer was cut off.')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('I cannot say if it went through')).toHaveCount(0);
+});

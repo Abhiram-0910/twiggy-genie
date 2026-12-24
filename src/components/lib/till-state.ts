@@ -4,7 +4,7 @@ export type LiveBill = { id: string; expires_at: string; receipt: Preview['recei
 
 /** Lines of friends carry their label in the name. Only the friend can change them. */
 export const isFriendLine = (name: string) => / \(Friend \d+\)$/.test(name);
-const linesOf = (items: Cart['items']) => items.map(({ name, quantity }) => `${name}:${quantity}`).sort().join();
+const linesOf = (items: Cart['items']) => items.map(({ dish_id, name, quantity, unit_price }) => [dish_id, name, quantity, unit_price].join(':')).sort().join();
 const has = ({ parts }: GenieMessage, ...types: string[]) => parts.some(({ type }) => types.includes(type));
 
 function openReceipt(message: GenieMessage | undefined): ChatReceipt | null {
@@ -51,6 +51,7 @@ export function billInTill(facts: Facts): { bill: LiveBill | null; gone: 'expire
       ? { id: chat.receipt_id, expires_at: chat.expires_at, receipt: chat.receipt, from: 'chat' }
       : null;
   if (!bill) return { bill, gone: null };
-  if (cart?.items.length && linesOf(cart.items) !== linesOf(bill.receipt.items)) return { bill: null, gone: isBusy ? null : 'changed' };
+  // While Genie works an empty cart can also mean that his order has just gone through.
+  if (cart && (cart.items.length || !isBusy) && linesOf(cart.items) !== linesOf(bill.receipt.items)) return { bill: null, gone: isBusy ? null : 'changed' };
   return new Date(bill.expires_at).getTime() <= nowMs ? { bill: null, gone: 'expired' } : { bill, gone: null };
 }

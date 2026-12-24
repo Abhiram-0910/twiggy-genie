@@ -80,7 +80,8 @@ export function useCart(active: boolean) {
     return res;
   }
 
-  async function confirm(confirmationId: string): Promise<Order | null> {
+  /** `lost`: no answer came, so the order may have gone through. */
+  async function confirm(confirmationId: string): Promise<Order | 'lost' | null> {
     const res = await run<Order>({ what: 'place' }, () => placeOrder(confirmationId));
     if (res.ok) {
       withdraw();
@@ -89,7 +90,7 @@ export function useCart(active: boolean) {
     }
     if (res.refusal.code === 'SECOND_CONFIRMATION_NEEDED') setSecond(res.refusal);
     else withdraw();
-    return null;
+    return res.refusal.code === 'TEMPORARY_ERROR' ? 'lost' : null;
   }
 
   return { cart, problem, preview, second, refusal, swap, busy, hear, load, withdraw, dismiss, add, change, check, confirm };

@@ -504,3 +504,6 @@ His tests, his raw report of f723ab2 and his grader correction (intent 3 on 0227
 | Bill stands in the till after the cart was emptied or changed elsewhere; new total beside old checks while the next bill loads; "Only Chinese" with a wrong cuisine from the model; "Yes — go ahead."; a second question in prose | real, but the server refuses or it costs one message | under Bugs in STATE.md, his tests stand as expected failures |
 
 - Question: why does a limit end a bill made by hand, but "is it spicy?" not? Only a rule changes what the bill was checked against.
+
+### All checks on one build (e4c4554, PGlite)
+lint, typecheck, build clean. Unit 786 passed and 5 expected failures. UI 91 passed, 3 skipped. Hidden 27 of 27. Inspector in both modes, tool definitions f47806a6...b216 as before. Account check and the access tests of Codex passed. security-check offline 0 FAIL, 2 LOOK; no leak in 146 commits. The black box with the real expiry was still running when this was written.

@@ -7,7 +7,7 @@ Tell Genie what you want to eat. He searches the contest catalogue, fills a cart
 ## Try it in a minute
 
 1. Open the [live app](https://twiggy-genie-abhiram.vercel.app/). It asks "Where are you?". Tap a city, for example Bengaluru. You are a guest now and need no account.
-2. Type `order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian` and send it. "What I did" under the answer opens the list of tool calls.
+2. Type `order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian` and send it. The line "… dishes checked, … fit" under the answer opens the list of tool calls.
 3. Look at the bill, then type `make it two`. A new bill replaces the old one.
 4. Answer the question under the bill with `yes`, or tap the button. The order appears and moves from Placed to Delivered in four minutes.
 
@@ -23,7 +23,7 @@ A guest order stays in this browser. An account keeps it on every device.
 | M4 Genie | One agent on the same tools. Edits over several messages, one question when a wish is unclear, a bill before each yes. | `src/agent` | `/` |
 | M5 Guardrails in code | Diet, allergens, limits, the second yes above ₹2,000. Descriptions of restaurants never reach a model. | `src/domain/guard.ts`, `src/domain/confirm.ts` | [No model decides](#where-no-model-decides) |
 | M6 Evals | All 40 sample intents and 8 longer conversations, end to end. | `evals` | [Eval results](#eval-results) |
-| G1 Streaming and tool trace | The answer comes word by word. Each tool call is one readable line. | `src/agent/toolbox.ts`, `src/components/order/Work.tsx` | `/`, "What I did" |
+| G1 Streaming and tool trace | The answer comes word by word. Each tool call is one readable line. | `src/agent/toolbox.ts`, `src/components/order/Work.tsx` | `/`, the small line under each answer |
 | G2 The usual | The dishes you ordered most, checked against today's rules. | `src/server/suggestions.ts` | Order once, then type `my usual` |
 | G3 Live tracking | The status is pushed by the server (SSE). | `src/server/order-stream.ts` | `/` after an order, `/orders` |
 

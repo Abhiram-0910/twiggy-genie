@@ -557,3 +557,42 @@ What changed:
 - Limit: 12 s is the limit of the server. When the answer is lost on the way, only the page itself can stop waiting (src/components/lib/api.ts, part E).
 
 Checks on ed183e0: lint, typecheck, build clean; unit 794 passed and 5 expected failures; quick black box 59 of 59; tool definitions byte for byte as on the live link. Built app on the real Neon database: same id twice 10 of 10 one order, two ids of one cart 10 of 10 one order, a friend against the host 10 of 10 never both; first call after 6 idle minutes 1.9 s, then 0.3 s; 31 test users made and deleted. security-check offline 0 FAIL, 2 LOOK as before. No migration, no new variable.
+
+**After the push** (d3eb800, ready on Vercel at 15:46 UTC). Suggestions, chips, restaurants and choices side by side, slowest of the four:
+
+| Pause before | Before the push, 1cef1f0 | After the push, d3eb800 |
+|---|---|---|
+| start | 1.30 s | 1.40 s |
+| 1 minute | not measured | 0.58 s, 0.37 s |
+| 6 minutes | 1.44, 1.35, 1.31, 1.48, 1.21 s | 2.22 s, 1.65 s |
+| 15 minutes | not measured | 1.91 s |
+| 2 to 3 s later, warm | 0.33, 0.43, 0.27, 0.73, 0.48 s | 0.41, 0.37, 0.46, 0.34, 0.34 s |
+
+No call over 5 s, so the driver stays (D182). A call after a pause is 0.2 to 0.8 s slower than before the push: the connection is closed after 5 s now and opened again. Two rounds against five, so the size of it is uncertain. The stall itself was never seen again and stays unexplained.
+
+### B. The nine findings of Codex and the small points (d2454dd)
+Skills: engineering-standards, code-map.
+- **src/agent/order-question.ts**: code asks "Shall I place the order for ₹272?" itself. A question of the model that consists only of known words for the order is dropped, any other one takes the next yes. Evidence for the list: 216 stored answers beside a bill, 142 questions, 12 different forms, all found.
+- **src/domain/guard.ts, src/server/cart.ts, checkout.ts**: the price limit of the chat lies in the JSON of the cart, so the checkout by hand obeys it too. No migration, no change of the published schemas.
+- A refused preview ends every older bill. After a lost answer of the checkout Genie says that he does not know the result.
+- Broke: my first version answered every yes after a side question by code. A test of Codex needs the model there. Now the code steps in only when no model answers.
+- Left open with reasons: 74, 76, 79 (STATE.md).
+- Free Gemini, 7 of the 10 messages allowed: the question reads well in English, Hinglish and Telugu.
+
+### C. Two sentences of the bill (77577cd)
+"No allergen to check: you named none." and "Peanut: this kitchen also cooks with it. The data says nothing about traces." The first word stays "No allergen", because the page reads it.
+
+### D. Documents and the list of test users (af71487)
+Skill: writing-not-slop. README and ARCHITECTURE are written again, release-steps.md starts from d3eb800. Every correction of Codex was checked against the code. Links, anchors and file names checked by script, both diagrams rendered.
+- `npm run testusers` counts, `-- --delete --yes` deletes. Nothing was deleted. Live on 24 Dec, 16:15 UTC: 148 users; 2 with a clear mark (test-live-39-a and -b); 143 without a password that nobody can tell apart (73 from the night of 22 Dec, 66 from 24 Dec 13:40 to 15:06, 4 single ones); 3 test logins; no other person.
+- Question: why are the users of the token endpoint "not sure"? Tests, the contest and each guest of the page come in through the same door with the same address pattern.
+
+### E. The pages of Antigravity (merge 37e1b07), point 72 (20a6d03), code review (62c62d7)
+Read as a reviewer. Two faults in the merge, both repaired: the time limit ended when the head of an answer arrived, not its body; and it also cut off the call that places an order and then said "Please try again".
+- **Point 72**: the till compares dish, number and price, also with an empty cart. Both `it.fails` of Codex are `it` now.
+- **/code-review** (medium, d3eb800..foundation) found ten faults, all real, all repaired, most with a test: "how much is it for 2?" kept the bill for one open; an old order was taken for the lost one; a guest whose sign-up got no answer lost the peanut rule at the login; "(Regular)" in the model's question made the yes void; "remove a biryani" was refused above the budget; "thanks" ended in an error; a dish could be added twice after a timeout; the same limit named again did not count for the bigger cart; a recovered order lost its bill; after a logout the tab hid the same person for ever.
+- Two UI tests changed: one expected the raw text of the server for a failed order, one listed the "lost" order before the yes was given. What they prove is the same.
+- Question: why does the page treat orders from before it was opened as known? Otherwise an order of four minutes ago looks as if the lost yes had gone through.
+
+Checks on ONE build of 62c62d7: lint, typecheck, build clean; unit 899 passed, 1 expected failure (74); browser 107 passed, 3 skipped (pictures); black box 60 of 60 with the real expiry, 609 s; hidden 27 of 27 with the stepped clock; Inspector in both modes; account check passed; security-check offline 0 FAIL, 2 LOOK (the known ones); gitleaks clean; tool definitions 111d0c57...019c, 40395 bytes, same as live.
+Not run: a model with the code after d2454dd (Haiku after Codex, D186), the live link with this build, phone, microphone, Claude Desktop, Cursor.

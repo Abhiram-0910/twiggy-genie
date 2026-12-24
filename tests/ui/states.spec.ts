@@ -177,7 +177,13 @@ test('a lost connection: what the server carried out already is not sent again',
 
 test('an order that went through while the connection was gone is found', async ({ page }) => {
   const order = buildOrderFromCart(cart);
-  await replay(page, { '/api/chat': null, 'GET /api/orders': { ok: true, orders: [{ ...order, placed_at: new Date().toISOString() }] } });
+  await replay(page);
+  let placed = false; // an order from before the page was opened is no news, so it comes with the yes
+  await page.route('**/api/orders', (route) => route.fulfill({ json: { ok: true, orders: placed ? [{ ...order, placed_at: new Date().toISOString() }] : [] } }));
+  await page.route('**/api/chat', (route) => {
+    placed = true;
+    return route.abort();
+  });
   await ask(page, 'yes');
   await expect(page.getByText('It is not ordered twice')).toBeVisible();
   await expect(sheet(page).locator('.word')).toBeVisible();

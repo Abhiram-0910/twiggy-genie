@@ -13,6 +13,8 @@ export type Limits = {
 const RUPEES = '(?:₹|rs\\.?|inr|rupees?|rupaye|rupay|rupaiye|rupayalu|bucks|रुपये|रुपए|रूपये|रु\\.?|రూపాయల?లు?|రూ\\.?)';
 const MINUTES = '(?:-| )?(?:minutes?|mins?|minat|nimishaa?l\\w*|मिनट|నిమిషా[\\p{L}\\p{M}]*)';
 const NUMBER = '(\\d+(?:\\.\\d+)?)';
+/** What a number may count besides rupees. */
+const UNITS = `(?:${MINUTES}|-?(?:hours?|hrs?|ghant)|(?:k?cal(?:orie)?s?|kilocalories?|kilomet(?:er|re)s?|kms?|met(?:er|re)s?|grams?|gms?|g|ml)\\b)`;
 const BEFORE = "(?:under|below|less than|lower than|cheaper than|within|max(?:imum)?|up ?to|at most|no more than|not more than|not over|not above|nothing (?:over|above|more than)|not exceeding|budget|limit|<=?)(?: is| of|:| around| about)*";
 const AFTER = '(?:se kam|se niche|ke andar|ke under|tak|se zyada nahi|se jyada nahi|max(?:imum)?|or less|or below|or under|budget|limit|lopu|lopala|kante takkuva|से कम|के अंदर|तक|లోపు|లోపల|కంటే తక్కువ)';
 /** Below this a bare number after "under" may just as well mean minutes or pieces. */
@@ -24,7 +26,7 @@ const PER_PIECE = `(?: ?(?:/|per|an?|each|every) ?${PIECE}?)?`;
 function readMoney(text: string): number[] {
   const found: number[] = [];
   const keep = (value: string | undefined, sure: boolean) => { if (value && (sure || Number(value) >= CLEARLY_MONEY)) found.push(Number(value)); };
-  const noTime = `(?!\\d|\\.\\d|${MINUTES}|(?:-| )?(?:hours?|hrs?|ghant|k?cal|kilometer|kilometre|km|met(?:er|re)|gram|g\\b|ml))`;
+  const noTime = `(?!\\d|\\.\\d| ?${UNITS})`;
   for (const [, mark, value, unit] of text.matchAll(new RegExp(`${BEFORE} ?(${RUPEES})? ?${NUMBER}${noTime} ?(${RUPEES})?`, 'gu'))) keep(value, Boolean(mark ?? unit));
   for (const [, mark, value, unit] of text.matchAll(new RegExp(`(${RUPEES})? ?${NUMBER}${noTime} ?(${RUPEES})?${PER_PIECE} ?${AFTER}`, 'gu'))) keep(value, Boolean(mark ?? unit));
   return found;
@@ -44,36 +46,44 @@ function readMinutes(text: string): number | undefined {
 
 const WHOLE = /\b(?:total|in all|altogether|overall|whole order|budget|sab mila(?:kar|ke)?)\b/;
 
+/** "500 total" beside a price for each dish. Alone it may be anything. */
+const IN_TOTAL = new RegExp(`(?<![\\d.])${NUMBER}(?: ?${RUPEES})? (?:in total|total|in all|altogether|overall)\\b(?! ?${UNITS})`, 'gu');
+
 /**
- * Which of several prices is for the whole order: the one that stands nearer to "total" or "budget" than to "each". "At most 500 total and
- * under 600 per serving" is 500, "budget 500 limit 200 each" is 500 too. When the words do not decide, the higher one.
+ * The limit for the whole order beside a price for each dish. Every "each" or "per plate" marks the price that stands nearest to it. Of the
+ * others the one next to "total" or "budget" is for the order, and without such a word one that is higher than the marked prices.
  */
-function orderSum(text: string, sums: number[]): number {
-  const gap = (price: RegExpExecArray, words: RegExp) => Math.min(...[...text.matchAll(new RegExp(words, 'gu'))]
-    .map((word) => Math.max(word.index - price.index - price[0].length, price.index - word.index - word[0].length, 0)));
-  const scores = [...text.matchAll(/\d+(?:\.\d+)?/g)].filter(([value]) => sums.includes(Number(value)))
-    .map((price) => ({ sum: Number(price[0]), score: gap(price, WHOLE) - gap(price, EACH) }));
-  return scores.sort((a, b) => a.score - b.score || b.sum - a.sum)[0]!.sum;
+function orderSum(text: string, sums: number[]): number | undefined {
+  // Behind a comma or "and" stands another thought: "budget 500, per dish under 200".
+  const gap = (a: RegExpExecArray, b: RegExpExecArray) => {
+    const [first, second] = a.index < b.index ? [a, b] : [b, a];
+    const between = text.slice(first.index + first[0].length, second.index);
+    return between.length + (/[,;]|(?<!rs|रु|రూ)\.|\b(?:and|but|aur)\b/.test(between) ? 50 : 0);
+  };
+  const nearest = (word: RegExpExecArray, places: RegExpExecArray[]) => places.reduce((best, place) => (gap(word, place) < gap(word, best) ? place : best));
+  const prices = [...text.matchAll(/\d+(?:\.\d+)?/g)].filter(([value]) => sums.includes(Number(value)));
+  if (!prices.length) return undefined;
+  const marked = [...text.matchAll(new RegExp(EACH, 'gu'))].map((word) => nearest(word, prices));
+  const open = prices.filter((price) => !marked.includes(price));
+  const words = [...text.matchAll(new RegExp(WHOLE, 'gu'))];
+  if (!open.length) return undefined;
+  if (words.length) return Number(words.map((word) => nearest(word, open)).reduce((best, price) => (Number(price[0]) > Number(best[0]) ? price : best))[0]);
+  const highest = Math.max(...open.map(([value]) => Number(value)));
+  return highest > Math.max(...marked.map(([value]) => Number(value))) ? highest : undefined;
 }
-/** "Under 200 per portion and under 500": the second price names no dish, so it is for the order. */
-const THEN = new RegExp(`(?:${EACH.source})[,;]? (?:(?:and|but|aur) )?(?=${BEFORE} ?(?:${RUPEES} ?)?\\d)(.*)$`, 'u');
 
 /** Price and time limits in one message, only where the words are clear. "over 300" and "a table for 4" give nothing. */
 export function readLimits(message: string): Limits {
   const text = plain(message.replace(/\n/g, ' '));
   const each = EACH.test(text);
-  // "200 per dish, 500 total": beside a price for each the word total makes a sum a limit.
-  const totals = each ? [...text.matchAll(new RegExp(`${NUMBER}(?: ?${RUPEES})? (?:in )?(?:total|all|altogether|overall)\\b`, 'gu'))].map(([, sum]) => Number(sum)).filter((sum) => sum >= CLEARLY_MONEY) : [];
-  const sums = [...readMoney(text), ...totals];
-  const money = sums.length ? Math.min(...sums) : undefined;
+  const clear = readMoney(text);
+  const totals = each && clear.length ? [...text.matchAll(IN_TOTAL)].map(([, sum]) => Number(sum)).filter((sum) => sum > Math.min(...clear)) : [];
+  const money = clear.length ? Math.min(...clear) : undefined;
+  const max_total = each ? orderSum(text, [...clear, ...totals]) : money;
   const minutes = readMinutes(text);
-  const whole = WHOLE.test(text);
-  const then = text.match(THEN)?.[1];
-  let max_total = money;
-  if (each) max_total = whole && sums.length > 1 ? orderSum(text, sums) : sums.length > 1 && then && !EACH.test(then) ? readMoney(then)[0] : undefined;
   return {
     // Said for each dish alone, there is no limit for the order. One dish can never cost more than the whole order.
-    ...(money && { max_price: money, ...(max_total && { max_total }), ...(whole && { whole_order: true }) }),
+    ...(money && { max_price: money, ...(max_total && { max_total }), ...(WHOLE.test(text) && { whole_order: true }) }),
     ...(minutes && { max_eta_minutes: minutes }),
   };
 }

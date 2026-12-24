@@ -87,15 +87,18 @@ export const sumsIn = (text: string, bare = true): number[] => (
 /** The minutes that a text names. */
 export const minutesIn = (text: string): number[] => [...plain(text).matchAll(/(\d+) ?(?:min|मिनट|నిమిష)/gu)].map(([, value]) => Number(value));
 const countsIn = (text: string, pattern: string): number[] => (
-  [...withDigits(text).replace(/(?<!\p{L})(?:an? )?single(?!\p{L})/gu, '1').replace(NO_NUMBER, ' ').matchAll(new RegExp(pattern, 'gu'))].map(([, word]) => valueOf(word!))
+  [...withDigits(text).replace(/(?<!\p{L})(?<!(?:every|each|any|no|not an?) )(?:an? )?single(?!\p{L})/gu, '1').replace(NO_NUMBER, ' ').matchAll(new RegExp(pattern, 'gu'))].map((found) => valueOf(found.slice(1).find(Boolean)!))
 );
 /** The numbers of portions that a text names: "twelve portions", "2 x". `#` stands for the name of a dish. */
 export const portionsIn = (text: string): number[] => countsIn(text, `${START}${N} ?(?:more |large |full |extra )?(?:${PORTIONS})(?![\\p{L}\\p{M}])`);
 /** The number that the cart is said to hold: "the quantity has been changed from three to one", "your cart to just 1". "The cart total is 816" is none. */
-export const cartCountsIn = (text: string): number[] => countsIn(text, `${START}(?:(?:cart|quantity|qty|number of (?!dish|item)\\p{L}+)`
-  + `(?: (?!(?:total|price|cost|costs|value|amount|sum|bill|comes)${END})\\p{L}+){0,4}?(?: from ${N.replace('(', '(?:')})? (?:to|is|at|=|now|only|just)(?: (?:to|at|only|just|now))*|(?:quantity|qty)) ${N}${END}(?! (?:dish|item|kitchen|restaurant|place|order|bill))`);
+export const cartCountsIn = (text: string): number[] => countsIn(text, `${START}(?:cart|quantity|qty|number of (?!dish|item)\\p{L}+)(?:`
+  + `(?: (?:has|have|been|is|was|now|then|also|already|again|back|down|up|changed|set|updated|reduced|lowered|increased|raised|cut|adjusted))*(?: from ${N.replace('(', '(?:')})? to(?: (?:just|only))* ${N}${END}`
+  + `|(?: (?:has|have|been|is|was|now|then|also|already|again|back|down|up|at|=|only|just))* ${N}${END}(?! (?:dish|item|kitchen|restaurant|place|order|bill|people|person|guest)))`);
+/** Beside these words a price for one may be another order: "₹272 for one plate instead of ₹816". */
+const CHANGED = /(?<!\p{L})(?:instead|rather|down from|chang|mak|made|reduc|lower|cut|set |updat|switch|swap)/u;
 /** Takes out "₹272 for one plate" and "one plate is ₹272", where 272 is a price of the bill. */
 export const withoutUnitPrices = (text: string, prices: number[]): string => [
   `(\\d+)(?: ?${MONEY_AFTER})? (?:for|per) (?:${NUMBERS[0]}|1|an?|each|a single) (?:${PORTIONS})(?![\\p{L}\\p{M}])`,
   `${START}(?:${NUMBERS[0]}|1|a single) (?:${PORTIONS}) (?:(?:is|costs|ka|ki|का|की) )?(?:${MONEY} ?)?(\\d+)(?!\\d)`,
-].reduce((left, words) => left.replace(new RegExp(words, 'gu'), (all: string, price: string) => (prices.includes(Number(price)) ? ' ' : all)), text);
+].reduce((left, words) => (CHANGED.test(text) ? left : left.replace(new RegExp(words, 'gu'), (all: string, price: string) => (prices.includes(Number(price)) ? ' ' : all))), text);

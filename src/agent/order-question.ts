@@ -74,5 +74,5 @@ export function namesOther(text: string, bill: Pick<Receipt, 'items' | 'total' |
   // "స్వీట్ కార్నర్ 85": in other letters the name of the kitchen is not known, only its number.
   const kitchen = Number(bill.restaurant.name.match(/\d+$/)?.[0]);
   const marked = sumsIn(rest, false);
-  return sumsIn(rest).some((sum) => !known.includes(sum) && (sum !== kitchen || marked.includes(sum))) || [...portions, ...cartCountsIn(rest)].some((count) => !counts.includes(count));
+  return sumsIn(rest).some((sum) => !known.includes(sum) && (sum !== kitchen || marked.includes(sum))) || [...portions, ...cartCountsIn(rest).filter((count) => count !== bill.total)].some((count) => !counts.includes(count));
 }

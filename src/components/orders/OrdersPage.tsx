@@ -35,7 +35,7 @@ function Again({ order }: { order: Order }) {
     else setMissing(res.missing);
   }
   return (
-    <>
+    <div className="actions" style={{ flex: 'none', paddingBottom: '.25rem' }}>
       <Button className="firm" busy={cart.busy !== null} onClick={() => void run()}>Order this again</Button>
       {losing && (
         <Notice title="Your cart is not empty" alert>
@@ -44,7 +44,7 @@ function Again({ order }: { order: Order }) {
         </Notice>
       )}
       {missing && <Notice title="Not possible today" alert>{missing.map((why) => <p key={why}>{why}</p>)}</Notice>}
-    </>
+    </div>
   );
 }
 
@@ -83,11 +83,12 @@ export function OrdersPage() {
         <section className="view page">
           <h1 className="big">{shown ? shown.restaurant.name : 'Your orders'}</h1>
           <div className="scroll stack" key={shownId}>
-            {shown ? <><OrderTicket order={shown} />{!isRunning(shown) && <div className="actions"><Again order={shown} /></div>}</>
+            {shown ? <OrderTicket order={shown} />
               : !problem ? <Wait label="Looking for your orders" slowText="Still looking for your orders, one moment." />
                 : problem.code === 'UNAUTHENTICATED' ? <LoginEnded />
                   : <Notice title="Your orders did not load" alert><p>{refusalWords(problem)}</p><div className="actions"><Button className="firm" onClick={() => void load()}>Try again</Button></div></Notice>}
           </div>
+          {shown && !isRunning(shown) && <Again key={shownId} order={shown} />}
         </section>
       )}
       sheet={(

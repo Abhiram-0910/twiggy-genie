@@ -221,3 +221,32 @@ test('W4: dish cards at 844x390 and 1366x650 never cut name, kitchen, price, tim
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
 });
+
+test('W5: at 1366x650 on /orders, Order this again is fully visible without scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 650 });
+  const dish = dishById('D0618');
+  const cart = buildCartFromDish(dish, 2);
+  const { receipt } = buildPreviewFromCart(cart);
+  const order = {
+    ...(recorded.order as object),
+    status: 'CANCELLED',
+    can_cancel: false,
+    next_status: null,
+    seconds_to_next: null,
+    address: 'Flat 402, Indiranagar 12th Main, Bengaluru 560038',
+    items: [
+      cart.items[0]!,
+      { ...cart.items[0]!, dish_id: 'D0619', name: 'Paneer Butter Masala' },
+      { ...cart.items[0]!, dish_id: 'D0620', name: 'Dal Makhani' },
+      { ...cart.items[0]!, dish_id: 'D0621', name: 'Aloo Paratha' },
+    ],
+  };
+  await replay(page, {
+    '/api/orders': { ok: true, orders: [order] },
+    '/api/chat': stream({ type: 'data-receipt', data: { receipt_id: 'r1', expires_at: new Date(Date.now() + 600_000).toISOString(), receipt } }, { type: 'data-order', id: 'o', data: order }),
+  });
+  await page.goto('/orders');
+  const again = page.getByRole('button', { name: 'Order this again' });
+  await expect(again).toBeVisible();
+  expect(await inView(page, '.stage .actions .btn')).toEqual([]);
+});

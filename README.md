@@ -93,8 +93,10 @@ Each case creates a test user, runs the real agent and tools, and reads the save
 | Haiku 5.5 `8321a0e` | scripted | 7/8 → 7/8 | 0 | 0 | 6.1 | 9.9 s / 13.7 s | ₹3.42 |
 | Gemini 3.5 Flash-Lite `9403015` | sample | 28/40 → 31/40 | 1 | 0 | 3.5 | 4.4 s / 17.5 s | ₹0 |
 | Gemini 3.5 Flash-Lite `9403015` | scripted | 6/8 → 6/8 | 1 | 0 | 4.6 | 29.7 s / 43.6 s | ₹0 |
-| Gemini 3.5 Flash-Lite `0227202`, 23 Dec 2026 | sample | 30/40, new graders | 1 | 0 | 3.3 | 9.9 s / 20.9 s | ₹0 |
-| Gemini 3.5 Flash-Lite `0227202`, 23 Dec 2026 | scripted | 8/8, new graders | 0 | 0 | 5.3 | 10.9 s / 24.5 s | ₹0 |
+| Gemini 3.5 Flash-Lite `0227202`, 23 Dec 2026 | sample | 30/40 → 31/40 | 1 | 0 | 3.3 | 9.9 s / 20.9 s | ₹0 |
+| Gemini 3.5 Flash-Lite `0227202`, 23 Dec 2026 | scripted | 8/8 → 8/8 | 0 | 0 | 5.3 | 10.9 s / 24.5 s | ₹0 |
+| Haiku 5.5 `0a7e13a`, 24 Dec 2026 | sample | 30/40, new graders | 0 | 0 | 3.1 | 4.5 s / 7.5 s | ₹8.64 |
+| Haiku 5.5 `0a7e13a`, 24 Dec 2026 | scripted | 8/8, new graders | 0 | 0 | 6.3 | 8.8 s / 9.5 s | ₹3.84 |
 
 [Archived reports](evals/runs/) · [Independent grading audit and failures](evals/regrade.md)
 
@@ -102,9 +104,15 @@ Each case creates a test user, runs the real agent and tools, and reads the save
 node_modules/.bin/tsx evals/regrade.ts evals/runs/*/report.json
 ```
 
-The newest run is on the present code and was not repeated. No diet, allergy or budget rule was broken. The one violation is intent 33: Genie put a substitute into the cart and showed its receipt before asking. Of the ten failures, six are the requests that contradict the catalogue, and one more (19) is an answer that broke off at Google. Against the archived Gemini run, intents 4 and 26 and two scripted conversations got better, and 3, 19 and 38 got worse. [Case by case](docs/evals.md#the-second-run-with-the-free-model)
+The newest run is the Haiku run of 24 December 2026, on the code that is deployed. It ran once and is archived as it came out. No diet, allergy or budget rule was broken, nothing was ordered without a yes, and no substitute went into a cart before the user agreed. Six of the ten failures are the requests that contradict the catalogue. In the other four (3, 10, 38, 40) the raw data backs Genie's answer and the grader misread the sentence. That is our own reading, so the score stays at 30. It is lower than the 34 of the second Haiku run under the same graders. [Case by case](docs/evals.md#the-third-run-with-haiku-on-the-final-code)
 
-Its times leave out the 25 second pauses between messages that keep the free limit. The raw report includes them, so its own median reads 44.1 s.
+```sh
+npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4
+```
+
+The run used ₹12.49 by the prices in the code, and the balance fell by ₹12.54. In the Gemini run of 23 December the one violation is intent 33: Genie put a substitute into the cart and showed its receipt before asking. Code prevents that now.
+
+The times of that Gemini run leave out the 25 second pauses between messages that keep the free limit. The raw report includes them, so its own median reads 44.1 s.
 
 ```sh
 AICREDITS_API_KEY= npm run evals -- --model gemini-3.5-flash-lite --parallel 1 --message-interval-ms 25000

@@ -507,3 +507,9 @@ His tests, his raw report of f723ab2 and his grader correction (intent 3 on 0227
 
 ### All checks on one build (e4c4554, PGlite)
 lint, typecheck, build clean. Unit 786 passed and 5 expected failures. UI 91 passed, 3 skipped. Hidden 27 of 27. Inspector in both modes, tool definitions f47806a6...b216 as before. Account check and the access tests of Codex passed. security-check offline 0 FAIL, 2 LOOK; no leak in 146 commits. The black box with the real expiry was still running when this was written.
+
+Black box on e4c4554 with the real ten-minute expiry: 60 of 60, 613 s.
+
+### G. The 40 intents and 8 conversations with Haiku, once
+`npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4` on 0a7e13a. 30 of 40, 8 of 8, 0 violations, 0 orders without a yes, 3.1 tool calls, median 4.5 s. Balance 266.9837 before, 254.4396 after: 12.54 rupees. Nothing changed during or after the run. Cases: docs/evals.md, last section.
+- The four new failures are misread by the grader. I left it alone: the code is frozen, and I wrote the agent that it judges.

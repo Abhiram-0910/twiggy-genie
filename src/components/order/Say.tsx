@@ -24,7 +24,7 @@ export function Say({ menu, small, voice, hasBill }: SayProps) {
   const start = async (city: City) => setHint(await enter(city));
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!text || chat.isBusy || entering) return;
+    if (!text || chat.isBusy || draft.queued) return;
     voice.cancelListening();
     // Rooms are loud: a spoken yes never orders.
     if (draft.spoken && hasBill && isSpokenYes(text)) {
@@ -33,6 +33,10 @@ export function Say({ menu, small, voice, hasBill }: SayProps) {
       return;
     }
     if (nobody) {
+      if (entering) {
+        draft.queue(true);
+        return;
+      }
       const city = cityIn(text);
       return city ? void start(city) : setHint('One thing first: where are you? Tap your city and I start.');
     }
@@ -81,7 +85,7 @@ export function Say({ menu, small, voice, hasBill }: SayProps) {
             {chat.isBusy
               ? <button type="button" className="btn" style={{ marginLeft: 'auto' }} disabled={chat.yesBusyReceiptId !== null} onClick={stop}>Stop</button>
               : small ? <button type="submit" className="btn firm" style={{ marginLeft: 'auto' }} disabled={!text}>Send</button>
-                : <LiveButton type="submit" ready={Boolean(text)} disabled={!text || identity.kind === 'loading'} busy={entering}>Ask Genie</LiveButton>}
+                : <LiveButton type="submit" ready={Boolean(text)} disabled={!text || identity.kind === 'loading'} busy={draft.queued}>Ask Genie</LiveButton>}
           </div>
         </div>
       </form>

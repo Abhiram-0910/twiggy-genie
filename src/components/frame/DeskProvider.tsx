@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { type Identity, useIdentity } from '@/components/lib/identity';
 import { useOrderStream } from '@/components/lib/order-stream';
 import { type Desk, type Draft, type Limits, useDesk } from '@/components/lib/use-desk';
@@ -36,8 +36,20 @@ function DeskOf({ identity, limits, draft, children }: ProviderProps & { identit
 export function DeskProvider({ limits, children }: ProviderProps) {
   const identity = useIdentity();
   const [{ text, spoken }, setDraft] = useState({ text: '', spoken: false });
-  const set = useCallback((next: string, heard = false) => setDraft({ text: next, spoken: heard }), []);
-  const draft = useMemo(() => ({ text, spoken, set }), [text, spoken, set]);
+  const draftRef = useRef({ text: '', spoken: false });
+  const [queued, setQueued] = useState(false);
+  const queuedRef = useRef(false);
+  const set = useCallback((next: string, heard = false) => {
+    const value = { text: next, spoken: heard };
+    draftRef.current = value;
+    setDraft(value);
+  }, []);
+  const read = useCallback(() => draftRef.current, []);
+  const queue = useCallback((next = true) => {
+    queuedRef.current = next;
+    setQueued(next);
+  }, []);
+  const draft = useMemo(() => ({ text, spoken, set, read, queued, queue, queuedRef }), [text, spoken, set, read, queued, queue]);
   return <DeskOf key={identity.key} identity={identity} limits={limits} draft={draft}>{children}</DeskOf>;
 }
 

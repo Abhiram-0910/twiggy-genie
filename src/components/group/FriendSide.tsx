@@ -11,6 +11,7 @@ import { Notice } from '@/components/order/Notices';
 import { Button } from '@/components/parts/Button';
 import { Genie } from '@/components/parts/Genie';
 import { type EatingRules, RulePicker, wordsOf } from '@/components/parts/RulePicker';
+import { Wait } from '@/components/parts/Wait';
 import { People } from './People';
 
 /** The way in: a name and the own rules. They belong to this one order only. */
@@ -53,7 +54,7 @@ export function JoinGroup({ friend }: { friend: Friend }) {
 
 /** Inside the group: the menu with the own rules, and what everybody picked. */
 export function FriendMenu({ friend }: { friend: Friend }) {
-  const { group, menu, refusal, busyId } = friend;
+  const { group, menu, menuProblem, reloadMenu, refusal, busyId } = friend;
   const [leaving, setLeaving] = useState(false);
   if (!group) return null;
   const me = group.people.find(({ number }) => number === group.you);
@@ -66,7 +67,7 @@ export function FriendMenu({ friend }: { friend: Friend }) {
           <h1 className="big">Your turn, {me?.name ?? me?.label}</h1>
           <p className="lead">The menu of {group.restaurant.name}, checked for you. Your friend orders for everyone, until {clockTime(group.expires_at)}.</p>
           {refusal && <p className="f-problem" role="alert">{refusalWords(refusal)}</p>}
-          <div className="scroll columns">{menu ? <MenuRows dishes={menu.dishes} counts={counts} busyId={busyId} blocked="Your own rules for this group block it" onChange={(dish, quantity) => void friend.setQuantity(dish.dish_id, quantity)} /> : <p className="wait" role="status">Opening the menu</p>}</div>
+          <div className="scroll columns">{menu ? <MenuRows dishes={menu.dishes} counts={counts} busyId={busyId} blocked="Your own rules for this group block it" onChange={(dish, quantity) => void friend.setQuantity(dish.dish_id, quantity)} /> : menuProblem ? <Notice title="This menu did not open" alert><p>{refusalWords(menuProblem)}</p><div className="actions"><Button className="firm" onClick={reloadMenu}>Try again</Button></div></Notice> : <Wait label="Opening the menu" slowText="Still opening the menu, one moment." />}</div>
         </section>
       )}
       sheet={(

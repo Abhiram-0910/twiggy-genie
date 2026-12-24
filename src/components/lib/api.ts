@@ -21,6 +21,15 @@ import {
   refuse,
 } from '@/contract';
 import { getGuestToken } from './auth-client';
+import { REQUEST_TIMEOUT_MS, timedFetch } from './timed-fetch';
+
+const NO_AUTO_RETRY = ['/api/orders', '/api/cart', '/api/chat'];
+
+function canAutoRetry(path: string, init: RequestInit): boolean {
+  const method = (init.method ?? 'GET').toUpperCase();
+  if (method !== 'GET') return false;
+  return !NO_AUTO_RETRY.some((prefix) => path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`));
+}
 
 function buildHeaders(extra?: HeadersInit): Headers {
   const headers = new Headers(extra);
@@ -31,43 +40,50 @@ function buildHeaders(extra?: HeadersInit): Headers {
   return headers;
 }
 
-export async function apiFetch<T extends object>(path: string, init: RequestInit = {}): Promise<Result<T>> {
-  try {
-    const headers = buildHeaders(init.headers);
-    if (init.body && !headers.has('content-type')) {
-      headers.set('content-type', 'application/json');
+async function requestJson<T extends object>(path: string, init: RequestInit, headers: Headers): Promise<Result<T>> {
+  const deadline = Date.now() + REQUEST_TIMEOUT_MS;
+  const maxAttempts = canAutoRetry(path, init) ? 2 : 1;
+  let lastError: Result<T> = refuse('TEMPORARY_ERROR', 'Could not reach the server. Check that the app is running and try again.');
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      return refuse('TEMPORARY_ERROR', 'That took too long. Please try again.');
     }
-    const response = await fetch(path, {
-      ...init,
-      headers,
-      credentials: 'include',
-    });
-    const data = await response.json().catch(() => null);
+    const res = await timedFetch(path, { ...init, headers }, remaining);
+    if (!('response' in res)) {
+      if (res.timedOut) return refuse('TEMPORARY_ERROR', 'That took too long. Please try again.');
+      if (init.signal?.aborted) return lastError;
+      lastError = refuse('TEMPORARY_ERROR', 'Could not reach the server. Check that the app is running and try again.');
+      continue;
+    }
+    const data = await res.response.json().catch(() => null);
     if (data && typeof data === 'object' && 'ok' in data) {
-      return data as Result<T>;
+      const parsed = data as Result<T>;
+      if (parsed.ok || parsed.refusal.code !== 'TEMPORARY_ERROR') return parsed;
+      lastError = parsed;
+      continue;
     }
-    return refuse('TEMPORARY_ERROR', `Unexpected response (${response.status}). Please try again.`);
-  } catch {
-    return refuse('TEMPORARY_ERROR', 'Could not reach the server. Check that the app is running and try again.');
+    lastError = refuse('TEMPORARY_ERROR', `Unexpected response (${res.response.status}). Please try again.`);
   }
+  return lastError;
+}
+
+export async function apiFetch<T extends object>(path: string, init: RequestInit = {}): Promise<Result<T>> {
+  const headers = buildHeaders(init.headers);
+  if (init.body && !headers.has('content-type')) {
+    headers.set('content-type', 'application/json');
+  }
+  return requestJson<T>(path, { ...init, credentials: 'include' }, headers);
 }
 
 async function bearerFetch<T extends object>(path: string, token: string, init: RequestInit = {}): Promise<Result<T>> {
-  try {
-    const headers = new Headers(init.headers);
-    headers.set('authorization', `Bearer ${token}`);
-    if (init.body && !headers.has('content-type')) {
-      headers.set('content-type', 'application/json');
-    }
-    const response = await fetch(path, { ...init, headers });
-    const data = await response.json().catch(() => null);
-    if (data && typeof data === 'object' && 'ok' in data) {
-      return data as Result<T>;
-    }
-    return refuse('TEMPORARY_ERROR', `Unexpected response (${response.status}). Please try again.`);
-  } catch {
-    return refuse('TEMPORARY_ERROR', 'Could not reach the server. Check that the app is running and try again.');
+  const headers = new Headers(init.headers);
+  headers.set('authorization', `Bearer ${token}`);
+  if (init.body && !headers.has('content-type')) {
+    headers.set('content-type', 'application/json');
   }
+  return requestJson<T>(path, init, headers);
 }
 
 export const fetchProfile = () => apiFetch<{ profile: Profile }>('/api/profile');
@@ -81,23 +97,22 @@ export const saveProfile = (input: ProfileInput) =>
 export async function createGuestToken(
   input: Omit<ProfileInput, 'address'>,
 ): Promise<{ ok: true; token: string } | { ok: false; refusal: { code: string; message: string } }> {
-  try {
-    const response = await fetch('/api/eval/token', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(input),
-    });
-    const data = await response.json().catch(() => null);
-    if (response.ok && data && typeof data.token === 'string') {
-      return { ok: true, token: data.token };
-    }
-    if (data && data.ok === false && data.refusal) {
-      return data;
-    }
-    return refuse('TEMPORARY_ERROR', 'Could not create a guest session right now.');
-  } catch {
-    return refuse('TEMPORARY_ERROR', 'Could not reach the server to start a guest session.');
+  const res = await timedFetch('/api/eval/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!('response' in res)) {
+    return refuse('TEMPORARY_ERROR', res.timedOut ? 'That took too long. Please try again.' : 'Could not reach the server to start a guest session.');
   }
+  const data = await res.response.json().catch(() => null);
+  if (res.response.ok && data && typeof data.token === 'string') {
+    return { ok: true, token: data.token };
+  }
+  if (data && data.ok === false && data.refusal) {
+    return data;
+  }
+  return refuse('TEMPORARY_ERROR', 'Could not create a guest session right now.');
 }
 
 export const createApiToken = () =>

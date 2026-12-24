@@ -2,6 +2,9 @@
 
 import { useChoices } from '@/components/lib/use-choices';
 import { DIET_WORDS, foodName, many } from '@/components/lib/words';
+import { Notice } from '@/components/order/Notices';
+import { Button } from '@/components/parts/Button';
+import { Wait } from '@/components/parts/Wait';
 import type { Allergen, City, Diet } from '@/contract';
 
 export type EatingRules = { diet: Diet; allergens: Allergen[]; words: string };
@@ -11,7 +14,7 @@ type RulePickerProps = { city?: City; value: EatingRules; onChange: (value: Eati
 
 /** Diet and foods to avoid, with what each one means in the data. The same for an account and for a friend in a group. */
 export function RulePicker({ city, value, onChange }: RulePickerProps) {
-  const { facts } = useChoices({ city, diet: value.diet, avoid: value.allergens });
+  const { facts, failed, retry } = useChoices({ city, diet: value.diet, avoid: value.allergens });
   // A food that no dish here has is still shown when it is chosen, so that it can be taken back.
   const hidden = facts ? value.allergens.filter((name) => !facts.allergens.some((row) => row.name === name)).map((name) => ({ name, dishes: 0 })) : [];
   const toggle = (name: Allergen) => onChange({
@@ -19,6 +22,8 @@ export function RulePicker({ city, value, onChange }: RulePickerProps) {
   });
   return (
     <div className="stack">
+      {failed && !facts && <Notice title="Food choices did not load" alert><p>Could not load diets and allergens. Please try again.</p><div className="actions"><Button className="firm" onClick={retry}>Try again</Button></div></Notice>}
+      {!facts && !failed && <Wait quiet label="Looking up food choices" slowText="Still looking up food choices, one moment." />}
       {facts && <p className="lead" role="status"><b>{facts.fitting.toLocaleString('en-IN')}</b> of {many(facts.dishes, 'dish', 'dishes')}{city && ` in ${city}`} fit these rules.</p>}
       <div>
         <p className="q" id="diet">Diet</p>

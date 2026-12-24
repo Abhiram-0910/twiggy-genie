@@ -9,6 +9,7 @@ import { many, rupees } from '@/components/lib/words';
 import { CartProblems, Notice } from '@/components/order/Notices';
 import { Button } from '@/components/parts/Button';
 import { Icon } from '@/components/parts/Icon';
+import { Wait } from '@/components/parts/Wait';
 import { MenuRows } from './MenuRows';
 import { useOwnMenu } from './use-own-menu';
 
@@ -24,7 +25,7 @@ export function MenuSheet({ restaurantId }: { restaurantId: string }) {
     return (
       <div className="part">
         <Link className="btn back" href="/browse" scroll={false}><Icon name="left" />All kitchens</Link>
-        {problem ? <Notice title="This menu did not open" alert><p>{refusalWords(problem)}</p><div className="actions"><Button className="firm" onClick={reload}>Try again</Button></div></Notice> : <p className="wait" role="status">Opening the menu</p>}
+        {problem ? <Notice title="This menu did not open" alert><p>{refusalWords(problem)}</p><div className="actions"><Button className="firm" onClick={reload}>Try again</Button></div></Notice> : <Wait label="Opening the menu" slowText="Still opening the menu, one moment." />}
       </div>
     );
   }

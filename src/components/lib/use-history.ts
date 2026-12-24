@@ -10,6 +10,7 @@ export function useHistory(active: boolean) {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [problem, setProblem] = useState<Refusal | null>(null);
   const load = useCallback(async () => {
+    setProblem(null);
     const res = await fetchOrders();
     setProblem(res.ok ? null : res.refusal);
     if (res.ok) setOrders(res.orders);

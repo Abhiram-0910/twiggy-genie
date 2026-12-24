@@ -13,6 +13,7 @@ import { dayAndTime, isRunning, itemsLine, many, rupees, statusWords } from '@/c
 import { LoginEnded, Notice } from '@/components/order/Notices';
 import { Button } from '@/components/parts/Button';
 import { Genie } from '@/components/parts/Genie';
+import { Wait } from '@/components/parts/Wait';
 import type { Order } from '@/contract';
 import { OrderTicket } from './OrderTicket';
 
@@ -83,7 +84,7 @@ export function OrdersPage() {
           <h1 className="big">{shown ? shown.restaurant.name : 'Your orders'}</h1>
           <div className="scroll stack" key={shownId}>
             {shown ? <><OrderTicket order={shown} />{!isRunning(shown) && <div className="actions"><Again order={shown} /></div>}</>
-              : !problem ? <p className="wait" role="status">Looking for your orders</p>
+              : !problem ? <Wait label="Looking for your orders" slowText="Still looking for your orders, one moment." />
                 : problem.code === 'UNAUTHENTICATED' ? <LoginEnded />
                   : <Notice title="Your orders did not load" alert><p>{refusalWords(problem)}</p><div className="actions"><Button className="firm" onClick={() => void load()}>Try again</Button></div></Notice>}
           </div>

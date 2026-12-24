@@ -145,6 +145,6 @@ export function useFriend() {
     setOther(null);
   };
 
-  return { ready, isFriend: Boolean(invite || key || ended || refusal), invite, other, group, menu, ended, refusal, busyId, join, setQuantity, leave, goBack };
+  return { ready, isFriend: Boolean(invite || key || ended || refusal), invite, other, group, menu, menuProblem, reloadMenu: reload, ended, refusal, busyId, join, setQuantity, leave, goBack };
 }
 export type Friend = ReturnType<typeof useFriend>;

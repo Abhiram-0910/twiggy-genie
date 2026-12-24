@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { setup, stream } from './helpers';
+import { buildBengaluruFiveResult, buildCartFromDish, buildMenuFor, buildPreviewFromCart, dishById } from './fixtures';
+import { recorded, replay, setup, stream } from './helpers';
 
 test.use({ ...setup });
 
@@ -75,4 +76,76 @@ test('W1b: typed text while the guest is being made stays in the box when Ask Ge
   await page.waitForTimeout(200);
   await expect(box).toHaveValue('dosa in 30 minutes');
   expect(chatCalls).toBe(0);
+});
+
+test('W2: Browse shows a working sentence after 3s and gives up with Try again after 12s', async ({ page }) => {
+  test.setTimeout(30_000);
+  await replay(page);
+  await page.route('**/api/restaurants**', () => {
+    // Intentionally leave pending so timeout triggers at 12s.
+  });
+  await page.goto('/browse');
+  await expect(page.locator('.wait')).toBeVisible();
+  await expect(page.getByText(/Still looking/i)).toHaveCount(0);
+  await expect(page.getByText(/Still looking/i)).toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible({ timeout: 12_000 });
+});
+
+test('W2b: a read-only GET retries once by itself, while orders, carts and messages never do', async ({ page }) => {
+  const dish = dishById('D0618');
+  const cart = buildCartFromDish(dish);
+  const profile = (recorded.profile as { profile: Parameters<typeof buildMenuFor>[1] }).profile;
+  const search = buildBengaluruFiveResult();
+  const restId = search.restaurants[0]!.restaurant_id;
+  let restCalls = 0;
+  let cartPostCalls = 0;
+  let orderPostCalls = 0;
+  let chatCalls = 0;
+
+  await replay(page, {
+    '/api/cart': { ok: true, ...cart },
+    '/api/orders/preview': { ok: true, ...buildPreviewFromCart(cart) },
+    [`/api/restaurants/${restId}/menu`]: { ok: true, ...buildMenuFor(restId, profile) },
+  });
+  await page.route('**/api/restaurants?**', (route) => {
+    restCalls += 1;
+    if (restCalls === 1) return route.fulfill({ status: 500, json: { ok: false, refusal: { code: 'TEMPORARY_ERROR', message: 'busy' } } });
+    return route.fulfill({ json: { ok: true, ...search } });
+  });
+  await page.goto('/browse');
+  await expect(page.locator('.pick-row').first()).toBeVisible({ timeout: 5000 });
+  expect(restCalls).toBe(2);
+
+  await page.route('**/api/cart', (route) => {
+    if (route.request().method() === 'POST') {
+      cartPostCalls += 1;
+      return route.fulfill({ status: 500, json: { ok: false, refusal: { code: 'TEMPORARY_ERROR', message: 'cart error' } } });
+    }
+    return route.fulfill({ json: { ok: true, ...cart } });
+  });
+  await page.locator('.sheet').getByRole('button', { name: /^Add / }).first().click();
+  await expect(page.getByText('cart error')).toBeVisible();
+  expect(cartPostCalls).toBe(1);
+
+  await page.route('**/api/orders', (route) => {
+    if (route.request().method() === 'POST') {
+      orderPostCalls += 1;
+      return route.fulfill({ status: 500, json: { ok: false, refusal: { code: 'TEMPORARY_ERROR', message: 'order error' } } });
+    }
+    return route.fulfill({ json: { ok: true, orders: [] } });
+  });
+  await page.route('**/api/chat', (route) => {
+    chatCalls += 1;
+    return route.abort();
+  });
+  await page.goto('/');
+  await page.locator('textarea').fill('dosa');
+  await page.locator('.say form button[type=submit]').click();
+  await expect(page.getByText('The connection broke')).toBeVisible();
+  expect(chatCalls).toBe(1);
+
+  await page.locator('.sheet').getByRole('button', { name: 'Show the bill' }).click();
+  await page.locator('.sheet .foot .live.ready').click();
+  await expect(page.getByText('order error')).toBeVisible();
+  expect(orderPostCalls).toBe(1);
 });

@@ -17,6 +17,7 @@ export function useAccount(active: boolean) {
     if (res.ok) setSuggestions(res);
   }, []);
   const load = useCallback(async () => {
+    setProblem(null);
     const res = await fetchProfile();
     setProblem(res.ok ? null : res.refusal);
     if (!res.ok) return;

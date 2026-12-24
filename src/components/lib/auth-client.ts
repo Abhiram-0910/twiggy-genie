@@ -1,8 +1,17 @@
 'use client';
 
 import { createAuthClient } from 'better-auth/react';
+import { timedFetch } from './timed-fetch';
 
-export const authClient = createAuthClient();
+export const authClient = createAuthClient({
+  fetchOptions: {
+    customFetchImpl: async (input, init) => {
+      const res = await timedFetch(input, init);
+      if ('response' in res) return res.response;
+      throw res.error;
+    },
+  },
+});
 
 const GUEST_TOKEN_KEY = 'twiggy_guest_token';
 

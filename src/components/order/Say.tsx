@@ -7,6 +7,7 @@ import { hasAccount } from '@/components/lib/identity';
 import { isSpokenYes, type useVoice, VOICE_LANGUAGES, type VoiceLang } from '@/components/lib/use-voice';
 import { LiveButton } from '@/components/parts/Button';
 import { Icon } from '@/components/parts/Icon';
+import { Wait } from '@/components/parts/Wait';
 import { type City, CITIES, MAX_MESSAGE_CHARS } from '@/contract';
 import { CityChips, WishChips } from './Chips';
 
@@ -60,6 +61,7 @@ export function Say({ menu, small, voice, hasBill }: SayProps) {
   return (
     <section className="say" aria-label="Your message" data-small={small || undefined}>
       {!small && (nobody ? <CityChips busy={entering} onPick={(city) => void start(city)} /> : <WishChips />)}
+      {identity.kind === 'loading' && <Wait quiet label="Checking your session" slowText="Still checking your session, one moment." />}
       {identity.kind === 'offline' && <p className="hint" role="alert">I cannot reach the server. <button type="button" className="btn bare" onClick={() => window.location.reload()}>Try again</button></p>}
       {note && <p className="hint" role="status">{note}</p>}
       <form onSubmit={submit}>

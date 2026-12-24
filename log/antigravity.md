@@ -191,3 +191,29 @@ Known STATE points omitted (`12, 20, 26, 32, 33, 38, 50, 62, 70–79`).
 - `test-live-39-b@example.com`
 
 FINAL UI TESTED
+
+## Web fixes after live test (24 Dec 2026, save 40, branch `web-fixes-antigravity`)
+
+Skills used: `frontend-work`, `playwright-cli`, `mobile-native`, `break-ui`, `code-map`.
+Checks on the final build (`PORT=3003`, `AICREDITS_API_KEY=`, `GEMINI_API_KEY=`):
+- `npm run lint`: 0 errors, 0 warnings.
+- `npm run typecheck`: clean.
+- `npm test -- --maxWorkers=4`: 52/52 files, 786 passed, 5 expected failures (open bugs 71–74).
+- `npm run build`: clean.
+- `UI_URL=http://localhost:3003 npx playwright test --workers=1`: 102 passed, 0 failed (3 skipped `pictures.spec.ts`), plus `SHOTS=/mnt/c/Users/drona/Downloads/web-fixes/after` `pictures.spec.ts`: 3/3 passed.
+- Before/after screenshots across `1536 x 775`, `1366 x 650`, `390 x 844`, and `844 x 390` saved in `/mnt/c/Users/drona/Downloads/web-fixes/{before,after}` and visually inspected: total, 5 checks, and Yes button inside window, no sideways scrolling, no text under 14 px.
+- Note for lead: the >67s server stall on `/browse` (`C-browse-01`) needs server/DB-side inspection (client now enforces 3s slow message, 12s timeout, and `"Try again"`). Wording of the 5 checks and kitchen note left untouched per prompt.
+
+| Number | Commit | Test | What stays open |
+| --- | --- | --- | --- |
+| W1 | `011a031` | `tests/ui/web-fixes.spec.ts` (`W1`, `W1b`) | Nothing |
+| W2 | `be31dab` | `tests/ui/web-fixes.spec.ts` (`W2`, `W2b`) | Server-side >67s `/browse` stall (lead) |
+| W3 | `e7d05e6` | `tests/ui/web-fixes.spec.ts` (`W3`) | Nothing |
+| W4 | `a522dd7` | `tests/ui/web-fixes.spec.ts` (`W4`) | Nothing |
+| W5 | `a1efbb6` | `tests/ui/web-fixes.spec.ts` (`W5`) | Nothing |
+| W6 | `8a91c9d` | `tests/ui/web-fixes.spec.ts` (`W6`) | Nothing |
+| W7 | `1ea905e` | `tests/ui/web-fixes.spec.ts` (`W7`) | Nothing |
+| W8 | `23d5c22` | `tests/ui/web-fixes.spec.ts` (`W8`) | Nothing |
+| W9 | `4d46f39` | `tests/ui/web-fixes.spec.ts` (`W9`) | Nothing |
+
+WEB FIXES READY

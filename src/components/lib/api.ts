@@ -23,12 +23,11 @@ import {
 import { getGuestToken } from './auth-client';
 import { REQUEST_TIMEOUT_MS, timedFetch } from './timed-fetch';
 
-const NO_AUTO_RETRY = ['/api/orders', '/api/cart', '/api/chat'];
-
 function canAutoRetry(path: string, init: RequestInit): boolean {
   const method = (init.method ?? 'GET').toUpperCase();
   if (method !== 'GET') return false;
-  return !NO_AUTO_RETRY.some((prefix) => path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`));
+  if (path === '/api/group') return false;
+  return !['/api/orders', '/api/cart', '/api/chat'].some((prefix) => path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`));
 }
 
 function buildHeaders(extra?: HeadersInit): Headers {

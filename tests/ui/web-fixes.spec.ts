@@ -172,3 +172,52 @@ test('W3: at 390x844 after each message, Read all and Start new are reachable an
     await page.getByRole('button', { name: 'Show dishes' }).click();
   }
 });
+
+test('W4: dish cards at 844x390 and 1366x650 never cut name, kitchen, price, time, or drawing', async ({ page }) => {
+  for (const [width, height] of [[1366, 650], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    await replay(page);
+    await page.goto('/');
+    await page.locator('textarea').fill(MESSAGES[0]!);
+    await page.locator('.say form button[type=submit]').click();
+    await expect(page.locator('.sheet .foot .live.ready')).toBeEnabled();
+    await page.waitForTimeout(450);
+
+    const cards = page.locator('.fan .card');
+    const count = await cards.count();
+    expect(count).toBeGreaterThan(0);
+
+    for (let i = 0; i < count; i += 1) {
+      const card = cards.nth(i);
+      const check = await card.evaluate((el) => {
+        const nameEl = el.querySelector<HTMLElement>('.txt b')!;
+        const placeEl = el.querySelector<HTMLElement>('.txt .place')!;
+        const factsEl = el.querySelector<HTMLElement>('.txt .facts');
+        const rowSpan = el.querySelector<HTMLElement>('.row > span');
+        const pic = el.querySelector<HTMLElement>('.pic')!;
+        const svg = pic.querySelector<SVGElement>('svg')!;
+        const picBox = pic.getBoundingClientRect();
+        const svgBox = svg.getBoundingClientRect();
+        const visible = (node: HTMLElement | null) => Boolean(node && getComputedStyle(node).display !== 'none' && node.getBoundingClientRect().height > 0);
+        const notClipped = (node: HTMLElement) => node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1;
+        return {
+          nameVisible: visible(nameEl),
+          nameCut: !notClipped(nameEl),
+          placeVisible: visible(placeEl),
+          placeCut: !notClipped(placeEl),
+          priceTimeVisible: visible(factsEl) || visible(rowSpan),
+          picHeight: picBox.height,
+          svgInsidePic: svgBox.top >= picBox.top - 1 && svgBox.bottom <= picBox.bottom + 1 && svgBox.left >= picBox.left - 1 && svgBox.right <= picBox.right + 1,
+        };
+      });
+      expect(check.nameVisible, `card ${i} at ${width}x${height} name visible`).toBe(true);
+      expect(check.nameCut, `card ${i} at ${width}x${height} name cut`).toBe(false);
+      expect(check.placeVisible, `card ${i} at ${width}x${height} kitchen visible`).toBe(true);
+      expect(check.placeCut, `card ${i} at ${width}x${height} kitchen cut`).toBe(false);
+      expect(check.priceTimeVisible, `card ${i} at ${width}x${height} price/time visible`).toBe(true);
+      expect(check.picHeight, `card ${i} at ${width}x${height} pic height`).toBeGreaterThanOrEqual(40);
+      expect(check.svgInsidePic, `card ${i} at ${width}x${height} drawing clipped`).toBe(true);
+    }
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  }
+});

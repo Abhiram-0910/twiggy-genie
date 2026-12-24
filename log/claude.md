@@ -470,3 +470,8 @@ Scripted model on the real server: a bill, a message, an answer with neither a q
 - Against the ordinary orders: over the 40 intents the lock is on in 3, 5, 12, 15, 19, 26, 29, 33, 40, in each of which the dish does not exist there or holds the allergen; in the 8 conversations never.
 - Limit: names of dishes in Latin letters only, as before. A cuisine that cannot be had (10, 17, 24, 31, 38) is not locked: D164 speaks of a dish.
 - Question: why not let the prompt do it? It stood there already, and in the eval the model passed over it.
+
+### D. Points 56 and 57, needless questions
+- "from Bengaluru in 30 minutes", "from vegetarian restaurant", "from North Indian cuisine" are no names. Cities, cuisines (in all their words, src/agent/cuisines.ts) and diets are taken from the data; new in the list is only the word "cuisine". "Vegas", "Punjabi Dhaba" and "Bengaluru Bistro" are still asked about.
+- "Make it two" in a group means the one dish of the host. With none or two of his own the question stays.
+- The two A5 tests of Antigravity are in tests/agent/clarify.test.ts.

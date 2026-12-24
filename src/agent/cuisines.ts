@@ -15,8 +15,12 @@ const WORDS: Record<Cuisine, string> = {
 };
 const FINDERS = CUISINES.map((cuisine) => [cuisine, new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${WORDS[cuisine].normalize('NFC')})(?![\\p{L}\\p{M}\\p{N}])`, 'iu')] as const);
 
+const plain = (text: string) => text.normalize('NFC').replace(/[\s-]+/g, ' ');
+
+/** The text without the names of cuisines. */
+export const withoutCuisines = (text: string) => FINDERS.reduce((rest, [, finder]) => rest.replace(finder, ' '), plain(text));
+
 /** The cuisines that a text names, in English, Hinglish, Hindi or Telugu. */
 export function readCuisines(text: string): Cuisine[] {
-  const plain = text.normalize('NFC').replace(/[\s-]+/g, ' ');
-  return FINDERS.filter(([, finder]) => finder.test(plain)).map(([cuisine]) => cuisine);
+  return FINDERS.filter(([, finder]) => finder.test(plain(text))).map(([cuisine]) => cuisine);
 }

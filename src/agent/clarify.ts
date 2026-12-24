@@ -1,6 +1,8 @@
-import { type Cart, CITIES, CUISINES, DIETS, type Profile } from '@/contract';
+import { type Cart, CITIES, DIETS, type Profile } from '@/contract';
 import { catalog } from '@/server/catalog';
 import { CITY_ALIASES } from '../../data/twiggy_genie_v1/labels';
+import { withoutCuisines } from './cuisines';
+import { isFriendLine } from './describe';
 
 const only = (...wishes: string[]) => new RegExp(`^(?:${wishes.join('|')})[\\s.!?।]*$`, 'iu');
 /** A wish that names no food, no taste and no limit, in the four languages. */
@@ -22,18 +24,20 @@ const YOUR_CHOICE = only(
 export const leavesTheChoice = (reply: string) => VAGUE.test(reply.trim()) || YOUR_CHOICE.test(reply.trim());
 /** Only when the message starts with it. In "a curry, and make it spicy" the dish is named. */
 const EDIT = /^(?:(?:please|ok(?:ay)?|now|then|and|no|yes|can you|could you)[,.]? )*(?:make|change|set|swap|replace|remove|double|triple|halve) it\b/iu;
-const RESTAURANT = /\bfrom (?:the )?["“']?([^,.!?;"”]+?)(?=\s+(?:please|under|within|without|with|and|or|so|but|tonight|today|tomorrow|now|for (?:me|two|three|four|\d+)|that (?:arrives|delivers))\b|[,.!?;"”]|$)/i;
+const RESTAURANT = /\bfrom (?:the )?["“']?([^,.!?;"”]+?)(?=\s+(?:please|under|within|in|by|around|without|with|and|or|so|but|tonight|today|tomorrow|now|for (?:me|two|three|four|\d+)|that (?:arrives|delivers))\b|[,.!?;"”]|$)/i;
 /** "a good place", "my last order", "the same one": words that describe a kitchen, so none of them is its name. */
 const DESCRIBES = /^(?:an?|any|some|one|my|our|your|this|that|these|those|here|there|it|same|which|what|where|wherever|whichever|somewhere|anywhere|nearby|first|second|third|last|next|previous|other|another|top|\p{L}+est)(?!\p{L})/iu;
 const PLAIN = new Set(['restaurant', 'restaurants', 'kitchen', 'kitchens', 'place', 'places', 'cafe', 'food', 'menu', 'list', 'home', 'cart', 'order', 'orders',
-  'yesterday', 'usual', 'good', 'nice', 'rated', 'cheap', 'open', 'non', 'app', ...DIETS]);
+  'yesterday', 'usual', 'good', 'nice', 'rated', 'cheap', 'open', 'non', 'app', 'cuisine', 'cuisines']);
+/** "Vegetarian" is "veg" too. */
+const DIET = new RegExp(`^(?:${DIETS.join('|')})(?:etarian)?$`);
 const clean = (value: string) => (value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
-const PLACES = [...CITIES, ...Object.keys(CITY_ALIASES), ...CUISINES].map((name) => name.toLowerCase());
+const PLACES = [...CITIES, ...Object.keys(CITY_ALIASES)].map((name) => name.toLowerCase());
 
 function describes(named: string): boolean {
   if (DESCRIBES.test(named)) return true;
-  const rest = PLACES.reduce((text, place) => text.replaceAll(place, ' '), named.toLowerCase());
-  return clean(rest).split(' ').every((word) => !word || PLAIN.has(word));
+  const rest = PLACES.reduce((text, place) => text.replaceAll(place, ' '), withoutCuisines(named).toLowerCase());
+  return clean(rest).split(' ').every((word) => !word || PLAIN.has(word) || DIET.test(word));
 }
 /** The name alone, without its number, or with more words behind it. "Hub 999" is not "Hub 1". */
 function isKitchen(requested: string, name: string): boolean {
@@ -52,7 +56,8 @@ export function clarification(message: string, profile: Profile, cart: Cart) {
     const missing = known.length ? !known.some(({ city }) => city === profile.city) : !describes(named);
     if (requested && missing) return { kind: 'restaurant', name: named } as const;
   }
-  if (EDIT.test(message) && cart.items.length !== 1) return { kind: 'item' } as const;
+  // In a group "it" is a dish of the host, because only a friend can change the friend's own.
+  if (EDIT.test(message) && cart.items.filter(({ name }) => !isFriendLine(name)).length !== 1) return { kind: 'item' } as const;
   if (VAGUE.test(message.trim())) return { kind: 'food' } as const;
   return null;
 }

@@ -261,3 +261,28 @@ describe('what the code review of this round found', () => {
     expect(offeredDishes({ text: 'స్వీట్ కార్నర్ 85 నుండి', tried: [rice], seen: [], own: [] }, profile, null)).toEqual([rice]);
   });
 });
+
+describe('the rules behind the findings of the fourth review', () => {
+  const labels = (text: string) => parseAllergies(readBans(text).exclude_allergens ?? []).allergens.sort();
+  it.each([
+    'I am allergic to eggs plus dairy', 'allergic to eggs along with dairy', 'allergic to eggs, and just as badly to dairy', 'allergic to eggs but also dairy', 'allergic to eggs and very strongly dairy',
+    'egg allergy plus dairy', 'eggs as well as dairy allergy', 'allergic to eggs, dairy as well', 'I am allergic to eggs together with dairy',
+  ])('every food of the allergy counts: %s', (text) => expect(labels(text)).toEqual(['dairy', 'egg']));
+  it.each([
+    'kadai paneer for a friend with a peanut allergy', 'allergic to peanuts, 2 kadai paneer', 'I am allergic to peanuts so one kadai paneer', 'allergic to peanuts and want paneer',
+    'allergic to peanuts but paneer is fine', 'peanut allergy, one paneer dish please',
+  ])('the dish that is wished for does not: %s', (text) => expect(labels(text)).toEqual(['peanut']));
+
+  it.each([
+    ['At most ₹500 total and under ₹600 per serving', { max_price: 500, max_total: 500, whole_order: true }], ['under 600 per serving, 500 max in total', { max_price: 500, max_total: 500, whole_order: true }],
+    ['budget 500, per dish under 200', { max_price: 200, max_total: 500, whole_order: true }], ['max 500 total under 200 each', { max_price: 200, max_total: 500, whole_order: true }],
+    ['under 200, per portion', { max_price: 200 }], ['per portion at most 200', { max_price: 200 }], ['under 200 each, in total three portions', { max_price: 200, whole_order: true }],
+    ['under 200 per portion and under 500', { max_price: 200, max_total: 500 }],
+  ])('each price keeps its own words: %s', (text, limits) => expect(readLimits(text)).toEqual(limits));
+
+  it.each(['I set the cart to one serving.', 'The quantity is now 1.', 'I changed the quantity to one.', 'One plate is enough.', 'एक प्लेट कर दी है।'])('another number than on the bill for three: %s', (text) => {
+    const three = { ...receipt, total: 816, items: [{ ...receipt.items[0]!, quantity: 3, line_total: 816 }] };
+    expect(namesOther(text, three, [])).toBe(true);
+    expect(namesOther('Three plates, ₹272 each, ₹816 in all. The quantity is 3.', three, [])).toBe(false);
+  });
+});

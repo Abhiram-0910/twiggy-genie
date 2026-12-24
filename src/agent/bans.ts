@@ -30,7 +30,7 @@ const ALLERGY_AFTER = '(?:(?:se |ki |की |से )?(?:allergy|allergies|aller
 const DISH = 'masala|curry|rice|fried|biryani|bhaji|pav|puri|dosa|tikka|roll|fry|noodles|makhani|paratha|naan|kulcha|sandwich|burger|pizza|shake|salad|soup|bowl|chilli|65';
 const ALWAYS = new Set(['peanuts', 'nuts', 'tree_nuts', 'shellfish', 'gluten']);
 const OR = '(?:or|nor|and no|ya|या|లేదా|leda)';
-const AND = '(?:and|aur|और|mariyu|మరియు|&|\\+|,|/)';
+const AND = '(?:and|plus|as well as|along with|together with|in addition to|aur|और|mariyu|మరియు|&|\\+|,|/)';
 /** "Nut allergy, dairy too". */
 const ADDED = /@(\w+) (?:too|also|as well|bhi|kooda|भी|కూడా)(?=$|[.,;!?])/gu;
 /** "Avoid anything with dairy", "allergic to the following". */
@@ -83,6 +83,11 @@ const IS_ALLERGY = new RegExp(SPEAKS, 'u');
 /** "I want paneer", "eggs please": a wish and no warning. A clause that also warns stays. */
 const WISHES = new RegExp(`${START}(?:want|like|love|give|get|order|add|need|prefer|show|find|craving|chahiye|chaiye|kavali|चाहिए|కావాలి)${END}|@\\w+(?: \\p{L}+)? please`, 'u');
 const WARNS = new RegExp(`${SPEAKS}|${START}(?:no|not|never|without|avoid\\p{L}*|\\p{L}+n't|dont|cant|careful|watch|note|sick|ill|react\\p{L}*|problem|trouble|bad|hurts?|kills?|die|nahi+n?|mat|नहीं|मत|vaddu|వద్దు)${END}`, 'u');
+const ALLERGIC_TO = new RegExp(`${START}(?:${ALLERGIC}) `, 'u');
+const TURN = new RegExp(`${START}(?:so|but(?! also)|hence|therefore|want|like|love|give|get|order|add|need|show|find|lekin|magar)${END}`, 'u');
+const LATER = new RegExp(`${START}(?:to|also|plus|as well as) (?:also )?@\\w+`, 'gu');
+/** "Nut allergy plus dairy". */
+const BESIDE = new RegExp(`${ALLERGY_AFTER} (?:and|plus|also|as well as|aur)(?: also)? @\\w+(?=$|[.,;!])`, 'gu');
 const ONLY_FOODS = new RegExp(`^(?:${AND}|${OR}|also|\\s|[.;!]|@\\w+)+$`, 'u');
 
 /**
@@ -97,8 +102,12 @@ function unknownAllergies(sentences: string[], anyRule: boolean): string[] {
     const after = rest.slice(index + 1);
     const end = after.findIndex((next) => !ONLY_FOODS.test(next));
     const list = foodsIn(after.slice(0, end < 0 ? undefined : end).join(' '));
-    if (listAfter(sentence, ALLERGIC, true).length || listBefore(sentence, true).length) return [...[...sentence.matchAll(ADDED)].map(([, food]) => food!), ...list];
     const wanted = (text: string) => foodsIn(text.replace(new RegExp(`@(?!(?:${[...ALWAYS].join('|')})${END})\\w+ (?:@\\w+ )?(?:${DISH})${END}`, 'gu'), ' '));
+    if (listAfter(sentence, ALLERGIC, true).length || listBefore(sentence, true).length) {
+      // Whatever joins them, "allergic to eggs, and just as badly to dairy": all foods up to a comma count, and later ones behind "to" or "also".
+      const named = sentence.split(ALLERGIC_TO).slice(1).flatMap((tail) => [...wanted(tail.split(',')[0]!.split(TURN)[0]!), ...foodsIn((tail.match(LATER) ?? []).join(' '))]);
+      return [...named, ...foodsIn((sentence.match(BESIDE) ?? []).join(' ')), ...[...sentence.matchAll(ADDED)].map(([, food]) => food!), ...list];
+    }
     const here = wanted(sentence);
     if (here.length) return [...here, ...list];
     return list.length || anyRule ? list : wanted(rest.join(' '));

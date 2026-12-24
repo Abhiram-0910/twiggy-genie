@@ -40,7 +40,7 @@ it.each([
 
 const preview = (userId: string) => previewOrder(userId, {} as Parameters<typeof previewOrder>[1]);
 
-it.fails('enforces a whole-order limit lower than the separate per-serving limit', async () => {
+it('enforces a whole-order limit lower than the separate per-serving limit', async () => {
   const { user, send } = await newChat();
   must(await addToCart(user.id, { dish_id: 'D0606', quantity: 2, replace_cart: false }));
   await send('At most ₹500 total and under ₹600 per serving.', null);
@@ -50,7 +50,7 @@ it.fails('enforces a whole-order limit lower than the separate per-serving limit
   expect(fresh).toMatchObject({ ok: false, refusal: { code: 'OVER_LIMIT' } });
 });
 
-it.fails.each([
+it.each([
   'I am allergic to eggs plus dairy.',
   'I am allergic to eggs as well as dairy.',
 ])('excludes the second allergen in %s at manual checkout', async (message) => {

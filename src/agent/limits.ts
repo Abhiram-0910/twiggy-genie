@@ -42,17 +42,42 @@ function readMinutes(text: string): number | undefined {
   return found.length ? Math.min(...found) : undefined;
 }
 
+const WHOLE = /\b(?:total|in all|altogether|overall|whole order|budget|sab mila(?:kar|ke)?)\b/;
+const NEXT_LIMIT = /(?=\b(?:under|below|at most|within|up ?to|less than|no more than|not more than|not over|not above|max(?:imum)?(?= ?(?:₹|rs|\d)))\b)/;
+/** Cuts a message so that each part holds one price with its own words: "at most 500 total | under 600 per serving". */
+function priceParts(text: string): string[] {
+  const parts: string[] = [];
+  for (const clause of text.split(/[,;]|(?<!\brs)\.(?!\d)|\b(?:and|but|aur|with)\b/)) {
+    let isNew = true;
+    for (const piece of clause.split(NEXT_LIMIT)) {
+      const last = parts.at(-1);
+      // Words without a price of their own belong to the one before: "under 200, per portion".
+      const joins = last !== undefined && (!isNew ? !readMoney(last).length : !readMoney(last).length || !readMoney(clause).length);
+      if (joins) parts[parts.length - 1] = `${last} ${piece}`;
+      else parts.push(piece);
+      isNew = false;
+    }
+  }
+  return parts;
+}
+
 /** Price and time limits in one message, only where the words are clear. "over 300" and "a table for 4" give nothing. */
 export function readLimits(message: string): Limits {
   const text = plain(message.replace(/\n/g, ' '));
-  const sums = readMoney(text);
-  const money = sums.length ? Math.min(...sums) : undefined;
   const minutes = readMinutes(text);
-  const each = EACH.test(text);
-  const whole = /\b(?:total|in all|altogether|overall|budget|sab mila(?:kar|ke)?)\b/.test(text);
+  const [forEach, forAll]: [number[], number[]] = [[], []];
+  for (const part of priceParts(text)) {
+    const sums = readMoney(part);
+    const each = EACH.test(part);
+    // Two prices that cannot be told apart both count for both, so the lower one holds.
+    if (each) forEach.push(...sums);
+    if (!each || (WHOLE.test(part) && sums.length > 1)) forAll.push(...sums);
+  }
+  const max_total = forAll.length ? Math.min(...forAll) : undefined;
+  const money = [...forEach, ...(forEach.length && max_total === undefined ? [] : [max_total])].filter((sum) => sum !== undefined);
   return {
-    // "Budget 500 in total, under 200 each": the higher one is for the whole order.
-    ...(money && { max_price: money, ...(!each ? { max_total: money } : whole && sums.length > 1 && { max_total: Math.max(...sums) }), ...(whole && { whole_order: true }) }),
+    // Said for each dish alone, there is no limit for the order. One dish can never cost more than the whole order.
+    ...(money.length && { max_price: Math.min(...money), ...(max_total !== undefined && { max_total }), ...(WHOLE.test(text) && { whole_order: true }) }),
     ...(minutes && { max_eta_minutes: minutes }),
   };
 }

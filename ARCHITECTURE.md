@@ -22,7 +22,7 @@ flowchart LR
 
 Genie calls the MCP handler inside the same process, with a key that lives for one message. Outside clients call it over HTTPS. The server keeps no MCP session between requests, so clients with and without the `initialize` handshake both work.
 
-Haiku answers when `AICREDITS_API_KEY` is set, and Gemini steps in when it fails. With only `GEMINI_API_KEY` Gemini does everything. With neither the chat can only do what code does alone, such as a question back or a yes to an open bill. Search, cart and order still work by hand.
+Haiku answers when `AICREDITS_API_KEY` is set. When both keys are set, Gemini steps in if Haiku fails. With only `GEMINI_API_KEY` Gemini does everything. With neither the chat can only do what code does alone, such as a question back or a yes to an open bill. Search, cart and order still work by hand.
 
 ## Where each demand is met
 

@@ -101,7 +101,7 @@ it.each([
   expect(must(await listOrders(user.id)).orders).toEqual([]);
 });
 
-it.fails('does not order three portions after the model says it set the cart to one', async () => {
+it('does not order three portions after the model says it set the cart to one', async () => {
   const { user, send } = await newChat();
   const shown = await send('Three portions of Kadai Paneer, please.', [
     [['add_to_cart', { dish_id: dosa, quantity: 3 }]],

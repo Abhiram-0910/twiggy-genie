@@ -88,5 +88,6 @@ export const sumsIn = (text: string, bare = true): number[] => (
 export const minutesIn = (text: string): number[] => [...plain(text).matchAll(/(\d+) ?(?:min|मिनट|నిమిష)/gu)].map(([, value]) => Number(value));
 /** The numbers of portions that a text names: "twelve portions", "2 x". `#` stands for the name of a dish. */
 export const portionsIn = (text: string): number[] => (
-  [...withDigits(text).replace(NO_NUMBER, ' ').matchAll(new RegExp(`${START}${N} ?(?:more |large |full |extra )?(?:${PORTIONS})(?![\\p{L}\\p{M}])`, 'gu'))].map(([, word]) => valueOf(word!))
+  [`${START}${N} ?(?:more |large |full |extra )?(?:${PORTIONS})(?![\\p{L}\\p{M}])`, `${START}(?:cart|quantity|qty|number of \\p{L}+)(?: \\p{L}+)? (?:to|is|at|=|now|down to|up to|only) ${N}${END}`]
+    .flatMap((pattern) => [...withDigits(text).replace(NO_NUMBER, ' ').matchAll(new RegExp(pattern, 'gu'))].map(([, word]) => valueOf(word!)))
 );

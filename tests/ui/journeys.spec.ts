@@ -74,7 +74,7 @@ test('a new account from sign up to the second order', async ({ page }) => {
 
   await page.getByRole('link', { name: 'Profile' }).click();
   await page.getByRole('button', { name: 'Log out' }).click();
-  await expect(page.getByRole('link', { name: /Log in/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Log in/ }).first()).toBeVisible();
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('wrong password');

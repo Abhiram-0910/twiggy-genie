@@ -1,5 +1,5 @@
 import type { Profile } from '@/contract';
-import { authClient, clearGuestToken } from '@/components/lib/auth-client';
+import { authClient, clearGuestToken, clearSignedOut } from '@/components/lib/auth-client';
 
 type Input = { email: string; password: string; name?: string };
 const NO_NETWORK = 'I cannot reach the server. Check your connection and try again.';
@@ -26,6 +26,7 @@ export async function enterAccount({ email, password, name }: Input, guest: Prof
     }
     // The guest stays signed in here until the rules have arrived, so an allergy is never lost.
     if (name && guest && !(await takeRulesAlong(guest))) return { wrong: RULES_LEFT, made: true };
+    clearSignedOut();
     clearGuestToken();
     return { wrong: null, made: true };
   } catch {

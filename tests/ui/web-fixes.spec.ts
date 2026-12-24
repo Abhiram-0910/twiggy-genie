@@ -306,3 +306,43 @@ test('W7: Browse filters on phones do not hide off-screen, and rating option fit
   });
   expect(fits, '4.5 and up fits inside select without ellipsis').toBe(true);
 });
+
+test('W8: after Log out with a dish in cart, no authenticated call or 401 goes out', async ({ page }) => {
+  const email = `w8-${Date.now()}@example.com`;
+  await page.goto('/signup');
+  await page.getByLabel('Your name').fill('Ada');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('a long password');
+  await page.getByRole('button', { name: 'Create my account' }).click();
+  await page.waitForURL('**/profile');
+  await page.getByLabel('City').selectOption('Bengaluru');
+  await page.getByRole('button', { name: 'Save my rules' }).click();
+  await expect(page.getByText(/^Saved at/)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Browse' }).click();
+  await page.getByRole('button', { name: 'Open now' }).click();
+  await page.locator('.sheet').getByRole('button', { name: /^Add / }).first().click();
+  await expect(page.locator('.sheet .qty').first()).toBeVisible();
+
+  await page.getByRole('link', { name: 'Profile' }).click();
+  const afterLogout: { url: string; status: number }[] = [];
+  let signedOut = false;
+  page.on('response', (res) => {
+    const url = res.url();
+    if (url.includes('/api/auth/sign-out')) {
+      signedOut = true;
+      return;
+    }
+    if (signedOut && url.includes('/api/')) {
+      afterLogout.push({ url: new URL(url).pathname, status: res.status() });
+    }
+  });
+
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await page.waitForURL((url) => url.pathname === '/');
+  await page.waitForTimeout(500);
+
+  const authOnly = afterLogout.filter(({ url }) => !url.startsWith('/api/auth/') && !url.startsWith('/api/choices'));
+  expect(authOnly, `unexpected calls after logout: ${JSON.stringify(afterLogout)}`).toEqual([]);
+  expect(afterLogout.filter(({ status }) => status === 401)).toEqual([]);
+});

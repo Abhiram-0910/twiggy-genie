@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
 import { useGate } from '@/components/frame/use-gate';
-import { authClient, clearGuestToken } from '@/components/lib/auth-client';
+import { authClient, clearGuestToken, markSignedOut } from '@/components/lib/auth-client';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { useChoices } from '@/components/lib/use-choices';
 import { clockTime, rupees } from '@/components/lib/words';
@@ -32,6 +32,7 @@ function Leave() {
     setStuck(failed);
     setBusy(false);
     if (failed) return;
+    if (!isGuest) markSignedOut(identity.key);
     clearGuestToken();
     router.push('/');
   }

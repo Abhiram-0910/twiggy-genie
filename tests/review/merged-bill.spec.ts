@@ -31,7 +31,13 @@ test('revokes the manual bill when a chat turn adds a food restriction', async (
   const response = await reply;
   expect(await response.finished()).toBeNull();
   expect(await response.text()).toMatch(/"allergens":\["dairy"\]/);
-  await expect(yes).toBeHidden();
+  await expect.soft(yes).toBeHidden();
+  if (await yes.count()) {
+    const ordered = page.waitForResponse((answer) => new URL(answer.url()).pathname === '/api/orders' && answer.request().method() === 'POST');
+    await yes.click();
+    const placed = (await (await ordered).json()) as { ok: boolean; total?: number };
+    expect(placed.ok, `approval of the pre-allergy bill returned total ${placed.total}`).toBe(false);
+  }
 });
 
 test('a pending preview never pairs a new total with the previous total check', async ({ page, request }) => {

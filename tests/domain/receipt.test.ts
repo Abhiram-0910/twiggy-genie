@@ -53,8 +53,14 @@ describe('receipt', () => {
     }));
     const text = receipt.not_known.join(' ');
     expect(receipt.not_known[0]).toMatch(/^Fish: not labelled\./);
-    expect(text).toContain('same kitchen also cooks dishes with peanut');
+    expect(text).toContain('Peanut: this kitchen also cooks with it. The data says nothing about traces.');
     expect(text).toContain('middle of the city');
+  });
+
+  it('says plainly when there is no allergen to check, also beside one without a label', () => {
+    const says = (unlabelled_allergies: string[]) => buildReceipt(input({ profile: { ...profile, allergens: [], unlabelled_allergies } })).checks.find(({ rule }) => rule === 'allergens')!.says;
+    expect(says([])).toBe('No allergen to check: you named none.');
+    expect(says(['mustard'])).toBe('No allergen to check: you named none that the data labels.');
   });
 
   it('announces the second question', () => {

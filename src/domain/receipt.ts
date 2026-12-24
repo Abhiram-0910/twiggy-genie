@@ -52,9 +52,13 @@ export function buildReceipt(input: ReceiptInput): Receipt {
   };
 }
 
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** The foods stand first here too, for the same reason. */
+const alsoCooks = (foods: string[]) => `${capital(foods.join(', ').replaceAll('_', ' '))}: this kitchen also cooks with ${foods.length > 1 ? 'them' : 'it'}`;
+
 const NOT_LABELLED = ': not labelled. The data does not say which dishes contain it. Ask the restaurant before you order.';
 /** Every food the data does not label gets this sentence, never the word safe. The food stands first, so that no small screen cuts it off. */
-export const notLabelled = (food: string) => food.charAt(0).toUpperCase() + food.slice(1) + NOT_LABELLED;
+export const notLabelled = (food: string) => capital(food) + NOT_LABELLED;
 /** The food of such a sentence. Undefined for every other note. */
 export const unlabelledFood = (note: string) => (note.endsWith(NOT_LABELLED) ? note.slice(0, -NOT_LABELLED.length) : undefined);
 
@@ -88,7 +92,7 @@ function allergenCheck(input: ReceiptInput): ReceiptCheck {
   const people = perPerson(input, ({ allergens }) => `avoids ${allergens.join(' and ') || 'nothing that the data labels'}`);
   const source = asked_for?.allergens.length ? ` Asked for in this order: no ${asked_for.allergens.join(', ')}.` : '';
   const fine = people ? `No dish lists what the person who eats it avoids (${people}).`
-    : avoided ? `No dish lists ${avoided}.` : 'No allergen that the data labels was named.';
+    : avoided ? `No dish lists ${avoided}.` : `No allergen to check: you named none${profile.unlabelled_allergies.length ? ' that the data labels' : ''}.`;
   return {
     rule: 'allergens', passed: bad.length === 0,
     says: (bad.length ? `Contains what ${people ? 'the person who eats it' : 'you'} must avoid (${people ?? avoided}): ${bad.join(', ')}.` : fine) + source,
@@ -108,7 +112,7 @@ function limitCheck(
 function notKnown({ profile, kitchen, delivery, lines }: ReceiptInput): string[] {
   const notes = profile.unlabelled_allergies.map(notLabelled);
   const inKitchen = profile.allergens.filter((allergen) => kitchen.some((dish) => dish.allergens.includes(allergen)));
-  if (inKitchen.length) notes.push(`The same kitchen also cooks dishes with ${inKitchen.join(', ')}. The data says nothing about traces.`);
+  if (inKitchen.length) notes.push(`${alsoCooks(inKitchen)}. The data says nothing about traces.`);
   notes.push(...groupNotes(profile, lines, kitchen));
   if (delivery.measured_to === 'city_middle') notes.push('Your address has no map point, so the arrival time is measured to the middle of the city.');
   notes.push('The data has no delivery fee, tax or discount. The total is the sum of the dishes.');
@@ -123,7 +127,7 @@ function groupNotes(profile: Profile, lines: CartLine[], kitchen: Dish[]): strin
   for (const { label, allergens, named_unlabelled } of friends) {
     if (named_unlabelled) notes.push(`${label} named something to avoid that the data does not label. Ask ${label} before you order.`);
     const inKitchen = allergens.filter((allergen) => kitchen.some((dish) => dish.allergens.includes(allergen)));
-    if (inKitchen.length) notes.push(`The same kitchen also cooks dishes with ${inKitchen.join(', ')}, which ${label} avoids.`);
+    if (inKitchen.length) notes.push(`${alsoCooks(inKitchen)}. ${label} avoids ${inKitchen.length > 1 ? 'them' : 'it'}. The data says nothing about traces.`);
   }
   for (const { label, number, allergens } of [{ label: 'Host', number: 0, allergens: profile.allergens }, ...friends]) {
     if (!lines.some(({ friend }) => (friend?.number ?? 0) === number)) continue;

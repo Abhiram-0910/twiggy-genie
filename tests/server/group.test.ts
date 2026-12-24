@@ -79,6 +79,12 @@ describe('each line is judged by the person who eats it', () => {
     must(await put(await join(link, { allergens: ['peanut'] }), plain.id));
     expect((await preview(host)).receipt.not_known.join(' ')).toContain(`${peanut.name} (Host) lists what Friend 1 avoids`);
   });
+
+  it('begins the note about the kitchen with the food, also for a friend', async () => {
+    must(await add(host, plain.id));
+    must(await put(await join(link, { allergens: ['peanut'] }), plain.id));
+    expect((await preview(host)).receipt.not_known).toContain('Peanut: this kitchen also cooks with it. Friend 1 avoids it. The data says nothing about traces.');
+  });
 });
 
 describe('only the host orders, and a change by a friend kills the yes', () => {

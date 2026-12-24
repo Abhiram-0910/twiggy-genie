@@ -286,3 +286,42 @@ describe('the rules behind the findings of the fourth review', () => {
     expect(namesOther('Three plates, ₹272 each, ₹816 in all. The quantity is 3.', three, [])).toBe(false);
   });
 });
+
+describe('what the code review of the fourth repairs found', () => {
+  const labels = (text: string) => parseAllergies(readBans(text).exclude_allergens ?? []).allergens.sort();
+  it.each([
+    'allergic to peanuts and craving paneer', 'I am allergic to peanuts and would have paneer', 'allergic to peanuts and my friend is having fish', 'allergic to peanuts and looking for paneer',
+    'allergic to peanuts and in the mood for paneer', 'allergic to peanuts, 2 naan plus paneer', 'allergic to peanuts, one dosa plus paneer tikka', 'allergic to peanuts, change it to paneer',
+    'allergic to peanuts, biryani plus paneer', 'allergic to peanuts, give me naan, plus paneer', 'peanut allergy plus biryani with paneer',
+  ])('a wish beside an allergy stays a wish: %s', (text) => expect(labels(text)).toEqual(['peanut']));
+  it.each([
+    'egg allergy along with dairy', 'egg allergy together with dairy', 'egg allergy, plus a severe dairy one', 'allergic to eggs and things like milk', 'allergic to eggs, also to dairy',
+    'allergic to eggs but I love spicy food, also to dairy', 'allergic to eggs and very badly to milk', 'allergic to eggs and one more: dairy',
+  ])('and no allergy is lost: %s', (text) => expect(labels(text)).toEqual(['dairy', 'egg']));
+  it('the new joining words hold for allergies alone', () => {
+    expect(readBans('I want paneer along with gluten free naan').exclude_allergens).toEqual(['gluten']);
+    expect(readBans('biryani without onion plus egg').exclude_allergens).toEqual(['onion']);
+    expect(readBans('not allergic to eggs plus dairy').exclude_allergens).toBeUndefined();
+  });
+
+  it.each([
+    ['under 200 within 30 minutes per plate', { max_price: 200, max_eta_minutes: 30 }], ['under 200 per portion total 500 max', { max_price: 200, max_total: 500, whole_order: true }],
+    ['budget 500 limit 200 each', { max_price: 200, max_total: 500, whole_order: true }], ['budget 200 per dish, 500 total', { max_price: 200, max_total: 500, whole_order: true }],
+    ['at most 500 in total, each under 600', { max_price: 500, max_total: 500, whole_order: true }],
+    ['under रु. 200', { max_price: 200, max_total: 200 }], ['200 रु. से कम', { max_price: 200, max_total: 200 }], ['budget रु. 500', { max_price: 500, max_total: 500, whole_order: true }],
+    ['under రూ. 200', { max_price: 200, max_total: 200 }], ['200 రూ. లోపు', { max_price: 200, max_total: 200 }],
+    ['300 rupees max 30 minutes', { max_price: 300, max_total: 300, max_eta_minutes: 30 }], ['dosa for 300 rs max 2 plates', { max_price: 300, max_total: 300 }], ['200 per plate max 2 plates', { max_price: 200 }],
+    ['under 200 each and under 600 calories', { max_price: 200 }], ['under 200 per plate and under 500 kcal', { max_price: 200 }],
+    ['lassi under 100 and dosa under 200 per plate', { max_price: 100 }], ['starters under 200 and mains under 300 each', { max_price: 200 }],
+  ])('a limit keeps its meaning: %s', (text, limits) => expect(readLimits(text)).toEqual(limits));
+
+  const three = { ...receipt, total: 816, items: [{ ...receipt.items[0]!, quantity: 3, line_total: 816 }] };
+  it.each([
+    'I changed the quantity from three to one.', 'The quantity has been changed to one.', 'I updated your cart to just 1.', 'Quantity: 1', 'I set it to a single portion.', 'The quantity is now set to 1. Total ₹816.',
+    'I set the cart to one plate for ₹272. Total ₹816.', '₹272 for one plate.',
+  ])('one beside a bill for three: %s', (text) => expect(namesOther(text, three, [])).toBe(true));
+  it.each(['The cart total is 816.', '₹272 for one plate, ₹816 in all.', 'One plate is ₹272, so three plates come to ₹816.', 'The quantity has been changed from one to three.', 'Your cart is now at 3 plates.'])('and a true sentence is none: %s', (text) => (
+    expect(namesOther(text, three, [])).toBe(false)
+  ));
+});
+

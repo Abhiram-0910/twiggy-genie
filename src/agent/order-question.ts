@@ -3,7 +3,7 @@ import { catalog } from '@/server/catalog';
 import { onlyKnown, wordsOf } from './clear-yes';
 import { numbersOf } from './keeps-bill';
 import { plain } from './plain';
-import { portionsIn, sumsIn } from './quantity';
+import { cartCountsIn, portionsIn, sumsIn, withoutUnitPrices } from './quantity';
 
 /**
  * Every word that a question about the bill itself may consist of. It is a closed list on purpose: with one other word in it,
@@ -67,10 +67,12 @@ export function namesOther(text: string, bill: Pick<Receipt, 'items' | 'total' |
   const rest = names.reduce((left, name) => left.replaceAll(name, ' # '), withoutKitchens(text)).replace(/\s+/g, ' ').replace(/# s(?!\p{L})/gu, '#');
   const known = [...numbersOf(bill), ...bill.items.map(({ line_total }) => line_total), ...own];
   const quantities = bill.items.map(({ quantity }) => quantity);
-  // "₹343 × 2" stands on the bill as well.
-  const counts = [...quantities, quantities.reduce((sum, quantity) => sum + quantity, 0), ...bill.items.map(({ unit_price }) => unit_price)];
+  const prices = bill.items.map(({ unit_price }) => unit_price);
+  const counts = [...quantities, quantities.reduce((sum, quantity) => sum + quantity, 0)];
+  // "₹272 for one plate, ₹816 in all" is right beside a bill for three. Without the total it may be another order. "₹343 × 2" stands on the bill as well.
+  const portions = portionsIn(sumsIn(rest).includes(bill.total) ? withoutUnitPrices(rest, prices) : rest).filter((count) => !prices.includes(count));
   // "స్వీట్ కార్నర్ 85": in other letters the name of the kitchen is not known, only its number.
   const kitchen = Number(bill.restaurant.name.match(/\d+$/)?.[0]);
   const marked = sumsIn(rest, false);
-  return sumsIn(rest).some((sum) => !known.includes(sum) && (sum !== kitchen || marked.includes(sum))) || portionsIn(rest).some((portions) => !counts.includes(portions));
+  return sumsIn(rest).some((sum) => !known.includes(sum) && (sum !== kitchen || marked.includes(sum))) || [...portions, ...cartCountsIn(rest)].some((count) => !counts.includes(count));
 }

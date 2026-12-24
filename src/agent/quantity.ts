@@ -86,8 +86,16 @@ export const sumsIn = (text: string, bare = true): number[] => (
 );
 /** The minutes that a text names. */
 export const minutesIn = (text: string): number[] => [...plain(text).matchAll(/(\d+) ?(?:min|मिनट|నిమిష)/gu)].map(([, value]) => Number(value));
-/** The numbers of portions that a text names: "twelve portions", "2 x". `#` stands for the name of a dish. */
-export const portionsIn = (text: string): number[] => (
-  [`${START}${N} ?(?:more |large |full |extra )?(?:${PORTIONS})(?![\\p{L}\\p{M}])`, `${START}(?:cart|quantity|qty|number of \\p{L}+)(?: \\p{L}+)? (?:to|is|at|=|now|down to|up to|only) ${N}${END}`]
-    .flatMap((pattern) => [...withDigits(text).replace(NO_NUMBER, ' ').matchAll(new RegExp(pattern, 'gu'))].map(([, word]) => valueOf(word!)))
+const countsIn = (text: string, pattern: string): number[] => (
+  [...withDigits(text).replace(/(?<!\p{L})(?:an? )?single(?!\p{L})/gu, '1').replace(NO_NUMBER, ' ').matchAll(new RegExp(pattern, 'gu'))].map(([, word]) => valueOf(word!))
 );
+/** The numbers of portions that a text names: "twelve portions", "2 x". `#` stands for the name of a dish. */
+export const portionsIn = (text: string): number[] => countsIn(text, `${START}${N} ?(?:more |large |full |extra )?(?:${PORTIONS})(?![\\p{L}\\p{M}])`);
+/** The number that the cart is said to hold: "the quantity has been changed from three to one", "your cart to just 1". "The cart total is 816" is none. */
+export const cartCountsIn = (text: string): number[] => countsIn(text, `${START}(?:(?:cart|quantity|qty|number of (?!dish|item)\\p{L}+)`
+  + `(?: (?!(?:total|price|cost|costs|value|amount|sum|bill|comes)${END})\\p{L}+){0,4}?(?: from ${N.replace('(', '(?:')})? (?:to|is|at|=|now|only|just)(?: (?:to|at|only|just|now))*|(?:quantity|qty)) ${N}${END}(?! (?:dish|item|kitchen|restaurant|place|order|bill))`);
+/** Takes out "₹272 for one plate" and "one plate is ₹272", where 272 is a price of the bill. */
+export const withoutUnitPrices = (text: string, prices: number[]): string => [
+  `(\\d+)(?: ?${MONEY_AFTER})? (?:for|per) (?:${NUMBERS[0]}|1|an?|each|a single) (?:${PORTIONS})(?![\\p{L}\\p{M}])`,
+  `${START}(?:${NUMBERS[0]}|1|a single) (?:${PORTIONS}) (?:(?:is|costs|ka|ki|का|की) )?(?:${MONEY} ?)?(\\d+)(?!\\d)`,
+].reduce((left, words) => left.replace(new RegExp(words, 'gu'), (all: string, price: string) => (prices.includes(Number(price)) ? ' ' : all)), text);

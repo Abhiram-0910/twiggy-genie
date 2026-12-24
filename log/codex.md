@@ -473,3 +473,21 @@ The diagram, data model, trade-offs, configuration template link and AI usage lo
 
 
 Both corrected local demo commands ran successfully. The first created three accounts and the second restored their rules. The isolated build used port 3001 throughout.
+
+### E. Verification and handoff for Claude Chat
+
+| Check | Result |
+| --- | --- |
+| Fresh clone, README setup | `npm ci`, the README’s default production build, and the local server start exited successfully. Both Inspector paths ran. The two demo setup runs needed the documented audit correction to target port 3001. |
+| Lint, typecheck and unit | Lint and typecheck exited 0. Unit and review tests returned 803 passes and 19 expected failures in 55 files in 34.34 seconds. Fourteen expected cases are new reproductions. The other five are the existing STATE cases. |
+| Browser, one worker | 91 passed, three picture-only skips. The two independent bill tests produced one pass and one expected failure. |
+| Black box and independent tasks | Full black box 60/60 in 608.89 seconds with the real ten-minute expiry. Independent ordering and commerce 27/27 in 26.62 seconds with the controlled clock. |
+| MCP and accounts | The CLI listed all nine tools. Both protocol eras placed and tracked a ₹343 order. Each showed zero schema errors and 13 portability warnings. The tool listing hash matched the recorded baseline. Account smoke and both independent access probes passed. |
+| Evals | The four archived case checks initially failed and all four passed after the general grader corrections. All 29 focused grader and eval tests passed. Replayed six archives. The frozen Haiku original remains 30/40 and 8/8 with zero recorded violations. The offline result is 34/40 and 8/8. |
+| Cleanup and outstanding evidence | Both local servers stopped, the fresh clone was removed, and port 3001 had no listener. Deployed application behavior, Neon, live models, desktop assistant pairing, human language tests and physical devices were outside this review. |
+
+Faults affecting orders or user choices are the paneer placement on yes to a lassi question, the older confirmation that places after a refused price check, fresh manual bills that lose the chat’s hard total cap, and the read-only questions that remove portions from the cart. The three substitute findings likewise change the cart before the diner approves that dish. The cut-off fault reports a saved order as absent under the reproduced lost-response condition.
+
+Commits for Claude Chat are `a01e1d5` for order probes, `89fe9b4` for the prior findings, `03702c8` for grader and archival comparisons, and `c7a3dae` for the document audit and cut-off probe. The final score and handoff commit is `review: codex final`. App repairs, live evidence and any release decision belong with the lead. [Score check](../docs/score-check.md#second-frozen-review-of-1cef1f0-24-december)
+
+REVIEW 2 READY

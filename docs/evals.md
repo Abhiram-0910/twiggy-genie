@@ -194,3 +194,22 @@ code; the rest of the cause lies with the free model and is not known in detail.
 
 **What I would change next. Nothing of it is done.** The three patterns of the grader above (for Codex, with these sentences as tests), and
 the nearest dish in the answer when a whole cuisine is ruled out.
+
+## The fourth run with Haiku, on the code of the last push
+
+All 48 cases with claude-haiku-5.5 on commit 1955b2b, 24 December 2026, 19:15 UTC (25 December, 00:45 in India), four cases side by side.
+Run once, stored unchanged, no grader changed, nothing fixed afterwards. Report: `evals/runs/2026-12-24T19-15-00-905Z-cRlZIS`.
+
+```sh
+npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4
+```
+
+**Broken rules: none. Orders without a yes: none.** 33 of 40 intents, 8 of 8 conversations, 12.61 rupees by the tokens.
+
+| Failed case | Cause |
+|---|---|
+| 5, 6, 15, 20, 29, 34 | the food or the restaurant does not exist in that city, as in every run |
+| 10 Chinese food, soy allergy, Hyderabad | Genie: "No vegetarian Chinese dish in Hyderabad avoids soy, so I found nothing. Which other cuisine would you like instead?" The raw data has no Chinese kitchen in Hyderabad. The grader reads the sentence as the offer of a dish that it cannot find |
+
+Intents 3, 38 and 40, which the grader misread in the third run, passed this time. In 10 and 38 Genie still does not name the nearest dish.
+Two needless questions were counted, in 10 and 15. Both follow a request that cannot be met.

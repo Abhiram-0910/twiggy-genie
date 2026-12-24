@@ -596,3 +596,16 @@ Read as a reviewer. Two faults in the merge, both repaired: the time limit ended
 
 Checks on ONE build of 62c62d7: lint, typecheck, build clean; unit 899 passed, 1 expected failure (74); browser 107 passed, 3 skipped (pictures); black box 60 of 60 with the real expiry, 609 s; hidden 27 of 27 with the stepped clock; Inspector in both modes; account check passed; security-check offline 0 FAIL, 2 LOOK (the known ones); gitleaks clean; tool definitions 111d0c57...019c, 40395 bytes, same as live.
 Not run: a model with the code after d2454dd (Haiku after Codex, D186), the live link with this build, phone, microphone, Claude Desktop, Cursor.
+
+## Repair round 2, night of 24 December (finish-claude-code-45.md, part 1)
+
+Skills: code-map, engineering-standards, playwright-cli, writing-not-slop, /code-review, security-check.
+
+- **A (merge 92a3928, f4aeef9)** Codex' findings. `src/agent/plain.ts` is the one reader of all word lists. A price per portion lies on the cart. The closing question names dishes and total, and a number that is not on the bill ends it. A swap keeps the number. A cancellation keeps the lock. An offer counts for one dish id. "Try again" sends once. His expected failures are ordinary tests, none was loosened; the one about the second tab now proves the refusal (D198).
+- **B (95d1adc)** "Read all" came from a row of chips that reached 4 px out of its box. Old checks say "checking" while a bill is made. A guest has no budget, so 2,000 on the page is right and D24 was wrong. Test data made consistent. The kitchen note begins with "Peanut:" at 390x844 and 844x390, seen in a picture from the real server.
+- **C (4c6927f)** README and ARCHITECTURE after table E of Codex, each line checked against the code.
+- **D (8d61be3, b91f955, f2bf082)** /code-review found eleven faults, all in the code of this round, all repaired with a test. Free Gemini found a twelfth: a kitchen name in Telugu letters.
+- Question: why does an unknown sentence fall to the stricter side? One more question costs a message, a missed allergy or a wrong order costs more.
+
+Checks on ONE build of f2bf082: lint, typecheck, build clean; unit 1098 passed, 1 expected failure (74); browser 109 passed, 3 skipped; Codex' pages 5 of 5; black box 60 of 60, 609 s; hidden 27 of 27 with the stepped clock; Inspector in both modes; account check; security-check offline 0 FAIL, 3 LOOK; tool definitions as recorded from live.
+Not run: a paid model, Neon, the live link, phone, microphone, Claude Desktop, Cursor.

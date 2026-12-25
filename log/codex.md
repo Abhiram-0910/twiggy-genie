@@ -661,3 +661,18 @@ The app under test was `f2e408e`, with code at `f2bf082`. The worktree fast-forw
 Review commits are `85d5c2e` for the nine findings, `182588f` for harmless follow-ups and eval replay, `27b0b2b` for the browser and documentation audit, and `beb7a1b` for [contest evidence](../docs/score-check.md). The final handoff is committed as `review: codex last` on `extras-codex`. No application files were changed. The three findings above are open.
 
 REVIEW 4 READY
+
+## Checklist review, save 51
+
+### A. Reading changes after c312083, through 3295fc5
+
+Three dairy restrictions and one total limit were missed. The scripted provider only acknowledged the sentence. The real PGlite cart, preview and checkout still saved these orders. Claude Code owns the reader and receives all four failing assertions in `tests/review/checklist-reading.test.ts`.
+
+| Sentence | Result | Expected |
+| --- | --- | --- |
+| Milk makes me break out in hives. Can you check the cart? | ₹272 dairy-labelled paneer ordered | `ALLERGEN_CONFLICT` |
+| Allergic to eggs, not even a trace of milk for me. | ₹272 dairy-labelled paneer ordered | `ALLERGEN_CONFLICT` |
+| నాకు పాలతో అలర్జీ ఉంది. బిల్లు చూపించండి. | ₹272 dairy-labelled paneer ordered | `ALLERGEN_CONFLICT` |
+| Per plate under ₹300 and total ₹500. | Two portions ordered at ₹544 | `OVER_LIMIT` |
+
+`npm test -- tests/review/checklist-reading.test.ts` with ordinary assertions reproduced 4 failures and 16 passes. The four expected-failure markers preserve the desired behavior as executable handoff cases. The four-language set includes ten requested restrictions and ten valid orders that could be overblocked. The latter ten placed the expected basket. Only the provider was scripted. The application source for this check was foundation `753382b`.

@@ -40,7 +40,7 @@ test('the link: the token leaves the address at once, and the page says what end
   await page.goto('/reset#token=abc123');
   await expect(page).toHaveURL(/\/reset$/);
   await expect(page.locator('.stage')).toContainText('you are logged out everywhere, and all your keys for other assistants end');
-  await page.getByLabel('New password').fill('a brand new one');
+  await page.locator('#password').fill('a brand new one');
   await page.getByRole('button', { name: 'Save the new password' }).click();
   await expect(page.getByRole('heading', { name: 'Your new password is set' })).toBeVisible();
   expect(sent).toEqual([{ newPassword: 'a brand new one', token: 'abc123' }]);
@@ -49,7 +49,7 @@ test('the link: the token leaves the address at once, and the page says what end
 
 test('a used link, an old one and none at all lead to a new one', async ({ page }) => {
   await page.goto('/reset#token=abc123'); // the real server does not know it
-  await page.getByLabel('New password').fill('a brand new one');
+  await page.locator('#password').fill('a brand new one');
   await page.getByRole('button', { name: 'Save the new password' }).click();
   await expect(page.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
   await page.goto('/login');
@@ -61,7 +61,7 @@ test('a used link, an old one and none at all lead to a new one', async ({ page 
 test('a lost answer names what to try first', async ({ page }) => {
   await page.route('**/api/auth/reset-password', (route) => route.abort());
   await page.goto('/reset#token=abc123');
-  await page.getByLabel('New password').fill('a brand new one');
+  await page.locator('#password').fill('a brand new one');
   await page.getByRole('button', { name: 'Save the new password' }).click();
   await expect(page.locator('.f-problem')).toContainText('Try to log in with the new password');
   await expect(page.getByRole('button', { name: 'Save the new password' })).toBeEnabled();

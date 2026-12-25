@@ -28,7 +28,7 @@ export default function HomePage() {
             <div className="site-band-head">
               <h2 id="five-checks">Five checks on a real bill</h2>
               <p className="soft">
-                For a vegetarian user in Bengaluru with a peanut allergy asking for spicy food under ₹300 within 30 minutes, code narrows {counts.dishes.toLocaleString('en-IN')} dishes down step by step before anything reaches a cart.
+                For a vegetarian user in {receipt.restaurant.city} with a peanut allergy asking for spicy food under ₹300 within 30 minutes, code narrows {counts.dishes.toLocaleString('en-IN')} dishes down step by step before anything reaches a cart.
               </p>
             </div>
             <ol className="funnel">

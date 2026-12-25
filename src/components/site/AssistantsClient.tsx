@@ -30,7 +30,7 @@ export function AssistantsClient({ defaultOrigin }: { defaultOrigin: string }) {
   const origin = useSyncExternalStore(noopSubscribe, () => window.location.origin, () => defaultOrigin);
   const [tab, setTab] = useState<ClientId>('claude');
 
-  const [city, setCity] = useState<City>('Bengaluru');
+  const [city, setCity] = useState<City>(CITIES[0]);
   const [diet, setDiet] = useState<Diet>('veg');
   const [allergens, setAllergens] = useState<Allergen[]>(['peanut']);
   const [budgetText, setBudgetText] = useState('500');

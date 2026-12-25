@@ -1,3 +1,5 @@
+/* Hallmark · checked: 2026-12-25 · genre: modern-minimal · shape: reading-site · built: twiggy-genie site and docs */
+/* Hallmark · waive 80 · Genie svg in hero-genie · the Genie figure is the face of Twiggy across app and site per owner D121 */
 /* Colours, type and buttons come from the app. Only what a reading site needs stands here. */
 @import '../(app)/styles/tokens.css';
 @import '../(app)/styles/base.css';
@@ -19,12 +21,14 @@ html:has(> .site), body.site { overflow-x: clip; }
 .site-bar nav ul { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.1rem; }
 .site-bar li a:not(.btn) { display: inline-flex; align-items: center; min-height: 3rem; font-weight: 600; text-decoration: none; }
 .site-bar li a[aria-current] { color: var(--tint-text); }
-.skip { position: absolute; left: 1rem; top: 1rem; z-index: 20; }
-.skip:not(:focus) { clip-path: inset(50%); }
+.skip { position: fixed; left: 1rem; top: 1rem; z-index: 50; }
+.skip:not(:focus) { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+.paper :focus-visible { outline-color: var(--ink); }
 
 /* Hero */
 .site-hero { padding-block: clamp(2rem, 5vw, 4rem) clamp(2.5rem, 5vw, 4.5rem); display: grid; gap: 1.5rem; }
 .site-hero-copy { display: grid; gap: .85rem; max-width: 54rem; }
+.site-hero h1, .site-band h2, .site-page-head h1, .docs-head h1 { text-wrap: balance; }
 .site-hero h1 { font-size: clamp(2.4rem, 5.2vw, 4.5rem); line-height: .94; overflow-wrap: break-word; min-width: 0; }
 .site-lead { color: var(--ash); font-size: clamp(1.0625rem, 1.25vw, 1.25rem); line-height: 1.45; max-width: 44rem; }
 
@@ -38,7 +42,7 @@ html:has(> .site), body.site { overflow-x: clip; }
 }
 .site-field:focus-within { background: var(--night-2); box-shadow: 0 0 0 2px var(--sand); }
 .site-field textarea {
-  width: 100%; border: 0; border-bottom: 1px solid var(--edge); padding: 0 0 .65rem; background: none;
+  width: 100%; border: 0; border-bottom: 1px solid var(--field-edge); padding: 0 0 .65rem; background: none;
   resize: vertical; outline: 0; font-size: clamp(1.125rem, 1rem + .65vw, 1.5rem); line-height: 1.3;
   font-weight: 500; caret-color: var(--saffron); min-height: 4.6rem; field-sizing: content;
 }
@@ -57,9 +61,10 @@ html:has(> .site), body.site { overflow-x: clip; }
 }
 
 /* Sections */
-.site-band { border-top: 1px solid var(--edge); padding-block: clamp(2.5rem, 5vw, 4rem); }
+.site-band { border-top: 1px solid var(--edge); padding-block: clamp(3rem, 6vw, 4.75rem); }
 .site-band-head { display: grid; gap: .6rem; max-width: 44rem; margin-bottom: 1.75rem; }
 .site-band h2 { font-size: clamp(1.75rem, 3vw, 2.6rem); line-height: 1.05; overflow-wrap: break-word; }
+.site-card h3 { font-size: 1.2rem; font-weight: 700; line-height: 1.2; text-wrap: balance; }
 .site-two { display: grid; gap: 1.75rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 56rem) {
   .site-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 2.5rem; }
@@ -97,7 +102,6 @@ html:has(> .site), body.site { overflow-x: clip; }
   background: var(--night-1); border: 1px solid var(--edge); border-radius: var(--r-card);
   padding: 1.35rem 1.4rem; display: grid; gap: .6rem; align-content: start;
 }
-.site-card h3 { font-size: 1.2rem; font-weight: 700; line-height: 1.2; }
 .site-card code { background: var(--night-2); padding: .12rem .4rem; border-radius: .35rem; font-size: .9em; overflow-wrap: anywhere; }
 .site-quote { font-size: 1.0625rem; font-weight: 600; color: var(--chalk); overflow-wrap: anywhere; }
 .site-reply { color: var(--tint-text); font-size: .9375rem; overflow-wrap: anywhere; }
@@ -149,11 +153,11 @@ html:has(> .site), body.site { overflow-x: clip; }
 
 /* Tables */
 .docs-table-wrap { overflow-x: auto; border: 1px solid var(--edge); border-radius: 1rem; background: var(--night-1); max-width: 100%; }
-.site-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .9375rem; }
+.site-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .9375rem; font-variant-numeric: tabular-nums; }
 .site-table th, .site-table td { padding: .75rem .95rem; border-bottom: 1px solid var(--edge); vertical-align: top; }
 .site-table th { color: var(--ash); font-weight: 700; white-space: nowrap; }
 .site-table tr:last-child td { border-bottom: 0; }
-.site-table td code { background: var(--night-2); padding: .1rem .35rem; border-radius: .35rem; font-size: .9em; }
+.site-table td code { background: var(--night-2); padding: .1rem .35rem; border-radius: .35rem; font-size: .9em; font-variant-numeric: tabular-nums; }
 
 /* Docs 3-column layout */
 .docs-layout {
@@ -206,13 +210,13 @@ html:has(> .site), body.site { overflow-x: clip; }
 .docs-toc { display: none; }
 
 @media (min-width: 60rem) {
-  .docs-layout { grid-template-columns: 16rem minmax(0, 1fr); gap: 2.5rem; }
+  .docs-layout { grid-template-columns: 17.5rem minmax(0, 1fr); gap: 2.5rem; }
   .docs-side { position: sticky; top: 1.5rem; max-height: calc(100dvh - 3rem); overflow-y: auto; padding-right: .25rem; }
   .docs-menu-btn { display: none; }
   .docs-tree { display: grid; }
 }
 @media (min-width: 78rem) {
-  .docs-layout { grid-template-columns: 16rem minmax(0, 1fr) 13rem; }
+  .docs-layout { grid-template-columns: 17.5rem minmax(0, 1fr) 13rem; }
   .docs-toc { display: grid; gap: .5rem; position: sticky; top: 1.5rem; align-content: start; }
   .docs-toc ul { display: grid; gap: .15rem; }
   .docs-toc a { display: inline-flex; align-items: center; min-height: 2.5rem; padding: .2rem .6rem; color: var(--ash); text-decoration: none; font-size: .9375rem; }
@@ -236,6 +240,8 @@ html:has(> .site), body.site { overflow-x: clip; }
 @media (min-width: 56rem) {
   .site-foot-inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 3rem; }
 }
+
+.site-bar a:active, .docs-tree a:active, .docs-pager-link:active { opacity: .82; }
 
 @media (hover: hover) and (pointer: fine) {
   .site-bar li a:not(.btn):hover, .site-foot-col a:hover { color: var(--chalk); text-decoration: underline; text-underline-offset: .3em; }

@@ -53,7 +53,7 @@ export function Talk({ view, voice }: TalkProps) {
   const checked = search?.counts[0]?.dishes_left;
   const nothing = search?.fitting_dishes === 0 && !view.bill;
   const bare = placed || nothing || dishes.length === 0;
-  const alone = bare && says.length < 200; // a long answer needs the place of the figure
+  const alone = bare && says.length < 200 && !open; // a long answer and the list of steps need the place of the figure
   const turnKey = `${turn?.id ?? 'hand'}:${says.length}`;
   const expanded = expandedTurn === turnKey;
   const hasSteps = Boolean(answer && answer.steps.length > 0);

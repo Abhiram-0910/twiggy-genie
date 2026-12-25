@@ -78,6 +78,7 @@ test('[48.10, 48.11, 48.12, 48.13, 48.14, 48.15, 48.20, 48.23, 48.24, L12] the f
   await expect(rows.nth(0)).toContainText(/5 dishes fit · at 12:00:05 pm · 0\.4 seconds/i);
   await expect(rows.nth(1)).toContainText('Refused: Peanut Chaat lists peanut.');
   await expect(rows.nth(2)).toContainText('₹544');
+  await expect(page.locator('.stage .after')).toHaveCount(0); // the figure would lie on the list
   await expect(page.locator('ol.steps')).not.toContainText(/conf_|confirmation|twg_|Bearer/);
   await shoot(page, 'order-20-steps');
   expect(await faults(page)).toEqual([]);
@@ -85,8 +86,11 @@ test('[48.10, 48.11, 48.12, 48.13, 48.14, 48.15, 48.20, 48.23, 48.24, L12] the f
 
 test('[52.06, 52.07, 51.13, 51.14, 51.16, 51.17, L13] a late or double event changes nothing, also after a new connection and a reload', async ({ page }) => {
   let looks = 0;
-  await replay(page, { '/api/chat': stream({ type: 'data-order', data: order }, ...words('Your order is placed.')), 'GET /api/orders': { ok: true, orders: [at('PREPARING')] } });
+  await replay(page, { '/api/chat': stream({ type: 'data-order', data: order }, ...words('Your order is placed.')) });
+  let placed = false; // an order from before the page was opened is no news
+  await page.route('**/api/orders', (route) => route.fulfill({ json: { ok: true, orders: placed ? [at('PREPARING')] : [] } }));
   await page.route('**/api/orders/*/stream', (route) => {
+    placed = true;
     looks += 1;
     // The first connection ends after a late "Placed". The second begins with an old one.
     return route.fulfill(looks === 1 ? events(at('PREPARING'), at('PREPARING'), at('PLACED')) : events(at('ACCEPTED'), at('PREPARING')));
@@ -188,6 +192,7 @@ test('profile: the keys for assistants stand in a list and end one by one, and t
   let keys = [{ id: 'aa11', made_at: '2026-12-25T06:30:00.000Z', expires_at: '2027-01-31T06:30:00.000Z' }, { id: 'bb22', made_at: '2026-12-24T06:30:00.000Z', expires_at: '2027-01-31T06:30:00.000Z' }];
   const ended: string[] = [];
   await replay(page, { '/api/auth/get-session': { session: { id: 's1', expiresAt: '2027-01-31T06:30:00.000Z' }, user: { id: 'u1', name: 'Asha', email: 'asha@example.com' } } });
+  await page.addInitScript(() => localStorage.removeItem('twiggy_guest_token'));
   await page.route('**/api/tokens', (route) => route.fulfill({ json: { ok: true, keys } }));
   await page.route('**/api/tokens/*', (route) => {
     const id = route.request().url().split('/').at(-1)!;

@@ -22,7 +22,7 @@ export async function speak(over: Partial<ProfileInput> = {}) {
   const parts: Part[] = [];
   /** `heard` null: typed. */
   async function say(message: string, { heard = message, script = [], ...more }: { heard?: string | null; script?: Script } & Omit<Partial<MessageInput>, 'heard'> = {}) {
-    const taken = await answerIn({ userId: user.id, profile: (await loadProfile(user.id))!, input: { id, message, ...(heard !== null && { heard, spoken: true }), ...more }, brain: single(fakeModel(script)) });
+    const taken = await answerIn({ userId: user.id, profile: (await loadProfile(user.id))!, input: { id, message, ...(heard !== null && { heard, spoken: true, live: true as const }), ...more }, brain: single(fakeModel(script)) });
     if (!taken.ok) throw new Error(JSON.stringify(taken));
     parts.length = 0;
     return taken.play((part) => parts.push(part));

@@ -145,3 +145,15 @@ it('a bill from a typed message was never read aloud, so a spoken yes to it asks
   expect(await say('Yes')).toMatchObject({ outcome: 'ordered', text: sentencesIn('English').placed });
   expect(await orders()).toBe(1);
 });
+
+it('the way without the live voice: the rules of both texts hold, and a yes orders nothing', async () => {
+  const { say, read, orders } = await speak();
+  await say('kadai paneer', { script: bill() });
+  await read();
+  const turn = await say('Yes', { live: undefined });
+  expect(turn).toMatchObject({ outcome: 'receipt', text: expect.stringContaining('tap') });
+  expect(turn.say).toBeUndefined();
+  const next = await say('Something spicy', { heard: 'something spicy no peanuts', live: undefined, script: [[['search_restaurants', {}]], 'Here.'] });
+  expect(next.tool_calls[0]!.args).toMatchObject({ exclude_allergens: ['peanut'] });
+  expect(await orders()).toBe(0);
+});

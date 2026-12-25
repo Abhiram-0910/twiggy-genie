@@ -1,5 +1,5 @@
 .say { container: say / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
-.say form { display: flex; align-items: flex-end; gap: .5rem; }
+.say form:not([hidden]) { display: flex; align-items: flex-end; gap: .5rem; }
 .field { flex: 1; min-width: 0; position: relative; background: var(--night-1); border: 1px solid var(--field-edge); border-radius: 1.9rem; padding: 1.15rem 1.15rem .95rem 1.4rem; transition: background-color .2s, box-shadow .2s; }
 .field:focus-within { background: var(--night-2); box-shadow: 0 0 0 2px var(--sand); }
 .field textarea {
@@ -26,3 +26,27 @@
 .say[data-small] .bar .live { min-width: 0; padding: 0 1.25rem; min-height: 3rem; }
 .say[data-small] .bar .pick { display: none; }
 @container say (max-width: 330px) { .bar .live { min-width: 0; padding: 0 1.1rem; } .bar .pick select { padding: 0 2rem 0 .75rem; } .bar .pick .icon { right: .7rem; } .say[data-small] textarea { font-size: 1rem; } .say[data-small] .bar .live { padding: 0 .8rem; } .say[data-small] textarea { padding: 0 .4rem; } }
+
+/* The live voice. The word says the state; ring, spin and icon only repeat it. */
+.voice-line { display: flex; align-items: baseline; gap: .6rem; padding: 0 .5rem; min-height: 1.6em; font-size: 1rem; color: var(--ash); }
+.voice-line b { flex: none; color: var(--tint-text); }
+.voice-line span { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.mic[data-voice]::before { animation: none; transition: scale .12s var(--out), opacity .2s; }
+.mic[data-voice=listening]::before { scale: calc(1.06 + var(--loud, 0) * .45); opacity: calc(.35 + var(--loud, 0) * .65); }
+.mic[data-voice=speaking]::before { opacity: 0; }
+.mic:is([data-voice=starting], [data-voice=thinking])::before { inset: -.3rem; border-color: color-mix(in srgb, var(--saffron) 25%, transparent); border-top-color: var(--saffron); animation: turn .8s linear infinite; }
+.voice-note { max-width: none; }
+.voice-bar { position: fixed; z-index: 20; inset: auto max(var(--gap), env(safe-area-inset-right)) max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left)); height: 3.5rem; max-width: 34rem; margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: 0 .25rem 0 1rem; border-radius: 99rem; border: 1px solid var(--field-edge); background: var(--night-1); }
+/* The page makes room for it, so it never lies on a button. */
+body:has(.voice-bar) .app { height: calc(100dvh - 3.75rem - max(var(--gap), env(safe-area-inset-bottom)) + var(--gap)); }
+.voice-bar .mic.on { background: var(--saffron); color: var(--ink); }
+/* His sentence as Genie took it, and beside it the way to what was heard. */
+.said { display: flex; flex-flow: row-reverse wrap; align-items: center; gap: 0 .9rem; }
+.said .me { flex: 0 1 auto; }
+.heard { font-size: .9375rem; color: var(--ash); }
+.heard[open] { flex-basis: 100%; display: grid; justify-items: end; }
+.heard summary { min-height: 3rem; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: .3em; }
+.heard summary::-webkit-details-marker { display: none; }
+.heard p { max-width: 36rem; padding-bottom: .4rem; overflow-wrap: anywhere; }
+/* What was spoken stays in view on a low stage as well: it is the only proof of what was understood. */
+@container stage (max-height: 340px) { .said:not(:has([open])) { flex-wrap: nowrap; } .said .heard { flex: none; } .v-fit .talk .said[data-spoken] .me { min-width: 0; display: -webkit-box; -webkit-line-clamp: 1; padding: .4rem .9rem; } }

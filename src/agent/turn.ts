@@ -39,15 +39,15 @@ export type GenieTurn = Omit<TurnLog, 'state'> & {
   say?: { text: string; receipt_id?: string };
 };
 
-type Turn = { userId: string; profile: Profile; chat: OpenChat; input: Omit<MessageInput, 'id' | 'message_id'>; brain: Brain | null; emit: Emit };
+type Turn = { userId: string; profile: Profile; chat: OpenChat; input: Omit<MessageInput, 'id'>; brain: Brain | null; emit: Emit };
 
 /** One message in, one answer out. Returns what happened and the chat as it must be stored. */
 export async function playTurn({ userId, profile, chat, input, brain, emit }: Turn): Promise<{ turn: GenieTurn; chat: OpenChat }> {
   const started = Date.now();
-  const live = input.heard !== undefined;
+  const live = input.live === true;
   const saysYes = isClearYes(input.message);
-  // The word of the voice model is no proof: all of what was heard must be a yes as well.
-  const clearYes = saysYes && (!live || isClearYes(input.heard!));
+  // The word of a model is no proof: all of what was heard must be a yes as well.
+  const clearYes = saysYes && (input.heard === undefined || isClearYes(input.heard));
   const state = hearMessage(chat.state, input.message, clearYes, input);
   const language = state.language ?? 'English';
   const say = sentencesIn(language);

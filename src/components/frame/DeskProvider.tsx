@@ -1,10 +1,12 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { type Identity, useIdentity } from '@/components/lib/identity';
 import { useOrderStream } from '@/components/lib/order-stream';
 import { type Desk, type Draft, type Limits, useDesk } from '@/components/lib/use-desk';
 import { isRunning } from '@/components/lib/words';
+import { VoiceBar } from '@/components/order/VoiceParts';
 import type { Order } from '@/contract';
 
 const DeskContext = createContext<Desk | null>(null);
@@ -18,7 +20,8 @@ function LiveOrder({ order, onNews }: { order: Order; onNews: (next: Order) => v
 
 function DeskOf({ identity, limits, draft, children }: ProviderProps & { identity: Identity; draft: Draft }) {
   const desk = useDesk(identity, limits, draft);
-  const { history, orders } = desk;
+  const { history, orders, voice } = desk;
+  const here = usePathname();
   const all = new Map([...(history.orders ?? []), ...Object.values(orders.orders)].map((order) => [order.order_id, order]));
   function hear(next: Order) {
     history.hear(next);
@@ -27,6 +30,7 @@ function DeskOf({ identity, limits, draft, children }: ProviderProps & { identit
   return (
     <DeskContext value={desk}>
       {children}
+      {voice.on && here !== '/order' && <VoiceBar voice={voice} />}
       {[...all.values()].filter(isRunning).map((order) => <LiveOrder key={order.order_id} order={order} onNews={hear} />)}
     </DeskContext>
   );

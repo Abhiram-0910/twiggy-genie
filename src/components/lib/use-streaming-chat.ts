@@ -4,7 +4,9 @@ import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AskInput, Cart, ChatError, ChatReceipt, ChatRules, ChatStep, GenieMessage, Order, Refusal } from '@/contract';
+import type { Language } from '@/agent/language';
 import { getGuestToken } from './auth-client';
+import type { Say } from './use-live-voice';
 
 type UseStreamingChatOptions = {
   onCartPart: (cart: Cart) => void;
@@ -16,7 +18,14 @@ type UseStreamingChatOptions = {
   onStepPart?: (step: ChatStep) => void;
   onConnectionDrop: () => void;
   onModelUnavailable: () => void;
+  /** Only for a message of the live voice: what it reads aloud. */
+  onSay?: (say: Say) => void;
 };
+
+/** What goes along with the words of a spoken message. */
+export type SpokenWith = { spoken?: true; heard?: string; live?: true; language?: Language };
+/** The server ends an answer after 45 seconds. A longer silence means that the answer was lost on its way. */
+const ANSWER_MS = 65_000;
 
 export function parseHttpRefusal(error: Error | undefined): Refusal | null {
   if (!error?.message) return null;
@@ -40,11 +49,12 @@ export function useStreamingChat({
   onStepPart,
   onConnectionDrop,
   onModelUnavailable,
+  onSay,
 }: UseStreamingChatOptions) {
   const [chatId, setChatId] = useState(() => crypto.randomUUID());
   const [yesBusyReceiptId, setYesBusyReceiptId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [lastSent, setLastSent] = useState<{ text: string; receiptId?: string; spoken?: boolean } | null>(null);
+  const [lastSent, setLastSent] = useState<{ text: string; receiptId?: string; spoken?: SpokenWith } | null>(null);
 
   const callbacksRef = useRef({
     onCartPart,
@@ -55,6 +65,7 @@ export function useStreamingChat({
     onStepPart,
     onConnectionDrop,
     onModelUnavailable,
+    onSay,
   });
   useEffect(() => {
     callbacksRef.current = {
@@ -66,8 +77,9 @@ export function useStreamingChat({
       onStepPart,
       onConnectionDrop,
       onModelUnavailable,
+      onSay,
     };
-  }, [onCartPart, onOrderPart, onReceiptPart, onChatRulesPart, onRules, onStepPart, onConnectionDrop, onModelUnavailable]);
+  }, [onCartPart, onOrderPart, onReceiptPart, onChatRulesPart, onRules, onStepPart, onConnectionDrop, onModelUnavailable, onSay]);
 
   const transport = useMemo(
     () =>
@@ -81,7 +93,12 @@ export function useStreamingChat({
         prepareSendMessagesRequest: ({ id, messages, headers, body }) => {
           const last = messages.at(-1);
           const text = last?.parts.find((part) => part.type === 'text')?.text ?? '';
-          return { headers, body: { id, message: text, ...body } };
+          // With the number the server knows a request that the browser itself has sent a second time after the connection broke.
+          return { headers: { ...headers, 'x-request-id': crypto.randomUUID() }, body: { id, message: text, ...body } };
+        },
+        fetch: (input, init) => {
+          const late = AbortSignal.timeout(ANSWER_MS);
+          return fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, late]) : late });
         },
       }),
     [],
@@ -91,6 +108,8 @@ export function useStreamingChat({
     id: chatId,
     transport,
     onData: (part) => {
+      // Not one of the parts of the contract: the live voice alone gets it.
+      if ((part.type as string) === 'data-say') return callbacksRef.current.onSay?.(part.data as unknown as Say);
       if (part.type === 'data-rules') {
         const rules = part.data as ChatRules;
         callbacksRef.current.onChatRulesPart?.(rules);
@@ -141,13 +160,12 @@ export function useStreamingChat({
   }, []);
 
   const sendText = useCallback(
-    async (text: string, options?: { spoken?: boolean }) => {
+    async (text: string, spoken?: SpokenWith) => {
       const trimmed = text.trim();
       if (!trimmed) return;
       chat.clearError();
-      const spoken = options?.spoken === true ? true : undefined;
       setLastSent({ text: trimmed, ...(spoken && { spoken }) });
-      await chat.sendMessage({ text: trimmed }, spoken ? { body: { spoken: true } } : undefined);
+      await chat.sendMessage({ text: trimmed }, spoken ? { body: spoken } : undefined);
     },
     [chat],
   );
@@ -171,7 +189,8 @@ export function useStreamingChat({
     } else {
       await chat.sendMessage(
         { text: lastSent.text },
-        lastSent.spoken ? { body: { spoken: true } } : undefined,
+        // Nobody reads the second try aloud, so a yes in it wants a tap.
+        lastSent.spoken ? { body: { ...lastSent.spoken, live: undefined } } : undefined,
       );
     }
   }, [chat, lastSent]);

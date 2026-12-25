@@ -1,4 +1,5 @@
 import { createUIMessageStream, createUIMessageStreamResponse } from 'ai';
+import { z } from 'zod';
 import { answerIn } from '@/agent/answer';
 import { defaultBrain } from '@/agent/models';
 import { languageOf } from '@/agent/language';
@@ -18,7 +19,7 @@ export const maxDuration = 60;
 export const POST = userRoute(async (userId, request) => checked(messageSchema, await readJson(request), async (input) => {
   const profile = await loadProfile(userId);
   if (!profile) return PROFILE_MISSING;
-  const taken = await answerIn({ userId, profile, input, brain: defaultBrain(!noFreeGoogle(request)) });
+  const taken = await answerIn({ userId, profile, input, brain: defaultBrain(!noFreeGoogle(request)), request_id: z.uuid().safeParse(request.headers.get('x-request-id')).data });
   if ('refusal' in taken) return taken;
   // To the page this is a lost connection, which it is: it looks at the cart and the orders for what the first request did.
   if (!taken.ok && taken.copy) return new Response(null, { status: 409 });
@@ -26,7 +27,7 @@ export const POST = userRoute(async (userId, request) => checked(messageSchema, 
     async execute({ writer }) {
       const emit: Emit = (part) => writer.write(part);
       /** For the live voice: what it reads aloud. It is no part of the history. */
-      const tell = (say: GenieTurn['say']) => { if (say && input.heard !== undefined) writer.write({ type: 'data-say', data: say, transient: true } as unknown as Parameters<Emit>[0]); };
+      const tell = (say: GenieTurn['say']) => { if (say && input.live) writer.write({ type: 'data-say', data: say, transient: true } as unknown as Parameters<Emit>[0]); };
       const fail = (error: ChatError) => {
         emit({ type: 'data-error', data: error });
         tell({ text: error.message });

@@ -18,6 +18,8 @@ export type LiveHooks = {
   phase: (phase: LivePhase) => void;
   /** What was said since the last answer, while it is said. */
   hearing: (text: string) => void;
+  /** How loud he speaks right now, 0 to 1. */
+  level: (loud: number) => void;
   /** An answer was read to its end, and nobody interrupted it. */
   read: (said: string) => void;
   end: (why: LiveEnd) => void;
@@ -53,8 +55,14 @@ function toSound(context: AudioContext, data: string): AudioBuffer | null {
 
 type Start = { token: string; model: string; context: AudioContext; microphone: MediaStream; hooks: LiveHooks };
 
-/** Resolves when Google listens. After `end`, or `close()`, the microphone is off and nothing plays. */
-export async function openLive({ token, model, context, microphone, hooks }: Start): Promise<{ close: () => void }> {
+/** 0 for a quiet room, 1 for a loud voice. */
+function loudness(samples: Int16Array): number {
+  const mean = Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length) / 32768;
+  return Math.min(1, Math.max(0, (20 * Math.log10(mean + 1e-6) + 50) / 35));
+}
+
+/** Resolves when Google listens. After `end`, or `close()`, the microphone is off and nothing plays. `hush` ends only what is being read. */
+export async function openLive({ token, model, context, microphone, hooks }: Start): Promise<{ close: () => void; hush: () => void }> {
   await context.audioWorklet.addModule('/voice-mic.js');
   const socket = new WebSocket(`${ADDRESS}?access_token=${encodeURIComponent(token)}`);
   socket.binaryType = 'arraybuffer';
@@ -68,6 +76,8 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
   let heard = '';
   let said = '';
   let turnOver = false;
+  /** The rest of this answer is not played any more. */
+  let mute = false;
   let done = false;
   let quiet: ReturnType<typeof setTimeout> | undefined;
 
@@ -160,7 +170,10 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
     showPhase();
   }
 
-  mic.port.onmessage = ({ data }: MessageEvent<Int16Array>) => send({ realtimeInput: { audio: { data: toBase64(data), mimeType: 'audio/pcm;rate=16000' } } });
+  mic.port.onmessage = ({ data }: MessageEvent<Int16Array>) => {
+    send({ realtimeInput: { audio: { data: toBase64(data), mimeType: 'audio/pcm;rate=16000' } } });
+    hooks.level(loudness(data));
+  };
 
   function take({ toolCall, toolCallCancellation, serverContent }: FromGoogle) {
     // A cancelled call: he has gone on talking. Genie still finishes, but nobody reads that answer aloud.
@@ -176,8 +189,10 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
         said = '';
       }
       if (outputTranscription?.text) said += outputTranscription.text;
-      for (const { inlineData } of modelTurn?.parts ?? []) if (inlineData) play(inlineData.data);
+      for (const { inlineData } of modelTurn?.parts ?? []) if (inlineData && !mute) play(inlineData.data);
       if (turnComplete) {
+        if (mute) said = '';
+        mute = false;
         turnOver = !interrupted;
         readToEnd();
       }
@@ -210,5 +225,15 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
   context.addEventListener('error', () => finish('lost'));
   awake();
   showPhase();
-  return { close };
+  return {
+    close,
+    hush: () => {
+      if (!playing.size) return;
+      hush();
+      mute = !turnOver; // the rest of it may still be on its way
+      turnOver = false;
+      said = '';
+      showPhase();
+    },
+  };
 }

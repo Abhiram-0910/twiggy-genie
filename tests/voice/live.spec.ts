@@ -1,0 +1,182 @@
+import { expect, type Page, test } from '@playwright/test';
+import { liveWorld } from './live';
+import { bill, DISH } from './helper';
+
+test.use({ viewport: { width: 1366, height: 768 } });
+const line = (page: Page) => page.locator('.voice-line b');
+const mic = (page: Page) => page.getByRole('button', { name: 'Turn the microphone off' });
+
+async function begin(page: Page) {
+  await page.goto('/order');
+  await page.getByRole('button', { name: /^Bengaluru / }).click();
+  await expect(page.locator('.pick')).toHaveCount(0); // the live voice finds the language itself
+  await page.getByRole('button', { name: 'Speak' }).click();
+  await expect(line(page)).toHaveText('Listening');
+}
+
+test('a whole order by voice: he corrects himself, hears the bill, says yes', async ({ page }) => {
+  const live = await liveWorld(page, [bill(), [[['update_cart_item', { dish_id: DISH, quantity: 3 }]], [['preview_order']], 'Three it is.']]);
+  await begin(page);
+  await expect.poll(live.sound).toBeGreaterThan(3);
+  live.tell({ serverContent: { inputTranscription: { text: 'Okay now I am in mood' } } });
+  await expect(page.locator('.voice-line')).toContainText('“Okay now I am in mood”');
+  live.hears({ understood: 'I’m in the mood for kadai paneer.', heard: ' for a dosa, no no, I want kadai paneer' });
+  await expect(page.locator('.talk .me')).toHaveText('I’m in the mood for kadai paneer.');
+  await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toBeEnabled();
+  expect(live.sent[0]).toMatchObject({ message: 'I’m in the mood for kadai paneer.', heard: 'Okay now I am in mood for a dosa, no no, I want kadai paneer', live: true, spoken: true, language: 'English' });
+  await page.getByText('What I heard').click();
+  await expect(page.locator('.heard p')).toHaveText('Okay now I am in mood for a dosa, no no, I want kadai paneer');
+  await expect.poll(() => live.reads).toEqual([{ ok: true, read: true }]);
+  expect(live.said[0]).toContain('The total is ₹272. Shall I place the order?');
+
+  live.hears({ understood: 'Make it three.', heard: 'make it two, no, three' });
+  await expect(page.getByRole('button', { name: 'Yes, order for ₹816' })).toBeEnabled();
+  await expect.poll(() => live.reads.length).toBe(2);
+  expect(await live.orders()).toEqual([]);
+
+  live.hears({ understood: 'Yes, place the order.' });
+  await expect(page.locator('.word')).toHaveAttribute('aria-label', 'Placed');
+  await expect.poll(() => live.said.at(-1)).toContain('Your order is placed');
+  expect(await live.orders()).toMatchObject([{ total: 816, items: [{ dish_id: DISH, quantity: 3 }] }]);
+  await mic(page).click();
+  await expect(page.getByText('The microphone is off.')).toBeVisible();
+  await expect.poll(live.closed).toBe(1);
+});
+
+test('he interrupts the bill: the voice stops at once, and his yes brings the question once more', async ({ page }) => {
+  const live = await liveWorld(page, [bill()]);
+  await begin(page);
+  live.voice.holds = true;
+  live.hears({ understood: 'Kadai paneer.' });
+  await expect(line(page)).toHaveText('Speaking');
+  live.tell({ serverContent: { interrupted: true } });
+  await expect(line(page)).toHaveText('Listening');
+  live.voice.holds = false;
+  live.hears({ understood: 'Yes.' });
+  await expect.poll(() => live.said.at(-1)).toMatch(/^Let me ask once more/);
+  expect(await live.orders()).toEqual([]);
+  expect(live.sent).toHaveLength(2);
+  await expect.poll(() => live.reads).toEqual([{ ok: true, read: true }]);
+  live.hears({ understood: 'Yes.', heard: 'haan' });
+  await expect(page.locator('.word')).toHaveAttribute('aria-label', 'Placed');
+});
+
+test('the voice says another number than the bill: nothing is ordered on a yes', async ({ page }) => {
+  const live = await liveWorld(page, [bill()]);
+  live.voice.says = (text) => text.replace('₹272', '₹372');
+  await begin(page);
+  live.hears({ understood: 'Kadai paneer.' });
+  await expect.poll(() => live.reads).toEqual([{ ok: true, read: false }]);
+  live.hears({ understood: 'Yes.' });
+  await expect.poll(() => live.reads.length).toBe(2);
+  live.hears({ understood: 'Yes.' });
+  await expect(page.locator('.it')).toContainText('Please tap the yes button');
+  expect(await live.orders()).toEqual([]);
+  await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toBeEnabled();
+});
+
+test('opens a page and goes on there; a new wish leads back to the bill; "stop" turns the microphone off and keeps the cart', async ({ page }) => {
+  const live = await liveWorld(page, [bill()]);
+  await begin(page);
+  live.call('open_page', { page: 'orders' });
+  await expect(page).toHaveURL(/\/orders$/);
+  await expect(page.getByRole('complementary', { name: 'Voice' })).toContainText('Listening');
+  live.call('open_page', { page: 'https://example.com' });
+  live.hears({ understood: 'Kadai paneer.' });
+  await expect(page).toHaveURL(/\/order$/);
+  await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toBeEnabled();
+  await expect.poll(() => live.reads.length).toBe(1);
+  live.call('stop_listening', {});
+  await expect(page.getByText('The microphone is off.')).toBeVisible();
+  await expect.poll(live.closed).toBe(1);
+  await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toBeEnabled();
+});
+
+test('a minute of silence, a hidden tab and a broken line each end it with a word, never with a dead button', async ({ page }) => {
+  await page.clock.install();
+  const live = await liveWorld(page, []);
+  await begin(page);
+  await page.clock.fastForward(61_000);
+  await expect(page.getByText('I heard nothing for a minute')).toBeVisible();
+  await page.getByRole('button', { name: 'Speak' }).click();
+  await expect(line(page)).toHaveText('Listening');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(page.getByText('You left the page')).toBeVisible();
+  await expect.poll(live.closed).toBe(2);
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: false, configurable: true }));
+  await page.getByRole('button', { name: 'Speak' }).click();
+  await expect(line(page)).toHaveText('Listening');
+  await live.drop();
+  await expect(page.getByText('The live voice broke off')).toBeVisible();
+  await page.getByRole('button', { name: 'Speak' }).click();
+  await expect(line(page)).toHaveText('Listening');
+});
+
+test('before the first use a note says where the sound goes, and nothing starts without a yes to it', async ({ page }) => {
+  const live = await liveWorld(page, []);
+  await page.addInitScript(() => { if (!sessionStorage.getItem('seen')) { sessionStorage.setItem('seen', '1'); localStorage.removeItem('twiggy_voice_agreed'); } });
+  await page.goto('/order');
+  await page.getByRole('button', { name: /^Bengaluru / }).click();
+  await expect(page.locator('.pick')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Speak' }).click();
+  await expect(page.getByText('the sound goes to Google')).toBeVisible();
+  await expect(page.getByText('people there may read it')).toBeVisible();
+  expect(live.sound()).toBe(0);
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await expect(page.getByText('the sound goes to Google')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Speak' }).click();
+  await page.getByRole('button', { name: 'Start talking' }).click();
+  await expect(line(page)).toHaveText('Listening');
+});
+
+/** The microphone of the browser itself: it hears what the test says. */
+const browserMic = (page: Page) => page.addInitScript(() => {
+  class Mic {
+    onresult?: (event: object) => void; onend?: () => void;
+    start() { Object.assign(window, { hear: (transcript: string) => { this.onresult?.({ results: [[{ transcript }]] }); this.onend?.(); } }); }
+    stop() {} abort() {}
+  }
+  Object.assign(window, { SpeechRecognition: Mic, webkitSpeechRecognition: Mic });
+});
+const hear = (page: Page, text: string) => page.evaluate((words) => (window as unknown as { hear: (text: string) => void }).hear(words), text);
+
+test('without the live voice: the microphone of the browser, one cleaned sentence, and both texts go to Genie', async ({ page }) => {
+  const live = await liveWorld(page, [['Here you are.']]);
+  await browserMic(page);
+  await page.unroute('**/api/voice/session');
+  await page.route('**/api/voice/session', (route) => (route.request().method() === 'GET' ? route.fulfill({ json: { ok: true, live: true } }) : route.fulfill({ status: 429, json: { ok: false, refusal: { code: 'RATE_LIMITED', message: 'Too many.' } } })));
+  await page.route('**/api/voice/clean', (route) => route.fulfill({ json: { ok: true, understood: 'No peanut, onion is fine.' } }));
+  await page.goto('/order');
+  await page.getByRole('button', { name: /^Bengaluru / }).click();
+  await expect(page.locator('.pick')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Speak' }).click();
+  await expect(page.getByText('I write down what you say')).toBeVisible();
+  await hear(page, 'no onion actually onion is fine but no peanut');
+  await expect(page.locator('textarea')).toHaveValue('No peanut, onion is fine.');
+  expect(live.sent).toHaveLength(0);
+  await page.locator('.say form button[type=submit]').click();
+  await expect(page.locator('.it')).toHaveText('Here you are.');
+  expect(live.sent[0]).toMatchObject({ message: 'No peanut, onion is fine.', heard: 'no onion actually onion is fine but no peanut', spoken: true });
+  expect(live.sent[0]).not.toHaveProperty('live');
+  await expect(page.getByText('What I heard')).toBeVisible();
+});
+
+test('without the cleaning step too: the words stand in the field, and he sends them', async ({ page }) => {
+  const live = await liveWorld(page, [['Here you are.']]);
+  await browserMic(page);
+  await page.unroute('**/api/voice/session');
+  await page.route('**/api/voice/session', (route) => route.fulfill({ json: { ok: true, live: false } }));
+  await page.route('**/api/voice/clean', (route) => route.abort());
+  await page.goto('/order');
+  await page.getByRole('button', { name: /^Bengaluru / }).click();
+  await page.getByRole('button', { name: 'Speak' }).click();
+  await hear(page, 'a dosa no peanuts');
+  await expect(page.locator('textarea')).toHaveValue('a dosa no peanuts');
+  await page.locator('.say form button[type=submit]').click();
+  await expect(page.locator('.it')).toHaveText('Here you are.');
+  expect(live.sent[0]).toMatchObject({ message: 'a dosa no peanuts', spoken: true });
+  expect(live.sent[0]).not.toHaveProperty('heard');
+});

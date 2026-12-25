@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AskedFor, AskInput, Cart, ChatRules, Profile, Receipt } from '@/contract';
+import { type AskedFor, type AskInput, type Cart, type ChatRules, MAX_MESSAGE_CHARS, type Profile, type Receipt } from '@/contract';
+import { MAX_HEARD_CHARS } from '@/voice/input';
 import { mergeAsked, readAsk } from '@/domain/guard';
 import { hasAccount, type Identity } from './identity';
 import { takePendingPrompt } from './pending-prompt';
@@ -15,7 +16,8 @@ import { useChips } from './use-choices';
 import { useHand } from './use-hand';
 import { useHistory } from './use-history';
 import { useHostGroup } from './use-host-group';
-import { useStreamingChat } from './use-streaming-chat';
+import { languageNamed, type Say, type SpokenMessage, useLiveVoice } from './use-live-voice';
+import { type SpokenWith, useStreamingChat } from './use-streaming-chat';
 
 export type Draft = {
   text: string;
@@ -72,7 +74,9 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     knowOlder(history.orders);
   }, [history.orders, knowOlder]);
 
+  const toRead = useRef<Say | null>(null);
   const chat = useStreamingChat({
+    onSay: (say) => { toRead.current = say; },
     onCartPart: (next) => {
       hearCart(next);
       withdraw();
@@ -107,10 +111,30 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     forgetHand();
     beginMessage();
   }, [cart.cart, beginMessage, forgetHand]);
-  const send = useCallback((text: string, spoken = false) => {
+  /** The newest spoken message, for "What I heard". */
+  const [lastHeard, setLastHeard] = useState<{ understood: string; heard: string } | null>(null);
+  const sendSpoken = useCallback((text: string, spoken?: SpokenWith) => {
     begin();
-    void sendText(text, spoken ? { spoken: true } : undefined);
+    setLastHeard(spoken?.heard ? { understood: text, heard: spoken.heard } : null);
+    return sendText(text, spoken);
   }, [begin, sendText]);
+
+  /** One message at a time: the server refuses a second one while the first is answered. */
+  const free = useRef({ isBusy, sendSpoken });
+  useEffect(() => { free.current = { isBusy, sendSpoken }; });
+  const ask = useCallback(async ({ understood, heard, language }: SpokenMessage) => {
+    while (free.current.isBusy) await new Promise((resolve) => setTimeout(resolve, 150));
+    toRead.current = null;
+    await free.current.sendSpoken(understood.slice(0, MAX_MESSAGE_CHARS), { spoken: true, live: true, heard: heard.slice(0, MAX_HEARD_CHARS), language: languageNamed(language) });
+    return toRead.current;
+  }, []);
+  const voice = useLiveVoice({ active, chatId: chat.chatId, ask });
+  const { hush } = voice;
+
+  const send = useCallback((text: string, spoken = false, heard?: string) => {
+    hush();
+    void sendSpoken(text, spoken ? { spoken: true, ...(heard && { heard }) } : undefined);
+  }, [hush, sendSpoken]);
 
   useEffect(() => {
     if (pendingTaken.current || !active) return;
@@ -124,6 +148,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
   }, [active, send]);
 
   function sayYes({ id, from, receipt }: LiveBill) {
+    hush();
     if (from === 'hand') return void hand.yes(cart.second?.confirmation_id ?? id, receipt);
     begin();
     void chat.confirmReceipt(id);
@@ -174,11 +199,13 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     forgetHand();
     orders.forget();
     draft.set('');
-  }, [isBusy, orders, chat, forgetHand, draft]);
+    hush();
+    setLastHeard(null);
+  }, [isBusy, orders, chat, forgetHand, draft, hush]);
 
   return {
     identity, limits, draft, account, cart, group, orders, history, chips, chat, turns, bill, gone, hand, fromGenie, dropNote,
-    asked: mergeAsked(asked, cart.cart?.asked_for ?? null), send, sayYes, retry, stop, startOver, rulesChanged,
+    asked: mergeAsked(asked, cart.cart?.asked_for ?? null), voice, lastHeard, send, sayYes, retry, stop, startOver, rulesChanged,
   };
 }
 export type Desk = ReturnType<typeof useDesk>;

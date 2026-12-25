@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
+import { apiFetch } from '@/components/lib/api';
+import { hasAccount } from '@/components/lib/identity';
 import { useVoice } from '@/components/lib/use-voice';
 import { readWish } from '@/components/lib/wish';
 import { Ask } from './Ask';
@@ -35,7 +37,16 @@ export function OrderPage() {
     };
   }, [setDraft]);
   const view = orderView(desk);
-  const voice = useVoice({ onTranscript: (heard) => desk.draft.set(heard, true) });
+  const [cleaned, setCleaned] = useState<{ understood: string; heard: string } | null>(null);
+  /** Without the live voice the words become one clean sentence, if he has not sent or changed them by then. On any fault they stay. */
+  async function tidy(heard: string) {
+    if (!hasAccount(desk.identity)) return;
+    const res = await apiFetch<{ understood: string | null }>('/api/voice/clean', { method: 'POST', body: JSON.stringify({ heard }) });
+    if (!res.ok || !res.understood || desk.draft.read().text !== heard) return;
+    setCleaned({ understood: res.understood, heard });
+    desk.draft.set(res.understood, true);
+  }
+  const voice = useVoice({ onTranscript: (heard) => desk.draft.set(heard, true), onEnd: (heard) => void tidy(heard) });
   const { state, bill, order } = view;
   const sheet = view.sheet === 'bill' && bill ? <BillSheet bill={bill} checking={view.checking} asksAgain={state === 'over'} />
     : view.sheet === 'order' && order ? <RoadSheet order={order} onAgain={desk.startOver} />
@@ -44,7 +55,7 @@ export function OrderPage() {
     <Frame
       state={state} light={view.sheet === 'bill' || view.sheet === 'order'} label="Rules, bill and order"
       stage={state === 'ask' ? <Ask /> : state === 'work' ? <Work /> : <Talk view={view} voice={voice} />}
-      say={(menu) => <Say menu={menu} small={state !== 'ask'} voice={voice} hasBill={bill !== null} />}
+      say={(menu) => <Say menu={menu} small={state !== 'ask'} voice={voice} hasBill={bill !== null} cleaned={cleaned} />}
       sheet={sheet}
     />
   );

@@ -68,7 +68,8 @@ it('a typed message has nothing to read aloud, and keeps no reading', async () =
 describe('the body of a spoken message', () => {
   const body = { id: randomUUID(), message: 'Yes', spoken: true };
   it('takes no tap together with speech', () => {
-    expect(messageSchema.safeParse({ ...body, heard: 'yes' }).success).toBe(true);
+    expect(messageSchema.safeParse({ ...body, heard: 'yes', live: true }).success).toBe(true);
+    expect(messageSchema.safeParse({ ...body, live: true }).success).toBe(false);
     expect(messageSchema.safeParse({ ...body, heard: 'yes', receipt_id: 'x' }).success).toBe(false);
     expect(messageSchema.safeParse({ ...body, more: 1 }).success).toBe(false);
   });

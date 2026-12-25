@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { needsCity, useEnter } from '@/components/frame/use-enter';
 import { hasAccount } from '@/components/lib/identity';
@@ -10,13 +10,19 @@ import { Icon } from '@/components/parts/Icon';
 import { Wait } from '@/components/parts/Wait';
 import { type City, CITIES, MAX_MESSAGE_CHARS } from '@/contract';
 import { CityChips, WishChips } from './Chips';
+import { MicButton, VoiceLine, VoiceNote } from './VoiceParts';
 
-type SayProps = { menu: ReactNode; small: boolean; voice: ReturnType<typeof useVoice>; hasBill: boolean };
+type SayProps = {
+  menu: ReactNode; small: boolean; voice: ReturnType<typeof useVoice>; hasBill: boolean;
+  /** The cleaned sentence in the field, and what the browser heard. */
+  cleaned: { understood: string; heard: string } | null;
+};
 const cityIn = (text: string) => CITIES.find((city) => new RegExp(`\\b${city}\\b`, 'i').test(text));
 
 /** The one field of the app. The same in every state, so the hand always finds it. */
-export function Say({ menu, small, voice, hasBill }: SayProps) {
-  const { identity, draft, chat, account, send, stop } = useTheDesk();
+export function Say({ menu, small, voice, hasBill, cleaned }: SayProps) {
+  const { identity, draft, chat, account, send, stop, voice: live } = useTheDesk();
+  const mic = useRef<HTMLButtonElement>(null);
   const [hint, setHint] = useState<string | null>(null);
   const { enter, entering } = useEnter();
   const text = draft.text.trim();
@@ -44,27 +50,43 @@ export function Say({ menu, small, voice, hasBill }: SayProps) {
     if (!hasAccount(identity)) return; // still loading, or offline, which stands above the field
     setHint(null);
     draft.set('');
-    send(text, draft.spoken);
+    // Once he has changed the sentence himself, it stands for itself.
+    send(text, draft.spoken, cleaned?.understood === text ? cleaned.heard : undefined);
   }
   function keys(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
     event.currentTarget.form?.requestSubmit();
   }
+  /** Never two at once: what reads or listens in the browser ends before the live voice starts. */
+  async function talk() {
+    voice.cancelListening();
+    voice.stopSpeaking();
+    if (await live.start(mic)) return;
+    setHint(voice.hasInput ? 'I cannot talk with you right now, but I write down what you say.' : 'I cannot listen right now. Please type your wish.');
+    if (voice.hasInput) voice.startListening();
+  }
   const listen = () => {
     setHint(null);
-    if (voice.listening) voice.stopListening();
-    else voice.startListening();
+    if (live.on) return live.stop();
+    if (voice.listening) return voice.stopListening();
+    if (!live.offered) return voice.startListening();
+    if (live.mustAsk()) live.setAsking(true);
+    else void talk();
   };
-  const note = hint ?? voice.notice ?? (voice.listening ? 'I am listening. Your words appear in the field.' : draft.spoken && text ? 'This is what I heard. Check it before you send it.' : null);
+  const canSpeak = voice.hasInput || Boolean(live.offered) || live.on;
+  const note = live.on ? null : hint ?? live.notice ?? voice.notice ?? (voice.listening ? 'I am listening. Your words appear in the field.' : draft.spoken && text ? 'This is what I heard. Check it before you send it.' : null);
 
   return (
     <section className="say" aria-label="Your message" data-small={small || undefined}>
-      {!small && (nobody ? <CityChips busy={entering} onPick={(city) => void start(city)} /> : <WishChips />)}
+      {!small && !live.on && !live.asking && (nobody ? <CityChips busy={entering} onPick={(city) => void start(city)} /> : <WishChips />)}
       {identity.kind === 'loading' && <Wait quiet label="Checking your session" slowText="Still checking your session, one moment." />}
       {identity.kind === 'offline' && <p className="hint" role="alert">I cannot reach the server. <button type="button" className="btn bare" onClick={() => window.location.reload()}>Try again</button></p>}
+      {live.asking && <VoiceNote onStart={() => void talk()} onClose={() => live.setAsking(false)} />}
+      <VoiceLine state={live.state} hearing={live.hearing} />
       {note && <p className="hint" role="status">{note}</p>}
-      <form onSubmit={submit}>
+      {/* The note takes the place of the field, so that a low window has room for both of its buttons. */}
+      <form onSubmit={submit} hidden={live.asking}>
         {menu}
         <div className="field">
           <textarea
@@ -73,10 +95,8 @@ export function Say({ menu, small, voice, hasBill }: SayProps) {
             onChange={(event) => { setHint(null); draft.set(event.target.value, draft.spoken && event.target.value !== ''); }} onKeyDown={keys}
           />
           <div className="bar">
-            {voice.hasInput && (
-              <button type="button" className={`btn round mic ${voice.listening ? 'on' : ''}`} aria-label={voice.listening ? 'Stop listening' : 'Speak'} aria-pressed={voice.listening} onClick={listen}><Icon name="mic" /></button>
-            )}
-            {voice.hasInput && (
+            {canSpeak && <MicButton state={live.state} writing={voice.listening} buttonRef={mic} onPress={listen} />}
+            {voice.hasInput && !live.offered && (
               <span className="pick">
                 <select aria-label="Language of your voice" value={voice.lang} onChange={(event) => voice.setLang(event.target.value as VoiceLang)}>
                   {VOICE_LANGUAGES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}

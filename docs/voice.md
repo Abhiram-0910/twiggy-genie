@@ -96,5 +96,7 @@ database in memory. He said "a very good dosa, no, no, I want one plate of kadai
 | Live voice | 10 | 9 | 9 | 10 |
 | Cleaning step | 10 | 9 | 10 | 10 |
 
-The sentence that failed on both ways is "bees nahi tees minute" (twenty, no, thirty minutes): the correction stays in the sentence. The check sends
-text, not sound, so it says nothing about how well an accent or a noisy room is heard.
+This is the second of two runs. The first gave 36 and 37 of 40; one rule that code missed and three wrong patterns of the check itself were
+corrected in between. "Bees nahi tees minute" (twenty, no, thirty minutes) failed three times out of four: the correction stays in the
+sentence. The other two misses were a "yes" in mixed script, after which Genie asks again, and a call that ran into its time limit. The check
+sends text, not sound, so it says nothing about how well an accent or a noisy room is heard.

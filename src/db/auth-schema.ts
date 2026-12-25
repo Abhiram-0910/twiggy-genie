@@ -1,3 +1,4 @@
+import type { AnswerLanguage } from '@/contract/policy';
 import { bigint, boolean, index, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 // The tables Better Auth expects, with its own field names. Our tables are in schema.ts.
@@ -9,6 +10,8 @@ export const user = pgTable('user', {
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').default(false).notNull(),
   image: text('image'),
+  /** The language in which Genie answers. `auto`: the one of each message. Ours, the login library does not know this column. */
+  language: text('language').$type<AnswerLanguage>().default('auto').notNull(),
   createdAt: at('created_at').defaultNow().notNull(),
   updatedAt: at('updated_at').defaultNow().$onUpdate(() => new Date()).notNull(),
 });

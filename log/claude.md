@@ -643,3 +643,8 @@ Part 3, commits a455224, 9ea1587, ad870f3, 614e623:
 
 Checks on the build of 614e623: lint, typecheck, build clean; unit 1253 passed, 1 expected failure (74), on Node 22 and 26; browser 112 passed, 3 skipped (pictures); Codex' pages 10 of 10, after two runs in which `last-demo` ran into its 30 s while other tests ran beside it (26 of 28 repeats passed, cause not found); gitleaks clean; security-check offline 0 FAIL, 4 LOOK (known).
 Not run: Haiku, the black box and the hidden tests on 614e623, a phone.
+
+## Round of 25 and 26 Dec, branch `round-lead`
+
+- **For Codex: migration `0005_user_language` is taken.** It adds one column to `user`: `language text not null default 'auto'` (auto, en, hi, te, hinglish). It stands on `user` and not on `profile`, because the sign-up asks for the language before there is a city or a diet, so before there is a row in `profile`. No tool, no argument and nothing in `POST /api/eval/token` changed. Your next migration is 0006.
+- The failing test `web-fixes.spec.ts:374` was a real fault. After a logout the page marked the *person* as gone and took the mark away once it had seen an empty session. When that look was answered after the new login in the other tab, it never saw one, and the tab stayed logged out until a reload. Held back by hand it failed every time. The mark now names the ended login. The old test is unchanged, a second one holds the look back.

@@ -12,22 +12,30 @@ const GROUPS = [
     ],
   },
   {
-    title: 'Developers',
+    title: 'Docs',
     links: [
+      { href: '/docs', label: 'Quickstart' },
       { href: '/assistants', label: 'For assistants' },
-      { href: '/docs', label: 'Docs' },
       { href: '/docs/tools', label: 'MCP tools' },
-      { href: '/evals', label: 'Evals' },
-      { href: '/status', label: 'Status' },
+      { href: '/docs/limits', label: 'Limits' },
+      { href: '/docs/questions-and-problems', label: 'Questions & problems' },
     ],
   },
   {
-    title: 'Project',
+    title: 'Company',
     links: [
-      { href: '/changelog', label: 'Changelog' },
       { href: '/about', label: 'About' },
+      { href: '/evals', label: 'Evals' },
+      { href: '/status', label: 'Status' },
+      { href: '/changelog', label: 'Changelog' },
+    ],
+  },
+  {
+    title: 'Legal',
+    links: [
       { href: '/privacy', label: 'Privacy' },
       { href: '/terms', label: 'Terms' },
+      { href: '/licence', label: 'Licence' },
     ],
   },
 ];
@@ -39,7 +47,7 @@ export function SiteFooter() {
         <div className="site-foot-note">
           <p className="site-foot-brand big">Twiggy</p>
           <p className="soft">
-            Twiggy is built by one person, Abhiram, for India AI Open. Restaurants and dishes come from the contest&apos;s dataset. No real food is delivered and no money is taken.
+            Built by one person, Abhiram, for India AI Open. Restaurants and dishes come from the contest&apos;s dataset. No real food is delivered and no money is taken.
           </p>
         </div>
         <nav className="site-foot-cols" aria-label="Footer">

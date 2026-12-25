@@ -10,7 +10,7 @@ import { compare, fingerprints } from '@/db/fingerprint';
 import * as schema from '@/db/schema';
 import { seed } from '@/db/seed';
 
-it('migration 0004 changes no row that was there, and a changed row would be noticed', async () => {
+it('the migrations since 0004 change no row that was there, and a changed row would be noticed', async () => {
   const old = mkdtempSync(join(tmpdir(), 'migrations-'));
   cpSync('drizzle', old, { recursive: true });
   const journal = JSON.parse(readFileSync(join(old, 'meta/_journal.json'), 'utf8')) as { entries: unknown[] };
@@ -28,7 +28,7 @@ it('migration 0004 changes no row that was there, and a changed row would be not
   const lines = compare(before, await fingerprints(db, before));
   expect(lines).toContain('order: 1 rows, unchanged');
   expect(lines).toContain('dish: 3000 rows, unchanged');
-  expect(lines.filter((line) => line.includes('new'))).toEqual(['group_cart: new, 0 rows', 'group_friend: new, 0 rows', 'group_item: new, 0 rows']);
+  expect(lines.filter((line) => line.includes('new'))).toEqual(['group_cart: new, 0 rows', 'group_friend: new, 0 rows', 'group_item: new, 0 rows', 'sent_mail: new, 0 rows']);
   expect(lines.join()).not.toMatch(/CHANGED|GONE/);
 
   await db.execute(sql`update "order" set receipt = '{"total": 93}'`);

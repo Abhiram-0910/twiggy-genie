@@ -19,6 +19,18 @@ export async function suggest(userId: string, asked: AskedFor | null = null, now
   return { ok: true, ...(await usualOf(userId, rules)), now: suitsNow(rules, now) };
 }
 
+/** The kitchens this user has ordered from, the one with the most orders first and the latest of equals. A cancelled order says nothing. */
+export async function favouriteRestaurants(userId: string) {
+  const orders = await db.select({ receipt: order.receipt }).from(order)
+    .where(and(eq(order.user_id, userId), isNull(order.cancelled_at))).orderBy(desc(order.placed_at)).limit(ORDER_HISTORY_LIMIT);
+  const times = new Map<string, number>();
+  for (const { receipt } of orders) times.set(receipt.restaurant.restaurant_id, (times.get(receipt.restaurant.restaurant_id) ?? 0) + 1);
+  return [...times].sort(([, a], [, b]) => b - a).flatMap(([id, ordered_times]) => {
+    const found = catalog.restaurants.find((row) => row.id === id);
+    return found ? [{ name: found.name, restaurant_id: id, city: found.city, is_open: found.is_open, ordered_times }] : [];
+  });
+}
+
 type Past = { times: number; quantity: number; last: Date };
 
 async function usualOf(userId: string, rules: Profile): Promise<Pick<Suggestions, 'usual' | 'not_today'>> {

@@ -63,7 +63,7 @@ async function checkRevisedLimit(before: string, after: string, code: string) {
   expect((await send('yes', null)).order?.total).toBe(272);
 }
 
-it.fails('revalidates a refused basket when the user says “Raise the budget to ₹400 total”', () =>
+it('revalidates a refused basket when the user says “Raise the budget to ₹400 total”', () =>
   checkRevisedLimit('My budget is ₹250 total.', 'Raise the budget to ₹400 total.', 'OVER_LIMIT'));
 
 it('revalidates a refused basket when the user can wait 45 minutes instead', () =>

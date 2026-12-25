@@ -16,7 +16,7 @@ const MINUTES = '(?:-| )?(?:minutes?|mins?|minat|nimishaa?l\\w*|मिनट|న
 const NUMBER = '(\\d+(?:\\.\\d+)?)';
 /** What a number may count besides rupees. */
 const UNITS = `(?:${MINUTES}|-?(?:hours?|hrs?|ghant)|(?:k?cal(?:orie)?s?|kilocalories?|kilomet(?:er|re)s?|kms?|met(?:er|re)s?|grams?|gms?|g|ml)\\b)`;
-const BEFORE = "(?:under|below|less than|lower than|cheaper than|within|max(?:imum)?|up ?to|at most|no more than|not more than|not over|not above|nothing (?:over|above|more than)|not exceeding|budget|limit|<=?)(?: is| of|:| around| about)*";
+const BEFORE = "(?:under|below|less than|lower than|cheaper than|within|max(?:imum)?|up ?to|at most|no more than|not more than|not over|not above|nothing (?:over|above|more than)|not exceeding|budget|limit|<=?)(?: is| of|:| to| around| about)*";
 const AFTER = '(?:se kam|se niche|ke andar|ke under|tak|se zyada nahi|se jyada nahi|max(?:imum)?|or less|or below|or under|budget|limit|lopu|lopala|kante takkuva|से कम|के अंदर|तक|లోపు|లోపల|కంటే తక్కువ)';
 /** Below this a bare number after "under" may just as well mean minutes or pieces. */
 const CLEARLY_MONEY = 60;
@@ -79,6 +79,16 @@ export function limitSums(message: string): number[] {
   return [...readMoney(text), ...(EACH.test(text) ? [...text.matchAll(IN_TOTAL)].map(([, sum]) => Number(sum)) : [])];
 }
 
+const BELOW = [
+  new RegExp(`(?<!(?:not|or) )(?:under|below|less than|lower than|cheaper than|<(?!=))(?: is| of|:| around| about)* ?${RUPEES}? ?${NUMBER}`, 'gu'),
+  new RegExp(`${NUMBER} ?${RUPEES}?${PER_PIECE} ?(?:se kam|se niche|ke under|kante takkuva|से कम|కంటే తక్కువ)`, 'gu'),
+];
+/** Amounts that the message says as "under" or "less than". "Up to", "at most", "within" and "budget" include their amount. */
+export function sumsBelow(message: string): number[] {
+  const text = hundredsInDigits(plain(message.replace(/\n/g, ' ')));
+  return [...new Set(BELOW.flatMap((words) => [...text.matchAll(words)].map(([, sum]) => Number(sum))))];
+}
+
 /** Price and time limits in one message, only where the words are clear. "over 300" and "a table for 4" give nothing. */
 export function readLimits(message: string): Limits {
   const text = hundredsInDigits(plain(message.replace(/\n/g, ' ')));
@@ -94,6 +104,11 @@ export function readLimits(message: string): Limits {
     ...(minutes && { max_eta_minutes: minutes }),
   };
 }
+
+const RAISES = /\b(?:raise|increase|change|set|make|lower|reduce|bump|extend|update|badha\w*|kam|penchu|penchandi|tagginchu)\b|बढ़ा|बदल|कम कर|పెంచ|మార్చ|తగ్గించ/u;
+const OWN_LIMIT = /\b(?:budget|limit)\b|बजट|सीमा|बजेट|బడ్జెట్|పరిమితి/u;
+/** "Raise my budget to 400": he speaks about the limit itself, so he hears what became of it. */
+export const changesLimit = (message: string) => { const text = plain(message); return RAISES.test(text) && OWN_LIMIT.test(text); };
 
 const NO_TIME_LIMIT = /\b(?:no (?:rush|hurry)|take your time|any ?time is|time (?:is not|isn't|doesn't|does not) matter|jaldi nahi)\b/;
 const NO_PRICE_LIMIT = /\b(?:any price|no (?:price |budget )?limit|(?:price|money|budget) (?:is not|isn't|doesn't|does not|no) (?:matter|a problem|an issue|bar))\b/;

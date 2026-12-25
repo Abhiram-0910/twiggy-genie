@@ -4,8 +4,9 @@ import { mergeAsked, type Open, readAsk, stricter } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
 import { type Cuisine, readCuisines } from './cuisines';
 import { type Language, languageOf } from './language';
-import { type Limits, readLifted } from './limits';
+import { type Limits, readLifted, sumsBelow } from './limits';
 import { plain } from './plain';
+import type { OpenOrder } from './which-order';
 import { readBoth } from '@/voice/rules';
 import type { Aloud } from '@/voice/yes';
 
@@ -20,12 +21,16 @@ export type ChatState = {
   bans: AskedFor | null;
   /** `portions`: how many dishes the receipt had when the limit was first kept. */
   limits: Limits & { portions?: number };
+  /** Amounts among the limits that were said as "under": exactly this much is too much. */
+  below?: number[];
   /** Limits that Genie offered to loosen in the last answer, because nothing fits within them. */
   offered: ('price' | 'eta')[];
   /** Dishes that Genie offered in place of one that cannot be had, or `UNCLEAR`. A yes agrees to these only, until the user names something else. */
   instead?: string[];
   /** Allergies that the data does not label and that Genie has not asked about yet. */
   to_ask: string[];
+  /** The orders that the last answer offered to cancel. */
+  which_order?: OpenOrder[];
   /** What code could not place and has asked about. Until the answer it counts as if it had been named. */
   open?: Open;
   /** Answers to that question: allergens that may come, and amounts that are no limit. */
@@ -78,13 +83,15 @@ export function hearMessage(state: ChatState, message: string, clearYes: boolean
   const rules = { bans: mergeAsked(state.bans, banned), limits: { ...kept, ...heard } };
   const unlabelled = textsOf(message, spoken).some((text) => ALLERGY.test(text)) ? banned?.unlabelled_allergies ?? [] : [];
   const to_ask = [...new Set([...(state.to_ask ?? []), ...unlabelled.filter((food) => !state.bans?.unlabelled_allergies.includes(food))])];
+  const prices = [rules.limits.max_price, rules.limits.max_total];
+  const below = (heard.max_price === undefined ? state.below ?? [] : textsOf(message, spoken).flatMap(sumsBelow)).filter((sum, i, all) => prices.includes(sum) && all.indexOf(sum) === i);
   // A receipt from before a new rule was never checked against it, so a yes to it no longer counts.
-  const same = isDeepStrictEqual(rules, { bans: mergeAsked(state.bans, state.bans), limits: state.limits });
+  const same = below.every((sum) => state.below?.includes(sum)) && isDeepStrictEqual(rules, { bans: mergeAsked(state.bans, state.bans), limits: state.limits });
   const language = languageOf(message, spoken.language ?? state.language);
   // shortcut: "the first one" does not choose a cuisine and leaves the search wider, read it when users answer like that.
   const chosen = accepts(message, clearYes) && state.asked && state.proposed?.length === 1 ? state.proposed : [];
   const cuisines = [...new Set([...(state.cuisines ?? []), ...readCuisines(message), ...chosen])];
-  return { ...state, ...rules, to_ask, language, cuisines, receipt: same ? state.receipt : null };
+  return { ...state, ...rules, below: below.length ? below : undefined, to_ask, language, cuisines, receipt: same ? state.receipt : null };
 }
 
 /** The price limit was for a smaller order. When the user asks for more dishes later, only a limit on the whole order stays. */
@@ -95,8 +102,9 @@ export const totalLimit = ({ max_total, whole_order, portions }: ChatState['limi
 /**
  * Adds what the user said and the model left out. The stricter value wins, so this can never loosen a rule of the user.
  * Only a cuisine that nobody named is taken away, because it hides dishes that fit. `wished`: the one that the newest message names takes its place.
+ * `sort`: "the cheapest" is a word of the user too, and only the server sees all dishes that it is chosen from.
  */
-export function tighten(tool: ToolName, given: Record<string, unknown>, state: ChatState, itemsInCart: number, wished?: Cuisine) {
+export function tighten(tool: ToolName, given: Record<string, unknown>, state: ChatState, itemsInCart: number, wished?: Cuisine, sort?: string) {
   const args = renameArguments(tool, given);
   const added: string[] = [];
   const set = (name: string, value: unknown) => { args[name] = value; added.push(name); };
@@ -127,6 +135,7 @@ export function tighten(tool: ToolName, given: Record<string, unknown>, state: C
     // The query finds cuisines too, so the name of one there does the same.
     if (unnamed(args.query) && CUISINES.some((cuisine) => cuisine.toLowerCase() === String(args.query).trim().toLowerCase())) delete args.query;
     cap('max_price', limits.max_price);
+    if (sort && args.sort !== sort) set('sort', sort);
   }
   if (tool === 'preview_order') cap('max_total', totalLimit(limits, itemsInCart));
   if (tool === 'search_restaurants' || tool === 'preview_order') cap('max_eta_minutes', limits.max_eta_minutes);

@@ -57,9 +57,10 @@ export function mergeAsked(a: AskedFor | null, b: AskedFor | null): AskedFor | n
 
 /**
  * The price limits of the order in the cart, named in the chat. `max_total` with `portions` was meant for so many dishes and ends when
- * there are more. `max_price` is for each dish, "under 200 per portion", and holds for any number of them.
+ * there are more. `max_price` is for each dish, "under 200 per portion", and holds for any number of them. `below`: amounts that were said
+ * as "under" or "less than", so that exactly this much is too much already. In the tools a limit includes its own amount.
  */
-export type Cap = { max_total?: number; portions?: number; max_price?: number };
+export type Cap = { max_total?: number; portions?: number; max_price?: number; below?: number[] };
 /** What Genie has asked about and the user has not answered yet: allergens to leave out, and amounts that may be the most for the order. */
 export type Open = { allergens: Allergen[]; sums: number[] };
 /** What the row of the cart keeps. The cap stands apart from the rules about food, because the published field asked_for has no place for it. */
@@ -83,10 +84,14 @@ export const refuseUnknownSum = (open: Open | null) => (
   open?.sums.length ? refuse('OVER_LIMIT', `You named ${open.sums.join(' and ')} rupees, and it is not clear yet if that is the most for the whole order.${ANSWER_FIRST}`) : undefined
 );
 /** Refuses a dish that costs more than the user wants to pay for one. */
-export const refuseDear = (max_price: number | undefined, dishes: Pick<Dish, 'id' | 'name' | 'price'>[], hint = '') => {
-  const dear = max_price === undefined ? undefined : dishes.find(({ price }) => price > max_price);
-  return dear && refuse('OVER_LIMIT', `${dear.name} costs ${dear.price} rupees, above your limit of ${max_price} for one dish.${hint}`, { dish_ids: [dear.id] });
+export const refuseDear = (max_price: number | undefined, dishes: Pick<Dish, 'id' | 'name' | 'price'>[], hint = '', below: number[] = []) => {
+  const dear = max_price === undefined ? undefined : dishes.find(({ price }) => price > max_price || (price === max_price && below.includes(price)));
+  return dear && refuse('OVER_LIMIT', `${dear.name} costs ${dear.price} rupees, ${dear.price === max_price ? 'and you said under' : 'above your limit of'} ${max_price} for one dish.${hint}`, { dish_ids: [dear.id] });
 };
+/** "Under 272" does not reach 272. Only for the total that is exactly the limit: above it the bill is refused anyway. */
+export const refuseAtLimit = (total: number, limit: number | undefined, below: number[] = [], hint = '') => (
+  total === limit && below.includes(total) ? refuse('OVER_LIMIT', `The total is ${total} rupees, and you said under ${total}.${hint}`) : undefined
+);
 export const capFor = (cap: Cap | null, dishes: number): number | undefined => (
   cap && (cap.portions === undefined || dishes <= cap.portions) ? cap.max_total : undefined
 );

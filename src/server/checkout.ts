@@ -4,7 +4,7 @@ import { type Db, db } from '@/db/client';
 import { cartItem, confirmation, groupCart, order } from '@/db/schema';
 import { billOf } from '@/domain/bill';
 import { CONFIRMATION_MINUTES, decide, fingerprint } from '@/domain/confirm';
-import { addRules, ANSWER_FIRST, capFor, refuseDear, refuseUnknownSum, withOpen } from '@/domain/guard';
+import { addRules, ANSWER_FIRST, capFor, refuseAtLimit, refuseDear, refuseUnknownSum, withOpen } from '@/domain/guard';
 import { deliveryPoint, distanceKm, etaMinutes, travelMinutes } from '@/domain/eta';
 import { buildReceipt, refusalOf } from '@/domain/receipt';
 import { type CartContent, countDishes, lockCart, NAMED_IN_CHAT, raiseVersion, readCart, storeAsk } from './cart';
@@ -37,7 +37,7 @@ function receiptFor(profile: Profile, content: CartContent, limits: Limits): Rec
 }
 
 /** The price per dish is a wish of the host for the own dishes. Friends choose theirs, and the total still holds for all. */
-const tooDear = ({ cap, lines }: CartContent) => refuseDear(cap?.max_price, lines.filter(({ friend }) => !friend).map(({ dish }) => dish), NAMED_IN_CHAT);
+const tooDear = ({ cap, lines }: CartContent) => refuseDear(cap?.max_price, lines.filter(({ friend }) => !friend).map(({ dish }) => dish), NAMED_IN_CHAT, cap?.below);
 
 const printOf = (profile: Profile, content: CartContent) => fingerprint({
   profile, cartVersion: content.version,
@@ -73,7 +73,8 @@ export async function previewOrder(userId: string, input: PreviewInput): Promise
     const limits: Limits = { max_total: fromChat ? cap : input.max_total, max_eta_minutes: input.max_eta_minutes };
     const receipt = receiptFor(rules, content, limits);
     if (!receipt) return CART_EMPTY;
-    const refused = refusalOf(receipt, profile.city) ?? refuseUnknownSum(content.open) ?? tooDear(content);
+    const refused = refusalOf(receipt, profile.city) ?? refuseUnknownSum(content.open) ?? tooDear(content)
+      ?? refuseAtLimit(receipt.total, cap, content.cap?.below, NAMED_IN_CHAT);
     if (refused) {
       // The newest look at this cart ended in a no, so a yes to an older bill of it no longer counts, in whichever tab that bill stands.
       await raiseVersion(tx, userId);

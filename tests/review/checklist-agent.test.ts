@@ -8,7 +8,7 @@ import { must } from '../server/helpers';
 const dish = 'D0618';
 const cartLine = { dish_id: dish, quantity: 1, replace_cart: false };
 
-it.fails('asks which order to cancel when two placed orders match', async () => {
+it('asks which order to cancel when two placed orders match', async () => {
   const { user, send } = await talk();
   for (let i = 0; i < 2; i += 1) {
     must(await addToCart(user.id, cartLine));
@@ -19,7 +19,7 @@ it.fails('asks which order to cancel when two placed orders match', async () => 
   expect(turn.question?.question).toMatch(/which/i);
 });
 
-it.fails('passes a grounded previous restaurant for a favourite restaurant request', async () => {
+it('passes a grounded previous restaurant for a favourite restaurant request', async () => {
   const { user, send } = await talk();
   must(await addToCart(user.id, cartLine));
   const placed = must(await placeOrder(user.id, must(await previewOrder(user.id, {})).confirmation_id));
@@ -39,7 +39,7 @@ it.each(['No', 'Maybe', 'What is the arrival time?'])('does not place a displaye
   expect(must(await listOrders(user.id)).orders).toEqual([]);
 });
 
-it.fails('treats a stated “under” limit as strict in chat checkout', async () => {
+it('treats a stated “under” limit as strict in chat checkout', async () => {
   const { user, send } = await talk({ budget: 1_000 });
   must(await addToCart(user.id, cartLine));
   await send('The total has to be under ₹272.', ['I read the limit.']);

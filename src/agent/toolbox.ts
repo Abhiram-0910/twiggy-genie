@@ -6,11 +6,12 @@ import {
   type SearchResult, type ToolName, TOOLS,
 } from '@/contract';
 import { secondQuestion } from '@/domain/confirm';
-import { addRules, checkDish, mergeAsked, refuseDear, rulesInForce } from '@/domain/guard';
+import { addRules, checkDish, mergeAsked, refuseAtLimit, refuseDear, rulesInForce } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
 import { catalog } from '@/server/catalog';
 import { logFault, withRequestId } from '@/server/fault';
 import { serveMcp } from '@/server/mcp';
+import { listOrders } from '@/server/orders';
 import { wishedCuisine } from './cuisines';
 import { brief, describeCall, isFriendLine } from './describe';
 import { numbersOf, onlyAsksAboutBill } from './keeps-bill';
@@ -19,7 +20,9 @@ import { UNCLEAR } from './named';
 import { withoutKitchens } from './order-question';
 import { leavesNumber, mayLower, namesNumber, readQuantity } from './quantity';
 import { safetyQuestion, sentencesIn } from './sentences';
+import { readSort } from './sort-wish';
 import { type ChatState, tighten, totalLimit } from './state';
+import { openOrders, wantsEvery, whichOrder } from './which-order';
 
 export type Emit = (part: InferUIMessageChunk<GenieMessage>) => void;
 export type CallLog = { name: ToolName; args: Record<string, unknown>; added: string[]; ok: boolean; refusal_code?: Refusal['code'] };
@@ -45,6 +48,7 @@ const NOT_AGREED = 'Blocked by code: the user agreed to the dish that you offere
 const NOT_CLEAR = 'Blocked by code: it is not clear which dish the user agreed to. Add nothing. Name one dish with its full name, its restaurant and its price, and ask if you should add that one.';
 const ONLY_ASKS = 'Blocked by code: the user only asks about the bill and wishes no change. Leave the cart as it is and answer the question.';
 const OPEN_QUESTION = 'Blocked by code: a question to the user is open. Wait for the answer.';
+const whichUnclear = (labels: string[]) => `Blocked by code: the user has not said which order to cancel, so nothing was cancelled. Open orders: ${labels.join('; ')}. Name them by restaurant and total and wait for the answer.`;
 const CHANGES: ToolName[] = ['add_to_cart', 'update_cart_item', 'preview_order', 'place_order'];
 
 /** A real MCP client of our own endpoint. Only its fetch is special: the request goes to the handler in this process. */
@@ -59,12 +63,12 @@ const connect = (token: string) => createMCPClient({
  * `mayOrder`: the newest message is a clear yes that was typed or tapped. `not_possible`: the only dishes it wishes for, and none can be had.
  * `agreed`: it says yes to an offer in place of such a dish, and these are the dishes of the offer. `talked`: it is not the first message of this chat.
  */
-type Start = { token: string; profile: Profile; message: string; not_possible: string[]; agreed: string[]; talked: boolean; state: ChatState; mayOrder: boolean; cart: Cart; emit: Emit };
+type Start = { userId: string; token: string; profile: Profile; message: string; /** What he said, for a spoken message in both forms. */ texts: string[]; saysYes: boolean; not_possible: string[]; agreed: string[]; talked: boolean; state: ChatState; mayOrder: boolean; cart: Cart; emit: Emit };
 
 /** All tools of one answer. Every call goes through `call`: rules of the user added, place_order guarded, the page told. */
-export async function openToolbox({ token, profile, message, not_possible, agreed, talked, state: before, mayOrder, cart: cartBefore, emit }: Start) {
+export async function openToolbox({ userId, token, profile, message, texts, saysYes, not_possible, agreed, talked, state: before, mayOrder, cart: cartBefore, emit }: Start) {
   const mcp = await connect(token);
-  const log: TurnLog = { state: { ...before, offered: [], instead: [] }, tool_calls: [], searches: [], question: null, receipt: null, order: null };
+  const log: TurnLog = { state: { ...before, offered: [], instead: [], which_order: undefined }, tool_calls: [], searches: [], question: null, receipt: null, order: null };
   // Only a receipt from an earlier answer can be ordered, and only while this answer has not changed the cart.
   let orderable = mayOrder ? before.receipt : null;
   let items = cartBefore.item_count;
@@ -73,6 +77,9 @@ export async function openToolbox({ token, profile, message, not_possible, agree
   const quantity = readQuantity(message);
   const onlyAsks = cartBefore.items.length > 0 && onlyAsksAboutBill(message, [cartBefore.item_count, cartBefore.total, ...lines.flatMap((line) => [line.quantity, line.unit_price]), ...numbersOf(before.receipt?.receipt)]);
   const wished = wishedCuisine(message);
+  const sort = readSort(message);
+  /** The order that this answer has cancelled. A model that calls twice must not take the next one too. */
+  let cancelled: string | null = null;
   /** The bill is above the budget or a limit, so fewer dishes would be Genie's way to save money. "Keep it under 300" is the user's own way. */
   let tooDear = secondQuestion(cartBefore.total, profile.budget).needed && readLimits(message).max_price === undefined;
   const maySink = (to: number) => mayLower(message) || namesNumber(message, to);
@@ -123,19 +130,23 @@ export async function openToolbox({ token, profile, message, not_possible, agree
     if (name === 'add_to_cart') {
       // A dish that breaks a food rule is refused by the server for that, because it is the more serious reason.
       const rules = addRules(profile, log.state.bans);
-      const dear = refuseDear(log.state.limits.max_price, catalog.dishes.filter((dish) => dish.id === args.dish_id && checkDish(rules, dish).allowed));
+      const dear = refuseDear(log.state.limits.max_price, catalog.dishes.filter((dish) => dish.id === args.dish_id && checkDish(rules, dish).allowed), '', log.state.below);
       if (dear) return dear;
     }
     // Said for each portion, it holds for a dish that was there before too. "Under 100" for a new dish does not.
     const { max_price, max_total } = log.state.limits;
     if (name === 'preview_order' && max_price !== max_total) {
       const own = lines.filter((line) => !isFriendLine(line.name)).map(({ dish_id }) => dish_id);
-      const dear = refuseDear(max_price, catalog.dishes.filter((dish) => own.includes(dish.id) && checkDish(addRules(profile, log.state.bans), dish).allowed));
+      const dear = refuseDear(max_price, catalog.dishes.filter((dish) => own.includes(dish.id) && checkDish(addRules(profile, log.state.bans), dish).allowed), '', log.state.below);
       if (dear) return dear;
     }
+    // The tool includes its limit, so "under 300" with a total of exactly 300 is refused here. A food rule comes first, as it is the more serious one.
+    const total = lines.reduce((sum, { unit_price, quantity: count }) => sum + unit_price * count, 0);
+    const atLimit = name === 'preview_order' ? refuseAtLimit(total, totalLimit(log.state.limits, items), log.state.below) : undefined;
     try {
       const result = await mcp.callTool({ name, arguments: args });
-      if (result.structuredContent) return result.structuredContent as Facts;
+      const facts = result.structuredContent as Facts | undefined;
+      if (facts) return facts.ok && atLimit ? atLimit : facts;
       const text = Array.isArray(result.content) && result.content[0]?.type === 'text' ? String(result.content[0].text) : 'Wrong arguments';
       return refuse('INVALID_INPUT', text);
     } catch (error) {
@@ -273,8 +284,25 @@ export async function openToolbox({ token, profile, message, not_possible, agree
     return (name === 'preview_order' && sums.length > 0) || dishes.some((dish) => dish.allergens.some((one) => allergens.includes(one)));
   }
 
+  /** The id of the order that the user means, or the question which one. A model that guesses would cancel somebody's dinner. */
+  async function orderToCancel(): Promise<Record<string, unknown> | null> {
+    if (cancelled && !wantsEvery(message)) return { order_id: cancelled };
+    const listed = await listOrders(userId);
+    const orders = listed.ok ? listed.orders : [];
+    const open = openOrders(orders);
+    if (!open.length) return {}; // the server says why nothing can be cancelled
+    const [meant, ...others] = texts.map((text) => whichOrder(text, orders, before.which_order, saysYes && before.asked));
+    if (meant && others.every((other) => other === meant)) return { order_id: meant };
+    log.state.which_order = open;
+    if (!before.asked) ask(say.which_order(open.map(({ label }) => label)));
+    return null;
+  }
+
   async function call(asked: ToolName, wanted: Record<string, unknown>, id: string = crypto.randomUUID()): Promise<Facts> {
-    const [name, given] = totalNotMore(asked, wanted);
+    const [name, first] = totalNotMore(asked, wanted);
+    if (name === 'cancel_order' && log.question) return refuse('INVALID_INPUT', OPEN_QUESTION);
+    const given = name === 'cancel_order' ? await orderToCancel() : first;
+    if (!given) return refuse('INVALID_INPUT', log.question ? OPEN_QUESTION : whichUnclear(log.state.which_order!.map(({ label }) => label)));
     if (CHANGES.includes(name)) {
       const { to_ask, open } = log.state;
       if (open && !log.question && meetsOpen(name, given)) {
@@ -288,7 +316,7 @@ export async function openToolbox({ token, profile, message, not_possible, agree
       if (onlyAsks && (name === 'add_to_cart' || name === 'update_cart_item')) return refuse('INVALID_INPUT', ONLY_ASKS);
     }
     // The model has no confirmation id, and one that it makes up must not reach the page or the log.
-    const { args, added } = tighten(name, name === 'place_order' ? {} : given, log.state, items, wished);
+    const { args, added } = tighten(name, name === 'place_order' ? {} : given, log.state, items, wished, sort);
     if (name === 'update_cart_item' && takesFewer(args, added)) return refuse('INVALID_INPUT', KEEP_QUANTITY);
     if (name === 'add_to_cart') {
       // What the user had in the cart before is no substitute and may come back.
@@ -311,6 +339,7 @@ export async function openToolbox({ token, profile, message, not_possible, agree
     const refusal_code = facts.ok ? undefined : facts.refusal.code;
     emit({ type: 'data-step', id, data: { ...step, state: facts.ok ? 'done' : 'refused', ...(refusal_code && { refusal_code }) } });
     log.tool_calls.push({ name, args, added, ok: facts.ok, ...(refusal_code && { refusal_code }) });
+    if (facts.ok && name === 'cancel_order') cancelled = String((facts as { order_id?: unknown }).order_id);
     learn(name, id, facts, args);
     // The new dish came in before the old one went out, so its number is set now.
     const [[late, count] = []] = putIn;

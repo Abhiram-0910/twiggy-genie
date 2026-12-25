@@ -20,6 +20,7 @@ export function describeCall(tool: ToolName, args: Args): string {
     args.max_price !== undefined && `up to ₹${args.max_price} a dish`, args.max_total !== undefined && `up to ₹${args.max_total} in total`,
     args.min_rating !== undefined && `rated ${args.min_rating} or more`, args.max_eta_minutes !== undefined && `within ${args.max_eta_minutes} minutes`,
     Array.isArray(args.exclude_allergens) && args.exclude_allergens.length && `without ${args.exclude_allergens.join(', ')}`,
+    args.sort === 'price' && 'cheapest first', args.sort === 'eta' && 'fastest first', args.sort === 'rating' && 'best rated first',
   ].filter(Boolean).join(', ');
   const withRules = (text: string) => (rules ? `${text}: ${rules}` : text);
   const dishName = named(catalog.dishes, args.dish_id);

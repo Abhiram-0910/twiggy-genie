@@ -18,7 +18,7 @@ import { hintsFor } from './hints';
 import type { Language } from './language';
 import { CHOSEN, languageWish } from './language-wish';
 import { keepsBill } from './keeps-bill';
-import { readLimits } from './limits';
+import { changesLimit, readLimits } from './limits';
 import { type Brain, costInRupees } from './models';
 import { namedDishes, offeredDishes, UNCLEAR } from './named';
 import { asksElse, lastEnd, namesOther, withoutOrderQuestion } from './order-question';
@@ -131,11 +131,11 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
       || state.limits.max_total !== chat.state.limits.max_total || state.limits.max_price !== chat.state.limits.max_price || state.limits.whole_order !== chat.state.limits.whole_order;
     const newOpen = !isDeepStrictEqual(state.open ?? null, onCart);
     const newRules = newLimit || newOpen || !isDeepStrictEqual([state.bans, state.limits], [chat.state.bans, chat.state.limits]);
-    const cart = newRules ? await hearRules(userId, state.bans, newLimit ? state.limits : undefined, newOpen ? state.open ?? null : undefined) : seen;
+    const cart = newRules ? await hearRules(userId, state.bans, newLimit ? { ...state.limits, below: state.below } : undefined, newOpen ? state.open ?? null : undefined) : seen;
     if (!cart.ok) throw new Error(cart.refusal.message);
     if (newRules && cart.item_count) emit({ type: 'data-cart', id: 'cart', data: cart }); // the page takes a bill away that was made by hand
     const { impossible, only, open } = namedDishes(input.message, profile, state.bans);
-    const box = await openToolbox({ token, profile, message: input.message, not_possible: only, agreed: !open && textsOf(input.message, input).some((text) => accepts(text, clearYes) || holdsYes(text)) ? state.instead ?? [] : [], talked: chat.messages.length > 0, state, mayOrder: live ? byVoice === 'order' : clearYes && !input.spoken && !elsewhere, cart, emit });
+    const box = await openToolbox({ userId, token, profile, message: input.message, texts: textsOf(input.message, input).filter(Boolean), saysYes: clearYes, not_possible: only, agreed: !open && textsOf(input.message, input).some((text) => accepts(text, clearYes) || holdsYes(text)) ? state.instead ?? [] : [], talked: chat.messages.length > 0, state, mayOrder: live ? byVoice === 'order' : clearYes && !input.spoken && !elsewhere, cart, emit });
     try {
       if (wishes) {
         emit({ type: 'data-language', data: wishes.choice, transient: true } as unknown as Parameters<Emit>[0]); // for the control on the page, no part of the history
@@ -168,12 +168,24 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         emit({ type: 'data-question', data: box.log.question });
         return finish(box.log, '', null, spokenBy(question));
       }
+      // A tap on one of the orders that the last answer named. No model is needed for it.
+      if (chat.state.which_order?.some(({ label }) => label === input.message.trim())) {
+        const gone = await box.call('cancel_order', {});
+        const text = gone.ok ? say.cancelled : refusalIn(language, gone.refusal);
+        emitText(emit, 'answer', text);
+        return finish(box.log, text, null, spokenBy(text));
+      }
       if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE', language, logFault('Genie without a model key', undefined)), []);
       const facts = situation(profile, cart, state, impossible,
         await hintsFor(userId, input.message, state.bans, state.asked && leavesTheChoice(input.message)), chosen);
       const messages: ModelMessage[] = [...recent(chat.messages), { role: 'user', content: `Situation (from the server): ${facts}\n\nMessage${live ? ' (spoken; the answer is read aloud to the user, so at most two short sentences, no list)' : ''}: ${input.message}` }];
-      const { text, error, request, answer } = await think({ brain, box, messages, usage, emit, say, keeps, own });
-      if (meansBill && error && !text && !box.log.tool_calls.length) {
+      // The limit itself was the wish, so code says what holds now. The profile stays, and with it the second question above its budget.
+      const sum = state.limits.max_total;
+      const newSum = sum !== undefined && sum !== chat.state.limits.max_total && textsOf(input.message, input).some(changesLimit) ? say.limit_set(sum, profile.budget) : '';
+      if (newSum) emitText(emit, 'limit', newSum);
+      const { text: said, error, request, answer } = await think({ brain, box, messages, usage, emit, say, keeps, own });
+      const text = [newSum, said].filter(Boolean).join('\n');
+      if (meansBill && error && !said && !box.log.tool_calls.length) {
         const done = await orderNow(box, language);
         emitText(emit, 'answer', done);
         return finish(box.log, done, null, spokenBy(done));
@@ -187,7 +199,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         box.log.state.instead = offer[0] === UNCLEAR && !only.length && !tried.length ? state.instead : offer;
       }
       const filled = box.log.tool_calls.some(({ name, ok }) => ok && (name === 'add_to_cart' || name === 'update_cart_item'));
-      if (filled && box.log.state.limits.max_price !== undefined) await keepLimit(userId, box.log.state.limits);
+      if (filled && box.log.state.limits.max_price !== undefined) await keepLimit(userId, { ...box.log.state.limits, below: box.log.state.below });
       return finish(box.log, text, error && chatError(error, language, request), answer);
     } finally {
       await box.close();

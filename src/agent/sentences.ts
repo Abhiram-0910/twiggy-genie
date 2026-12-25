@@ -35,6 +35,11 @@ type Sentences = {
   /** What code could not place: foods to leave out, an amount that may be the limit, or both. The order of the answers is fixed, `answerOf` reads them by it. */
   safety: Record<'food' | 'sum' | 'both', (foods: string, sum: number) => { question: string; options: string[] }>;
   second_yes: (total: number, reasons: string[]) => ChatQuestion;
+  /** Which order to cancel. With one open order it asks if that one is meant. The last answer keeps all. */
+  which_order: (orders: string[]) => ChatQuestion;
+  cancelled: string;
+  /** After "raise my budget to 400": what changed, and what did not. */
+  limit_set: (sum: number, budget: number | null) => string;
   /** English takes the sentence of the server, which names the dish and the numbers. The other languages have one for each code. */
   refused: Partial<Record<Refusal['code'], string>>;
   errors: Record<ChatErrorCode, string>;
@@ -65,6 +70,9 @@ const SENTENCES: Record<Language, Sentences> = {
       sum: (_, sum) => ({ question: `Is ₹${sum} the most for the whole order?`, options: ['Yes, the most', 'No, it isn’t'] }),
       both: (foods, sum) => ({ question: `Should I leave out everything with ${foods}, and is ₹${sum} the most for the whole order?`, options: ['Yes to both', `Only leave out ${foods}`, `Only at most ₹${sum}`, 'No to both'] }),
     },
+    cancelled: 'That order is cancelled.',
+    which_order: (orders) => ({ kind: 'clarify', question: orders.length > 1 ? 'Which order should I cancel?' : 'Should I cancel this order?', options: [...orders, 'Cancel none'] }),
+    limit_set: (sum, budget) => `The limit for this order is ₹${sum} now.${budget !== null && budget < sum ? ` Your profile still says ₹${budget}, so above that I ask you a second time.` : ''}`,
     second_yes: (_total, reasons) => ({ kind: 'second_yes', question: `Nothing is ordered yet. ${reasons.join(' ')} Order it anyway?`, options: ['Yes', 'No'] }),
     refused: { CART_CHANGED: 'The cart, a price or the profile changed after the last receipt, so nothing was ordered.' },
     errors: {
@@ -99,6 +107,9 @@ const SENTENCES: Record<Language, Sentences> = {
       sum: (_, sum) => ({ question: `Kya poore order ke liye ₹${sum} hi sabse zyada hai?`, options: ['Haan, isse zyada nahi', 'Nahi, aisa nahi hai'] }),
       both: (foods, sum) => ({ question: `Kya main ${foods} wali har cheez chhod doon, aur kya poore order ke liye ₹${sum} hi sabse zyada hai?`, options: ['Dono haan', `Sirf ${foods} chhod do`, `Sirf ₹${sum} tak`, 'Dono nahi'] }),
     },
+    cancelled: 'Woh order cancel ho gaya.',
+    which_order: (orders) => ({ kind: 'clarify', question: orders.length > 1 ? 'Kaunsa order cancel karoon?' : 'Kya main yeh order cancel kar doon?', options: [...orders, 'Koi cancel mat karo'] }),
+    limit_set: (sum, budget) => `Is order ki limit ab ₹${sum} hai.${budget !== null && budget < sum ? ` Aapki profile mein ab bhi ₹${budget} hai, isliye usse upar main dobara poochunga.` : ''}`,
     second_yes: (total) => ({ kind: 'second_yes', question: `Abhi kuch order nahi hua. Total ₹${total} hai, jo aapke budget ya ₹${approvalLimit} se zyada hai. Phir bhi order karoon?`, options: ['Haan', 'Nahi'] }),
     refused: {
       CART_EMPTY: 'Aapka cart khaali hai, isliye bill nahi ban sakta.',
@@ -143,6 +154,9 @@ const SENTENCES: Record<Language, Sentences> = {
       sum: (_, sum) => ({ question: `क्या पूरे ऑर्डर के लिए ₹${sum} ही सबसे ज़्यादा है?`, options: ['हाँ, इससे ज़्यादा नहीं', 'नहीं, ऐसा नहीं है'] }),
       both: (foods, sum) => ({ question: `क्या मैं ${foods} वाली हर चीज़ छोड़ दूँ, और क्या पूरे ऑर्डर के लिए ₹${sum} ही सबसे ज़्यादा है?`, options: ['दोनों हाँ', `सिर्फ़ ${foods} छोड़ दो`, `सिर्फ़ ₹${sum} तक`, 'दोनों नहीं'] }),
     },
+    cancelled: 'वह ऑर्डर रद्द हो गया।',
+    which_order: (orders) => ({ kind: 'clarify', question: orders.length > 1 ? 'कौन सा ऑर्डर रद्द करूँ?' : 'क्या मैं यह ऑर्डर रद्द कर दूँ?', options: [...orders, 'कोई रद्द मत करो'] }),
+    limit_set: (sum, budget) => `इस ऑर्डर की सीमा अब ₹${sum} है।${budget !== null && budget < sum ? ` आपकी प्रोफ़ाइल में अब भी ₹${budget} है, इसलिए उससे ऊपर मैं दोबारा पूछूँगा।` : ''}`,
     second_yes: (total) => ({ kind: 'second_yes', question: `अभी कुछ ऑर्डर नहीं हुआ। कुल ₹${total} है, जो आपके बजट या ₹${approvalLimit} से ज़्यादा है। फिर भी ऑर्डर करूँ?`, options: ['हाँ', 'नहीं'] }),
     refused: {
       CART_EMPTY: 'आपका कार्ट ख़ाली है, इसलिए बिल नहीं बन सकता।',
@@ -187,6 +201,9 @@ const SENTENCES: Record<Language, Sentences> = {
       sum: (_, sum) => ({ question: `మొత్తం ఆర్డర్‌కు ₹${sum} మించకూడదా?`, options: ['అవును, మించకూడదు', 'లేదు, అలా కాదు'] }),
       both: (foods, sum) => ({ question: `${foods} ఉన్నవన్నీ వదిలేయనా, మొత్తం ఆర్డర్ ₹${sum} మించకూడదా?`, options: ['రెండూ అవును', `${foods} మాత్రమే వదిలేయండి`, `₹${sum} లోపు మాత్రమే`, 'రెండూ కాదు'] }),
     },
+    cancelled: 'ఆ ఆర్డర్ రద్దు అయింది.',
+    which_order: (orders) => ({ kind: 'clarify', question: orders.length > 1 ? 'ఏ ఆర్డర్‌ను రద్దు చేయాలి?' : 'ఈ ఆర్డర్‌ను రద్దు చేయనా?', options: [...orders, 'ఏదీ రద్దు చేయకు'] }),
+    limit_set: (sum, budget) => `ఈ ఆర్డర్ పరిమితి ఇప్పుడు ₹${sum}.${budget !== null && budget < sum ? ` మీ ప్రొఫైల్‌లో ఇంకా ₹${budget} ఉంది, కాబట్టి దాని పైన మళ్లీ అడుగుతాను.` : ''}`,
     second_yes: (total) => ({ kind: 'second_yes', question: `ఇంకా ఏమీ ఆర్డర్ కాలేదు. మొత్తం ₹${total}, ఇది మీ బడ్జెట్ లేదా ₹${approvalLimit} కంటే ఎక్కువ. అయినా ఆర్డర్ చేయనా?`, options: ['అవును', 'వద్దు'] }),
     refused: {
       CART_EMPTY: 'మీ కార్ట్ ఖాళీగా ఉంది, కాబట్టి బిల్లు తయారు కాదు.',

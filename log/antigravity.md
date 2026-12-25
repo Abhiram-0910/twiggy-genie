@@ -217,3 +217,25 @@ Checks on the final build (`PORT=3003`, `AICREDITS_API_KEY=`, `GEMINI_API_KEY=`)
 | W9 | `4d46f39` | `tests/ui/web-fixes.spec.ts` (`W9`) | Nothing |
 
 WEB FIXES READY
+
+## Company site and documentation (25 Dec 2026, save 51)
+
+Skills used: `frontend-work`, `impeccable`, `writing-not-slop`, `break-ui`, `mobile-native`, `hallmark` (`sloplint`), `playwright-cli`.
+
+Commits on `launch-antigravity` (branched from `foundation` at `753382b`):
+- Part A (`e1a6fed`): Home (`/`), `SiteHeader`, `SiteFooter`, `HomeWishBox`, and `(site)/not-found.tsx`; verified at `1536x775` and `390x844` in `shots/site/`.
+- Part B (`4a83da9`): `/assistants` (guest token via `POST /api/eval/token`, 4 client tabs, Cursor install link with `${env:TWIGGY_TOKEN}`), `/docs` (sidebar nav, heading/title search, on-this-page TOC, heading `#` links, prev/next, and 9 contract-generated tool pages from `publishedTools()`).
+- Part C (`28ae4df`): `/how-it-works`, `/safety`, `/evals` (reads `evals/runs/*/report.json`), and `/status` (dynamic live Web/Database/MCP checks).
+- Part D (`5446bac`): `/changelog`, `/about`, `/privacy`, `/terms`, `opengraph-image.tsx`, `sitemap.ts`, `robots.txt/route.ts` (moved from `robots.ts` in Part E), `llms.txt/route.ts`, `public/icon.svg`.
+- Part E: `tests/site/site-sources.test.ts`, `tests/site/site.spec.ts`, `tests/site/playwright.config.ts`, `robots.txt` fix, `dataset-names` literal-city fix, and `site.css` focus/skip-link/contrast fixes.
+
+Checks on the final build (port 3003, no model keys):
+- `npm run typecheck`, `npm run lint`, `npm run build`: all exited 0 (63 routes built).
+- `npm test -- --maxWorkers=4`: 71/71 files passed (1,260 passed, 1 expected fail — pre-existing point 74).
+- `npx playwright test -c tests/site/playwright.config.ts --workers=4`: 11/11 passed across `320x568`, `390x844`, `844x390`, `1366x768`, `1536x775`, and `1920x1080` (links, overflow, contrast, keyboard, token minting, docs search, 404, status, sitemap, robots, llms.txt).
+- `npx playwright test --workers=1` (`tests/ui`): 111 passed, 3 skipped (`pictures.spec.ts`), 1 failed (`tests/ui/web-fixes.spec.ts:374`, pre-existing auth session test outside `(site)` paths).
+- Local MCP Inspector (`@modelcontextprotocol/inspector@2.20.0` against `http://127.0.0.1:3003/mcp`): listed 9 tools (0 schema errors, 13 portability warnings) and placed a ₹272 order (`PLACED`).
+- `impeccable detect`: 0 findings; `sloplint --render`: only `FAIL 58` (80-word marketing hero threshold) on reading/docs pages; Genie SVG (`80`) waived.
+- Not tested by us: Claude Desktop/Web custom connectors, Cursor, VS Code (marked "Not tested by us" on `/assistants`), real mobile hardware, and live Vercel deployment.
+
+SITE READY

@@ -1,0 +1,172 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { describe, expect, it } from 'vitest';
+import { POST as mcpPost } from '@/app/mcp/route';
+import { GET as llmsGet } from '@/app/(web)/(site)/llms.txt/route';
+import { GET as robotsGet } from '@/app/(web)/(site)/robots.txt/route';
+import sitemap from '@/app/(web)/(site)/sitemap';
+import { CHAT_ERROR_CODES, publishedTools, REFUSAL_CODES, TOOLS, type ToolName } from '@/contract';
+import {
+  ASK_AGAIN_ABOVE,
+  CHAT_MESSAGES_PER_DAY,
+  CONFIRMATION_MINUTES,
+  GROUP_HOURS,
+  MAX_FRIENDS,
+  MAX_PROFILE_BUDGET,
+  MAX_QUANTITY,
+} from '@/contract/policy';
+import { getDocs } from '@/content/site/docs';
+import { loadEvalRuns } from '@/content/site/evals';
+import { getHomeData } from '@/content/site/home';
+import { TOOL_EXAMPLES } from '@/content/site/tool-examples';
+import { catalog } from '@/server/catalog';
+import { createTestUser } from '@/server/tokens';
+
+const MCP_URL = new URL('http://localhost/mcp');
+
+describe('site content vs live sources', () => {
+  it('home data matches the contest dataset and policy constants', () => {
+    const home = getHomeData();
+    expect(home.counts.restaurants).toBe(catalog.restaurants.length);
+    expect(home.counts.dishes).toBe(catalog.dishes.length);
+    expect(home.counts.tools).toBe(Object.keys(TOOLS).length);
+    expect(home.counts.maxFriends).toBe(MAX_FRIENDS);
+    expect(home.counts.groupHours).toBe(GROUP_HOURS);
+    expect(home.counts.askAgainAbove).toBe(ASK_AGAIN_ABOVE);
+    expect(home.counts.confirmationMinutes).toBe(CONFIRMATION_MINUTES);
+
+    expect(home.search.counts.map((c) => c.dishes_left)).toEqual([500, 450, 358, 291, 291, 98, 60, 5]);
+    expect(home.receipt.restaurant.name).toBe('Sweet Corner 85');
+    expect(home.receipt.items[0]!.name).toBe('Mysore Masala Dosa (Regular)');
+    expect(home.receipt.total).toBe(272);
+    expect(home.receipt.delivery.eta_minutes).toBe(19);
+    expect(home.receipt.checks).toHaveLength(5);
+    expect(home.receipt.checks.every((c) => c.passed)).toBe(true);
+    expect(home.languages).toHaveLength(4);
+  });
+
+  it('tool doc pages match live MCP tools/list exactly', async () => {
+    const made = await createTestUser({ city: 'Bengaluru', diet: 'veg', allergens: [], budget: 500, address: null }, '127.0.0.1');
+    if (!made.ok) throw new Error(made.refusal.message);
+
+    const client = new Client({ name: 'site-test', version: '1' });
+    await client.connect(new StreamableHTTPClientTransport(MCP_URL, {
+      fetch: async (url, init) => {
+        const req = new Request(url, init);
+        return req.method === 'POST' ? mcpPost(req) : new Response(null, { status: 405 });
+      },
+      requestInit: { headers: { authorization: `Bearer ${made.token}` } },
+    }));
+    const { tools: liveTools } = await client.listTools();
+
+    const docPages = getDocs();
+    const toolDocPages = docPages.filter((d) => d.slug.startsWith('tools/'));
+    const contractTools = publishedTools();
+
+    expect(toolDocPages.map((d) => d.title).sort()).toEqual(liveTools.map((t) => t.name).sort());
+    expect(contractTools.map((t) => t.name).sort()).toEqual(liveTools.map((t) => t.name).sort());
+
+    for (const live of liveTools) {
+      const doc = toolDocPages.find((d) => d.title === live.name)!;
+      const contract = contractTools.find((t) => t.name === live.name)!;
+      expect(doc.description).toBe(live.description);
+      expect(doc.description).toBe(contract.description);
+
+      const inputSection = doc.sections.find((s) => s.id === 'input')!;
+      const liveInputProps = Object.keys((live.inputSchema as { properties?: object }).properties ?? {});
+      if (liveInputProps.length === 0) {
+        expect(inputSection.blocks[0]!.type).toBe('p');
+      } else {
+        const table = inputSection.blocks.find((b) => b.type === 'table') as { rows: string[][] };
+        expect(table.rows.map((r) => r[0])).toEqual(liveInputProps);
+      }
+
+      const outputSection = doc.sections.find((s) => s.id === 'output')!;
+      const liveOutputProps = Object.keys((live.outputSchema as { properties?: object }).properties ?? {});
+      const outTable = outputSection.blocks.find((b) => b.type === 'table') as { rows: string[][] };
+      expect(outTable.rows.map((r) => r[0])).toEqual(liveOutputProps);
+    }
+  });
+
+  it('every tool example matches the tool Zod input and output schema', () => {
+    for (const name of Object.keys(TOOLS) as ToolName[]) {
+      const example = TOOL_EXAMPLES[name];
+      expect(TOOLS[name].input.safeParse(example.input).success, `${name} input`).toBe(true);
+      expect(TOOLS[name].output.safeParse(example.output).success, `${name} output`).toBe(true);
+    }
+  });
+
+  it('errors and limits docs match all refusal codes, chat error codes, and policy constants', () => {
+    const docs = getDocs();
+    const errorsDoc = docs.find((d) => d.slug === 'errors')!;
+    const refusalTable = errorsDoc.sections.find((s) => s.id === 'refusal-codes')!.blocks[0] as { rows: string[][] };
+    expect(refusalTable.rows.map((r) => r[0])).toEqual([...REFUSAL_CODES]);
+
+    const chatTable = errorsDoc.sections.find((s) => s.id === 'chat-errors')!.blocks[0] as { rows: string[][] };
+    expect(chatTable.rows.map((r) => r[0])).toEqual([...CHAT_ERROR_CODES]);
+
+    const limitsDoc = docs.find((d) => d.slug === 'limits')!;
+    const limitsText = JSON.stringify(limitsDoc);
+    for (const value of [
+      MAX_QUANTITY,
+      MAX_PROFILE_BUDGET.toLocaleString('en-IN'),
+      ASK_AGAIN_ABOVE.toLocaleString('en-IN'),
+      CONFIRMATION_MINUTES,
+      GROUP_HOURS,
+      MAX_FRIENDS,
+      CHAT_MESSAGES_PER_DAY,
+    ]) {
+      expect(limitsText).toContain(String(value));
+    }
+  });
+
+  it('eval runs loader matches every report.json on disk', () => {
+    const runsDir = path.join(process.cwd(), 'evals', 'runs');
+    const folders = fs.readdirSync(runsDir).filter((f) => fs.existsSync(path.join(runsDir, f, 'report.json')));
+    const loaded = loadEvalRuns();
+    expect(loaded).toHaveLength(folders.length);
+    for (const run of loaded) {
+      const raw = JSON.parse(fs.readFileSync(path.join(runsDir, run.folder, 'report.json'), 'utf8')) as {
+        model: string;
+        commit: string;
+        results: Array<{ success: boolean }>;
+      };
+      expect(run.model).toBe(raw.model);
+      expect(run.commit).toBe(raw.commit);
+      expect(run.failed).toHaveLength(raw.results.filter((r) => !r.success).length);
+    }
+  });
+
+  it('sitemap, robots, and llms.txt cover all site routes and tools', async () => {
+    const map = sitemap();
+    const urls = map.map((item) => new URL(item.url).pathname);
+    for (const required of ['/', '/how-it-works', '/safety', '/assistants', '/docs', '/evals', '/status', '/changelog', '/about', '/privacy', '/terms']) {
+      expect(urls).toContain(required);
+    }
+    for (const name of Object.keys(TOOLS)) {
+      expect(urls).toContain(`/docs/tools/${name}`);
+    }
+    const rob = await robotsGet().text();
+    expect(rob).toContain('Sitemap: https://twiggy-genie-abhiram.vercel.app/sitemap.xml');
+
+    const llms = await llmsGet().text();
+    for (const name of Object.keys(TOOLS)) {
+      expect(llms).toContain(name);
+    }
+  });
+
+  it('contains no banned AI-slop words or leaked secret tokens in site source files', () => {
+    const banned = /\b(delve|leverage|harness|foster|utilize|facilitate|streamline|bolster|showcase|embark|elevate|unleash|unlock|tapestry|paradigm|synergy|testament|beacon|pivotal|crucial|seamless|seamlessly|cutting-edge|transformative|game-changing|groundbreaking|unparalleled|myriad|plethora|furthermore|moreover)\b/i;
+    const dirs = ['src/app/(web)/(site)', 'src/components/site', 'src/content/site'];
+    for (const dir of dirs) {
+      for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) {
+        if (!entry.isFile() || !/\.(ts|tsx)$/.test(entry.name)) continue;
+        const full = path.join(entry.parentPath, entry.name);
+        const content = fs.readFileSync(full, 'utf8');
+        expect(content, `slop check in ${full}`).not.toMatch(banned);
+        expect(content, `real token leak check in ${full}`).not.toMatch(/twg_[A-Za-z0-9_-]{12,}/);
+      }
+    }
+  });
+});

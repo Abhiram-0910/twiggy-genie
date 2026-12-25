@@ -67,13 +67,13 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   const cancels = textsOf(input.message, input).some((text) => speaksOfCancelling(text) && !refusesCancelling(text));
   const placed = chat.state.which_order || textsOf(input.message, input).some(speaksOfCancelling) ? await listOrders(userId) : null;
   const texts = textsOf(input.message, input).map((text) => withoutOrders(languageWish(text)?.rest ?? text, placed?.ok ? placed.orders : []));
-  const { state, ask: comesUp } = settle(hearMessage(chat.state, input.message, clearYes, input), chat.state.open ?? onCart, texts, { profile, cart: seen, messages: chat.messages });
+  const { state, ask: comesUp } = settle(hearMessage(chat.state, input.message, clearYes, input), chat.state.open ?? onCart, texts, { profile, cart: seen, messages: chat.messages }, chat.state.open_waits);
   const ask = comesUp || Boolean(chat.state.open_waits && state.open);
   state.open_waits = undefined;
   const tapped = chat.state.which_order?.find(({ label }) => label === input.message.trim());
-  // Whoever cancels has a minute for it, so that comes first and the question right behind it.
-  const asksAfter = ask && (Boolean(tapped) || (cancels && brain !== null));
-  let openAsked = false;
+  const keepsAll = chat.state.which_order !== undefined && cancelsNone(input.message);
+  // Whoever cancels has a minute for it, so that comes first and the question right behind it. So does any answer to "which order?".
+  const asksAfter = ask && (Boolean(tapped) || keepsAll || ((cancels || chat.state.which_order !== undefined) && brain !== null));
   state.language = chosen ?? state.language;
   const language = state.language ?? 'English';
   const say = sentencesIn(language);
@@ -95,6 +95,8 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     const outcome: Outcome = error ? 'error' : log.order ? 'ordered' : log.question?.kind === 'second_yes' ? 'second_question'
       : log.receipt ? 'receipt' : asked ? 'question' : 'talk';
     const { state: after, ...facts } = log;
+    // The toolbox asks it too, when the model wants to put such a dish into the cart.
+    const openAsked = after.open && log.question?.question === safetyQuestion(after.open, language).question;
     const proposed = asked ? readCuisines([log.question?.question ?? text, ...(log.question?.options ?? [])].join(', ')) : [];
     const receipt = (asked || !keeps) && !log.receipt ? null : after.receipt;
     // The answer ended with the question about this bill, so the next yes is no yes to an offer beyond a limit.
@@ -124,7 +126,6 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
 
   return withShortToken(userId, async (token) => {
     const askOpen = (box: Box, open: NonNullable<ChatState['open']>) => {
-      openAsked = true;
       box.log.question = safetyQuestion(open, language);
       emit({ type: 'data-question', data: box.log.question });
       return box.log.question.question;
@@ -179,18 +180,18 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         emit({ type: 'data-question', data: box.log.question });
         return finish(box.log, '', null, spokenBy(question));
       }
-      if (chat.state.which_order && cancelsNone(input.message)) {
-        emitText(emit, 'answer', say.kept);
-        return finish(box.log, say.kept, null, spokenBy(say.kept));
-      }
+      /** What became of the orders, and behind it the question that had to wait. */
+      const closeWith = (text: string) => {
+        emitText(emit, 'answer', text);
+        return finish(box.log, text, null, spokenBy([text, asksAfter && state.open && askOpen(box, state.open)].filter(Boolean).join(' ')));
+      };
+      if (keepsAll) return closeWith(say.kept);
       // A tap on one of the orders that the last answer named. No model is needed for it.
       if (tapped) {
         // By hand, on the page of the orders, in the meantime.
         const isGone = placed?.ok && placed.orders.some(({ order_id, status }) => order_id === tapped.order_id && status === 'CANCELLED');
         const gone = isGone ? { ok: true as const } : await box.call('cancel_order', {});
-        const text = gone.ok ? say.cancelled : refusalIn(language, gone.refusal);
-        emitText(emit, 'answer', text);
-        return finish(box.log, text, null, spokenBy([text, asksAfter && state.open && askOpen(box, state.open)].filter(Boolean).join(' ')));
+        return closeWith(gone.ok ? say.cancelled : refusalIn(language, gone.refusal));
       }
       if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE', language, logFault('Genie without a model key', undefined)), []);
       const facts = situation(profile, cart, state, impossible,

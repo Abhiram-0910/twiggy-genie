@@ -117,9 +117,10 @@ function pageNumbers(state: ChatState, { profile, cart, messages }: Seen): numbe
 /**
  * Takes the answer to the open question into the state and looks for what code cannot place in the newest message. `state`: with the message
  * read into it. `open`: from before, of this chat or of the cart. `ask`: the question comes now, before anything else.
+ * `unseen`: he has not been asked yet, because another question came first. His yes or no belongs to that one.
  */
-export function settle(state: ChatState, open: Open | null, texts: string[], seen: Seen): { state: ChatState; ask: boolean } {
-  const { out, fine, most, noted } = open ? answerOf(open, texts) : { out: [], fine: [], most: undefined, noted: [] };
+export function settle(state: ChatState, open: Open | null, texts: string[], seen: Seen, unseen = false): { state: ChatState; ask: boolean } {
+  const { out, fine, most, noted } = open && !unseen ? answerOf(open, texts) : { out: [], fine: [], most: undefined, noted: [] };
   const answered = out.length + fine.length + noted.length > 0;
   const bans = out.length ? mergeAsked(state.bans, { diet: null, allergens: out, unlabelled_allergies: [] }) : state.bans;
   const { limits } = state;

@@ -199,3 +199,49 @@ describe('the second review', () => {
     expect((await send('What do you have for breakfast near me today?', null)).question!.question).toContain('dairy');
   });
 });
+
+// And of the third, of those.
+describe('the third review', () => {
+  const waiting = async (message = 'Cancel my order, paneer makes me ill.', orders = 2) => {
+    const one = await talk();
+    await ordered(one.user.id);
+    if (orders > 1) await ordered(one.user.id, plainDish.id);
+    const asked = await one.send(message, [[['cancel_order']]]);
+    expect(asked.question!.options!.at(-1)).toBe('Cancel none');
+    return { ...one, options: asked.question!.options! };
+  };
+  const open = async (id: string) => (await rulesOnCart(id)).open?.allergens;
+  it.each([['No', 'PLACED', []], ['Yes', 'CANCELLED', [[['cancel_order']]]]] as const)('“%s” answers the question about the order, never the one he has not seen', async (word, status, steps) => {
+    const { user, send } = await waiting('My order was not cancelled, paneer makes me ill.', 1);
+    const turn = await send(word, [...steps, 'All right.'] as Parameters<typeof send>[1]);
+    expect(Object.values(await statuses(user.id))).toEqual([status]);
+    expect(turn.question!.question).toContain('dairy');
+    expect(await open(user.id)).toEqual(['dairy']);
+    expect((await rulesOnCart(user.id)).asked?.allergens ?? []).toEqual([]);
+  });
+  it('typed in his own words, the order goes first and the question comes behind it', async () => {
+    const { user, send } = await waiting();
+    const turn = await send('the 272 one', [[['cancel_order']], 'It is cancelled.']);
+    expect(Object.values(await statuses(user.id)).sort()).toEqual(['CANCELLED', 'PLACED']);
+    expect(turn.question!.question).toContain('dairy');
+  });
+  it('“Cancel none” is confirmed, and then the question comes', async () => {
+    const { user, send } = await waiting();
+    const turn = await send('Cancel none', null);
+    expect([turn.text, Object.values(await statuses(user.id))]).toEqual(['Nothing was cancelled.', ['PLACED', 'PLACED']]);
+    expect(turn.question!.question).toContain('dairy');
+  });
+  it('a question that the toolbox has asked does not come a second time', async () => {
+    const { user, send } = await talk();
+    await ordered(user.id);
+    const turn = await send('Cancel my order and add another one, paneer makes me ill.', [[['cancel_order']], [['add_to_cart', { dish_id: PANEER }]], 'One moment.']);
+    expect(turn.question!.question).toContain('dairy');
+    expect((await send('How long does a delivery take here?', ['About half an hour.'])).question).toBeNull();
+  });
+  it.each<[string, string | null]>([
+    ['cancel my order, the chicken biryani', null], ['cancel the order, the 450 one', null], ['Cancel my order. It was the biryani.', null], ['cancel my order, the dosa', 'dosa'],
+    ['cancel my order and get me noodles', 'dosa'], ['cancel my order, I want biryani under 300', 'dosa'],
+  ])('one order, and he names another dish: %s', (message, meant) => expect(whichOrder(message, [dosa], undefined, false)).toBe(meant));
+  it.each([['under two hundred and fifty near me', 250], ['under two hundred fifty veg thali', 250], ['paneer under two hundred fifty which is spicy', 250], ['under two hundred twenty rotis', 200], ['under three hundred thirty minutes', 300]])('%s', (message, sum) => (
+    expect(readLimits(message).max_price).toBe(sum)));
+});

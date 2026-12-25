@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { registerTelemetry } from 'ai';
 import { z } from 'zod';
 import type { EvalBackend } from './adapter';
 import { cartSchema, orderSchema } from '../src/contract';
@@ -8,6 +10,12 @@ const orderList = z.object({ ok: z.literal(true), orders: z.array(orderSchema) }
 
 export type Snapshot = { cart: z.infer<typeof cartResult>; orders: z.infer<typeof orderSchema>[] };
 
+const modelCalls = new AsyncLocalStorage<{ count: number }>();
+registerTelemetry({ onLanguageModelCallStart() {
+  const scope = modelCalls.getStore();
+  if (scope) scope.count += 1;
+} });
+
 export async function localBackend(): Promise<EvalBackend> {
   const [{ runGenie }, { POST: token }, { GET: cart }, { GET: orders }] = await Promise.all([
     import('../src/agent/run'),
@@ -17,7 +25,11 @@ export async function localBackend(): Promise<EvalBackend> {
   ]);
   const context = { params: Promise.resolve({}) };
   return {
-    run: runGenie,
+    async run(conversation) {
+      const scope = { count: 0 };
+      const result = await modelCalls.run(scope, () => runGenie(conversation));
+      return { ...result, model_calls: scope.count };
+    },
     async start(profile) {
       const response = await token(new Request('http://localhost/api/eval/token', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(profile),

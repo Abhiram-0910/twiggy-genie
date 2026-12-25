@@ -11,11 +11,10 @@ function fieldsOf(shape: z.ZodType, io: 'input' | 'output'): ToolField[] {
   return Object.entries(properties).map(([name, schema]) => ({ name, required: required.includes(name), schema: schema as JsonSchema }));
 }
 
-/** The nine tools as data, from the contract that /mcp serves. The title is made from the name, since the server publishes none. */
+/** The nine tools as data, from the contract that /mcp serves. */
 export function publishedTools(): PublishedTool[] {
   return (Object.keys(TOOLS) as ToolName[]).map((name) => {
-    const { description, input, output } = TOOLS[name];
-    const words = name.replaceAll('_', ' ');
-    return { name, title: words[0]!.toUpperCase() + words.slice(1), description, input: fieldsOf(input, 'input'), output: fieldsOf(output, 'output') };
+    const { title, description, input, output } = TOOLS[name];
+    return { name, title, description, input: fieldsOf(input, 'input'), output: fieldsOf(output, 'output') };
   });
 }

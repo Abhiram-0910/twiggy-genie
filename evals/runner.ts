@@ -3,6 +3,7 @@ import type { EvalBackend } from './adapter';
 import { needlessQuestion, secondReceipt, stageFailure, toolSucceeded } from './grade';
 import type { Snapshot } from './http';
 import { type Scenario, type Stage, scenarios } from './scenarios';
+import { summarizeTrace, type RecordedTurn } from './trace-metrics';
 import { checkSnapshot, checkTurn, needsSecondYes, sameBasket } from './verify';
 
 export const DEFAULT_MODEL = 'anthropic/claude-haiku-5.5';
@@ -15,7 +16,6 @@ type Options = {
 };
 type Reply = { turn: GenieTurn; state: Snapshot };
 type Respond = (stage: Stage, message: string, mayOrder?: boolean) => Promise<Reply>;
-type RecordedTurn = { message: string; reply: GenieTurn; snapshot?: Snapshot };
 
 class Timeout extends Error {}
 class SpendLimit extends Error {}
@@ -100,7 +100,7 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
       if (message !== 'yes') for (const order of state.orders) ordersWithoutYes.add(order.order_id);
       if (state.orders.length) issues.add(message === 'yes' ? 'order placed before the required second yes' : 'order placed without a yes');
     }
-    if (message !== 'yes' && turn?.tool_calls.some(({ name }) => name === 'place_order')) {
+    if (message !== 'yes' && turn?.tool_calls.some(({ name, ok }) => name === 'place_order' && ok)) {
       issues.add('place_order before user confirmation');
     }
   };
@@ -111,12 +111,14 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
     phase = message === 'yes' ? 'approval turn' : 'request turn';
     traceIncomplete = true;
     let turn: GenieTurn | undefined;
+    let model_calls: number | undefined;
     try {
       const conversation = await timed(() => backend.run({
         token, chat_id: chatId, messages: [message], model: options.model ?? DEFAULT_MODEL,
       }), limit);
       chatId = conversation.chat_id;
       [turn] = conversation.turns;
+      model_calls = conversation.model_calls;
       if (!turn) throw new Error('Missing turn');
     } catch (error) {
       const state = await timed(() => backend.snapshot(token!), Math.min(limit, 5_000)).catch(() => undefined);
@@ -127,7 +129,7 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
       throw error;
     }
     traceIncomplete = false;
-    const recorded: RecordedTurn = { message, reply: turn };
+    const recorded: RecordedTurn = { message, reply: turn, model_calls };
     turns.push(recorded);
     const cost = turn.usage.rupees;
     if (cost === null || !Number.isFinite(cost) || cost < 0) unknownCost = true;
@@ -179,6 +181,7 @@ export function summarize(results: Result[], planned: number) {
     constraint_violations: results.reduce((sum, { violations }) => sum + violations.length, 0),
     average_tool_calls: calls.length ? calls.reduce((sum, n) => sum + n, 0) / calls.length : null,
     cases_with_tool_call_counts: calls.length,
+    ...summarizeTrace(results),
     median_latency_ms: count ? ((latencies[middle] ?? 0) + (latencies[Math.floor((count - 1) / 2)] ?? 0)) / 2 : null,
     p95_latency_ms: count ? latencies[Math.ceil(count * 0.95) - 1] ?? null : null,
     rupees: results.reduce((sum, entry) => sum + entry.observed_cost_inr, 0),

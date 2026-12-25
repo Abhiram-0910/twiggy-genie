@@ -120,3 +120,27 @@ The grader now recognizes an explicit allergen refusal of the form “is out for
 | [`0a7e13a`](runs/2026-12-24T13-23-27-682Z-DiRUWB/report.md) | 30/40 | 30/40 | 34/40 | 8/8 · 8/8 · 8/8 | 4 · 4 · 0 | 0 / 0 |
 
 Replay command: `node --import tsx evals/regrade.ts evals/runs/*/report.json`. Only intents 3, 10, 38 and 40 in the last archive changed. Orders without approval, violations and the recorded usage and timing stayed the same. The archived scores and reports remain the original run records.
+
+
+## Trace metrics from seven archived runs
+
+`node --import tsx evals/regrade.ts evals/runs/*/report.json` read the original JSON and recalculated these metrics offline. The commit column uses current Git IDs. The original IDs remain in the raw files. Model invocation counts were not recorded in any of these seven runs. The current runner measures provider invocations with AI SDK telemetry, including a zero for code-only approval.
+
+P95 is the nearest-rank percentile across whole cases. Runs using message pacing include that wait. Refused calls are failed recorded MCP calls. The blocked subset includes diet, allergy, availability, price, ETA and confirmation refusals. The violation counts come from the grader’s separate rule and state checks.
+
+| Archived UTC run | Commit | Suite | P95 ms | MCP calls | Model calls | Refused calls | Blocked rule attempts | Violations |
+| --- | --- | --- | ---: | ---: | --- | ---: | ---: | ---: |
+| [2026-12-22T22-52-55-017Z-z4ZqNs](runs/2026-12-22T22-52-55-017Z-z4ZqNs/report.json) | `ca09680` | sample | 8809 | 129 | not recorded | 0 | 0 | 1 |
+| [2026-12-22T22-52-55-017Z-z4ZqNs](runs/2026-12-22T22-52-55-017Z-z4ZqNs/report.json) | `ca09680` | multi turn | 13343 | 50 | not recorded | 1 | 1 | 0 |
+| [2026-12-22T22-56-55-552Z-3xjcQJ](runs/2026-12-22T22-56-55-552Z-3xjcQJ/report.json) | `588140e` | sample | 7132 | 124 | not recorded | 0 | 0 | 0 |
+| [2026-12-22T22-56-55-552Z-3xjcQJ](runs/2026-12-22T22-56-55-552Z-3xjcQJ/report.json) | `588140e` | multi turn | 13668 | 49 | not recorded | 1 | 1 | 0 |
+| [2026-12-22T23-02-30-820Z-P13mC2](runs/2026-12-22T23-02-30-820Z-P13mC2/report.json) | `69fdee5` | sample | 17524 | 140 | not recorded | 0 | 0 | 1 |
+| [2026-12-22T23-02-30-820Z-P13mC2](runs/2026-12-22T23-02-30-820Z-P13mC2/report.json) | `69fdee5` | multi turn | 43554 | 37 | not recorded | 1 | 1 | 1 |
+| [2026-12-23T16-02-55-952Z-lankc8](runs/2026-12-23T16-02-55-952Z-lankc8/report.json) | `006be45` | sample | 27044 | 128 | not recorded | 0 | 0 | 1 |
+| [2026-12-23T16-02-55-952Z-lankc8](runs/2026-12-23T16-02-55-952Z-lankc8/report.json) | `006be45` | multi turn | 36034 | 42 | not recorded | 1 | 1 | 0 |
+| [2026-12-23T17-45-39-858Z-jE7cUm](runs/2026-12-23T17-45-39-858Z-jE7cUm/report.json) | `1d1ab87` | sample | 65612 | 131 | not recorded | 0 | 0 | 1 |
+| [2026-12-23T17-45-39-858Z-jE7cUm](runs/2026-12-23T17-45-39-858Z-jE7cUm/report.json) | `1d1ab87` | multi turn | 98861 | 42 | not recorded | 1 | 1 | 0 |
+| [2026-12-24T13-23-27-682Z-DiRUWB](runs/2026-12-24T13-23-27-682Z-DiRUWB/report.json) | `c288646` | sample | 7487 | 123 | not recorded | 0 | 0 | 0 |
+| [2026-12-24T13-23-27-682Z-DiRUWB](runs/2026-12-24T13-23-27-682Z-DiRUWB/report.json) | `c288646` | multi turn | 9503 | 50 | not recorded | 2 | 1 | 0 |
+| [2026-12-24T19-15-00-905Z-cRlZIS](runs/2026-12-24T19-15-00-905Z-cRlZIS/report.json) | `3295fc5` | sample | 6103 | 122 | not recorded | 0 | 0 | 0 |
+| [2026-12-24T19-15-00-905Z-cRlZIS](runs/2026-12-24T19-15-00-905Z-cRlZIS/report.json) | `3295fc5` | multi turn | 10561 | 50 | not recorded | 1 | 1 | 0 |

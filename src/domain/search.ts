@@ -70,6 +70,12 @@ function rank(a: Candidate, b: Candidate): number {
     || a.dish.id.localeCompare(b.dish.id);
 }
 
+const SORT = {
+  price: { compare: (a: Candidate, b: Candidate) => a.dish.price - b.dish.price || rank(a, b), label: 'Lower price comes first, then dish rating, ETA and dish ID.' },
+  eta: { compare: (a: Candidate, b: Candidate) => a.eta - b.eta || rank(a, b), label: 'Shorter ETA comes first, then dish rating, price and dish ID.' },
+  rating: { compare: rank, label: RANKING },
+};
+
 // Use the public schemas to project catalog rows so descriptions and coordinates stay internal.
 const restaurantCard = (restaurant: Restaurant) =>
   restaurantCardSchema.parse({ ...restaurant, restaurant_id: restaurant.id });
@@ -117,9 +123,9 @@ function cityCandidates(catalog: Catalog, profile: Profile, city: Profile['city'
   });
 }
 
-function groupByRestaurant(matches: Candidate[], limit: number): SearchResult['restaurants'] {
+function groupByRestaurant(matches: Candidate[], limit: number, compare: typeof rank): SearchResult['restaurants'] {
   const groups = new Map<string, SearchResult['restaurants'][number]>();
-  for (const candidate of matches.sort(rank)) {
+  for (const candidate of matches.sort(compare)) {
     const { restaurant, km } = candidate;
     let group = groups.get(restaurant.id);
     if (!group) {
@@ -157,9 +163,10 @@ export function searchCatalog(catalog: Catalog, profile: Profile, input: SearchI
     counts.push({ rule, says: filter.wanted, dishes_left: matches.length });
     if (!matches.length) removedLast ??= rule;
   }
+  const { compare, label } = SORT[input.sort ?? 'rating'];
   return {
-    city, counts, fitting_dishes: matches.length, restaurants: groupByRestaurant(matches, input.limit),
+    city, counts, fitting_dishes: matches.length, restaurants: groupByRestaurant(matches, input.limit, compare),
     nearest_miss: matches.length ? null : nearestMiss(candidates, wishes, input.veg_only),
-    removed_last_dishes: removedLast, ranking: RANKING,
+    removed_last_dishes: removedLast, ranking: label,
   };
 }

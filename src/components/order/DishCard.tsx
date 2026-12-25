@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { useWords } from '@/components/lib/use-language';
 import { rupees } from '@/components/lib/words';
 import { FoodMark } from '@/components/parts/FoodMark';
 import { Icon } from '@/components/parts/Icon';
@@ -26,7 +27,8 @@ function fly(from: Element | null) {
 
 export function DishCard({ dish, onBill, busy, onAdd }: CardProps) {
   const pic = useRef<HTMLDivElement>(null);
-  const time = dish.eta_minutes ? `${dish.eta_minutes} min` : `${dish.prep_minutes} min to cook`;
+  const t = useWords();
+  const time = dish.eta_minutes ? t('{minutes} min', { minutes: dish.eta_minutes }) : t('{minutes} min to cook', { minutes: dish.prep_minutes });
   return (
     <article className={`card ${onBill ? 'in' : ''}`}>
       <div className="pic" ref={pic}><Sticker dish={dish.name} /></div>
@@ -39,7 +41,7 @@ export function DishCard({ dish, onBill, busy, onAdd }: CardProps) {
         <span>{rupees(dish.price)}<br /><small className="soft">{time}</small></span>
         <button
           type="button" className={`add ${onBill ? 'in' : ''}`} aria-busy={busy || undefined}
-          aria-label={onBill ? `${dish.name} is on the bill, add one more` : `Put ${dish.name} on the bill`}
+          aria-label={t(onBill ? '{dish} is on the bill, add one more' : 'Put {dish} on the bill', { dish: dish.name })}
           onClick={() => { if (!busy) { fly(pic.current); onAdd(); } }}
         ><Icon name={busy ? 'half' : onBill ? 'check' : 'plus'} /></button>
       </div>

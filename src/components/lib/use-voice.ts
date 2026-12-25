@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Sentence } from '@/components/words';
+import type { AnswerLanguage } from '@/contract/policy';
 
 export const VOICE_LANGUAGES = [
   { code: 'en-IN', label: 'English' },
@@ -48,14 +50,18 @@ function guessSpeechLang(text: string, fallback: VoiceLang): VoiceLang {
   return fallback;
 }
 
-export function useVoice({ onTranscript, onEnd }: { onTranscript: (text: string) => void; /** He has finished, with all that was heard. */ onEnd: (text: string) => void }) {
+/** He who wants answers in Telugu most likely speaks it. He can still pick another language for the microphone. */
+const LIKELY: Partial<Record<AnswerLanguage, VoiceLang>> = { te: 'te-IN', hi: 'hi-IN' };
+
+export function useVoice({ answers, onTranscript, onEnd }: { answers: AnswerLanguage; onTranscript: (text: string) => void; /** He has finished, with all that was heard. */ onEnd: (text: string) => void }) {
   const [mounted, setMounted] = useState(false);
   const [hasInput, setHasInput] = useState(false);
   const [hasOutput, setHasOutput] = useState(false);
-  const [lang, setLang] = useState<VoiceLang>('en-IN');
+  const [picked, setLang] = useState<VoiceLang | null>(null);
+  const lang = picked ?? LIKELY[answers] ?? 'en-IN';
   const [listening, setListening] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Sentence | null>(null);
   const recRef = useRef<SpeechRecognitionInstance | null>(null);
   const onTranscriptRef = useRef(onTranscript);
   const onEndRef = useRef(onEnd);

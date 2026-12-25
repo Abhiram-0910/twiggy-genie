@@ -6,6 +6,7 @@ import { Frame } from '@/components/frame/Frame';
 import { apiFetch } from '@/components/lib/api';
 import { hasAccount } from '@/components/lib/identity';
 import { useVoice } from '@/components/lib/use-voice';
+import { useWords } from '@/components/lib/use-language';
 import { readWish } from '@/components/lib/wish';
 import { Ask } from './Ask';
 import { BillSheet } from './BillSheet';
@@ -20,6 +21,7 @@ import { Work } from './Work';
 /** One page from the first word to the delivered order. The parts change, the places stay. */
 export function OrderPage() {
   const desk = useTheDesk();
+  const t = useWords();
   const { set: setDraft } = desk.draft;
   useEffect(() => {
     const take = () => {
@@ -46,14 +48,14 @@ export function OrderPage() {
     setCleaned({ understood: res.understood, heard });
     desk.draft.set(res.understood, true);
   }
-  const voice = useVoice({ onTranscript: (heard) => desk.draft.set(heard, true), onEnd: (heard) => void tidy(heard) });
+  const voice = useVoice({ answers: desk.answers.language, onTranscript: (heard) => desk.draft.set(heard, true), onEnd: (heard) => void tidy(heard) });
   const { state, bill, order } = view;
   const sheet = view.sheet === 'bill' && bill ? <BillSheet bill={bill} checking={view.checking} asksAgain={state === 'over'} />
     : view.sheet === 'order' && order ? <RoadSheet order={order} onAgain={desk.startOver} />
       : view.sheet === 'cart' && desk.cart.cart ? <CartSheet cart={desk.cart.cart} /> : <RulesSheet />;
   return (
     <Frame
-      state={state} light={view.sheet === 'bill' || view.sheet === 'order'} label="Rules, bill and order"
+      state={state} light={view.sheet === 'bill' || view.sheet === 'order'} label={t('Rules, bill and order')}
       stage={state === 'ask' ? <Ask /> : state === 'work' ? <Work /> : <Talk view={view} voice={voice} />}
       say={(menu) => <Say menu={menu} small={state !== 'ask'} voice={voice} hasBill={bill !== null} cleaned={cleaned} />}
       sheet={sheet}

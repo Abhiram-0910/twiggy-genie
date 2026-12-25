@@ -6,9 +6,11 @@ import { refusalWords } from './refusal-words';
 import { asInput } from './rule-rows';
 import { isFriendLine, type LiveBill } from './till-state';
 import type { CartDesk, PickedDish } from './use-cart';
-import { many, rupees, withoutLabel } from './words';
+import { WORDS, type Words } from '@/components/words';
+import { rupees, withoutLabel } from './words';
 
 type Options = {
+  t: Words;
   cart: CartDesk;
   asked: AskedFor | null;
   limits: ChatRules['limits'];
@@ -25,13 +27,13 @@ type Options = {
 };
 
 /** Number and total come from the bill that stands there, never from the change before it: a friend may have added something too. */
-export const billWords = ({ items, total }: Receipt, asksAgain: boolean) => (
-  `The bill: ${many(items.reduce((sum, { quantity }) => sum + quantity, 0), 'dish', 'dishes')}, ${rupees(total)} in all. ${asksAgain ? 'Nothing is ordered yet.' : 'Look at it, then say yes.'}`
+export const billWords = ({ items, total }: Receipt, asksAgain: boolean, t = WORDS.en) => (
+  `${t.count(items.reduce((sum, { quantity }) => sum + quantity, 0), 'The bill: {count} dish, {total} in all.', 'The bill: {count} dishes, {total} in all.', { total: rupees(total) })} ${t(asksAgain ? 'Nothing is ordered yet.' : 'Look at it, then say yes.')}`
 );
 export const ownLines = (cart: Cart | null) => (cart?.items ?? []).filter(({ name }) => !isFriendLine(name));
 
 /** Everything a person does without Genie: add, change, look at the bill again, say yes. Each change brings a new bill at once. */
-export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, onCart, onPlaced, onLost }: Options) {
+export function useHand({ t, cart, asked, limits, bill, chatReceiptId, onEdited, onCart, onPlaced, onLost }: Options) {
   /** The bill from before stays in the sheet, muted, until the new one is there. */
   const [held, setHeld] = useState<LiveBill | null>(null);
   /** What happened, in the place of Genie's sentence, which is no longer true. The page adds the words for the bill that stands there. */
@@ -56,7 +58,7 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
     if (res.ok && keepsPrice) setCounted(portions ?? now.item_count);
     if (!res.ok && res.refusal.code !== 'UNAUTHENTICATED') {
       cart.dismiss(); // the sentence says it, so no second notice
-      setSays((happened) => [happened, `There is no new bill: ${refusalWords(res.refusal)}`].filter(Boolean).join(' '));
+      setSays((happened) => [happened, t('There is no new bill: {why}', { why: refusalWords(res.refusal, t) })].filter(Boolean).join(' '));
     }
     setHeld(null);
     return res;
@@ -67,7 +69,7 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
     begin();
     const res = await cart.add(dish, { quantity, replace, rules });
     if (res.ok) {
-      setSays(`${dish.name} is in your cart.`);
+      setSays(t('{dish} is in your cart.', { dish: dish.name }));
       onCart();
     }
     if (res.ok && withBill) await newBill(res);
@@ -84,7 +86,7 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
     onCart();
     // The number comes from the cart that the server answered with, not from the tap.
     const now = res.items.find((line) => line.dish_id === dish_id && !isFriendLine(line.name))?.quantity;
-    setSays(now ? `${now} ${name} now.` : `${name} is out of your cart.`);
+    setSays(now ? t('{count} {dish} now.', { count: now, dish: name }) : t('{dish} is out of your cart.', { dish: name }));
     if (withBill) await newBill(res);
     else setHeld(null);
   }
@@ -99,7 +101,7 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
     const order = await cart.confirm(confirmationId);
     if (!order) return;
     if (order === 'lost') return onLost(receipt);
-    setSays(`Done. One order is placed, ${rupees(order.total)}.`);
+    setSays(t('Done. One order is placed, {total}.', { total: rupees(order.total) }));
     onPlaced(order, receipt);
   }
 
@@ -119,7 +121,7 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
       // Adding would count on top of what is there.
       const res: Awaited<ReturnType<CartDesk['change']>> = own.some((line) => line.dish_id === dish_id) ? await cart.change(dish_id, quantity) : await cart.add({ dish_id, name }, { quantity, replace: !now, rules });
       if (res.ok) now = res;
-      else missing.push(`${name}: ${refusalWords(res.refusal)}`);
+      else missing.push(`${name}: ${refusalWords(res.refusal, t)}`);
     }
     for (const { dish_id } of own) {
       if (!now || wanted.has(dish_id) || !now.items.some((line) => line.dish_id === dish_id)) continue;
@@ -128,7 +130,7 @@ export function useHand({ cart, asked, limits, bill, chatReceiptId, onEdited, on
     }
     if (now) onCart();
     cart.dismiss();
-    if (now) setSays(['Your order from before, with the prices and rules of today.', ...missing, ''].join('\n'));
+    if (now) setSays([t('Your order from before, with the prices and rules of today.'), ...missing, ''].join('\n'));
     await newBill(now);
     return { added: now?.items.length ?? 0, missing };
   }

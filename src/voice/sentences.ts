@@ -1,6 +1,7 @@
 import type { AskedFor, Diet, Receipt } from '@/contract';
 import type { Language } from '@/agent/language';
 import type { Limits } from '@/agent/limits';
+import { foodIn } from '@/agent/sentences';
 
 /** What the voice reads aloud and code has written. The digits stay digits, so that the page and the server can compare them. */
 type Spoken = {
@@ -68,7 +69,7 @@ export function alsoHeard({ bans, limits }: { bans: AskedFor | null; limits: Lim
   const { also, no, diet, price, minutes } = SPOKEN[language];
   const rules = [
     ...(bans?.diet ? [diet(bans.diet)] : []),
-    ...[...(bans?.allergens ?? []), ...(bans?.unlabelled_allergies ?? [])].map((food) => no(food.replace('_', ' '))),
+    ...[...(bans?.allergens ?? []), ...(bans?.unlabelled_allergies ?? [])].map((food) => no(language === 'English' ? food.replace('_', ' ') : foodIn(food, language))),
     ...(limits.max_price === undefined ? [] : [price(limits.max_price)]),
     ...(limits.max_eta_minutes === undefined ? [] : [minutes(limits.max_eta_minutes)]),
   ];

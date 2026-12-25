@@ -10,7 +10,10 @@
 .bar { display: flex; align-items: center; gap: .5rem; margin-top: .75rem; }
 .bar .live { margin-left: auto; min-width: 9.5rem; min-height: 3.25rem; }
 .bar .btn:not(.live) { background: var(--night-3); }
-.bar .pick select { background: var(--night-3); }
+.bar .pick { flex: 0 1 auto; min-width: 0; }
+.bar .pick select { background: var(--night-3); width: 100%; }
+/* With the microphone of the browser there are two of them. On a phone they get a line of their own. */
+@container say (max-width: 32rem) { .say:not([data-small]) .bar:has(.pick + .pick) { flex-wrap: wrap; } .bar .pick + .pick { order: 1; } }
 .mic { overflow: visible; }
 .bar .mic.on { background: var(--saffron); color: var(--ink); }
 .mic.on::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--saffron); animation: ping 1.1s var(--out) infinite; }

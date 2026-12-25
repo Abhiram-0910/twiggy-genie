@@ -5,6 +5,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import type { Language } from '@/agent/language';
 import { canTalkLive, type LiveEnd, type LivePhase, openLive } from '@/voice/browser';
 import { spokenIn } from '@/voice/sentences';
+import type { Sentence } from '@/components/words';
 import { apiFetch } from './api';
 import { useFirstLoad } from './use-first-load';
 
@@ -20,7 +21,7 @@ export const languageNamed = (name: string): Language | undefined => LANGUAGES.f
 const PAGES: Record<string, string> = {
   order: '/order', group: '/group', orders: '/orders', profile: '/profile', docs: '/docs', how_it_works: '/how-it-works', for_assistants: '/assistants',
 };
-const ENDS: Record<LiveEnd | 'hidden', string> = {
+const ENDS: Record<LiveEnd | 'hidden', Sentence> = {
   stop: 'The microphone is off.',
   silence: 'I heard nothing for a minute, so the microphone is off. Your cart is still here.',
   hidden: 'You left the page, so the microphone is off. Your cart is still here.',
@@ -44,7 +45,7 @@ export function useLiveVoice({ active, chatId, language, ask }: Options) {
   /** The note before the first use is open. */
   const [asking, setAsking] = useState(false);
   const [hearing, setHearing] = useState('');
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Sentence | null>(null);
   const session = useRef<Awaited<ReturnType<typeof openLive>> | null>(null);
   /** Counts the starts, so that a session that opens after "stop" is closed again. */
   const run = useRef(0);
@@ -83,7 +84,7 @@ export function useLiveVoice({ active, chatId, language, ask }: Options) {
     // Both before any wait: a browser allows sound only right after a press.
     const context = new AudioContext();
     let microphone: MediaStream | undefined;
-    const give = (words: string | null) => {
+    const give = (words: Sentence | null) => {
       microphone?.getTracks().forEach((track) => track.stop());
       if (context.state !== 'closed') void context.close();
       if (run.current === mine) {

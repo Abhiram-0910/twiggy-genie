@@ -1,71 +1,89 @@
 import type { Receipt, ReceiptCheck, SearchResult } from '@/contract';
-import { rupees } from './words';
+import { type Sentence, WORDS, type Words } from '@/components/words';
+import { DIET_WORDS, foodList, plain, rupees } from './words';
 
 type Count = SearchResult['counts'][number];
 
-const plain = (words: string) => words.replaceAll('_', ' ');
 const first = (text: string, pattern: RegExp) => text.match(pattern)?.[1];
+const DIETS: Record<string, Sentence> = { ...DIET_WORDS, eggetarian: 'Veg or egg' };
 
-function spiceWords(says: string): [label: string, saying: string] {
+function spiceLabel(says: string, t: Words): string {
   const [, min = '0', max = '5'] = says.match(/from (\d) to (\d)/) ?? [];
-  if (max === '5') return Number(min) >= 3 ? ['Spicy', 'Keeping the spicy ones.'] : [`Spice ${min}+`, `Keeping spice ${min} and more.`];
-  if (min === '0') return Number(max) <= 1 ? ['Mild', 'Keeping the mild ones.'] : [`Spice 0 to ${max}`, `Keeping spice ${max} and less.`];
-  return [`Spice ${min} to ${max}`, `Keeping spice ${min} to ${max}.`];
+  if (max === '5') return Number(min) >= 3 ? t('Spicy') : t('Spice {min}+', { min });
+  return min === '0' && Number(max) <= 1 ? t('Mild') : t('Spice {min} to {max}', { min, max });
 }
 
-/** A short label for the strip and a sentence for Genie, both read from the words of the search. */
-export function ruleWords({ rule, says }: Count): { label: string; saying: string } {
-  const pair = (label: string, saying: string) => ({ label, saying });
-  switch (rule) {
-    case 'city': return pair(says, `Putting every ${says} dish on the counter.`);
-    case 'open': return pair('Open now', 'Closed kitchens go first.');
-    case 'diet': {
-      const diet = first(says, /Diet: (\w+)/) ?? says;
-      if (diet === 'nonveg') return pair('Any diet', 'No diet to keep to, so nothing leaves.');
-      if (diet === 'eggetarian') return pair('Veg or egg', 'Veg and egg dishes stay.');
-      return diet === 'jain' ? pair('Jain', 'Only Jain dishes stay.') : pair('Veg', 'Only veg dishes stay.');
+/** A short label for the strip, from the rule and the values in the words of the search. */
+export function ruleWords({ rule, says }: Count, t = WORDS.en): { label: string } {
+  const label = (() => {
+    switch (rule) {
+      case 'city': case 'cuisine': return says;
+      case 'open': return t('Open now');
+      case 'diet': return t(DIETS[first(says, /Diet: (\w+)/) ?? ''] ?? 'Veg');
+      case 'allergens': {
+        const foods = first(says, /^Without (.+)$/);
+        return foods ? t('No {foods}', { foods: foodList(foods.split(', '), t) }) : t('No allergy named');
+      }
+      case 'veg_only': return t('Veg only');
+      case 'query': return `“${says}”`;
+      case 'spice': return spiceLabel(says, t);
+      case 'price': return t('Up to {price}', { price: first(says, /(₹[\d,.]+)/) ?? says });
+      case 'rating': return t('Rated {stars}+', { stars: first(says, /([\d.]+)$/) ?? '' });
+      case 'eta': return t('In {minutes} min', { minutes: first(says, /(\d+)/) ?? '' });
     }
-    case 'allergens': {
-      const foods = first(says, /^Without (.+)$/);
-      return foods ? pair(`No ${plain(foods)}`, `Anything that lists ${plain(foods).replaceAll(', ', ' or ')} is out.`)
-        : pair('No allergy named', 'No allergy named, so nothing leaves.');
-    }
-    case 'veg_only': return pair('Veg only', 'Only veg dishes stay.');
-    case 'query': return pair(`“${says}”`, `Looking for ${says}.`);
-    case 'cuisine': return pair(says, `Only ${says} kitchens now.`);
-    case 'spice': {
-      const [label, saying] = spiceWords(says);
-      return pair(label, saying);
-    }
-    case 'price': {
-      const price = first(says, /(₹[\d,.]+)/) ?? says;
-      return pair(`Up to ${price}`, `Up to ${price} a dish.`);
-    }
-    case 'rating': {
-      const stars = first(says, /([\d.]+)$/) ?? '';
-      return pair(`Rated ${stars}+`, `Only places rated ${stars} or more.`);
-    }
-    case 'eta': {
-      const minutes = first(says, /(\d+)/) ?? '';
-      return pair(`In ${minutes} min`, `And it has to arrive in ${minutes} minutes.`);
-    }
-  }
+  })();
+  return { label };
 }
 
-export const CHECK_NAMES: Record<ReceiptCheck['rule'], string> = {
+export const CHECK_NAMES: Record<ReceiptCheck['rule'], Sentence> = {
   diet: 'Diet', allergens: 'Allergens', open: 'Kitchen', total: 'Price', eta: 'Arrival',
 };
 
+// The receipt has no field for the diet, the foods and the limit of a check. They are read out of its sentence: codes and numbers only.
+const dietOf = ({ says }: ReceiptCheck) => first(says, /fits an? (\w+) diet/);
+const foodsOf = ({ says }: ReceiptCheck) => first(says, /^No dish lists ([a-z_, ]+)\./)?.split(', ');
+const limitOf = ({ says }: ReceiptCheck) => first(says, /your limit of (\d+)/);
+const perPerson = ({ says }: ReceiptCheck) => says.includes('person who eats it');
+
+const FITS: Record<string, Sentence> = { veg: 'Fits a veg diet', jain: 'Fits a Jain diet', eggetarian: 'Fits a veg and egg diet', nonveg: 'No diet to keep to' };
+const FAILED: Record<ReceiptCheck['rule'], Sentence> = {
+  diet: 'Does not fit the diet', allergens: 'A dish lists something that must be avoided', open: 'The kitchen is closed', total: '{total} is over your limit', eta: 'It arrives later than your limit',
+};
+/** A check in Hindi or Telugu, made from its rule and its values. The English sentence of the server is never translated. */
+function inWords(check: ReceiptCheck, receipt: Receipt, t: Words, short: boolean): string {
+  const { rule, passed } = check;
+  const [total, minutes, limit] = [rupees(receipt.total), receipt.delivery.eta_minutes, limitOf(check)];
+  if (!passed) return t(FAILED[rule], { total });
+  switch (rule) {
+    case 'diet': {
+      const diet = dietOf(check);
+      return perPerson(check) || !diet ? t('Fits each person’s diet') : short ? t(DIET_WORDS[diet as keyof typeof DIET_WORDS]) : t(FITS[diet] ?? 'Fits each person’s diet');
+    }
+    case 'allergens': {
+      if (perPerson(check)) return t(short ? 'no avoided food listed' : 'No dish lists what its eater avoids');
+      const foods = foodsOf(check);
+      return foods ? t(short ? 'no {foods} listed' : 'No dish lists {foods}', { foods: foodList(foods, t) }) : t(short ? 'none named' : 'You named no allergen that the data labels');
+    }
+    case 'open': return t(short ? 'open now' : 'The kitchen takes orders now');
+    case 'total':
+      if (receipt.second_question.needed) return short ? t('{total}, over', { total }) : needsSecondYes(receipt, t)!;
+      return limit ? t(short ? '{total} of your {limit}' : '{total}, within your {limit}', { total, limit: rupees(Number(limit)) }) : short ? total : t('{total} for all dishes', { total });
+    case 'eta': return limit ? t(short ? '{minutes} of your {limit} min' : 'About {minutes} minutes, within your {limit}', { minutes, limit }) : t(short ? 'about {minutes} min' : 'About {minutes} minutes', { minutes });
+  }
+}
+
 /** The result of a check in a few words. The full sentence of the server and its data stand in the fold below. */
-export function shortCheck({ rule, passed, says }: ReceiptCheck, receipt: Receipt): string {
+export function shortCheck(check: ReceiptCheck, receipt: Receipt, t = WORDS.en): string {
+  if (t.language !== 'en') return inWords(check, receipt, t, true);
+  const { rule, passed, says } = check;
   const { total, delivery } = receipt;
   if (!passed) return says;
-  const limit = first(says, /your limit of (\d+)/);
+  const limit = limitOf(check);
   switch (rule) {
-    case 'diet': return first(says, /fits an? (\w+) diet/)?.replace('nonveg', 'no limits') ?? 'fits each diet';
+    case 'diet': return dietOf(check)?.replace('nonveg', 'no limits') ?? 'fits each diet';
     case 'allergens':
-      if (says.includes('person who eats it')) return 'no avoided food listed';
-      return says.startsWith('No allergen') ? 'none named' : `no ${plain(first(says, /^No dish lists ([^.]+)\./) ?? 'match')} listed`;
+      if (perPerson(check)) return 'no avoided food listed';
+      return says.startsWith('No allergen') ? 'none named' : `no ${plain(foodsOf(check)?.join(', ') ?? 'match')} listed`;
     case 'open': return 'open now';
     case 'total': return needsSecondYes(receipt) ? `${rupees(total)}, over` : limit ? `${rupees(total)} of your ${rupees(Number(limit))}` : rupees(total);
     case 'eta': return limit ? `${delivery.eta_minutes} of your ${limit} min` : `about ${delivery.eta_minutes} min`;
@@ -73,7 +91,8 @@ export function shortCheck({ rule, passed, says }: ReceiptCheck, receipt: Receip
 }
 
 /** The same in one sentence. A total that brings the second question says so before the yes. */
-export function longCheck(check: ReceiptCheck, receipt: Receipt): string {
+export function longCheck(check: ReceiptCheck, receipt: Receipt, t = WORDS.en): string {
+  if (t.language !== 'en') return inWords(check, receipt, t, false);
   const { rule, passed, says } = check;
   const limit = first(says, /your limit of (\d+)/);
   if (rule === 'total' && passed) return needsSecondYes(receipt) ?? (limit ? `${rupees(receipt.total)}, within your ${rupees(Number(limit))}` : `${rupees(receipt.total)} for all dishes`);
@@ -85,9 +104,9 @@ export function longCheck(check: ReceiptCheck, receipt: Receipt): string {
 }
 
 /** "₹544 is over your ₹500 budget", from the reasons of the server. Null when one yes is enough. */
-export function needsSecondYes({ total, second_question }: Receipt): string | null {
+export function needsSecondYes({ total, second_question }: Receipt, t = WORDS.en): string | null {
   if (!second_question.needed) return null;
   const budget = second_question.reasons.map((reason) => first(reason, /your budget of (\d+)/)).find(Boolean);
   const above = second_question.reasons.map((reason) => first(reason, /above (\d+) rupees/)).find(Boolean);
-  return budget ? `${rupees(total)} is over your ${rupees(Number(budget))} budget` : `${rupees(total)} is above ${rupees(Number(above))}, so I ask twice`;
+  return budget ? t('{total} is over your {limit} budget', { total: rupees(total), limit: rupees(Number(budget)) }) : t('{total} is above {limit}, so I ask twice', { total: rupees(total), limit: rupees(Number(above)) });
 }

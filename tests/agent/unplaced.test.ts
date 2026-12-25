@@ -275,3 +275,12 @@ describe('spoken', () => {
     }
   });
 });
+
+describe('a dish that is taken back at once', () => {
+  it.each(['naku dosa kaadu kaadu kadai paneer kavali', 'dosa nahi nahi kadai paneer chahiye', 'mujhe dosa nahi kadai paneer chahiye', 'దోస కాదు కాదు కడాయి పనీర్ కావాలి', 'डोसा नहीं नहीं कड़ाही पनीर चाहिए'])('%s: no question', (message) => (
+    expect(unplacedFoods(message, { held: [] })).toEqual([])
+  ));
+  it.each(['dosa nahi paneer nahi chahiye', 'dosa nahi paneer', 'doodh wali biryani nahi paneer chahiye', 'dosa kaadu paneer vaddu', 'दोसा नहीं पनीर नहीं चाहिए'])('%s: it still asks', (message) => (
+    expect(unplacedFoods(message, { held: [] })).toEqual(['dairy'])
+  ));
+});

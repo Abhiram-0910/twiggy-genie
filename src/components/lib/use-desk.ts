@@ -18,7 +18,8 @@ import { useHistory } from './use-history';
 import { useHostGroup } from './use-host-group';
 import { CHOSEN } from '@/agent/language-wish';
 import { shownLine } from '@/voice/shown';
-import { useLanguage } from './use-language';
+import type { Sentence } from '@/components/words';
+import { useLanguage, useWords } from './use-language';
 import { languageNamed, type Say, type SpokenMessage, useLiveVoice } from './use-live-voice';
 import { type SpokenWith, useStreamingChat } from './use-streaming-chat';
 
@@ -45,6 +46,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
   const active = hasAccount(identity);
   const account = useAccount(active);
   const answers = useLanguage(active);
+  const t = useWords();
   const cart = useCart(active);
   const { load: loadCart, hear: hearCart, withdraw, dismiss } = cart;
   const group = useHostGroup(active, loadCart);
@@ -58,7 +60,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
   const [asked, setAsked] = useState<AskedFor | null>(null);
   const hearAsk = useCallback((ask: AskInput) => setAsked((before) => mergeAsked(before, readAsk(ask))), []);
   const [cartAtSend, setCartAtSend] = useState('');
-  const [dropNote, setDropNote] = useState<string | null>(null);
+  const [dropNote, setDropNote] = useState<Sentence | null>(null);
   const billRef = useRef<Receipt | null>(null);
   const pendingTaken = useRef(false);
   /** Counts what the user sent, and which of it is being tried again right now. */
@@ -106,7 +108,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     billRef.current = bill?.receipt ?? null;
   });
   const hand = useHand({
-    cart, asked, limits: fromGenie?.limits ?? {}, bill, chatReceiptId, onEdited: setEditedId, onCart: () => { if (group.group) void loadGroup(); }, onPlaced: orders.hearOrder, onLost: orders.lookAgain,
+    t, cart, asked, limits: fromGenie?.limits ?? {}, bill, chatReceiptId, onEdited: setEditedId, onCart: () => { if (group.group) void loadGroup(); }, onPlaced: orders.hearOrder, onLost: orders.lookAgain,
   });
   const { forget: forgetHand } = hand;
   const turns = useMemo(() => readTurns(messages), [messages]);
@@ -119,11 +121,14 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     forgetHand();
     beginMessage();
   }, [cart.cart, beginMessage, forgetHand]);
+  /** What each spoken message looks like for the eyes, also further up in the talk. */
+  const [shownFor, setShownFor] = useState<Record<string, string>>({});
   /** The newest spoken message, for "What I heard". `shown`: the same sentence in the language that was spoken, only for the eyes. */
   const [lastHeard, setLastHeard] = useState<{ understood: string; heard: string; shown: string } | null>(null);
   const sendSpoken = useCallback((text: string, spoken?: SpokenWith, shown = text) => {
     begin();
     setLastHeard(spoken?.heard !== undefined ? { understood: text, heard: spoken.heard, shown } : null);
+    if (shown !== text) setShownFor((before) => ({ ...before, [text]: shown }));
     return sendText(text, spoken);
   }, [begin, sendText]);
 
@@ -211,11 +216,12 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     draft.set('');
     hush();
     setLastHeard(null);
+    setShownFor({});
   }, [isBusy, orders, chat, forgetHand, draft, hush]);
 
   return {
     identity, limits, draft, answers, account, cart, group, orders, history, chips, chat, turns, bill, gone, hand, fromGenie, dropNote,
-    asked: mergeAsked(asked, cart.cart?.asked_for ?? null), voice, lastHeard, send, sayYes, retry, stop, startOver, rulesChanged,
+    asked: mergeAsked(asked, cart.cart?.asked_for ?? null), voice, lastHeard, shownFor, send, sayYes, retry, stop, startOver, rulesChanged,
   };
 }
 export type Desk = ReturnType<typeof useDesk>;

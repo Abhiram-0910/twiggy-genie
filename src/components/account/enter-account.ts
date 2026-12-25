@@ -1,9 +1,10 @@
 import type { Profile } from '@/contract';
+import type { Sentence } from '@/components/words';
 import { authClient, clearGuestToken } from '@/components/lib/auth-client';
 import { timedFetch } from '@/components/lib/timed-fetch';
 
 type Input = { email: string; password: string; name?: string };
-const NO_NETWORK = 'I cannot reach the server. Check your connection and try again.';
+const NO_NETWORK: Sentence = 'I cannot reach the server. Check your connection and try again.';
 
 /** With the new cookie only, because the guest token would still speak for the guest. */
 async function ask(init?: RequestInit): Promise<{ ok: boolean; refusal?: { code: string } } | null> {
@@ -26,7 +27,7 @@ async function takeRulesAlong({ city, diet, allergens, unlabelled_allergies, bud
 }
 
 export type Entered = { wrong: string | null; made: boolean };
-const RULES_LEFT = 'Your account is ready, but your rules did not come with you yet. Press the button again, I keep them until then.';
+const RULES_LEFT: Sentence = 'Your account is ready, but your rules did not come with you yet. Press the button again, I keep them until then.';
 
 /** Logs in, or signs up when there is a name. `made`: the account exists, so another try only takes the rules along. */
 export async function enterAccount({ email, password, name }: Input, guest: Profile | null, made = false): Promise<Entered> {

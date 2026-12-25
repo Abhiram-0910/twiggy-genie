@@ -1,0 +1,54 @@
+/** npx tsx scripts/language-check.ts: writes docs/language-check.md, every sentence that code says, beside its English one. */
+import { writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import type { Language } from '@/agent/language';
+import { foodIn, LANGUAGES, sentencesIn } from '@/agent/sentences';
+import { hi } from '@/components/words/hi';
+import { te } from '@/components/words/te';
+import { spokenIn } from '@/voice/sentences';
+
+/** The values that stand in for a dish, a food or a sum. */
+const bill = { items: [{ name: 'Masala Dosa', quantity: 2 }], total: 240 };
+const FOODS = ['peanut', 'tree_nut', 'dairy', 'gluten', 'egg', 'soy', 'shellfish'];
+const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+const row = (...cells: string[]) => `| ${cells.map(cell).join(' | ')} |`;
+const asked = ({ question, options = [] }: { question: string; options?: string[] }) => [question, options.length ? `[${options.join('] [')}]` : ''].filter(Boolean).join(' ');
+
+/** What Genie says without a model, in the order in which it matters. */
+function genie(language: Language): Record<string, string> {
+  const say = sentencesIn(language);
+  const voice = spokenIn(language);
+  const [food, two] = [foodIn('peanut', language), foodIn('dairy', language)];
+  return {
+    ...Object.fromEntries(FOODS.map((name) => [`food ${name}`, foodIn(name, language)])),
+    'question: a food': asked(say.safety.food(food, 0)), 'question: an amount': asked(say.safety.sum('', 500)), 'question: both': asked(say.safety.both(two, 500)),
+    'question: no label': asked(say.unlabelled(['mustard'])), 'closing question': say.closing(bill), 'second yes': asked(say.second_yes(2400, ['The total is above ₹2,000.'])),
+    'bill, read aloud': voice.bill('2 Masala Dosa', 'Curry Leaf', 25, 240), 'asked once more': voice.again, 'tap instead': voice.tap, 'tap, high total': voice.tap_high(2400),
+    'also heard': voice.also([voice.no(food), voice.diet('veg'), voice.price(300), voice.minutes(30)]), 'spoken yes': say.spoken_yes,
+    ...Object.fromEntries((['placed', 'look_again', 'new_receipt', 'here', 'order_unknown', 'cut_off', 'cut_off_nothing', 'language_set', 'as_spoken', 'food_question', 'item_question', 'restaurant_question'] as const).map((key) => [key, say[key]])),
+    restaurant_missing: say.restaurant_missing('Curry Leaf'), 'no answer': voice.lost,
+    ...Object.fromEntries(Object.entries(say.refused).map(([code, text]) => [`refused ${code}`, text])),
+    ...Object.fromEntries(Object.entries(say.errors).map(([code, text]) => [`error ${code}`, text])),
+  };
+}
+
+export function languageCheck(): string {
+  const all = Object.fromEntries(LANGUAGES.map((language) => [language, genie(language)])) as Record<Language, Record<string, string>>;
+  const keys = [...new Set(LANGUAGES.flatMap((language) => Object.keys(all[language])))];
+  return [
+    '# Sentences to check with a native speaker', '',
+    'Written by `npx tsx scripts/language-check.ts` from the code, so do not edit it by hand. Correct a sentence in the file named above its table, then run the script again.', '',
+    '**No sentence in this file was read by a native speaker yet.** The first part of each table is about allergens, diet, money and the yes. Please read that part first: a wrong word there can cost somebody money or health.', '',
+    '`{total}`, `{foods}` and the like stand for values. They must stay as they are. Names of dishes and restaurants, prices and numbers stay as the data has them.', '',
+    '## What Genie says (src/agent/sentences.ts, src/voice/sentences.ts)', '',
+    'An empty cell under English means that English takes the sentence of the server, which names the dish and the numbers. Shown with an example bill.', '',
+    row('Where', 'English', 'Hinglish', 'Hindi', 'Telugu'), row('---', '---', '---', '---', '---'),
+    ...keys.map((key) => row(key, ...LANGUAGES.map((language) => all[language][key] ?? ''))), '',
+    '## The page (src/components/words/hi.ts, src/components/words/te.ts)', '',
+    'Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglish, and the page stays English.', '',
+    row('English', 'Hindi', 'Telugu'), row('---', '---', '---'),
+    ...(Object.keys(hi) as (keyof typeof hi)[]).map((key) => row(key, hi[key], te[key])), '',
+  ].join('\n');
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) writeFileSync('docs/language-check.md', languageCheck());

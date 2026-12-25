@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { saveProfile } from '@/components/lib/api';
 import { refusalWords } from '@/components/lib/refusal-words';
+import { useWords } from '@/components/lib/use-language';
 import type { Desk } from '@/components/lib/use-desk';
 import { type EatingRules, wordsOf } from '@/components/parts/RulePicker';
 import type { City, Profile } from '@/contract';
@@ -12,6 +13,7 @@ const START = { diet: 'nonveg' as const, allergens: [], words: '' };
 
 /** The profile as fields. Nothing is stored until Save, and the page says when the server has it. */
 export function useProfileForm(profile: Profile | null, { rulesChanged }: Pick<Desk, 'rulesChanged'>) {
+  const t = useWords();
   const [rules, setRules] = useState<EatingRules>(profile ? { diet: profile.diet, allergens: profile.allergens, words: profile.unlabelled_allergies.join(', ') } : START);
   const [city, setCity] = useState<City | ''>(profile?.city ?? '');
   const [address, setAddress] = useState(profile?.address?.text ?? '');
@@ -31,21 +33,21 @@ export function useProfileForm(profile: Profile | null, { rulesChanged }: Pick<D
     setProblem(null);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => touch(setPlace)({ lat: Number(coords.latitude.toFixed(5)), lng: Number(coords.longitude.toFixed(5)) }),
-      () => setProblem('I could not find your place. I measure to the middle of the city then.'),
+      () => setProblem(t('I could not find your place. I measure to the middle of the city then.')),
     );
   }
   async function save() {
-    if (!city) return setProblem('Choose your city first.');
+    if (!city) return setProblem(t('Choose your city first.'));
     const amount = budget.trim() ? Number(budget) : null;
-    if (amount !== null && (!Number.isInteger(amount) || amount < 1)) return setProblem('The amount must be a whole number of rupees.');
-    if (place && !address.trim()) return setProblem('Write your address too, the place alone does not tell a rider the door.');
+    if (amount !== null && (!Number.isInteger(amount) || amount < 1)) return setProblem(t('The amount must be a whole number of rupees.'));
+    if (place && !address.trim()) return setProblem(t('Write your address too, the place alone does not tell a rider the door.'));
     setBusy(true);
     const res = await saveProfile({
       city, diet: rules.diet, allergens: [...rules.allergens, ...wordsOf(rules.words)], budget: amount,
       address: address.trim() ? { text: address.trim(), lat: place?.lat ?? null, lng: place?.lng ?? null } : null,
     });
     setBusy(false);
-    if (!res.ok) return setProblem(refusalWords(res.refusal));
+    if (!res.ok) return setProblem(refusalWords(res.refusal, t));
     rulesChanged(res.profile);
     setProblem(null);
     setSavedAt(new Date().toISOString());

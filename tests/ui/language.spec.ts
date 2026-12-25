@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test';
-import { faults, inView, replay, setup, stream } from './helpers';
+import { expect, type Page, test } from '@playwright/test';
+import { faults, inView, MESSAGES, recorded, replay, setup, shoot, stream } from './helpers';
 
 test.use({ ...setup, viewport: { width: 1536, height: 775 } });
 const LABEL = 'Language of Genie’s answers';
+const PICK = '#answer-language-here';
 const NAMES = ['Same as I speak', 'English', 'हिन्दी', 'తెలుగు', 'Hinglish'];
 
 test('a visitor chooses, becomes a guest, signs up, and the new account has the language', async ({ page, request }) => {
@@ -16,26 +17,27 @@ test('a visitor chooses, becomes a guest, signs up, and the new account has the 
   expect(await (await stored).json()).toEqual({ ok: true, language: 'te' });
 
   await page.goto('/signup');
-  const asked = page.getByLabel('Which language should Genie answer in?');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'te');
+  const asked = page.getByLabel('Genie ఏ భాషలో సమాధానం ఇవ్వాలి?');
   await expect(asked).toHaveValue('te');
   await expect(asked).not.toHaveAttribute('required');
-  await page.getByLabel('Your name').fill('Asha');
-  await page.getByLabel('Email').fill(`asha-${Date.now()}@example.com`);
-  await page.getByLabel('Password').fill('a-long-password-1');
+  await page.locator('#name').fill('Asha');
+  await page.locator('#email').fill(`asha-${Date.now()}@example.com`);
+  await page.locator('#password').fill('a-long-password-1');
   const again = page.waitForResponse((res) => res.url().endsWith('/api/language') && res.request().method() === 'PUT');
-  await page.getByRole('button', { name: 'Create my account' }).click();
+  await page.getByRole('button', { name: 'నా ఖాతా సృష్టించు' }).click();
   expect(await (await again).json()).toEqual({ ok: true, language: 'te' });
   await expect(page).toHaveURL(/\/profile$/);
   // What the server knows about the account, not what the browser remembers.
   expect(await (await page.request.get('/api/language')).json()).toEqual({ ok: true, language: 'te' });
 
-  const inProfile = page.getByLabel('Genie answers in');
+  const inProfile = page.locator('.sheet #answer-language');
   await expect(inProfile).toHaveValue('te');
   await inProfile.selectOption('hi');
   await expect.poll(async () => (await (await page.request.get('/api/language')).json() as { language: string }).language).toBe('hi');
   await page.reload();
-  await expect(page.getByLabel('Genie answers in')).toHaveValue('hi');
-  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.locator('.sheet #answer-language')).toHaveValue('hi');
+  await page.getByRole('button', { name: 'लॉग आउट' }).click();
   await expect(page).toHaveURL(/\/order$/);
   await expect(page.getByLabel(LABEL), 'the next person starts without it').toHaveValue('auto');
   expect((await request.get('/api/language')).status()).toBe(401);
@@ -51,10 +53,10 @@ test('Genie changed it in the chat, so the control shows it. A choice that is no
   await page.getByRole('textbox').fill('Reply in Telugu');
   await page.getByRole('textbox').press('Enter');
   await expect(page.locator('.it')).toHaveText('ఇక నుంచి తెలుగులో సమాధానం ఇస్తాను.');
-  await expect(page.getByLabel(LABEL)).toHaveValue('te');
-  await page.getByLabel(LABEL).selectOption('hi');
-  await expect(page.locator('.hint')).toHaveText('I could not store the language. Please try again.');
-  await expect(page.getByLabel(LABEL)).toHaveValue('te');
+  await expect(page.locator(PICK)).toHaveValue('te');
+  await page.locator(PICK).selectOption('hi');
+  await expect(page.locator('.hint')).toHaveText('భాషను భద్రపరచలేకపోయాను. మళ్లీ ప్రయత్నించండి.');
+  await expect(page.locator(PICK)).toHaveValue('te');
 });
 
 for (const [width, height] of [[1536, 775], [390, 844], [844, 390], [320, 568]] as const) {
@@ -62,9 +64,67 @@ for (const [width, height] of [[1536, 775], [390, 844], [844, 390], [320, 568]] 
     await page.setViewportSize({ width, height });
     await replay(page, { 'GET /api/language': { ok: true, language: 'te' } });
     await page.goto('/order');
-    await expect(page.getByLabel(LABEL)).toHaveValue('te');
+    await expect(page.locator(PICK)).toHaveValue('te');
     expect(await faults(page)).toEqual([]);
     expect(await inView(page, '#answer-language-here')).toEqual([]);
     expect(await inView(page, '.bar .live')).toEqual([]);
+  });
+}
+
+/** Latin words that are left on the page, without the names and values of the data and without what the model and the user wrote. */
+const english = (page: Page, names: string[]) => page.evaluate((known) => {
+  const left: string[] = [];
+  const walk = document.createTreeWalker(document.querySelector('.app')!, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const el = walk.currentNode.parentElement!;
+    if (el.closest('.it, .me, .steps p, option, svg, [aria-hidden=true]')) continue;
+    const text = known.reduce((rest, name) => rest.replaceAll(name, ' '), walk.currentNode.textContent!);
+    if (/[A-Za-z]{2,}/.test(text)) left.push(text.trim());
+  }
+  return [...new Set(left)];
+}, [...names, 'Twiggy', 'Genie', 'Google', 'MCP']);
+
+for (const language of ['hi', 'te'] as const) {
+  test(`${language}: the order page, the bill and the placed order. Total, five checks and yes are in view at all three sizes`, async ({ page }) => {
+    await replay(page, { 'GET /api/language': { ok: true, language } });
+    const { restaurant, items } = recorded.cart as unknown as { restaurant: { name: string } | null; items: { name: string }[] };
+    const names = [...new Set([...(JSON.stringify(recorded).match(/(?<=\\?"name\\?":\\?")[^"\\]+/g) ?? []), restaurant?.name, ...items.map(({ name }) => name), 'Bengaluru'])].filter((name) => name !== undefined).sort((a, b) => b.length - a.length);
+    await page.goto('/order');
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await expect(page.locator('.rule-list li')).toHaveCount(5);
+    expect(await english(page, names)).toEqual([]);
+    await shoot(page, `${language}-ask`);
+    await page.getByRole('textbox').fill(MESSAGES[0]!);
+    await page.getByRole('textbox').press('Enter');
+    await expect(page.locator('.sheet .live.ready')).toBeEnabled();
+    expect(await english(page, names)).toEqual([]);
+    await shoot(page, `${language}-bill`);
+    for (const [width, height] of [[1536, 775], [390, 844], [844, 390]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(500);
+      expect(await faults(page), `${width}x${height}`).toEqual([]);
+      await expect(page.locator('.checks li')).toHaveCount(5);
+      for (const part of ['.sheet .total', '.checks li', '.sheet .live']) expect(await inView(page, part), `${width}x${height}`).toEqual([]);
+    }
+    await page.setViewportSize({ width: 1536, height: 775 });
+    await page.locator('.sheet .live.ready').click();
+    await expect(page.locator('.sheet .word')).toBeVisible();
+    expect(await english(page, names)).toEqual([]);
+    await shoot(page, `${language}-placed`);
+  });
+  test(`${language}: sign-up, log-in and Profile, with nothing cut and no English left`, async ({ page }) => {
+    await replay(page, { 'GET /api/language': { ok: true, language } });
+    for (const path of ['/signup', '/login', '/profile'] as const) {
+      await page.goto(path);
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      await page.waitForTimeout(600);
+      expect(await english(page, ['Bengaluru', 'http://localhost:3000/mcp']), path).toEqual([]);
+      for (const [width, height] of [[1536, 775], [390, 844], [844, 390]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
+        expect(await faults(page).then((all) => all.filter((fault) => !fault.startsWith('the page is'))), `${path} ${width}x${height}`).toEqual([]);
+      }
+      await shoot(page, `${language}${path.replace('/', '-')}`);
+    }
   });
 }

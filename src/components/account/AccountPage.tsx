@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
+import { useWords } from '@/components/lib/use-language';
 import { ruleRows } from '@/components/lib/rule-rows';
 import { Button } from '@/components/parts/Button';
 import { Field } from '@/components/parts/Field';
@@ -18,6 +19,7 @@ type AccountPageProps = { isNew: boolean; minPassword: number };
 /** Log in and sign up are the same page with one field more. */
 export function AccountPage({ isNew, minPassword }: AccountPageProps) {
   const { identity, account, answers, limits } = useTheDesk();
+  const t = useWords();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,7 +28,7 @@ export function AccountPage({ isNew, minPassword }: AccountPageProps) {
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState(false);
   const guest = identity.kind === 'guest' ? account.profile : null;
-  const kept = guest ? ruleRows({ profile: guest, asked: null, fromGenie: null, typed: '', askAgainAbove: limits.askAgainAbove }).filter(({ on }) => on) : [];
+  const kept = guest ? ruleRows({ profile: guest, asked: null, fromGenie: null, typed: '', askAgainAbove: limits.askAgainAbove }, t).filter(({ on }) => on) : [];
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -42,34 +44,34 @@ export function AccountPage({ isNew, minPassword }: AccountPageProps) {
   }
   return (
     <Frame
-      label={isNew ? 'Sign up' : 'Log in'}
+      label={t(isNew ? 'Sign up' : 'Log in')}
       stage={(
         <section className="view page">
-          <h1 className="big">{isNew ? 'Tell me once' : 'Welcome back'}</h1>
-          <p className="lead">{isNew ? 'Your city, your diet and what you never eat stay with you, on every device and in other assistants.' : 'Your rules, your usual dishes and your orders are waiting.'}</p>
+          <h1 className="big">{t(isNew ? 'Tell me once' : 'Welcome back')}</h1>
+          <p className="lead">{t(isNew ? 'Your city, your diet and what you never eat stay with you, on every device and in other assistants.' : 'Your rules, your usual dishes and your orders are waiting.')}</p>
           {isNew && kept.length > 0 && (
-            <div><p className="q">This comes with you</p><ul className="steps">{kept.map(({ id, name: rule, value }) => <li key={id}><Tick /><span>{rule}: {value}</span></li>)}</ul></div>
+            <div><p className="q">{t('This comes with you')}</p><ul className="steps">{kept.map(({ id, name: rule, value }) => <li key={id}><Tick /><span>{rule}: {value}</span></li>)}</ul></div>
           )}
           <Genie className="after" happy />
         </section>
       )}
       sheet={identity.kind === 'user' ? (
-        <div className="part"><h2>You are logged in</h2><p className="soft">As {identity.email}</p><div className="foot"><Link className="btn firm wide" href="/order">Order something</Link><Link className="btn wide" href="/profile">Your rules</Link></div></div>
+        <div className="part"><h2>{t('You are logged in')}</h2><p className="soft">{t('As {email}', { email: identity.email ?? '' })}</p><div className="foot"><Link className="btn firm wide" href="/order">{t('Order something')}</Link><Link className="btn wide" href="/profile">{t('Your rules')}</Link></div></div>
       ) : (
         <form className="part" onSubmit={(event) => void submit(event)}>
-          <h2>{isNew ? 'Sign up' : 'Log in'}</h2>
+          <h2>{t(isNew ? 'Sign up' : 'Log in')}</h2>
           <div className="scroll">
-            {isNew && <Field id="name" label="Your name" autoComplete="name" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />}
-            <Field id="email" label="Email" type="email" inputMode="email" autoComplete="email" required maxLength={200} value={email} onChange={(event) => setEmail(event.target.value)} />
+            {isNew && <Field id="name" label={t('Your name')} autoComplete="name" required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />}
+            <Field id="email" label={t('Email')} type="email" inputMode="email" autoComplete="email" required maxLength={200} value={email} onChange={(event) => setEmail(event.target.value)} />
             <Field
-              id="password" label="Password" type="password" autoComplete={isNew ? 'new-password' : 'current-password'} required minLength={isNew ? minPassword : 1} maxLength={128}
-              help={isNew ? `At least ${minPassword} characters` : undefined} problem={problem} value={password} onChange={(event) => setPassword(event.target.value)}
+              id="password" label={t('Password')} type="password" autoComplete={isNew ? 'new-password' : 'current-password'} required minLength={isNew ? minPassword : 1} maxLength={128}
+              help={isNew ? t('At least {count} characters', { count: minPassword }) : undefined} problem={problem && t.any(problem)} value={password} onChange={(event) => setPassword(event.target.value)}
             />
-            {isNew && <LanguagePick label="Which language should Genie answer in?" value={answers.language} onChange={(next) => void answers.choose(next)} />}
+            {isNew && <LanguagePick label={t('Which language should Genie answer in?')} value={answers.language} onChange={(next) => void answers.choose(next)} />}
           </div>
           <div className="foot">
-            <Button type="submit" className="firm wide" busy={busy}>{made ? 'Take my rules along' : isNew ? 'Create my account' : 'Log in'}</Button>
-            <Link className="btn wide" href={isNew ? '/login' : '/signup'}>{isNew ? 'I have an account' : 'I am new here'}</Link>
+            <Button type="submit" className="firm wide" busy={busy}>{t(made ? 'Take my rules along' : isNew ? 'Create my account' : 'Log in')}</Button>
+            <Link className="btn wide" href={isNew ? '/login' : '/signup'}>{t(isNew ? 'I have an account' : 'I am new here')}</Link>
           </div>
         </form>
       )}

@@ -74,6 +74,8 @@ const HARMLESS = [
   `(?:no,? no|nahi+n?,? nahi+n?|arre nahi+n?|नहीं,? नहीं|కాదు,? కాదు),? (?=(?:\\p{L}+ ){0,2}(?:i |we |give|get|make|chahiye|चाहिए|కావాలి|\\p{L}+ (?:chahiye|चाहिए|కావాలి)))`,
   '(?:um+|uh+|(?<!(?:the|an) )er+|hmm+|i mean|you know|no,? wait|matlab|मतलब|అంటే)(?!\\p{L})',
 ].map((words) => new RegExp(`${START}(?:${words})`, 'gu'));
+/** "Dosa kaadu kaadu, paneer biryani kavali": the message begins with the dish that he takes back. Only a dish without a food that is asked about, and only before a wish. */
+const TAKEN_BACK = new RegExp(`^ ?(?:(?:naku|mujhe|muje|humko|నాకు|मुझे|i want|give me) )?(?:(?:ek|oka|a|एक|ఒక) )?(?:${[...DISHES].join('|')}|डोसा|दोसा|बिरयानी|इडली|वड़ा|రోటీ|దోస|దోశ|బిర్యానీ|ఇడ్లీ|వడ)(?: (?:kavali|chahiye|चाहिए|కావాలి))?(?:,? (?:nahi+n?|kaadu|kadu|नहीं|కాదు))+,? (?=(?:(?!nahi|नहीं|kaadu|vaddu|కాదు|వద్దు)[\\p{L}\\p{M}@_]+ ){1,5}(?:chahiye|kavali|चाहिए|కావాలి))`, 'u');
 /** Says about a food that there is no allergy, or that it may come. */
 const FINE = [
   `(?:${START}(?:not|no|never|without)|n't)(?: \\p{L}+){0,2} ${SPEAKS}(?: (?:to|of|from|with|against))?(?: ${FILLER}@\\w+(?: ?(?:${JOINED}|${OR}) ?@\\w+)*)?`,
@@ -129,7 +131,7 @@ export function unplacedFoods(message: string, { held, last = '', cart }: Known)
   const asked = open(text);
   if (!asked.length) return [];
 
-  const calm = HARMLESS.reduce((rest, words) => rest.replace(words, ' '), text);
+  const calm = HARMLESS.reduce((rest, words) => rest.replace(words, ' '), text.replace(TAKEN_BACK, ' '));
   // "Swap the paneer": the food is on the cart, so the sentence is about that dish.
   const onCart = new Set((cart?.items ?? []).flatMap(({ name }) => foodsIn(tagged(plain(name)))));
   const edits = foodsIn(calm).some((food) => onCart.has(food));

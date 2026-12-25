@@ -222,6 +222,8 @@ const FOOD_NAMES: Record<Language, Record<Allergen, string>> = {
   Hindi: { peanut: 'मूँगफली', tree_nut: 'काजू-बादाम जैसे नट्स', dairy: 'दूध (डेयरी)', gluten: 'ग्लूटेन', egg: 'अंडा', soy: 'सोया', shellfish: 'झींगा (शेलफ़िश)' },
   Telugu: { peanut: 'పల్లీలు', tree_nut: 'జీడిపప్పు, బాదం వంటి నట్స్', dairy: 'పాలు (డెయిరీ)', gluten: 'గ్లూటెన్', egg: 'గుడ్డు', soy: 'సోయా', shellfish: 'రొయ్యలు (షెల్‌ఫిష్)' },
 };
+/** A food that the data labels, by its name in this language. Any other word stays as the user said it. */
+export const foodIn = (food: string, language: Language) => (food in FOOD_NAMES[language] ? FOOD_NAMES[language][food as Allergen] : food.replaceAll('_', ' '));
 const OR: Record<Language, string> = { English: ' or ', Hinglish: ' ya ', Hindi: ' या ', Telugu: ' లేదా ' };
 /** The question about what code could not place. The smallest open amount is asked first. */
 export function safetyQuestion({ allergens, sums }: Open, language: Language): ChatQuestion {

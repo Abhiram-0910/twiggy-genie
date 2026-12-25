@@ -1,5 +1,6 @@
 import { isFriendLine } from '@/components/lib/till-state';
-import { many, rupees } from '@/components/lib/words';
+import { useWords } from '@/components/lib/use-language';
+import { rupees } from '@/components/lib/words';
 import { FoodMark } from '@/components/parts/FoodMark';
 import { QtyStepper } from '@/components/parts/QtyStepper';
 import type { Line, PersonBill } from '@/contract';
@@ -14,10 +15,11 @@ type LinesProps = {
 
 /** The dishes of a cart or a bill. Only the host's own lines can be changed here. */
 export function Lines({ items, people, busy, onChange }: LinesProps) {
+  const t = useWords();
   const line = (item: Line, own: boolean) => (
     <div className="line" key={item.dish_id + item.name}>
-      <div><b><FoodMark type={item.veg_type} />{item.name}</b><span className="soft extra">{rupees(item.unit_price)} each</span></div>
-      {own ? <QtyStepper dish={item.name} quantity={item.quantity} disabled={busy} onChange={(quantity) => onChange(item, quantity)} /> : <span className="soft">{many(item.quantity, 'piece')}</span>}
+      <div><b><FoodMark type={item.veg_type} />{item.name}</b><span className="soft extra">{t('{price} each', { price: rupees(item.unit_price) })}</span></div>
+      {own ? <QtyStepper dish={item.name} quantity={item.quantity} disabled={busy} onChange={(quantity) => onChange(item, quantity)} /> : <span className="soft">{t.count(item.quantity, '{count} piece', '{count} pieces')}</span>}
       <b className="price">{rupees(item.line_total)}</b>
     </div>
   );
@@ -26,7 +28,7 @@ export function Lines({ items, people, busy, onChange }: LinesProps) {
     <div className="lines scroll">
       {people.filter(({ lines }) => lines.length > 0).map((person) => (
         <div key={person.number}>
-          <p className="person"><span>{person.number === 0 ? 'You' : person.name ?? person.label}</span><span>{rupees(person.total)}</span></p>
+          <p className="person"><span>{person.number === 0 ? t('You') : person.name ?? person.label}</span><span>{rupees(person.total)}</span></p>
           {person.lines.map((item) => line(item, person.number === 0))}
         </div>
       ))}

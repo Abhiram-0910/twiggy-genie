@@ -1,9 +1,10 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { type Identity, useIdentity } from '@/components/lib/identity';
 import { useOrderStream } from '@/components/lib/order-stream';
+import { useWords } from '@/components/lib/use-language';
 import { type Desk, type Draft, type Limits, useDesk } from '@/components/lib/use-desk';
 import { isRunning } from '@/components/lib/words';
 import { VoiceBar } from '@/components/order/VoiceParts';
@@ -22,6 +23,8 @@ function DeskOf({ identity, limits, draft, children }: ProviderProps & { identit
   const desk = useDesk(identity, limits, draft);
   const { history, orders, voice } = desk;
   const here = usePathname();
+  const { language } = useWords();
+  useEffect(() => { document.documentElement.lang = language; }, [language]);
   const all = new Map([...(history.orders ?? []), ...Object.values(orders.orders)].map((order) => [order.order_id, order]));
   function hear(next: Order) {
     history.hear(next);

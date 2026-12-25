@@ -2,6 +2,7 @@
 
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { ANSWER_LANGUAGES, type AnswerLanguage } from '@/contract/policy';
+import { pageLanguage, WORDS, type Words } from '@/components/words';
 import { apiFetch } from './api';
 import { useFirstLoad } from './use-first-load';
 
@@ -47,6 +48,9 @@ export function forgetLanguage() {
   keep('auto');
 }
 export const useStoredLanguage = () => useSyncExternalStore(subscribe, stored, () => 'auto' as const);
+
+/** The sentences of the page in the language of the user. */
+export const useWords = (): Words => WORDS[pageLanguage(useStoredLanguage())];
 
 const send = (language: AnswerLanguage) => apiFetch<{ language: AnswerLanguage }>('/api/language', { method: 'PUT', body: JSON.stringify({ language }) });
 

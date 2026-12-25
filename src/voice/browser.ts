@@ -1,0 +1,214 @@
+/** The live conversation in the browser: microphone to Google, voice back, and three functions. It knows nothing of the page. */
+
+const ADDRESS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
+/** Google sends sound with this many samples a second. */
+const VOICE_RATE = 24_000;
+const SILENCE_MS = 60_000;
+/** The transcript has no fixed place beside the call that it belongs to. */
+const TRANSCRIPT_MS = 700;
+const READY_MS = 10_000;
+
+export type LivePhase = 'listening' | 'thinking' | 'speaking';
+/** `stop`: the user said so. `silence`: nothing for a minute. `lost`: the connection broke or a limit was reached. */
+export type LiveEnd = 'stop' | 'silence' | 'lost';
+export type LiveHooks = {
+  /** One spoken message. Resolves with the words to read aloud. */
+  ask: (message: { understood: string; heard: string; language: string }) => Promise<string>;
+  open: (page: string) => void;
+  phase: (phase: LivePhase) => void;
+  /** What was said since the last answer, while it is said. */
+  hearing: (text: string) => void;
+  /** An answer was read to its end, and nobody interrupted it. */
+  read: (said: string) => void;
+  end: (why: LiveEnd) => void;
+};
+
+type Call = { id: string; name: string; args?: Record<string, unknown> };
+type FromGoogle = {
+  setupComplete?: object;
+  toolCall?: { functionCalls?: Call[] };
+  toolCallCancellation?: { ids?: string[] };
+  serverContent?: {
+    modelTurn?: { parts?: { inlineData?: { data: string } }[] };
+    inputTranscription?: { text?: string };
+    outputTranscription?: { text?: string };
+    interrupted?: boolean;
+    turnComplete?: boolean;
+  };
+};
+
+export const canTalkLive = () => typeof window !== 'undefined' && 'AudioWorkletNode' in window && 'WebSocket' in window && Boolean(navigator.mediaDevices?.getUserMedia);
+
+function toBase64(samples: Int16Array): string {
+  return btoa(String.fromCharCode(...new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength)));
+}
+function toSound(context: AudioContext, data: string): AudioBuffer | null {
+  const bytes = Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0));
+  const samples = new Int16Array(bytes.buffer, 0, bytes.length >> 1);
+  if (samples.length < 3) return null; // Google sometimes begins with an empty piece
+  const sound = context.createBuffer(1, samples.length, VOICE_RATE);
+  sound.getChannelData(0).set(Float32Array.from(samples, (sample) => sample / 32768));
+  return sound;
+}
+
+type Start = { token: string; model: string; context: AudioContext; microphone: MediaStream; hooks: LiveHooks };
+
+/** Resolves when Google listens. After `end`, or `close()`, the microphone is off and nothing plays. */
+export async function openLive({ token, model, context, microphone, hooks }: Start): Promise<{ close: () => void }> {
+  await context.audioWorklet.addModule('/voice-mic.js');
+  const socket = new WebSocket(`${ADDRESS}?access_token=${encodeURIComponent(token)}`);
+  socket.binaryType = 'arraybuffer';
+  const mic = new AudioWorkletNode(context, 'voice-mic', { numberOfOutputs: 0 });
+  const source = context.createMediaStreamSource(microphone);
+
+  const playing = new Set<AudioBufferSourceNode>();
+  /** Calls that Genie still works on. */
+  const open = new Set<string>();
+  let playUntil = 0;
+  let heard = '';
+  let said = '';
+  let turnOver = false;
+  let done = false;
+  let quiet: ReturnType<typeof setTimeout> | undefined;
+
+  const send = (message: object) => { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message)); };
+  const showPhase = () => { if (!done) hooks.phase(playing.size ? 'speaking' : open.size ? 'thinking' : 'listening'); };
+  const awake = () => {
+    clearTimeout(quiet);
+    // Never in the middle of an answer that Genie prepares or reads.
+    quiet = setTimeout(() => (open.size || playing.size ? awake() : finish('silence')), SILENCE_MS);
+  };
+  function hush() {
+    for (const sound of playing) {
+      sound.onended = null;
+      sound.stop();
+    }
+    playing.clear();
+    playUntil = 0;
+  }
+  function close() {
+    if (done) return;
+    done = true;
+    clearTimeout(quiet);
+    hush();
+    source.disconnect();
+    mic.port.onmessage = null;
+    for (const track of microphone.getTracks()) track.stop();
+    socket.close(1000);
+    void context.close();
+  }
+  function finish(why: LiveEnd) {
+    if (done) return;
+    close();
+    hooks.end(why);
+  }
+  const readToEnd = () => {
+    if (!turnOver || playing.size) return;
+    turnOver = false;
+    if (said.trim()) hooks.read(said.trim());
+    said = '';
+  };
+  function play(data: string) {
+    const sound = toSound(context, data);
+    if (!sound) return;
+    const node = context.createBufferSource();
+    node.buffer = sound;
+    node.connect(context.destination);
+    playUntil = Math.max(playUntil, context.currentTime + 0.06);
+    node.start(playUntil);
+    playUntil += sound.duration;
+    playing.add(node);
+    node.onended = () => {
+      playing.delete(node);
+      awake();
+      showPhase();
+      readToEnd();
+    };
+  }
+  /** Two soft notes: "I have heard you", until Genie has looked. */
+  function chime() {
+    for (const [at, pitch] of [[0, 520], [0.13, 660]] as const) {
+      const note = context.createOscillator();
+      const volume = context.createGain();
+      const from = context.currentTime + at;
+      note.frequency.value = pitch;
+      volume.gain.setValueAtTime(0, from);
+      volume.gain.linearRampToValueAtTime(0.05, from + 0.03);
+      volume.gain.exponentialRampToValueAtTime(0.0001, from + 0.32);
+      note.connect(volume).connect(context.destination);
+      note.start(from);
+      note.stop(from + 0.34);
+    }
+  }
+  async function answer({ id, name, args = {} }: Call) {
+    const respond = (response: object) => { if (open.delete(id)) send({ toolResponse: { functionResponses: [{ id, name, response }] } }); };
+    open.add(id);
+    if (name === 'stop_listening') return finish('stop');
+    if (name === 'open_page') {
+      hooks.open(String(args.page));
+      heard = '';
+      return respond({ done: true });
+    }
+    chime();
+    showPhase();
+    for (let waited = 0; !heard && waited < TRANSCRIPT_MS; waited += 50) await new Promise((resolve) => setTimeout(resolve, 50));
+    const message = { understood: String(args.understood ?? ''), heard: heard.trim(), language: String(args.language ?? '') };
+    heard = '';
+    const say = await hooks.ask(message);
+    if (done) return;
+    respond({ say });
+    showPhase();
+  }
+
+  mic.port.onmessage = ({ data }: MessageEvent<Int16Array>) => send({ realtimeInput: { audio: { data: toBase64(data), mimeType: 'audio/pcm;rate=16000' } } });
+
+  function take({ toolCall, toolCallCancellation, serverContent }: FromGoogle) {
+    // A cancelled call: he has gone on talking. Genie still finishes, but nobody reads that answer aloud.
+    for (const id of toolCallCancellation?.ids ?? []) open.delete(id);
+    if (serverContent) {
+      const { modelTurn, inputTranscription, outputTranscription, interrupted, turnComplete } = serverContent;
+      if (inputTranscription?.text) {
+        heard += inputTranscription.text;
+        hooks.hearing(heard.trim());
+      }
+      if (interrupted) {
+        hush();
+        said = '';
+      }
+      if (outputTranscription?.text) said += outputTranscription.text;
+      for (const { inlineData } of modelTurn?.parts ?? []) if (inlineData) play(inlineData.data);
+      if (turnComplete) {
+        turnOver = !interrupted;
+        readToEnd();
+      }
+      if (inputTranscription || modelTurn || interrupted) awake();
+    }
+    for (const call of toolCall?.functionCalls ?? []) void answer(call);
+    showPhase();
+  }
+
+  await new Promise<void>((resolve, reject) => {
+    const late = setTimeout(() => fail(), READY_MS);
+    const fail = () => {
+      clearTimeout(late);
+      close();
+      reject(new Error('the live voice did not start'));
+    };
+    socket.onopen = () => send({ setup: { model: `models/${model}` } });
+    socket.onclose = fail;
+    socket.onmessage = ({ data }: MessageEvent<ArrayBuffer | string>) => {
+      const message = JSON.parse(typeof data === 'string' ? data : new TextDecoder().decode(data)) as FromGoogle;
+      if (!message.setupComplete) return;
+      clearTimeout(late);
+      socket.onclose = () => finish('lost');
+      socket.onmessage = ({ data: next }: MessageEvent<ArrayBuffer | string>) => take(JSON.parse(typeof next === 'string' ? next : new TextDecoder().decode(next)) as FromGoogle);
+      resolve();
+    };
+  });
+  source.connect(mic);
+  // The device for the sound is gone, as when a headset is taken off on some systems.
+  context.addEventListener('error', () => finish('lost'));
+  awake();
+  showPhase();
+  return { close };
+}

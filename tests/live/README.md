@@ -15,5 +15,5 @@ Manual browser-only test run executed with `playwright-cli` against the live pro
 - **F (Cross-cutting):** Console errors, network requests, overflow/clipping, keyboard `Tab` reachability, >3s loading indicators, `mobile-native` viewport/input/touch rules, and `break-ui` long-name check.
 
 ## Evidence
-- 84 screenshots saved in `/mnt/c/Users/drona/Downloads/live-check/`.
+- 84 screenshots saved in `/mnt/c/Users/<user>/Downloads/live-check/`.
 - Full findings table, suspicions, chat message log (`9 / 16`), and test emails recorded in `log/antigravity.md`.

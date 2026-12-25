@@ -138,7 +138,7 @@ No package or contract changes were needed in this round.
 - Added `/group` (`src/app/(web)/group/page.tsx`), `Group` nav link (`SiteHeader.tsx`), host group cart controls (`CartPanel.tsx`, `use-order-desk.ts`), and `Who ordered what` bill breakdowns (`OrderTracker.tsx`, `orders/page.tsx`) with `#<link_token>` hash links, `sessionStorage` `friend_key`, mandatory host-visibility disclosure, 5-second visibility-gated polling, and composite React keys (`${dish_id}-${idx}`).
 - Added quiet `"Your usual"` and time-of-day suggestion buttons above `#chat-prompt` (`GET /api/suggestions` -> `POST /api/cart`), `data-rules` handling in `use-streaming-chat.ts`, and the 12-second silence abort-and-reconnect watchdog in `order-stream.ts`.
 - Applied `mobile-native` (`@media (pointer: coarse)` 16px input minimum, compact phone spacing so `Yes` clears the bottom dock) and `break-ui` (`min-w-0`, `break-words`, `table-fixed` cash memo) checks, plus `tests/ui/part-c.spec.ts`.
-- Verified on the final build: `eslint .`, `next typegen && tsc --noEmit`, `next build`, 439/439 Vitest tests (`--maxWorkers=2`), 29/29 Playwright UI tests (`--workers=1`), 0 Hallmark Floor failures, 0 sideways overflow at `390px` and `1440px`, keyboard navigation, 0 browser console errors/warnings, and screenshots without scrolling at `1440 x 900` and `390 x 844` copied to `/mnt/c/Users/drona/Downloads`.
+- Verified on the final build: `eslint .`, `next typegen && tsc --noEmit`, `next build`, 439/439 Vitest tests (`--maxWorkers=2`), 29/29 Playwright UI tests (`--workers=1`), 0 Hallmark Floor failures, 0 sideways overflow at `390px` and `1440px`, keyboard navigation, 0 browser console errors/warnings, and screenshots without scrolling at `1440 x 900` and `390 x 844` copied to `/mnt/c/Users/<user>/Downloads`.
 
 EXTRAS WEB READY
 
@@ -147,7 +147,7 @@ EXTRAS WEB READY
 
 Tested live production (`1cef1f0`) as a first-time stranger in separate private `playwright-cli` browser sessions across `1536 x 775`, `1366 x 650`, `390 x 844`, and `844 x 390`.
 Skills used: `playwright-cli`, `mobile-native`, `break-ui`.
-Screenshots (84 files): `/mnt/c/Users/drona/Downloads/live-check/`.
+Screenshots (84 files): `/mnt/c/Users/<user>/Downloads/live-check/`.
 Known STATE points omitted (`12, 20, 26, 32, 33, 38, 50, 62, 70–79`).
 
 ### Findings table
@@ -200,8 +200,8 @@ Checks on the final build (`PORT=3003`, `AICREDITS_API_KEY=`, `GEMINI_API_KEY=`)
 - `npm run typecheck`: clean.
 - `npm test -- --maxWorkers=4`: 52/52 files, 786 passed, 5 expected failures (open bugs 71–74).
 - `npm run build`: clean.
-- `UI_URL=http://localhost:3003 npx playwright test --workers=1`: 102 passed, 0 failed (3 skipped `pictures.spec.ts`), plus `SHOTS=/mnt/c/Users/drona/Downloads/web-fixes/after` `pictures.spec.ts`: 3/3 passed.
-- Before/after screenshots across `1536 x 775`, `1366 x 650`, `390 x 844`, and `844 x 390` saved in `/mnt/c/Users/drona/Downloads/web-fixes/{before,after}` and visually inspected: total, 5 checks, and Yes button inside window, no sideways scrolling, no text under 14 px.
+- `UI_URL=http://localhost:3003 npx playwright test --workers=1`: 102 passed, 0 failed (3 skipped `pictures.spec.ts`), plus `SHOTS=/mnt/c/Users/<user>/Downloads/web-fixes/after` `pictures.spec.ts`: 3/3 passed.
+- Before/after screenshots across `1536 x 775`, `1366 x 650`, `390 x 844`, and `844 x 390` saved in `/mnt/c/Users/<user>/Downloads/web-fixes/{before,after}` and visually inspected: total, 5 checks, and Yes button inside window, no sideways scrolling, no text under 14 px.
 - Note for lead: the >67s server stall on `/browse` (`C-browse-01`) needs server/DB-side inspection (client now enforces 3s slow message, 12s timeout, and `"Try again"`). Wording of the 5 checks and kitchen note left untouched per prompt.
 
 | Number | Commit | Test | What stays open |

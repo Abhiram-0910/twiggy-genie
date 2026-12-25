@@ -480,7 +480,7 @@ Scripted model on the real server: a bill, a message, an answer with neither a q
 - The sentence of the server: "Mustard: not labelled. The data does not say which dishes contain it. Ask the restaurant before you order." (src/domain/receipt.ts), also in the search results for assistants. The schemas are untouched.
 - The closed line (src/components/order/Checks.tsx): "Mustard: not labelled", "Mustard, Sesame: not labelled", "Mustard and 4 more: not labelled". Open, every food has its own sentence.
 - Measured at 1536 x 775, 390 x 844, 844 x 390 and 360 x 640: not cut, the yes button in view (tests/ui/states.spec.ts). A single food of 40 letters can still be cut on a phone, in its own name; a tap opens it.
-- Pictures of order-12 and order-14 in three sizes: /mnt/c/Users/drona/Downloads/pages-check-4. Looked at.
+- Pictures of order-12 and order-14 in three sizes: `/mnt/c/Users/<user>/Downloads/pages-check-4`. Looked at.
 
 ### F. Point 65, the small part: no half sentence without a word about it
 Red before with a scripted model in 19 of 20 cases: an error in the stream, the output limit, an unknown reason of the provider, a stream without an end, main and spare model breaking one after the other, the spare alone.

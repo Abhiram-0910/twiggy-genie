@@ -58,3 +58,5 @@
 @container stage (max-height: 460px) { .after { height: min(80cqh, 50cqw); } .alone .it, .page:has(.after) .lead { max-width: 50cqw; } .view:has(.notice, .chips) .after { display: none; } .view:has(.notice, .chips) .it { max-width: none; } }
 @container stage (max-height: 120px) { .after { display: none; } .alone .it { max-width: none; } }
 .fly { position: fixed; z-index: 20; pointer-events: none; width: 5rem; left: 0; top: 0; }
+/* On a phone the figure would lie on the list of rules that move into the account. */
+@container stage (max-width: 600px) { .after.roomy { display: none; } }

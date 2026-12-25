@@ -52,7 +52,8 @@ export function AccountPage({ isNew, minPassword }: AccountPageProps) {
           {isNew && kept.length > 0 && (
             <div><p className="q">{t('This comes with you')}</p><ul className="steps">{kept.map(({ id, name: rule, value }) => <li key={id}><Tick /><span>{rule}: {value}</span></li>)}</ul></div>
           )}
-          <Genie className="after" happy />
+          {/* On a phone the list of rules needs the place. */}
+          <Genie className={`after ${isNew && kept.length > 0 ? 'roomy' : ''}`} happy />
         </section>
       )}
       sheet={identity.kind === 'user' ? (

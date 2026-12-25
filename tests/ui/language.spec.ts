@@ -82,7 +82,7 @@ const english = (page: Page, names: string[]) => page.evaluate((known) => {
   while (walk.nextNode()) {
     const el = walk.currentNode.parentElement!;
     if (el.closest('.it, .me, .steps p, option, svg, [aria-hidden=true]')) continue;
-    const text = known.reduce((rest, name) => rest.replaceAll(name, ' '), walk.currentNode.textContent!);
+    const text = known.reduce((rest, name) => rest.replaceAll(name, ' '), walk.currentNode.textContent!).replace(/ord_\S+|\d+:\d+\s?[ap]m/gi, ' ');
     if (/[A-Za-z]{2,}/.test(text)) left.push(text.trim());
   }
   return [...new Set(left)];
@@ -111,6 +111,7 @@ for (const language of ['hi', 'te'] as const) {
       for (const part of ['.sheet .total', '.checks li', '.sheet .live']) expect(await inView(page, part), `${width}x${height}`).toEqual([]);
     }
     await page.setViewportSize({ width: 1536, height: 775 });
+    await page.route('**/api/chat', (route) => route.fulfill({ headers: { 'content-type': 'text/event-stream; charset=utf-8', 'x-vercel-ai-ui-message-stream': 'v1' }, body: stream({ type: 'data-cart', data: { restaurant: null, items: [], item_count: 0, total: 0 } }, { type: 'data-order', id: 'o', data: { ...recorded.order, status: 'PLACED' } }) }));
     await page.locator('.sheet .live.ready').click();
     await expect(page.locator('.sheet .word')).toBeVisible();
     expect(await english(page, names)).toEqual([]);

@@ -96,11 +96,11 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | No diet to keep to | खान-पान की कोई शर्त नहीं | ఆహార నియమం ఏదీ లేదు |
 | Fits each person’s diet | हर व्यक्ति के खान-पान के हिसाब से ठीक | ప్రతి ఒక్కరి ఆహార నియమానికి సరిపోతుంది |
 | Does not fit the diet | खान-पान के हिसाब से ठीक नहीं | ఆహార నియమానికి సరిపోదు |
-| No dish lists {foods} | किसी डिश के लेबल में {foods} नहीं है | ఏ వంటకం లేబుల్‌లోనూ {foods} లేదు |
+| No dish lists {foods} | किसी डिश के लेबल में {foods} नहीं है | ఏ వంటకం లేబుల్‌లోనూ {foods} ఉన్నట్టు లేదు |
 | No dish lists what its eater avoids | किसी डिश के लेबल में वह चीज़ नहीं है जो उसे खाने वाला नहीं खाता | ఏ వంటకం లేబుల్‌లోనూ దాన్ని తినే వ్యక్తి వద్దన్నది లేదు |
 | You named no allergen that the data labels | आपने ऐसी कोई चीज़ नहीं बताई जिसका डेटा में लेबल है | డేటాలో లేబుల్ ఉన్న అలర్జీ పదార్థం ఏదీ మీరు చెప్పలేదు |
 | A dish lists something that must be avoided | एक डिश के लेबल में ऐसी चीज़ है जो नहीं खानी है | ఒక వంటకం లేబుల్‌లో తినకూడనిది ఉంది |
-| no {foods} listed | लेबल में {foods} नहीं | లేబుల్‌లో {foods} లేదు |
+| no {foods} listed | लेबल में {foods} नहीं | లేబుల్‌లో {foods} ఉన్నట్టు లేదు |
 | none named | कुछ नहीं बताया | ఏదీ చెప్పలేదు |
 | no avoided food listed | परहेज़ की चीज़ लेबल में नहीं | వద్దన్నవి లేబుల్‌లో లేవు |
 | {foods}: not labelled | {foods}: लेबल नहीं है | {foods}: లేబుల్ లేదు |

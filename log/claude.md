@@ -618,3 +618,28 @@ Skills: code-map, genai-project, /code-review, security-check, writing-not-slop.
 - **B (ee34ebf)** Haiku once on 1955b2b: 33 of 40, 8 of 8, nothing broken, 12.61 rupees.
 - **C** Local main moved forward, key scan and security-check clean.
 - Not run: a third code review, Neon, the live link.
+
+## Live checks and the ground for the split, 25 December (claude-code-51.md, parts 2 and 3)
+
+Skills: engineering-standards, security-check, code-map, frontend-work, diagnosing-bugs, writing-not-slop.
+
+Part 2, on the live link, commit 6988170, deployed 07:32 UTC:
+
+- After six idle minutes: page 0.8 s, first call to the database 1.8 s, the four calls of Browse 0.2 to 1.5 s, warm 0.1 to 0.9 s. Tool definitions 111d0c57...019c. No key: 401.
+- In a browser: the sentence of the brief gives "500 dishes checked, 5 fit" and a bill of ₹272, "make it two" ₹544, "yes" one order over ₹544. Twice of three runs. In the first run a connection broke, Chromium sent the same message again by itself, and the copy got "Genie is still working on your last message".
+- "I am allergic to: dairy": the menu offers no add button on a dairy dish, and the server refuses it with ALLERGEN_CONFLICT once the cart has a dish from this talk.
+- Black box with the real expiry: 58 of 60. Two tests got no answer to one request in 30 s; their two files run again: 13 of 13. Hidden tests: 27 of 27.
+- `npm run neon:check`: in 30 races never two orders and never a wrong one; first call after six idle minutes 1.3 and 1.4 s, 31 test users made and deleted. The first of two runs ended early, because one answer got lost.
+- Cost of the live messages: not measured. Four conversations and four single messages, by the earlier figure of about one rupee for a conversation 3 to 4 rupees.
+- Test logins: all three open with the rules of `scripts/demo-accounts.ts`, so nothing had to be put back.
+- **Lost connections.** About once in one to six minutes an open connection to the live link falls silent. A static page is hit too, the server log shows one of the lost calls as answered with 200, and in the run with controls Cloudflare and localhost lost none. So it is the way between this laptop and the edge of Vercel, not our code. Which side of it: not proven.
+
+Part 3, commits a455224, 9ea1587, ad870f3, 614e623:
+
+- The order page stands at `/order`. `/` and `/chat` lead there. `/order#wish=...` fills the field; a wish over 500 characters is left out whole, because a cut could lose the allergy at its end. A tap on a city sends only what the visitor typed, never a wish from a link.
+- `src/app/(web)/(site)` has its own document, header and footer. `publishedTools()` in `src/contract/published-tools.ts` gives the tools as data, and a test compares it with the real tools/list. The server publishes no title, so the title is made from the name.
+- CI has not run on GitHub yet, because nothing was pushed. Its four commands ran here in a clone, the unit tests also on Node 26.
+- Question: why does the wish stand after the #? That part of an address never leaves the browser, so an allergy stands in no log.
+
+Checks on the build of 614e623: lint, typecheck, build clean; unit 1253 passed, 1 expected failure (74), on Node 22 and 26; browser 112 passed, 3 skipped (pictures); Codex' pages 10 of 10, after two runs in which `last-demo` ran into its 30 s while other tests ran beside it (26 of 28 repeats passed, cause not found); gitleaks clean; security-check offline 0 FAIL, 4 LOOK (known).
+Not run: Haiku, the black box and the hidden tests on 614e623, a phone.

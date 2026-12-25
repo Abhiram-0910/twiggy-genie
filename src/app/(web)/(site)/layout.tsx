@@ -6,8 +6,21 @@ import { fonts } from '../fonts';
 import './site.css';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://twiggy-genie-abhiram.vercel.app'),
   title: { default: 'Twiggy: order food from chat or any MCP assistant', template: '%s | Twiggy' },
   description: 'Tell Genie what you want to eat, or connect Claude, Cursor, VS Code, or MCP Inspector. Every dish is checked in code against your diet, allergies, budget, and arrival time before you say yes.',
+  icons: { icon: '/icon.svg' },
+  openGraph: {
+    type: 'website',
+    siteName: 'Twiggy Genie',
+    title: 'Twiggy: order food from chat or any MCP assistant',
+    description: 'Every dish is checked in code against your diet, allergies, budget, and arrival time before you say yes.',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Twiggy: order food from chat or any MCP assistant',
+    description: 'Every dish is checked in code against your diet, allergies, budget, and arrival time before you say yes.',
+  },
 };
 
 export const viewport: Viewport = {

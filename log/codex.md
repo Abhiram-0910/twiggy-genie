@@ -739,3 +739,45 @@ Follow-up proof while the black box was waiting for expiry:
 - L14. The 26 locked direct packages declare MIT or Apache-2.0. Local CI steps ran. GitHub execution, the repository licence and publication remain with the release owner.
 - L15. Chromium loaded the official Inspector at port 6274, sent a native browser `tools/list` request to port 3001, and read nine tools without a proxy. The token was held in memory. The Inspector UI’s own connect control did not produce a direct browser POST in this check, so that exact point remains open. The official legacy and modern CLI runs each passed their complete order flow.
 - Account auth. The duplicate-signup test rejects a second signup and verifies the original password is stored in a non-plaintext credential record. The account smoke test checked password rejection, cookies and rate limiting.
+
+### E. Evidence for a judge
+
+`docs/score-check.md` covers the brief’s seven areas, the three good-to-have features and the four bonus features within the official cap of 100. It puts the order-affecting defects first and links each area to the implementation and executed checks. It identifies the latest Haiku run at `3295fc5` and states which results were scripted, local or archived.
+
+### Final local verification
+
+All app checks used the source of `bd6b442`. `git diff bd6b442 -- src` is empty. The production server used a tracked-source archive on port 3001 with PGlite. An initial Next build in the worktree auto-detected its local settings link and failed to fetch the fonts. The successful build used a settings-free archive with both provider variables empty. It compiled and emitted `BUILD_ID` with a temporary-filesystem cache warning. No external model calls, Neon calls, deployment or push were made.
+
+| Check | Current outcome |
+| --- | --- |
+| Build, lint and typecheck | All exit 0. Build compiled the default Turbopack target. |
+| Unit | 1,304 passed and nine expected failures across 76 files. Eight of the expected failures are agent handoffs from this review. One is the existing repeated clarification case. |
+| Unchanged black box | 60/60 in 607.42 seconds. The test clock stayed at zero during the real expiry run. `git diff 753382b -- tests/blackbox` is empty. |
+| Independent hidden suite | 27/27 in 26.81 seconds using the documented stepped clock. |
+| Local MCP Inspector | Both the legacy handshake and modern discovery listed all nine tools and placed/tracked an order. Zero schema errors and 13 portability warnings in each. Native Chromium listed all nine directly from the Inspector origin. The GUI's own direct connection remains unproved. |
+| Account smoke | All assertions completed, including 401 without a session, an HttpOnly/SameSite=Lax cookie and 429 from the rate limiter. |
+| Focused browser | 33/33. Review browser checks had ten passes and one expected failure for a late order update. An earlier demo run timed out because the city selection was still finishing when the test filled its draft. The added wait asserts that selection completed first. |
+| Offline evals | Seven archives recalculated, 14 raw files unchanged by checksum. No free-model or paid-provider run. |
+
+The security-check script examined a settings-free source archive and the production server on loopback. It reported zero FAIL and four LOOK categories, resolved as follows.
+
+| Security check | Result and evidence |
+| --- | --- |
+| Keys | `gitleaks git` with default rules returned zero findings. The scanner’s two custom-rule hits are fake database socket fixtures at fixture.invalid in `tests/review/freeze-database.test.ts`. |
+| Authentication | Account smoke verified sign-in and protected reads. Missing, wrong and expired MCP credentials returned 401 with a bearer challenge. |
+| Environment | The omitted names were test URL settings (`BASE_URL`, `BLACKBOX_URL`), the Next runtime marker (`NEXT_PHASE`) and the local database switch (`TWIGGY_DB`). The archive had only the example settings file. |
+| Per-user access | Hidden cases 15 and 24 isolate carts, confirmations and orders. The stream regression checks the old cookie and a new account after logout. |
+| Admin endpoints | No administrative route was found by the source check. |
+| Validation | Malformed JSON and a quantity of one million were refused. A foreign `user_id` could not change the active cart. |
+| Rate limits | Account smoke observed HTTP 429 after repeated rejected sign-ins. The token route test checked the 120-token window. |
+| Rendering | The scanner found no raw HTML rendering path. The black-box cases assert that injected descriptions stay out of tool results. |
+| Route guards | The flagged host and chat mutations use `userRoute`. The flagged group-guest mutations use `friendRoute` with service-side validation of the scoped key. Black box exercised host and guest separation. |
+| Error details | The account smoke and `tests/server/api.test.ts` check public errors without stack, request or database details. |
+| CORS | The browser proof and test cover the exact local Inspector origin, explicit request headers and no cookie credentials. |
+| Exposed files | The local scanner checked common private file paths. The inspected app was built from a tracked-source archive. |
+| Dependencies | The lockfile audit returned four moderate advisories and zero high or critical. The affected `esbuild` development-server dependency reaches the lockfile through `@esbuild-kit/core-utils`, `@esbuild-kit/esm-loader` and `drizzle-kit`. This app used Next's production server. |
+| Headers | Account smoke verified content and frame headers on loopback. HTTPS cookie and header behavior remain release checks. |
+| Password storage | The duplicate-signup case verifies the original credential has a hash value distinct from the submitted password. |
+| Password requirements | The checker found a minimum of eight characters in Better Auth. Common-password screening was not exercised. |
+
+This is an application-level local review. Hosted CI, production auth, the physical voice setup and the final combined submission were not exercised. Claude Code receives the eight failing chat assertions and the simulator documentation evidence. Antigravity receives the late status regression and trace display gaps. The owner retains production, licence and physical-device checks.

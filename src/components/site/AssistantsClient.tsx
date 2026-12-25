@@ -46,12 +46,26 @@ function toBase64(text: string): string {
 
 const noopSubscribe = () => () => {};
 
+type FirstTry = {
+  city: string;
+  cityDishes: number;
+  fittingDishes: number;
+  restaurantId: string;
+  restaurantName: string;
+  dishId: string;
+  dishName: string;
+  total: number;
+  etaMinutes: number;
+};
+
 export function AssistantsClient({
   defaultOrigin,
   toolCount,
+  firstTry,
 }: {
   defaultOrigin: string;
   toolCount: number;
+  firstTry: FirstTry;
 }) {
   const searchParams = useSearchParams();
   const origin = useSyncExternalStore(noopSubscribe, () => window.location.origin, () => defaultOrigin);
@@ -330,7 +344,7 @@ export function AssistantsClient({
               <span className="site-badge">Not tested by us</span>
             </div>
             <p className="soft">
-              Source: <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" target="_blank" rel="noreferrer">Claude Help — Custom connectors<span className="vh"> (opens in new tab)</span><span className="site-ext" aria-hidden="true">↗</span></a> (checked {DOCS_DATE}). Claude connects from Anthropic&apos;s cloud, so use the hosted HTTPS URL rather than <code>127.0.0.1</code>.
+              Source: <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" target="_blank" rel="noreferrer">Claude Help — Custom connectors<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Claude connects from Anthropic&apos;s cloud, so use the hosted HTTPS URL rather than <code>127.0.0.1</code>.
             </p>
             <ol className="site-ol">
               <li>Open Claude, go to <b>Customize</b> &rarr; <b>Connectors</b>, and select <b>Add custom connector</b> (Team/Enterprise admins add it in Organization settings first).</li>
@@ -353,7 +367,7 @@ export function AssistantsClient({
                 <span className="site-badge">Not tested by us</span>
               </div>
               <p className="soft">
-                Source: <a href="https://cursor.com/docs/mcp/install-links" target="_blank" rel="noreferrer">Cursor MCP install links<span className="vh"> (opens in new tab)</span><span className="site-ext" aria-hidden="true">↗</span></a> (checked {DOCS_DATE}). Export <code>TWIGGY_TOKEN</code> in your shell before opening Cursor; the install link keeps your secret out of the URL.
+                Source: <a href="https://cursor.com/docs/mcp/install-links" target="_blank" rel="noreferrer">Cursor MCP install links<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Export <code>TWIGGY_TOKEN</code> in your shell before opening Cursor; the install link keeps your secret out of the URL.
               </p>
               <div className="site-actions">
                 <a className="btn firm" href={cursorInstallUrl}>Add Twiggy to Cursor</a>
@@ -384,7 +398,7 @@ export function AssistantsClient({
                 <span className="site-badge">Not tested by us</span>
               </div>
               <p className="soft">
-                Source: <a href="https://code.visualstudio.com/docs/copilot/customization/mcp-servers" target="_blank" rel="noreferrer">VS Code MCP Servers<span className="vh"> (opens in new tab)</span><span className="site-ext" aria-hidden="true">↗</span></a> (checked {DOCS_DATE}). Uses <code>&quot;type&quot;: &quot;http&quot;</code> and a password prompt input so your token stays out of workspace files.
+                Source: <a href="https://code.visualstudio.com/docs/copilot/customization/mcp-servers" target="_blank" rel="noreferrer">VS Code MCP Servers<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Uses <code>&quot;type&quot;: &quot;http&quot;</code> and a password prompt input so your token stays out of workspace files.
               </p>
               <ol className="site-ol">
                 <li>Save the JSON beside this panel to <code>.vscode/mcp.json</code> (or run <b>MCP: Add Server</b> from the Command Palette).</li>
@@ -415,7 +429,7 @@ export function AssistantsClient({
                 <span className="site-badge">Not tested by us</span>
               </div>
               <p className="soft">
-                Source: <a href="https://geminicli.com/docs/tools/mcp-server.md" target="_blank" rel="noreferrer">Gemini CLI MCP docs<span className="vh"> (opens in new tab)</span><span className="site-ext" aria-hidden="true">↗</span></a> (checked {DOCS_DATE}). Gemini CLI uses <code>httpUrl</code> for Streamable HTTP (not <code>url</code>, which it reserves for SSE) and sends custom <code>headers</code>. Keep the server name without underscores (<code>twiggy</code>).
+                Source: <a href="https://geminicli.com/docs/tools/mcp-server.md" target="_blank" rel="noreferrer">Gemini CLI MCP docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Gemini CLI uses <code>httpUrl</code> for Streamable HTTP (not <code>url</code>, which it reserves for SSE) and sends custom <code>headers</code>. Keep the server name without underscores (<code>twiggy</code>).
               </p>
               <div className="docs-code">
                 <div className="docs-code-head">
@@ -446,10 +460,10 @@ export function AssistantsClient({
             <div className="site-card">
               <div className="site-panel-head">
                 <h3>MCP Inspector</h3>
-                <span className="site-badge site-badge-ok">Tested locally · 25 Dec 2026</span>
+                <span className="site-badge site-badge-ok">Tested locally (25 Dec 2026)</span>
               </div>
               <p className="soft">
-                Source: <a href="https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector" target="_blank" rel="noreferrer">MCP Inspector docs<span className="vh"> (opens in new tab)</span><span className="site-ext" aria-hidden="true">↗</span></a> (checked {DOCS_DATE}). Tested locally with <code>@modelcontextprotocol/inspector@2.20.0</code> against <code>/mcp</code>: both handshake and stateless calls listed all {toolCount} tools (0 schema errors) and placed a simulated order.
+                Source: <a href="https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector" target="_blank" rel="noreferrer">MCP Inspector docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Tested locally with <code>@modelcontextprotocol/inspector@2.20.0</code> against <code>/mcp</code>: both handshake and stateless calls listed all {toolCount} tools (0 schema errors) and placed a simulated order.
               </p>
               <p className="soft">Omit <code>--cli</code> to open the browser Inspector, pick Streamable HTTP, and add an <code>Authorization: Bearer &lt;token&gt;</code> header.</p>
             </div>
@@ -572,7 +586,7 @@ export function AssistantsClient({
                   <tr>
                     <td>Gemini app (web &amp; mobile)</td>
                     <td>No (not possible from India)</td>
-                    <td>Per <a href="https://support.google.com/gemini/answer/17209137" target="_blank" rel="noreferrer">Google Gemini Apps Help<span className="vh"> (opens in new tab)</span><span className="site-ext" aria-hidden="true">↗</span></a> (checked {DOCS_DATE}): 18+ and in the US only, personal Google Account, History on, English</td>
+                    <td>Per <a href="https://support.google.com/gemini/answer/17209137" target="_blank" rel="noreferrer">Google Gemini Apps Help<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}): 18+ and in the US only, personal Google Account, History on, English</td>
                   </tr>
                 </tbody>
               </table>
@@ -586,7 +600,7 @@ export function AssistantsClient({
           <div className="site-stack">
             <h2 id="first-try">4. First sentence to try</h2>
             <p className="soft">
-              With a guest token for Bengaluru, vegetarian, peanut blocked, and a ₹500 budget, send this right after connecting:
+              With a guest token for {firstTry.city}, vegetarian, peanut blocked, and a ₹500 budget, send this right after connecting:
             </p>
             <div className="code">
               <code>Order something spicy under ₹300 that arrives in 30 minutes, no peanuts.</code>
@@ -599,8 +613,8 @@ export function AssistantsClient({
           <div className="site-card">
             <h3>Result to expect</h3>
             <ul className="site-ul">
-              <li><code>search_restaurants</code> narrows 500 Bengaluru dishes step by step down to 5 fitting dishes, ranking <code>Sweet Corner 85</code> (<code>R085</code>) and <code>Mysore Masala Dosa (Regular)</code> (<code>D2114</code>, ₹272, 19 min ETA) first.</li>
-              <li><code>add_to_cart</code> adds <code>D2114</code> (total ₹272).</li>
+              <li><code>search_restaurants</code> narrows {firstTry.cityDishes} {firstTry.city} dishes step by step down to {firstTry.fittingDishes} fitting dishes, ranking <code>{firstTry.restaurantName}</code> (<code>{firstTry.restaurantId}</code>) and <code>{firstTry.dishName}</code> (<code>{firstTry.dishId}</code>, ₹{firstTry.total}, {firstTry.etaMinutes} min ETA) first.</li>
+              <li><code>add_to_cart</code> adds <code>{firstTry.dishId}</code> (total ₹{firstTry.total}).</li>
               <li><code>preview_order</code> returns the 5-check receipt, notes that the same kitchen cooks with peanut and ETA uses city middle, and issues a 10-minute <code>confirmation_id</code> without ordering yet.</li>
               <li>Only after you reply yes does <code>place_order</code> place the simulated order with status <code>PLACED</code>.</li>
             </ul>

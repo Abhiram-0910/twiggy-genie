@@ -239,3 +239,26 @@ Checks on the final build (port 3003, no model keys):
 - Not tested by us: Claude Desktop/Web custom connectors, Cursor, VS Code (marked "Not tested by us" on `/assistants`), real mobile hardware, and live Vercel deployment.
 
 SITE READY
+
+
+## Second pass over site and docs (25 Dec 2026, round 56)
+
+Skills used: `impeccable` (Assessment A critique + layout + typeset; CLI launcher unavailable on machine), `writing-not-slop`, `break-ui`, `mobile-native`, `hallmark` (Floor rules), `playwright-cli`.
+
+Commits on `launch-antigravity` (from `51668f7`):
+- Letter A (`7a0fa2c`): `/assistants` reordered (server address + copy button, guest token form, 6 URL-linked `?client=` tabs including Gemini CLI `httpUrl` + `headers` and `Other clients` table, client status table marking Gemini app unavailable from India, first sentence to try with expected result, 5 folded troubleshooting `<details>`), `CopyButton` error announcement, and `site.css` mobile prose wrapping fix (fixing clipped text at 390 px on `/privacy`).
+- Letter B (`14857b6`): `/docs` goal cards (`Order in the browser`, `Connect an assistant`, `Understand the rules`), `Ctrl+K` / `/` keyboard search modal across tools, fields, error codes, and headings, `"Copy page as Markdown"` + `/raw/docs/<slug>.md` routes + `llms.txt` index, grouped tools overview (`Find`, `Cart`, `Confirm`, `After the order`), expanded tool pages (5-column input table, nested output fields, 2 example sentences, per-tool errors, what it changes, case-exact monospace title), `/docs/limits`, `/docs/questions-and-problems`, and automatic `/docs/voice` parser (`parseMarkdownDoc`) ready for `docs/voice.md`.
+- Letter C (`582d772`): `/privacy` (8-point short version, third-party table for Vercel/Neon/AICredits/Google, retention, cookies/storage, dedicated Voice section, explicit account-deletion omission), `/terms`, `/licence` (build-time `readInstalledLicences()` reading all 27 dependencies/devDependencies and 3 fonts), 4-group `SiteFooter` (`Product`, `Docs`, `Company`, `Legal`), and 5-link + 1-button `SiteHeader`.
+- Letter D (`e9b32a8`): Home first view tightened (<= 80 words total), clear distinction between 8 search rules and 5 receipt checks, voice self-correction section (`"a dosa ... no no, biryani"`), `/how-it-works` voice confirmation update, `/changelog` real commits, and expanded `tests/site` parity + browser tests.
+- Letter E: `shots/site-2` screenshots (`home`, `assistants`, `docs-tool`, `privacy` at `1536x775` and `390x844`), `dataset-names` fix moving dynamic first-try data to `src/content/site/home.ts`, `.live.ready` button contrast fix, and Floor 10 link/arrow cleanup.
+- Letter F: `foundation` remained at `753382b` without `51668f7`, so finished without merging `foundation`.
+
+Checks on the final build (port 3003, no model keys):
+- `npm run typecheck`, `npm run lint`, `npm run build` (89 static/SSG pages + dynamic routes): exited 0.
+- `npm test -- --maxWorkers=2`: 71/71 files passed (1,263 passed, 1 expected fail — point 74).
+- `UI_URL=http://localhost:3003 npx playwright test -c tests/site/playwright.config.ts --workers=1`: 11/11 passed across 6 viewports (`320x568`, `390x844`, `844x390`, `1366x768`, `1536x775`, `1920x1080`).
+- `UI_URL=http://localhost:3003 npx playwright test --workers=1` (`tests/ui`): 112 passed, 3 skipped (`pictures.spec.ts`), 0 failed.
+- Local MCP Inspector (`@modelcontextprotocol/inspector@2.20.0` against `http://localhost:3003/mcp`): 9 tools listed, 0 schema errors.
+- `playwright-cli` console check across `/`, `/assistants`, `/docs/tools/search_restaurants`, `/privacy`: 0 console errors, 0 warnings.
+
+SITE 2 READY

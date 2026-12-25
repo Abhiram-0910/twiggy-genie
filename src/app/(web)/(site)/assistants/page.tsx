@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { AssistantsClient } from '@/components/site/AssistantsClient';
 import { publishedTools } from '@/contract';
+import { getHomeData } from '@/content/site/home';
 
 export const metadata: Metadata = {
   title: 'Connect an assistant',
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 
 export default function AssistantsPage() {
   const toolCount = publishedTools().length;
+  const { firstTry } = getHomeData();
   return (
     <>
       <section className="site-wrap site-page-tight">
@@ -21,7 +23,7 @@ export default function AssistantsPage() {
         </div>
       </section>
       <Suspense fallback={<div className="site-wrap site-page"><p className="soft">Loading assistant setup…</p></div>}>
-        <AssistantsClient defaultOrigin="https://twiggy-genie-abhiram.vercel.app" toolCount={toolCount} />
+        <AssistantsClient defaultOrigin="https://twiggy-genie-abhiram.vercel.app" toolCount={toolCount} firstTry={firstTry} />
       </Suspense>
     </>
   );

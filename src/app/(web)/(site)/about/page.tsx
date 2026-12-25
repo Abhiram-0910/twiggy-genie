@@ -43,7 +43,7 @@ export default function AboutPage() {
 
       <div className="site-prose">
         <p>
-          Source code: <a href={REPO_URL} target="_blank" rel="noreferrer">{REPO_URL}<span className="vh"> (opens in new tab)</span><span className="site-ext" aria-hidden="true">↗</span></a>. Questions and bug reports: <a href={ISSUES_URL} target="_blank" rel="noreferrer">GitHub issues<span className="vh"> (opens in new tab)</span><span className="site-ext" aria-hidden="true">↗</span></a> (live once the repository is public for submission).
+          Source code: <a href={REPO_URL} target="_blank" rel="noreferrer">{REPO_URL}<span className="vh"> (opens in new tab)</span></a>. Questions and bug reports: <a href={ISSUES_URL} target="_blank" rel="noreferrer">GitHub issues<span className="vh"> (opens in new tab)</span></a> (live once the repository is public for submission).
         </p>
       </div>
 

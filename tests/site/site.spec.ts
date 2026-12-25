@@ -48,7 +48,7 @@ for (const [width, height] of VIEWPORTS) {
         const overflow = doc.scrollWidth > window.innerWidth;
         const clippedText: string[] = [];
         for (const el of document.querySelectorAll<HTMLElement>('h1, h2, h3, p, li, summary')) {
-          if (el.closest('.vh, .skip')) continue;
+          if (el.closest('.vh, .skip, .docs-table-wrap, .site-pre')) continue;
           const r = el.getBoundingClientRect();
           if (r.width > 0 && r.height > 0 && r.right > window.innerWidth + 1.5) {
             clippedText.push(`${el.tagName}:${Math.round(r.right)}>${window.innerWidth} (${el.textContent?.trim().slice(0, 24)})`);

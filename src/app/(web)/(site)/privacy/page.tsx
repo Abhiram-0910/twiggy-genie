@@ -21,7 +21,7 @@ export default function PrivacyPage() {
       <div className="site-page-head">
         <h1 className="big">Privacy</h1>
         <p className="site-lead">
-          Version 2.0 · Effective 25 December 2026. Every statement below comes directly from this codebase.
+          Version 2.0, effective 25 December 2026. Every statement below comes directly from this codebase.
         </p>
       </div>
 
@@ -40,7 +40,7 @@ export default function PrivacyPage() {
 
         <h2>Who runs this</h2>
         <p>
-          Twiggy Genie is built and operated by one individual, Abhiram, as an India AI Open competition project. No private email address is published; once the repository is public, privacy questions or bug reports can be posted on <a href={ISSUES_URL} target="_blank" rel="noreferrer">GitHub issues<span className="vh"> (opens in new tab)</span><span className="site-ext" aria-hidden="true">↗</span></a>.
+          Twiggy Genie is built and operated by one individual, Abhiram, as an India AI Open competition project. No private email address is published; once the repository is public, privacy questions or bug reports can be posted on <a href={ISSUES_URL} target="_blank" rel="noreferrer">GitHub issues<span className="vh"> (opens in new tab)</span></a>.
         </p>
 
         <h2>What we store and why</h2>

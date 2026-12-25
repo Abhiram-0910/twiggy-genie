@@ -108,5 +108,16 @@ export function getHomeData() {
     search,
     receipt,
     languages,
+    firstTry: {
+      city: receipt.restaurant.city,
+      cityDishes: search.counts[0]!.dishes_left,
+      fittingDishes: search.fitting_dishes,
+      restaurantId: receipt.restaurant.restaurant_id,
+      restaurantName: receipt.restaurant.name,
+      dishId: topDishCard.dish_id,
+      dishName: topDishCard.name,
+      total: receipt.total,
+      etaMinutes: receipt.delivery.eta_minutes,
+    },
   };
 }

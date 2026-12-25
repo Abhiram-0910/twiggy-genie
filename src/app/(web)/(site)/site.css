@@ -22,8 +22,8 @@ html:has(> .site), body.site { overflow-x: clip; }
 .site-prose a, .docs-blocks a:not(.site-card):not(.btn), .site-lead a, .site-card p a, .site-details-body a, .site-panel-head ~ p a, .site-ol a, .site-ul a {
   color: var(--sand); text-decoration: underline; text-underline-offset: .25em;
 }
-.site-ext { font-size: .85em; opacity: .8; margin-left: .2rem; }
 .copy-wrap { display: inline-flex; align-items: center; }
+.site .live.ready { background-color: var(--saffron); }
 
 /* Header */
 .site-head { border-bottom: 1px solid var(--edge); background: var(--night); }
@@ -205,6 +205,8 @@ html:has(> .site), body.site { overflow-x: clip; }
 .docs-search-btn {
   display: flex; align-items: center; justify-content: space-between; gap: .5rem; text-align: left; font-weight: 550; color: var(--ash);
 }
+.docs-kbd-group { display: inline-flex; align-items: center; gap: .25rem; flex: none; white-space: nowrap; }
+.docs-head-top .site-actions { margin-top: 0; }
 .site-kbd {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8125rem; font-weight: 600;
   padding: .15rem .45rem; border-radius: .45rem; background: var(--night-2); border: 1px solid var(--edge); color: var(--chalk);

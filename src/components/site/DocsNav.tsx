@@ -74,7 +74,7 @@ export function DocsNav({ items, currentSlug }: { items: DocNavEntry[]; currentS
       return items.slice(0, 12).map((item) => ({
         href: item.href,
         title: item.title,
-        subtitle: item.subgroup ? `${item.group} · ${item.subgroup}` : item.group,
+        subtitle: item.subgroup ? `${item.group} / ${item.subgroup}` : item.group,
         kind: 'Page',
       }));
     }
@@ -92,7 +92,7 @@ export function DocsNav({ items, currentSlug }: { items: DocNavEntry[]; currentS
         add({
           href: item.href,
           title: item.title,
-          subtitle: item.subgroup ? `${item.group} · ${item.subgroup}` : item.group,
+          subtitle: item.subgroup ? `${item.group} / ${item.subgroup}` : item.group,
           kind: 'Page',
         });
       }
@@ -162,8 +162,8 @@ export function DocsNav({ items, currentSlug }: { items: DocNavEntry[]; currentS
         aria-expanded={modalOpen}
         onClick={openSearch}
       >
-        <span>Search tools, errors, docs…</span>
-        <span aria-hidden="true">
+        <span>Search docs…</span>
+        <span className="docs-kbd-group" aria-hidden="true">
           <kbd className="site-kbd">Ctrl+K</kbd> <kbd className="site-kbd">/</kbd>
         </span>
       </button>
@@ -211,7 +211,7 @@ export function DocsNav({ items, currentSlug }: { items: DocNavEntry[]; currentS
                         onClick={() => closeSearch()}
                       >
                         <span>{hit.title}</span>
-                        <small className="soft">{hit.kind} · {hit.subtitle}</small>
+                        <small className="soft">{hit.kind} — {hit.subtitle}</small>
                       </Link>
                     </li>
                   ))}

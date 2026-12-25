@@ -17,7 +17,7 @@ export default function TermsPage() {
       <div className="site-page-head">
         <h1 className="big">Terms</h1>
         <p className="site-lead">
-          Version 2.0 · Effective 25 December 2026. Plain rules for using this demonstration.
+          Version 2.0, effective 25 December 2026. Plain rules for using this demonstration.
         </p>
       </div>
 

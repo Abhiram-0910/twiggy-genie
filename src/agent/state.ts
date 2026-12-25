@@ -2,11 +2,12 @@ import { isDeepStrictEqual } from 'node:util';
 import { type AskedFor, type ChatReceipt, CUISINES, type Order, type ToolName } from '@/contract';
 import { mergeAsked, readAsk, stricter } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
-import { readBans } from './bans';
 import { type Cuisine, readCuisines } from './cuisines';
 import { type Language, languageOf } from './language';
-import { type Limits, readLifted, readLimits } from './limits';
+import { type Limits, readLifted } from './limits';
 import { plain } from './plain';
+import { readBoth } from '@/voice/rules';
+import type { Aloud } from '@/voice/yes';
 
 /** What the server remembers of a conversation besides its messages. Nothing in here comes from the browser or the model. */
 export type ChatState = {
@@ -31,6 +32,8 @@ export type ChatState = {
   cuisines?: Cuisine[];
   /** The cuisines in the question that ended the last answer. */
   proposed?: Cuisine[];
+  /** The bill that the live voice was given to read. Missing after every other answer. */
+  aloud?: Aloud;
   /** The newest order of this chat. A yes is mostly carried out by code, so the model did not see it happen. */
   ordered?: Pick<Order, 'order_id' | 'total'> & { dishes: string[] };
 };
@@ -41,30 +44,34 @@ const ALLERGY = /allerg|intoleran|एलर्जी|అలర్జీ|ఎల�
 const ACCEPTS = /\b(?:that'?s (?:fine|ok|okay)|that one|go with|works for me|chalega|chalegi|koi baat nahi|parledu|parvaledu)\b/;
 
 export const accepts = (message: string, clearYes: boolean) => clearYes || ACCEPTS.test(plain(message));
+/** `heard`: what was really said, when the message is the cleaned sentence of the live voice. Empty for a typed message. */
+export type Spoken = { heard?: string; language?: Language };
+/** Both texts of a spoken message, or the one that was typed. What makes a rule looser must stand in each. */
+export const textsOf = (message: string, { heard }: Spoken): string[] => (heard ? [message, heard] : [message]);
+
 /** The user takes a limit back, in words or with a yes to an offer beyond it. */
-export const lifts = (state: ChatState, message: string, clearYes: boolean, rule: 'price' | 'eta'): boolean => (
-  readLifted(message)[rule] || (accepts(message, clearYes) && state.offered.includes(rule))
-);
+export const lifts = (state: ChatState, message: string, clearYes: boolean, rule: 'price' | 'eta', spoken: Spoken = {}): boolean => textsOf(message, spoken).every((text) => (
+  readLifted(text)[rule] || (accepts(text, clearYes) && state.offered.includes(rule))
+));
 
 /**
  * Reads the newest message into the state. A ban is only ever added. A limit is replaced by a newer one, and falls away
  * when the user lifts it or says yes to an offer beyond it.
  */
-export function hearMessage(state: ChatState, message: string, clearYes: boolean): ChatState {
-  const drop = (rule: 'price' | 'eta') => lifts(state, message, clearYes, rule);
+export function hearMessage(state: ChatState, message: string, clearYes: boolean, spoken: Spoken = {}): ChatState {
+  const drop = (rule: 'price' | 'eta') => lifts(state, message, clearYes, rule, spoken);
   const { max_eta_minutes, ...price } = state.limits;
-  const heard = readLimits(message);
+  const { bans: banned, limits: heard } = readBoth(message, spoken.heard);
   const kept: ChatState['limits'] = {
     ...(!drop('price') && heard.max_price === undefined && price),
     ...(!drop('eta') && max_eta_minutes !== undefined && { max_eta_minutes }),
   };
-  const banned = readAsk(readBans(message));
   const rules = { bans: mergeAsked(state.bans, banned), limits: { ...kept, ...heard } };
-  const unlabelled = ALLERGY.test(message) ? banned?.unlabelled_allergies ?? [] : [];
+  const unlabelled = textsOf(message, spoken).some((text) => ALLERGY.test(text)) ? banned?.unlabelled_allergies ?? [] : [];
   const to_ask = [...new Set([...(state.to_ask ?? []), ...unlabelled.filter((food) => !state.bans?.unlabelled_allergies.includes(food))])];
   // A receipt from before a new rule was never checked against it, so a yes to it no longer counts.
   const same = isDeepStrictEqual(rules, { bans: mergeAsked(state.bans, state.bans), limits: state.limits });
-  const language = languageOf(message, state.language);
+  const language = languageOf(message, spoken.language ?? state.language);
   // shortcut: "the first one" does not choose a cuisine and leaves the search wider, read it when users answer like that.
   const chosen = accepts(message, clearYes) && state.asked && state.proposed?.length === 1 ? state.proposed : [];
   const cuisines = [...new Set([...(state.cuisines ?? []), ...readCuisines(message), ...chosen])];

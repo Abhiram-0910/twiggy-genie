@@ -1,15 +1,9 @@
 import type { Metadata, Viewport } from 'next';
-import { Archivo, Noto_Sans_Devanagari, Noto_Sans_Telugu } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { DeskProvider } from '@/components/frame/DeskProvider';
 import { ASK_AGAIN_ABOVE, CONFIRMATION_MINUTES } from '@/domain/confirm';
+import { fonts } from '../fonts';
 import './app.css';
-
-// latin-ext brings the rupee sign. The width axis gives the condensed headlines without a second font.
-const archivo = Archivo({ subsets: ['latin', 'latin-ext'], axes: ['wdth'], variable: '--font-archivo', display: 'swap' });
-// Loaded only when a text needs them.
-const devanagari = Noto_Sans_Devanagari({ subsets: ['devanagari'], variable: '--font-devanagari', display: 'swap', preload: false, adjustFontFallback: false });
-const telugu = Noto_Sans_Telugu({ subsets: ['telugu'], variable: '--font-telugu', display: 'swap', preload: false, adjustFontFallback: false });
 
 export const metadata: Metadata = {
   title: { default: 'Twiggy Genie: say it, see the bill, then say yes', template: '%s | Twiggy Genie' },
@@ -19,7 +13,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${archivo.variable} ${devanagari.variable} ${telugu.variable}`}>
+    <html lang="en" className={fonts}>
       <body><DeskProvider limits={{ askAgainAbove: ASK_AGAIN_ABOVE, billMinutes: CONFIRMATION_MINUTES }}>{children}</DeskProvider></body>
     </html>
   );

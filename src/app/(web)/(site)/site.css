@@ -1,0 +1,25 @@
+/* Colours, type and buttons are those of the app. Only what a page to read needs beside them stands here. */
+@import '../(app)/styles/tokens.css';
+@import '../(app)/styles/base.css';
+@import '../(app)/styles/buttons.css';
+
+/* The app keeps one window, these pages scroll. */
+html:has(> .site), .site { overflow-y: visible; overscroll-behavior: auto; }
+.site { min-height: 100dvh; display: flex; flex-direction: column; }
+.site > main { flex: 1; }
+.site-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem;
+  padding: 1rem max(1.25rem, env(safe-area-inset-right)) 1rem max(1.25rem, env(safe-area-inset-left));
+}
+.site-bar .home { display: flex; align-items: center; gap: .6rem; min-height: 3rem; margin-right: auto; font-size: 1.5rem; text-decoration: none; }
+.site-bar .home svg { width: 1.6rem; height: 2.6rem; }
+.site-bar ul { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; }
+.site-bar li a:not(.btn) { display: inline-flex; align-items: center; min-height: 3rem; font-weight: 600; text-decoration: none; }
+.site-bar li a[aria-current] { color: var(--tint-text); }
+.site-foot { border-top: 1px solid var(--edge); }
+.skip { position: absolute; left: 1rem; top: 1rem; z-index: 10; }
+.skip:not(:focus) { clip-path: inset(50%); }
+
+@media (hover: hover) and (pointer: fine) {
+  .site-bar li a:not(.btn):hover { text-decoration: underline; text-underline-offset: .3em; }
+}

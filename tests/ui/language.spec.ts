@@ -117,20 +117,6 @@ for (const language of ['hi', 'te'] as const) {
     expect(await english(page, names)).toEqual([]);
     await shoot(page, `${language}-placed`);
   });
-  test(`${language}: a new visitor can tap every city, and no text lies on another`, async ({ page }) => {
-    await page.addInitScript((chosen) => localStorage.setItem('twiggy_language', chosen), language);
-    for (const [width, height] of [[1536, 775], [1366, 650], [390, 844], [844, 390]] as const) {
-      await page.setViewportSize({ width, height });
-      await page.goto('/order');
-      await expect(page.locator('.say .chip')).toHaveCount(6);
-      await page.evaluate(() => document.fonts.ready);
-      await page.waitForTimeout(300);
-      expect(await inView(page, '.say .chip:first-child'), `${width}x${height}`).toEqual([]);
-      expect(await inView(page, '.say .live'), `${width}x${height}`).toEqual([]);
-      const [stage, say] = [await page.locator('.v-ask > p').boundingBox(), await page.locator('.say').boundingBox()];
-      if (stage) expect(stage.y + stage.height, `${width}x${height}`).toBeLessThanOrEqual(say!.y + 1);
-    }
-  });
   test(`${language}: sign-up, log-in and Profile, with nothing cut and no English left`, async ({ page }) => {
     await replay(page, { 'GET /api/language': { ok: true, language } });
     for (const path of ['/signup', '/login', '/profile'] as const) {
@@ -144,6 +130,29 @@ for (const language of ['hi', 'te'] as const) {
         expect(await faults(page).then((all) => all.filter((fault) => !fault.startsWith('the page is'))), `${path} ${width}x${height}`).toEqual([]);
       }
       await shoot(page, `${language}${path.replace('/', '-')}`);
+    }
+  });
+}
+
+for (const language of ['en', 'hi', 'te'] as const) {
+  test(`${language}: a new visitor can tap every city, and no text lies on another`, async ({ page }) => {
+    await page.addInitScript((chosen) => localStorage.setItem('twiggy_language', chosen), language);
+    for (const [width, height] of [[1536, 775], [1366, 650], [390, 844], [844, 390]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/order');
+      await expect(page.locator('.say .chip')).toHaveCount(6);
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(300);
+      expect(await inView(page, '.say .chip:first-child'), `${width}x${height}`).toEqual([]);
+      expect(await inView(page, '.say .live'), `${width}x${height}`).toEqual([]);
+      const [stage, say] = [await page.locator('.v-ask > p').boundingBox(), await page.locator('.say').boundingBox()];
+      if (stage && await page.locator('.v-ask > p').isVisible()) expect(stage.y + stage.height, `${width}x${height}`).toBeLessThanOrEqual(say!.y + 1);
+      // With a long wish and the question where he is, there is the least room. A real press fails when anything lies on the button.
+      await page.locator('textarea').fill("order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian");
+      await page.locator('.say .live').click();
+      await expect(page.locator('.hint')).toBeVisible();
+      await page.waitForTimeout(300);
+      await page.locator('.say .chip').first().click({ trial: true, timeout: 3000 });
     }
   });
 }

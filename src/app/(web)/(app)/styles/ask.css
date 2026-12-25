@@ -13,6 +13,8 @@
   .v-ask .genie { height: 88cqh; }
   .v-ask h1 { font-size: max(1.6rem, min(12cqw, 30cqh)); }
 }
+/* No room for the question: it would lie on the cities. The field asks the same, and a screen reader still finds it. */
+@container stage (max-height: 100px) { .v-ask h1 { position: absolute; clip-path: inset(50%); } .v-ask .genie { display: none; } }
 @container stage (max-width: 320px) { .v-ask .genie { height: min(46cqh, 38cqw); } }
 
 /* The choice shrinks, with the real counts. */

@@ -14,6 +14,8 @@
 .bar .pick select { background: var(--night-3); width: 100%; }
 /* With the microphone of the browser there are two of them. On a phone they get a line of their own. */
 @container say (max-width: 32rem) { .say:not([data-small]) .bar:has(.pick + .pick) { flex-wrap: wrap; } .bar .pick + .pick { order: 1; } }
+/* A phone held sideways has no second line to give. The microphone follows the language of the answers there. */
+@media (max-height: 520px) { @container say (max-width: 32rem) { .bar .pick + .pick { display: none; } } }
 .mic { overflow: visible; }
 .bar .mic.on { background: var(--saffron); color: var(--ink); }
 .mic.on::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--saffron); animation: ping 1.1s var(--out) infinite; }

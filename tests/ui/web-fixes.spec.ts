@@ -395,8 +395,12 @@ test('a new login in another tab counts here, also when this tab never saw the o
   await page.getByLabel('Your name').fill('Ada');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Create my account' }).click();
-  await page.waitForURL('**/profile');
+  // The tests before have signed up as well, and only three may in ten seconds.
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Create my account' }).click({ timeout: 1_000 });
+    await page.waitForURL('**/profile', { timeout: 2_500 });
+  }).toPass({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
   let backIn = () => {};
   const newLogin = new Promise<void>((done) => { backIn = done; });
   await page.route('**/api/auth/get-session*', async (route) => { await newLogin; await route.continue(); }); // the look after the logout is slow

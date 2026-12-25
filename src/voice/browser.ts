@@ -4,16 +4,17 @@ const ADDRESS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generative
 /** Google sends sound with this many samples a second. */
 const VOICE_RATE = 24_000;
 const SILENCE_MS = 60_000;
-/** The transcript has no fixed place beside the call that it belongs to. */
-const TRANSCRIPT_MS = 700;
+/** The transcript comes in pieces with no fixed place beside the call. It counts as whole after a short quiet. */
+const TRANSCRIPT_MS = 1_000;
+const QUIET_MS = 200;
 const READY_MS = 10_000;
 
 export type LivePhase = 'listening' | 'thinking' | 'speaking';
 /** `stop`: the user said so. `silence`: nothing for a minute. `lost`: the connection broke or a limit was reached. */
 export type LiveEnd = 'stop' | 'silence' | 'lost';
 export type LiveHooks = {
-  /** One spoken message. Resolves with the words to read aloud. */
-  ask: (message: { understood: string; heard: string; language: string }) => Promise<string>;
+  /** One spoken message. Resolves with the words to read aloud, or null when it was not sent, because `wanted` had turned false: he went on talking or ended the talk. */
+  ask: (message: { understood: string; heard: string; language: string }, wanted: () => boolean) => Promise<string | null>;
   open: (page: string) => void;
   phase: (phase: LivePhase) => void;
   /** What was said since the last answer, while it is said. */
@@ -74,7 +75,12 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
   const open = new Set<string>();
   let playUntil = 0;
   let heard = '';
+  let heardAt = 0;
   let said = '';
+  /** Google has an answer to read, and no sound of it is here yet. */
+  let toRead = false;
+  /** This turn of the model called a function. */
+  let called = false;
   let turnOver = false;
   /** The rest of this answer is not played any more. */
   let mute = false;
@@ -161,12 +167,18 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
     }
     chime();
     showPhase();
-    for (let waited = 0; !heard && waited < TRANSCRIPT_MS; waited += 50) await new Promise((resolve) => setTimeout(resolve, 50));
-    const message = { understood: String(args.understood ?? ''), heard: heard.trim(), language: String(args.language ?? '') };
+    const wanted = () => !done && open.has(id);
+    for (const from = Date.now(); Date.now() - from < TRANSCRIPT_MS && !(heard && Date.now() - heardAt >= QUIET_MS);) await new Promise((resolve) => setTimeout(resolve, 50));
+    if (!wanted()) return;
+    const words = heard;
     heard = '';
-    const say = await hooks.ask(message);
+    const say = await hooks.ask({ understood: String(args.understood ?? ''), heard: words.trim(), language: String(args.language ?? '') }, wanted);
     if (done) return;
-    respond({ say });
+    if (say === null) heard = `${words} ${heard}`; // never sent: a rule in it must go along with the next message
+    else if (wanted()) {
+      toRead = true;
+      respond({ say });
+    }
     showPhase();
   }
 
@@ -182,15 +194,28 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
       const { modelTurn, inputTranscription, outputTranscription, interrupted, turnComplete } = serverContent;
       if (inputTranscription?.text) {
         heard += inputTranscription.text;
+        heardAt = Date.now();
         hooks.hearing(heard.trim());
       }
       if (interrupted) {
         hush();
+        toRead = false;
         said = '';
       }
       if (outputTranscription?.text) said += outputTranscription.text;
-      for (const { inlineData } of modelTurn?.parts ?? []) if (inlineData && !mute) play(inlineData.data);
+      for (const { inlineData } of modelTurn?.parts ?? []) {
+        if (!inlineData) continue;
+        toRead = false;
+        if (!mute) play(inlineData.data);
+      }
       if (turnComplete) {
+        // Small talk that the model answered by itself is no part of the next message to Genie.
+        if (!called && !interrupted && !open.size) {
+          heard = '';
+          hooks.hearing('');
+        }
+        called = false;
+        toRead = false;
         if (mute) said = '';
         mute = false;
         turnOver = !interrupted;
@@ -198,7 +223,10 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
       }
       if (inputTranscription || modelTurn || interrupted) awake();
     }
-    for (const call of toolCall?.functionCalls ?? []) void answer(call);
+    for (const call of toolCall?.functionCalls ?? []) {
+      called = true;
+      void answer(call);
+    }
     showPhase();
   }
 
@@ -228,9 +256,10 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
   return {
     close,
     hush: () => {
-      if (!playing.size) return;
+      if (!playing.size && !toRead) return;
       hush();
-      mute = !turnOver; // the rest of it may still be on its way
+      mute = !turnOver; // the rest of it, or all of it, is still on its way
+      toRead = false;
       turnOver = false;
       said = '';
       showPhase();

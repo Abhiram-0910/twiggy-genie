@@ -75,7 +75,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     const closed = bill !== null && !asked && !error;
     // After a lost answer of the checkout a yes shows what became of the order: an id orders once.
     const just_shown = lostOrder(log) || (log.receipt !== null && !besides && log.question?.kind !== 'clarify');
-    const say = live ? sayAloud({ bill: closed && byVoice !== 'tap' ? bill.receipt : null, fresh: log.receipt !== null && byVoice === null, text, log, error }) : undefined;
+    const say = live ? sayAloud({ bill: closed && byVoice !== 'tap' ? bill.receipt : null, fresh: log.receipt !== null && byVoice !== 'again', text, log, error }) : undefined;
     const aloud = say && bill && closed ? { receipt_id: bill.receipt_id, text: byVoice === 'tap' ? '' : say, read_at: null, missed: byVoice === null || byVoice === 'order' ? 0 : (chat.state.aloud?.missed ?? 0) + 1 } : undefined;
     return {
       turn: { ...facts, text, outcome, error, usage: { ...usage, ms: Date.now() - started }, ...(say && { say: { text: say, ...(aloud?.text && { receipt_id: aloud.receipt_id }) } }) },
@@ -106,7 +106,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     if (!cart.ok) throw new Error(cart.refusal.message);
     if (newRules && cart.item_count) emit({ type: 'data-cart', id: 'cart', data: cart }); // the page takes a bill away that was made by hand
     const { impossible, only, open } = namedDishes(input.message, profile, state.bans);
-    const box = await openToolbox({ token, profile, message: input.message, not_possible: only, agreed: !open && textsOf(input.message, input).every((text) => accepts(text, clearYes) || holdsYes(text)) ? state.instead ?? [] : [], talked: chat.messages.length > 0, state, mayOrder: live ? byVoice === 'order' : clearYes && !input.spoken && !elsewhere, cart, emit });
+    const box = await openToolbox({ token, profile, message: input.message, not_possible: only, agreed: !open && textsOf(input.message, input).some((text) => accepts(text, clearYes) || holdsYes(text)) ? state.instead ?? [] : [], talked: chat.messages.length > 0, state, mayOrder: live ? byVoice === 'order' : clearYes && !input.spoken && !elsewhere, cart, emit });
     try {
       // The button, or a yes right after the receipt, has only one meaning. No model is needed, so none can get it wrong.
       // After a question in between the model carries the yes out, and the code does when there is no model: the bill is still the last thing that was asked.

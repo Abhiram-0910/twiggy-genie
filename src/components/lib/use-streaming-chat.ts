@@ -97,8 +97,13 @@ export function useStreamingChat({
           return { headers: { ...headers, 'x-request-id': crypto.randomUUID() }, body: { id, message: text, ...body } };
         },
         fetch: (input, init) => {
-          const late = AbortSignal.timeout(ANSWER_MS);
-          return fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, late]) : late });
+          // By hand: Safari before 17.4 cannot join two signals.
+          const both = new AbortController();
+          const stop = () => both.abort();
+          if (init?.signal?.aborted) stop();
+          init?.signal?.addEventListener('abort', stop);
+          setTimeout(stop, ANSWER_MS); // without effect once the answer has ended
+          return fetch(input, { ...init, signal: both.signal });
         },
       }),
     [],

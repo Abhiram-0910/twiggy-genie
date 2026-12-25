@@ -122,8 +122,9 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
   /** One message at a time: the server refuses a second one while the first is answered. */
   const free = useRef({ isBusy, sendSpoken });
   useEffect(() => { free.current = { isBusy, sendSpoken }; });
-  const ask = useCallback(async ({ understood, heard, language }: SpokenMessage) => {
+  const ask = useCallback(async ({ understood, heard, language }: SpokenMessage, wanted: () => boolean) => {
     while (free.current.isBusy) await new Promise((resolve) => setTimeout(resolve, 150));
+    if (!wanted()) return 'unsent' as const;
     toRead.current = null;
     await free.current.sendSpoken(understood.trim().slice(0, MAX_MESSAGE_CHARS), { spoken: true, live: true, heard: heard.slice(0, MAX_HEARD_CHARS), language: languageNamed(language) });
     return toRead.current;

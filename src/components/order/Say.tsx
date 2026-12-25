@@ -66,11 +66,11 @@ export function Say({ menu, small, voice, hasBill, cleaned }: SayProps) {
     setHint(voice.hasInput ? 'I cannot talk with you right now, but I write down what you say.' : 'I cannot listen right now. Please type your wish.');
     if (voice.hasInput) voice.startListening();
   }
-  const listen = () => {
+  const listen = async () => {
     setHint(null);
     if (live.on) return live.stop();
     if (voice.listening) return voice.stopListening();
-    if (!live.offered) return voice.startListening();
+    if (!await live.canLive()) return voice.startListening();
     if (live.mustAsk()) live.setAsking(true);
     else void talk();
   };
@@ -95,7 +95,7 @@ export function Say({ menu, small, voice, hasBill, cleaned }: SayProps) {
             onChange={(event) => { setHint(null); draft.set(event.target.value, draft.spoken && event.target.value !== ''); }} onKeyDown={keys}
           />
           <div className="bar">
-            {canSpeak && <MicButton state={live.state} writing={voice.listening} buttonRef={mic} onPress={listen} />}
+            {canSpeak && <MicButton state={live.state} writing={voice.listening} buttonRef={mic} onPress={() => void listen()} />}
             {voice.hasInput && !live.offered && (
               <span className="pick">
                 <select aria-label="Language of your voice" value={voice.lang} onChange={(event) => voice.setLang(event.target.value as VoiceLang)}>

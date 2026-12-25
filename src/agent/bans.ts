@@ -154,17 +154,21 @@ const VEG_WANTED = new RegExp(`${START}${VEG} ${WANTED}${END}`, 'u');
 const MEAT = ['nonveg', 'chicken', 'mutton', 'meat', 'fish', 'shellfish', 'beef', 'pork'];
 const IS_VEGAN = new RegExp(`${START}(?:${SELF} vegan|vegan ${MEAL}|only vegan)${END}|(?:^|[,.;!] ?)vegan ?(?:$|[,.;!])`, 'u');
 
+const REFUSED = new RegExp(`${START}${BEFORE} ${FILLER}$`, 'u');
 const FINE_AGAIN = new RegExp(`@(\\w+) (?:(?:is|are|to|toh|bhi) )?(?:fine|ok|okay|all right|alright|allowed|no problem|chalega|chalegi|chalta hai|theek hai|thik hai|ठीक है|चलेग[\\p{L}\\p{M}]*|parvaledu|parledu|పర్వాలేదు)${END}`, 'gu');
 /**
  * Foods that a spoken message refused and then took back: "no onion, actually onion is fine". The last word on a food counts. Only for
- * speech, where people correct themselves in one breath. Next to an allergy nothing is ever taken back.
+ * speech, where people correct themselves in one breath. Next to an allergy nothing is ever taken back. "No peanuts okay" takes nothing
+ * back: the food must have been named before, and no "no" may stand before the last one.
  */
 export function takenBack(heard: string): string[] {
   let text = plain(heard);
   for (const [food, names] of ALIASES) text = text.replace(names, `@${food}`);
   text = text.replace(/@tree_@nuts/g, '@tree_nuts');
   if (IS_ALLERGY.test(text)) return [];
-  return [...text.matchAll(FINE_AGAIN)].filter(({ 0: { length }, 1: food, index }) => !foodsIn(text.slice(index + length)).includes(food!)).map(([, food]) => food!.replace('_', ' '));
+  return [...text.matchAll(FINE_AGAIN)].filter(({ 0: { length }, 1: food, index }) => (
+    foodsIn(text.slice(0, index)).includes(food!) && !REFUSED.test(text.slice(0, index)) && !foodsIn(text.slice(index + length)).includes(food!)
+  )).map(([, food]) => food!.replace('_', ' '));
 }
 
 /** Clear food rules in one message. A dish name that contains a food ("peanut chutney dosa") is a wish and no rule. */

@@ -30,8 +30,8 @@ const ENDS: Record<LiveEnd | 'hidden', string> = {
 type Options = {
   active: boolean;
   chatId: string;
-  /** Sends one spoken message like a typed one. Resolves when the answer is there, with what to read aloud. */
-  ask: (message: SpokenMessage) => Promise<Say | null>;
+  /** Sends one spoken message like a typed one. Resolves when the answer is there, with what to read aloud. `unsent`: he no longer wanted it. */
+  ask: (message: SpokenMessage, wanted: () => boolean) => Promise<Say | null | 'unsent'>;
 };
 
 /** The live conversation. It stands behind all pages of the app, so it goes on when he opens another one. */
@@ -55,7 +55,9 @@ export function useLiveVoice({ active, chatId, ask }: Options) {
 
   const load = useCallback(async () => {
     const res = canTalkLive() ? await apiFetch<{ live: boolean }>('/api/voice/session') : null;
-    setOffered(Boolean(res?.ok && res.live));
+    const live = Boolean(res?.ok && res.live);
+    setOffered(live);
+    return live;
   }, []);
   useFirstLoad(active, load);
 
@@ -101,11 +103,13 @@ export function useLiveVoice({ active, chatId, ask }: Options) {
       const opened = await openLive({
         token: key.token, model: key.model, context, microphone,
         hooks: {
-          ask: async (message) => {
+          ask: async (message, wanted) => {
             setHearing('');
             await reading.current; // the server must know that the bill was read before it gets the yes
+            if (!wanted()) return null;
             if (now.current.path !== PAGES.order) router.push(PAGES.order!);
-            const say = message.understood.trim() ? await now.current.ask(message).catch(() => null) : null;
+            const say = message.understood.trim() ? await now.current.ask(message, wanted).catch(() => null) : null;
+            if (say === 'unsent') return null;
             answered.current = say;
             return say?.text ?? spokenIn(languageNamed(message.language) ?? 'English').lost;
           },
@@ -145,6 +149,8 @@ export function useLiveVoice({ active, chatId, ask }: Options) {
   }, [off]);
 
   return {
+    /** Also right when he presses before the server has answered. */
+    canLive: async () => offered ?? (active ? load() : false),
     offered, state, on: state !== 'off', asking, hearing, notice, start,
     /** The first press: the note comes before any sound leaves the device. */
     mustAsk: () => { try { return window.localStorage.getItem(AGREED) === null; } catch { return true; } },

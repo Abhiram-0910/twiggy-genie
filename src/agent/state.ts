@@ -44,10 +44,10 @@ const ALLERGY = /allerg|intoleran|एलर्जी|అలర్జీ|ఎల�
 const ACCEPTS = /\b(?:that'?s (?:fine|ok|okay)|that one|go with|works for me|chalega|chalegi|koi baat nahi|parledu|parvaledu)\b/;
 
 export const accepts = (message: string, clearYes: boolean) => clearYes || ACCEPTS.test(plain(message));
-/** `heard`: what was really said, when the message is the cleaned sentence of the live voice. Empty for a typed message. */
+/** `heard`: what was really said, when the message is the cleaned sentence of a model. Missing for a typed message, empty when no transcript came. */
 export type Spoken = { heard?: string; language?: Language };
 /** Both texts of a spoken message, or the one that was typed. What makes a rule looser must stand in each. */
-export const textsOf = (message: string, { heard }: Spoken): string[] => (heard ? [message, heard] : [message]);
+export const textsOf = (message: string, { heard }: Spoken): string[] => (heard === undefined ? [message] : [message, heard]);
 
 /** The user takes a limit back, in words or with a yes to an offer beyond it. */
 export const lifts = (state: ChatState, message: string, clearYes: boolean, rule: 'price' | 'eta', spoken: Spoken = {}): boolean => textsOf(message, spoken).every((text) => (
@@ -61,7 +61,11 @@ export const lifts = (state: ChatState, message: string, clearYes: boolean, rule
 export function hearMessage(state: ChatState, message: string, clearYes: boolean, spoken: Spoken = {}): ChatState {
   const drop = (rule: 'price' | 'eta') => lifts(state, message, clearYes, rule, spoken);
   const { max_eta_minutes, ...price } = state.limits;
-  const { bans: banned, limits: heard } = readBoth(message, spoken.heard);
+  const { bans: banned, limits: read, unproved } = readBoth(message, spoken.heard);
+  // A number that only the model wrote may set a limit or make it tighter. It never raises the one that he has set.
+  const raised = (name: 'max_price' | 'max_eta_minutes') => unproved.includes(name) && (state.limits[name] ?? Infinity) < read[name]!;
+  const { max_eta_minutes: eta, ...sums } = read;
+  const heard = { ...(!raised('max_price') && sums), ...(eta !== undefined && !raised('max_eta_minutes') && { max_eta_minutes: eta }) };
   const kept: ChatState['limits'] = {
     ...(!drop('price') && heard.max_price === undefined && price),
     ...(!drop('eta') && max_eta_minutes !== undefined && { max_eta_minutes }),

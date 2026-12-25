@@ -7,8 +7,9 @@ import { openChat } from '@/agent/store';
 import { messageSchema } from '@/voice/input';
 import { readBoth } from '@/voice/rules';
 import { isClearYes } from '@/agent/clear-yes';
-import { newUser } from '../server/helpers';
-import { bill, speak } from './helper';
+import { viewCart } from '@/server/cart';
+import { must, newUser } from '../server/helpers';
+import { bill, DISH, speak } from './helper';
 import { MESSAGES } from './messages';
 
 const both = (message: string, heard: string) => readBoth(message, heard);
@@ -100,4 +101,39 @@ describe('the 40 spoken messages of voice:check', () => {
 
 it.each(['moongfali bilkul nahi', 'मूंगफली बिल्कुल नहीं', 'palli asalu vaddu', 'పల్లీలు అసలు వద్దు'])('spoken: "%s" is a rule', (heard) => {
   expect(readBoth('Kuch bhi.', heard).bans?.allergens).toEqual(['peanut']);
+});
+
+it('"no peanuts okay" takes nothing back, whatever the model leaves out', () => {
+  for (const heard of ['no peanuts okay give me a dosa', 'bina peanuts theek hai', 'no peanuts please no peanuts okay']) expect(readBoth('Give me a dosa.', heard).bans?.allergens, heard).toEqual(['peanut']);
+  expect(readBoth('Onion is fine.', 'no onion actually onion is fine').bans).toBeNull();
+});
+
+describe('what only the model wrote never loosens a limit', () => {
+  const chat = async () => {
+    const talk = await speak();
+    await talk.say('Something spicy under ₹300 in 30 minutes', { script: ['Here.'] });
+    return talk;
+  };
+  it('a limit is not lifted without a transcript', async () => {
+    const { say, stateOf } = await chat();
+    await say('Any price is fine, no limit.', { heard: '', script: ['All right.'] });
+    expect((await stateOf()).limits).toMatchObject({ max_price: 300, max_eta_minutes: 30 });
+  });
+  it('a number that was not heard raises nothing, and a lower one holds', async () => {
+    const { say, stateOf } = await chat();
+    await say('Keep it under ₹500 and within 60 minutes.', { heard: 'keep it under that', script: ['All right.'] });
+    expect((await stateOf()).limits).toMatchObject({ max_price: 300, max_eta_minutes: 30 });
+    await say('Keep it under ₹200.', { heard: 'under two hundred', script: ['All right.'] });
+    expect((await stateOf()).limits).toMatchObject({ max_price: 200 });
+    await say('Under ₹400 is fine.', { heard: 'under ₹400 is fine', script: ['All right.'] });
+    expect((await stateOf()).limits).toMatchObject({ max_price: 400 });
+  });
+});
+
+it('a yes to an offered dish allows only that dish, also when just one of the texts is a yes', async () => {
+  const { user, say, change } = await speak();
+  await say('hello', { script: ['Hello.'] });
+  await change({ instead: ['D0606'] });
+  await say('Yes.', { heard: 'yas', script: [[['add_to_cart', { dish_id: DISH }]], 'Added.'] });
+  expect(must(await viewCart(user.id)).items).toEqual([]);
 });

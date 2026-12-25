@@ -27,7 +27,8 @@ export async function liveWorld(page: Page, scripts: Script[], over: Partial<Pro
   let closed = 0;
   let sound = 0;
   /** How the voice says what it was given, and whether it gets to the end. */
-  const voice = { says: (text: string) => text, holds: false };
+  const voice = { says: (text: string) => text, holds: false, late: false };
+  let later = () => {};
   const tell = (message: object) => google!.send(JSON.stringify(message));
 
   await page.addInitScript(() => localStorage.setItem('twiggy_voice_agreed', 'yes'));
@@ -72,22 +73,35 @@ export async function liveWorld(page: Page, scripts: Script[], over: Partial<Pro
       if (message.setup) tell({ setupComplete: {} });
       if (message.realtimeInput) sound += 1;
       const say = message.toolResponse?.functionResponses[0]?.response.say;
-      if (say) read(say);
+      if (say && voice.late) later = () => read(say);
+      else if (say) read(say);
     });
     socket.onClose(() => { closed += 1; });
   });
 
-  const call = (name: string, args: object) => tell({ toolCall: { functionCalls: [{ id: randomUUID(), name, args }] } });
+  const call = (name: string, args: object) => {
+    const id = randomUUID();
+    tell({ toolCall: { functionCalls: [{ id, name, args }] } });
+    return id;
+  };
   return {
     user, sent, reads, said, voice, tell, call,
     closed: () => closed,
+    /** With `voice.late`: now the sound of the last answer comes. */
+    speakNow: () => later(),
+    /** The model answers small talk by itself, without Genie. */
+    chats: (heard: string) => {
+      tell({ serverContent: { inputTranscription: { text: heard } } });
+      tell({ serverContent: { outputTranscription: { text: 'I only help with food.' } } });
+      tell({ serverContent: { turnComplete: true } });
+    },
     /** Google ends the connection, as it does at a limit. */
     drop: () => google!.close({ code: 1011 }),
     sound: () => sound,
     /** He says something; the voice model cleans it and calls Genie. */
     hears: ({ understood, heard = understood, language = 'English' }: Call) => {
       tell({ serverContent: { inputTranscription: { text: heard } } });
-      call('ask_genie', { understood, language });
+      return call('ask_genie', { understood, language });
     },
     orders: async () => must(await listOrders(user.id)).orders,
   };

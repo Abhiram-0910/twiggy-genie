@@ -39,7 +39,8 @@ describe('condition 1: the newest bill, unchanged, and no other question open', 
     await read();
     must(await updateCartItem(user.id, { dish_id: DISH, quantity: 2 }));
     const turn = await say('Yes');
-    expect(turn).toMatchObject({ outcome: 'receipt', receipt: { receipt: { total: 544 } }, say: { text: expect.stringContaining('₹544') } });
+    // Dish, kitchen and time by name, not only the number.
+    expect(turn).toMatchObject({ outcome: 'receipt', receipt: { receipt: { total: 544 } }, say: { text: expect.stringMatching(/2 Kadai Paneer \(Regular\) from .+ minutes\. The total is ₹544\. Shall I place the order\?$/) } });
     expect(await orders()).toBe(0);
     // The new bill has to be read as well.
     expect(await say('Yes')).toMatchObject({ outcome: 'receipt' });

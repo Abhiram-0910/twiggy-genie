@@ -75,6 +75,46 @@ test('the voice says another number than the bill: nothing is ordered on a yes',
   await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toBeEnabled();
 });
 
+test('a yes that he takes back at once is never sent, and neither is one after he has turned the microphone off', async ({ page }) => {
+  const live = await liveWorld(page, [bill()]);
+  await begin(page);
+  live.hears({ understood: 'Kadai paneer.' });
+  await expect.poll(() => live.reads).toEqual([{ ok: true, read: true }]);
+  live.tell({ toolCallCancellation: { ids: [live.hears({ understood: 'Yes.', heard: 'yes no wait' })] } });
+  await page.waitForTimeout(1_500);
+  expect(live.sent).toHaveLength(1);
+  live.hears({ understood: 'Yes.' });
+  await mic(page).click();
+  await page.waitForTimeout(1_500);
+  expect(live.sent).toHaveLength(1);
+  expect(await live.orders()).toEqual([]);
+});
+
+test('the transcript goes along whole: late pieces, and nothing of the small talk before', async ({ page }) => {
+  const live = await liveWorld(page, [['Here you are.']]);
+  await begin(page);
+  live.chats('she does not eat egg, what is the weather like');
+  live.hears({ understood: 'Something spicy.', heard: 'something spicy' });
+  await page.waitForTimeout(100);
+  live.tell({ serverContent: { inputTranscription: { text: ' no peanuts' } } });
+  await expect.poll(() => live.sent.length).toBe(1);
+  expect(live.sent[0]).toMatchObject({ heard: 'something spicy no peanuts' });
+  await expect.poll(() => live.said.at(-1)).toMatch(/peanut/i);
+});
+
+test('he taps yes before the voice has begun to read the bill: it stays silent', async ({ page }) => {
+  const live = await liveWorld(page, [bill()]);
+  await begin(page);
+  live.voice.late = true;
+  live.hears({ understood: 'Kadai paneer.' });
+  await page.getByRole('button', { name: 'Yes, order for ₹272' }).click();
+  await expect(page.locator('.word')).toHaveAttribute('aria-label', 'Placed');
+  live.speakNow();
+  await page.waitForTimeout(600);
+  expect(live.reads).toEqual([]);
+  await expect(line(page)).toHaveText('Listening');
+});
+
 test('opens a page and goes on there; a new wish leads back to the bill; "stop" turns the microphone off and keeps the cart', async ({ page }) => {
   const live = await liveWorld(page, [bill()]);
   await begin(page);
@@ -137,6 +177,19 @@ test('before the first use a note says where the sound goes, and nothing starts 
   await expect(line(page)).toHaveText('Listening');
 });
 
+test('he presses before the server has said that there is a live voice: it is the live voice all the same', async ({ page }) => {
+  await liveWorld(page, []);
+  await browserMic(page);
+  await page.route('**/api/voice/session', async (route) => {
+    if (route.request().method() === 'GET') await new Promise((resolve) => setTimeout(resolve, 1_500));
+    return route.fallback();
+  });
+  await page.goto('/order');
+  await page.getByRole('button', { name: /^Bengaluru / }).click();
+  await page.getByRole('button', { name: 'Speak' }).click();
+  await expect(line(page)).toHaveText('Listening');
+});
+
 /** The microphone of the browser itself: it hears what the test says. */
 const browserMic = (page: Page) => page.addInitScript(() => {
   class Mic {
@@ -145,6 +198,7 @@ const browserMic = (page: Page) => page.addInitScript(() => {
     stop() {} abort() {}
   }
   Object.assign(window, { SpeechRecognition: Mic, webkitSpeechRecognition: Mic });
+  Object.assign(AbortSignal, { any: undefined }); // as in Safari before 17.4
 });
 const hear = (page: Page, text: string) => page.evaluate((words) => (window as unknown as { hear: (text: string) => void }).hear(words), text);
 

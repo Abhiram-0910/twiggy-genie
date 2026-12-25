@@ -12,6 +12,9 @@ const what = (items: Bill['items'], dishes: string) => (
 
 /** Everything Genie says without a model, in the language of the user. Facts of the receipt itself stay in English. */
 type Sentences = {
+  /** After "reply in Telugu", already in the new language. `as_spoken`: he took his choice back. */
+  language_set: string;
+  as_spoken: string;
   placed: string;
   look_again: string;
   new_receipt: string;
@@ -32,7 +35,7 @@ type Sentences = {
   /** What code could not place: foods to leave out, an amount that may be the limit, or both. The order of the answers is fixed, `answerOf` reads them by it. */
   safety: Record<'food' | 'sum' | 'both', (foods: string, sum: number) => { question: string; options: string[] }>;
   second_yes: (total: number, reasons: string[]) => ChatQuestion;
-  /** The two that happen most. Any other refusal is told with the sentence of the server. */
+  /** English takes the sentence of the server, which names the dish and the numbers. The other languages have one for each code. */
   refused: Partial<Record<Refusal['code'], string>>;
   errors: Record<ChatErrorCode, string>;
 };
@@ -41,6 +44,8 @@ const approvalLimit = ASK_AGAIN_ABOVE.toLocaleString('en-IN');
 
 const SENTENCES: Record<Language, Sentences> = {
   English: {
+    language_set: 'From now on I answer in English.',
+    as_spoken: 'From now on I answer in the language you use.',
     placed: 'Your order is placed. You can follow it here, and cancel it until the kitchen starts.',
     look_again: 'Nothing is ordered yet. Please look at the total once more.',
     new_receipt: 'Here is the new receipt.',
@@ -73,6 +78,8 @@ const SENTENCES: Record<Language, Sentences> = {
     },
   },
   Hinglish: {
+    language_set: 'Ab se main Hinglish mein jawab dunga.',
+    as_spoken: 'Ab se main usi bhasha mein jawab dunga jo aap bolenge.',
     placed: 'Aapka order ho gaya. Aap ise yahin track kar sakte hain, aur kitchen shuru hone tak cancel bhi kar sakte hain.',
     look_again: 'Abhi kuch order nahi hua. Total ek baar phir dekh lijiye.',
     new_receipt: 'Yeh nayi receipt hai.',
@@ -94,6 +101,13 @@ const SENTENCES: Record<Language, Sentences> = {
     },
     second_yes: (total) => ({ kind: 'second_yes', question: `Abhi kuch order nahi hua. Total ₹${total} hai, jo aapke budget ya ₹${approvalLimit} se zyada hai. Phir bhi order karoon?`, options: ['Haan', 'Nahi'] }),
     refused: {
+      CART_EMPTY: 'Aapka cart khaali hai, isliye bill nahi ban sakta.',
+      ALLERGEN_CONFLICT: 'Cart mein aisi dish hai jisme woh cheez hai jo aap nahi kha sakte, isliye order nahi hua.',
+      DIET_CONFLICT: 'Cart mein aisi dish hai jo aapki diet mein nahi aati, isliye order nahi hua.',
+      OVER_LIMIT: 'Yeh aapki bataayi hui price limit se zyada hai, isliye order nahi hua.',
+      TOO_SLOW: 'Yeh aapke bataaye hue time mein nahi pahunchega, isliye order nahi hua.',
+      RESTAURANT_CLOSED: 'Yeh restaurant abhi band hai aur order nahi leta.',
+      OUT_OF_AREA: 'Yeh restaurant aapke shehar mein nahi hai.',
       CART_CHANGED: 'Receipt ke baad cart, price ya profile badal gaya, isliye order nahi hua.',
       CONFIRMATION_EXPIRED: 'Receipt ka time khatam ho gaya, isliye order nahi hua.',
     },
@@ -108,6 +122,8 @@ const SENTENCES: Record<Language, Sentences> = {
     },
   },
   Hindi: {
+    language_set: 'अब से मैं हिंदी में जवाब दूँगा।',
+    as_spoken: 'अब से मैं उसी भाषा में जवाब दूँगा जो आप बोलेंगे।',
     placed: 'आपका ऑर्डर हो गया। आप इसे यहीं देख सकते हैं, और रसोई शुरू होने तक रद्द भी कर सकते हैं।',
     look_again: 'अभी कुछ ऑर्डर नहीं हुआ। कुल रकम एक बार फिर देख लीजिए।',
     new_receipt: 'यह नई रसीद है।',
@@ -129,6 +145,13 @@ const SENTENCES: Record<Language, Sentences> = {
     },
     second_yes: (total) => ({ kind: 'second_yes', question: `अभी कुछ ऑर्डर नहीं हुआ। कुल ₹${total} है, जो आपके बजट या ₹${approvalLimit} से ज़्यादा है। फिर भी ऑर्डर करूँ?`, options: ['हाँ', 'नहीं'] }),
     refused: {
+      CART_EMPTY: 'आपका कार्ट ख़ाली है, इसलिए बिल नहीं बन सकता।',
+      ALLERGEN_CONFLICT: 'कार्ट में ऐसी डिश है जिसमें वह चीज़ है जो आप नहीं खा सकते, इसलिए ऑर्डर नहीं हुआ।',
+      DIET_CONFLICT: 'कार्ट में ऐसी डिश है जो आपके खान-पान के नियम में नहीं आती, इसलिए ऑर्डर नहीं हुआ।',
+      OVER_LIMIT: 'यह आपकी बताई हुई कीमत की सीमा से ज़्यादा है, इसलिए ऑर्डर नहीं हुआ।',
+      TOO_SLOW: 'यह आपके बताए हुए समय में नहीं पहुँचेगा, इसलिए ऑर्डर नहीं हुआ।',
+      RESTAURANT_CLOSED: 'यह रेस्टोरेंट अभी बंद है और ऑर्डर नहीं लेता।',
+      OUT_OF_AREA: 'यह रेस्टोरेंट आपके शहर में नहीं है।',
       CART_CHANGED: 'रसीद के बाद कार्ट, दाम या प्रोफ़ाइल बदल गई, इसलिए ऑर्डर नहीं हुआ।',
       CONFIRMATION_EXPIRED: 'रसीद का समय खत्म हो गया, इसलिए ऑर्डर नहीं हुआ।',
     },
@@ -143,6 +166,8 @@ const SENTENCES: Record<Language, Sentences> = {
     },
   },
   Telugu: {
+    language_set: 'ఇక నుంచి తెలుగులో సమాధానం ఇస్తాను.',
+    as_spoken: 'ఇక నుంచి మీరు మాట్లాడే భాషలోనే సమాధానం ఇస్తాను.',
     placed: 'మీ ఆర్డర్ అయింది. దీన్ని ఇక్కడే చూడవచ్చు, వంట మొదలయ్యే వరకు రద్దు కూడా చేయవచ్చు.',
     look_again: 'ఇంకా ఏమీ ఆర్డర్ కాలేదు. మొత్తం ధర మరోసారి చూడండి.',
     new_receipt: 'ఇది కొత్త రసీదు.',
@@ -164,6 +189,13 @@ const SENTENCES: Record<Language, Sentences> = {
     },
     second_yes: (total) => ({ kind: 'second_yes', question: `ఇంకా ఏమీ ఆర్డర్ కాలేదు. మొత్తం ₹${total}, ఇది మీ బడ్జెట్ లేదా ₹${approvalLimit} కంటే ఎక్కువ. అయినా ఆర్డర్ చేయనా?`, options: ['అవును', 'వద్దు'] }),
     refused: {
+      CART_EMPTY: 'మీ కార్ట్ ఖాళీగా ఉంది, కాబట్టి బిల్లు తయారు కాదు.',
+      ALLERGEN_CONFLICT: 'కార్ట్‌లో మీరు తినకూడనిది ఉన్న వంటకం ఉంది, కాబట్టి ఆర్డర్ కాలేదు.',
+      DIET_CONFLICT: 'కార్ట్‌లో మీ ఆహార నియమానికి సరిపోని వంటకం ఉంది, కాబట్టి ఆర్డర్ కాలేదు.',
+      OVER_LIMIT: 'ఇది మీరు చెప్పిన ధర పరిమితి కంటే ఎక్కువ, కాబట్టి ఆర్డర్ కాలేదు.',
+      TOO_SLOW: 'ఇది మీరు చెప్పిన సమయంలోపు రాదు, కాబట్టి ఆర్డర్ కాలేదు.',
+      RESTAURANT_CLOSED: 'ఈ రెస్టారెంట్ ఇప్పుడు మూసి ఉంది, ఆర్డర్లు తీసుకోదు.',
+      OUT_OF_AREA: 'ఈ రెస్టారెంట్ మీ నగరంలో లేదు.',
       CART_CHANGED: 'రసీదు తర్వాత కార్ట్, ధర లేదా ప్రొఫైల్ మారింది, కాబట్టి ఆర్డర్ కాలేదు.',
       CONFIRMATION_EXPIRED: 'రసీదు సమయం అయిపోయింది, కాబట్టి ఆర్డర్ కాలేదు.',
     },
@@ -180,6 +212,8 @@ const SENTENCES: Record<Language, Sentences> = {
 };
 
 export const sentencesIn = (language: Language) => SENTENCES[language];
+/** Why the server refused, in the language of the user. */
+export const refusalIn = (language: Language, { code, message }: Refusal) => SENTENCES[language].refused[code] ?? message;
 
 const NO_RETRY: ChatErrorCode[] = ['DAILY_LIMIT', 'RECEIPT_OUTDATED'];
 const FOOD_NAMES: Record<Language, Record<Allergen, string>> = {

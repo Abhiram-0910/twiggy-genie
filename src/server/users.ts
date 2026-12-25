@@ -1,7 +1,8 @@
 import { eq, sql } from 'drizzle-orm';
 import { type AskInput, type Profile, type ProfileInput, refuse, type Result, type Rules } from '@/contract';
 import { type Db, db } from '@/db/client';
-import { cart, profile } from '@/db/schema';
+import { cart, profile, user } from '@/db/schema';
+import type { AnswerLanguage } from '@/contract/policy';
 import { addRules, mergeAsked, parseAllergies, readAsk, rulesInForce, splitRules } from '@/domain/guard';
 
 export const PROFILE_MISSING = refuse('PROFILE_MISSING', 'Set your city, diet and allergens in the profile first.');
@@ -11,6 +12,14 @@ export async function loadProfile(userId: string, tx: Db = db): Promise<Profile 
   if (!row) return undefined;
   const { city, diet, allergens, unlabelled_allergies, budget, address } = row;
   return { city, diet, allergens, unlabelled_allergies, budget, address };
+}
+
+/** `auto` when nobody has chosen. */
+export const languageOfUser = async (userId: string): Promise<AnswerLanguage> => (
+  (await db.select({ language: user.language }).from(user).where(eq(user.id, userId)))[0]?.language ?? 'auto'
+);
+export async function saveLanguage(userId: string, language: AnswerLanguage): Promise<void> {
+  await db.update(user).set({ language }).where(eq(user.id, userId));
 }
 
 const askedOnCart = async (userId: string) => splitRules((await db.select({ asked: cart.asked_for }).from(cart).where(eq(cart.user_id, userId)))[0]?.asked ?? null).asked;

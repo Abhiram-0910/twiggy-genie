@@ -68,7 +68,7 @@ describe('the key for one session', () => {
     expect(setup).toMatchObject({ model: 'models/gemini-4-live', inputAudioTranscription: { mode: 'VERBATIM' }, outputAudioTranscription: {}, generationConfig: { responseModalities: ['AUDIO'] } });
     const functions = setup.tools.flatMap((tool: { functionDeclarations: { name: string; parameters?: { properties: object } }[] }) => tool.functionDeclarations);
     expect(functions.map(({ name }: { name: string }) => name)).toEqual(['ask_genie', 'open_page', 'stop_listening']);
-    expect(functions.flatMap(({ parameters }: { parameters?: { properties: object } }) => Object.keys(parameters?.properties ?? {}))).toEqual(['understood', 'language', 'page']);
+    expect(functions.flatMap(({ parameters }: { parameters?: { properties: object } }) => Object.keys(parameters?.properties ?? {}))).toEqual(['understood', 'shown', 'language', 'page']);
     expect(setup.inputAudioTranscription.customVocabulary.length).toBeLessThanOrEqual(100);
     // Words of a kitchen about itself, and prices or ids, are no vocabulary.
     expect(calls[0]!.body).not.toMatch(/₹|\bR0\d\d|\bD0\d\d\d/);

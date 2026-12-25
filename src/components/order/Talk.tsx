@@ -31,7 +31,7 @@ type TalkProps = { view: OrderView; voice: ReturnType<typeof useVoice> };
 /** What was said, what Genie answered, what he did for it, and the dishes that fit. */
 export function Talk({ view, voice }: TalkProps) {
   const desk = useTheDesk();
-  const { turns, hand, cart, chat, send, orders, startOver, lastHeard, voice: live } = desk;
+  const { turns, hand, cart, chat, send, orders, startOver, lastHeard, answers, voice: live } = desk;
   const [open, setOpen] = useState(false);
   const [expandedTurn, setExpandedTurn] = useState<string | null>(null);
   const [clipped, setClipped] = useState(false);
@@ -75,8 +75,9 @@ export function Talk({ view, voice }: TalkProps) {
         {open && turns.slice(0, -1).map((old) => <div className="past stack" key={old.id}><p className="me">{old.asked}</p><p className="steps">{old.answer?.text}</p></div>)}
         {turn && !byHand && (
           <div className="said" data-spoken={lastHeard?.understood === turn.asked || undefined}>
-            <p className="me">{turn.asked}</p>
-            {lastHeard?.understood === turn.asked && plainWords(lastHeard.heard) !== plainWords(turn.asked) && (
+            <p className="me">{lastHeard?.understood === turn.asked ? lastHeard.shown : turn.asked}</p>
+            {answers.language === 'en' && lastHeard?.understood === turn.asked && plainWords(lastHeard.shown) !== plainWords(turn.asked) && <p className="steps" lang="en">{turn.asked}</p>}
+            {lastHeard?.understood === turn.asked && lastHeard.heard && plainWords(lastHeard.heard) !== plainWords(lastHeard.shown) && (
               <details className="heard"><summary>What I heard</summary><p>{lastHeard.heard}</p></details>
             )}
           </div>

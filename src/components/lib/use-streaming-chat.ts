@@ -5,6 +5,7 @@ import { DefaultChatTransport } from 'ai';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AskInput, Cart, ChatError, ChatReceipt, ChatRules, ChatStep, GenieMessage, Order, Refusal } from '@/contract';
 import type { Language } from '@/agent/language';
+import type { AnswerLanguage } from '@/contract/policy';
 import { getGuestToken } from './auth-client';
 import type { Say } from './use-live-voice';
 
@@ -20,6 +21,8 @@ type UseStreamingChatOptions = {
   onModelUnavailable: () => void;
   /** Only for a message of the live voice: what it reads aloud. */
   onSay?: (say: Say) => void;
+  /** "Reply in Telugu": the server has stored it. */
+  onLanguage?: (language: AnswerLanguage) => void;
 };
 
 /** What goes along with the words of a spoken message. */
@@ -50,6 +53,7 @@ export function useStreamingChat({
   onConnectionDrop,
   onModelUnavailable,
   onSay,
+  onLanguage,
 }: UseStreamingChatOptions) {
   const [chatId, setChatId] = useState(() => crypto.randomUUID());
   const [yesBusyReceiptId, setYesBusyReceiptId] = useState<string | null>(null);
@@ -66,6 +70,7 @@ export function useStreamingChat({
     onConnectionDrop,
     onModelUnavailable,
     onSay,
+    onLanguage,
   });
   useEffect(() => {
     callbacksRef.current = {
@@ -78,8 +83,9 @@ export function useStreamingChat({
       onConnectionDrop,
       onModelUnavailable,
       onSay,
+      onLanguage,
     };
-  }, [onCartPart, onOrderPart, onReceiptPart, onChatRulesPart, onRules, onStepPart, onConnectionDrop, onModelUnavailable, onSay]);
+  }, [onCartPart, onOrderPart, onReceiptPart, onChatRulesPart, onRules, onStepPart, onConnectionDrop, onModelUnavailable, onSay, onLanguage]);
 
   const transport = useMemo(
     () =>
@@ -113,6 +119,7 @@ export function useStreamingChat({
     id: chatId,
     transport,
     onData: (part) => {
+      if ((part.type as string) === 'data-language') return callbacksRef.current.onLanguage?.(part.data as unknown as AnswerLanguage);
       // Not one of the parts of the contract: the live voice alone gets it.
       if ((part.type as string) === 'data-say') return callbacksRef.current.onSay?.(part.data as unknown as Say);
       if (part.type === 'data-rules') {

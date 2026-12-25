@@ -16,6 +16,9 @@ import { useChips } from './use-choices';
 import { useHand } from './use-hand';
 import { useHistory } from './use-history';
 import { useHostGroup } from './use-host-group';
+import { CHOSEN } from '@/agent/language-wish';
+import { shownLine } from '@/voice/shown';
+import { useLanguage } from './use-language';
 import { languageNamed, type Say, type SpokenMessage, useLiveVoice } from './use-live-voice';
 import { type SpokenWith, useStreamingChat } from './use-streaming-chat';
 
@@ -41,6 +44,7 @@ const contents = (cart: Cart | null) => (cart?.items ?? []).filter(({ name }) =>
 export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
   const active = hasAccount(identity);
   const account = useAccount(active);
+  const answers = useLanguage(active);
   const cart = useCart(active);
   const { load: loadCart, hear: hearCart, withdraw, dismiss } = cart;
   const group = useHostGroup(active, loadCart);
@@ -80,6 +84,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
   const toRead = useRef<Say | null>(null);
   const chat = useStreamingChat({
     onSay: (say) => { toRead.current = say; },
+    onLanguage: answers.hear,
     onCartPart: (next) => {
       hearCart(next);
       withdraw();
@@ -114,25 +119,26 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     forgetHand();
     beginMessage();
   }, [cart.cart, beginMessage, forgetHand]);
-  /** The newest spoken message, for "What I heard". */
-  const [lastHeard, setLastHeard] = useState<{ understood: string; heard: string } | null>(null);
-  const sendSpoken = useCallback((text: string, spoken?: SpokenWith) => {
+  /** The newest spoken message, for "What I heard". `shown`: the same sentence in the language that was spoken, only for the eyes. */
+  const [lastHeard, setLastHeard] = useState<{ understood: string; heard: string; shown: string } | null>(null);
+  const sendSpoken = useCallback((text: string, spoken?: SpokenWith, shown = text) => {
     begin();
-    setLastHeard(spoken?.heard ? { understood: text, heard: spoken.heard } : null);
+    setLastHeard(spoken?.heard !== undefined ? { understood: text, heard: spoken.heard, shown } : null);
     return sendText(text, spoken);
   }, [begin, sendText]);
 
   /** One message at a time: the server refuses a second one while the first is answered. */
   const free = useRef({ isBusy, sendSpoken });
   useEffect(() => { free.current = { isBusy, sendSpoken }; });
-  const ask = useCallback(async ({ understood, heard, language }: SpokenMessage, wanted: () => boolean) => {
+  const ask = useCallback(async ({ understood, heard, shown, language }: SpokenMessage, wanted: () => boolean) => {
     while (free.current.isBusy) await new Promise((resolve) => setTimeout(resolve, 150));
     if (!wanted()) return 'unsent' as const;
     toRead.current = null;
-    await free.current.sendSpoken(understood.trim().slice(0, MAX_MESSAGE_CHARS), { spoken: true, live: true, heard: heard.slice(0, MAX_HEARD_CHARS), language: languageNamed(language) });
+    const text = understood.trim().slice(0, MAX_MESSAGE_CHARS);
+    await free.current.sendSpoken(text, { spoken: true, live: true, heard: heard.slice(0, MAX_HEARD_CHARS), language: languageNamed(language) }, shownLine({ shown, understood: text, heard }));
     return toRead.current;
   }, []);
-  const voice = useLiveVoice({ active, chatId: chat.chatId, ask });
+  const voice = useLiveVoice({ active, chatId: chat.chatId, language: CHOSEN[answers.language], ask });
   const { hush } = voice;
 
   const send = useCallback((text: string, spoken = false, heard?: string) => {
@@ -208,7 +214,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
   }, [isBusy, orders, chat, forgetHand, draft, hush]);
 
   return {
-    identity, limits, draft, account, cart, group, orders, history, chips, chat, turns, bill, gone, hand, fromGenie, dropNote,
+    identity, limits, draft, answers, account, cart, group, orders, history, chips, chat, turns, bill, gone, hand, fromGenie, dropNote,
     asked: mergeAsked(asked, cart.cart?.asked_for ?? null), voice, lastHeard, send, sayYes, retry, stop, startOver, rulesChanged,
   };
 }

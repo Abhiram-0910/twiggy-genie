@@ -10,13 +10,14 @@ import { Button } from '@/components/parts/Button';
 import { Field } from '@/components/parts/Field';
 import { Genie } from '@/components/parts/Genie';
 import { Tick } from '@/components/parts/Icon';
+import { LanguagePick } from '@/components/parts/LanguagePick';
 import { enterAccount } from './enter-account';
 
 type AccountPageProps = { isNew: boolean; minPassword: number };
 
 /** Log in and sign up are the same page with one field more. */
 export function AccountPage({ isNew, minPassword }: AccountPageProps) {
-  const { identity, account, limits } = useTheDesk();
+  const { identity, account, answers, limits } = useTheDesk();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -31,6 +32,7 @@ export function AccountPage({ isNew, minPassword }: AccountPageProps) {
     event.preventDefault();
     setBusy(true);
     setProblem(null);
+    if (isNew) answers.takeAlong(); // before the account is there, because the page is built anew for it at once
     const res = await enterAccount({ email: email.trim(), password, ...(isNew && { name: name.trim() }) }, guest, made);
     if (res.wrong) {
       setProblem(res.wrong);
@@ -63,6 +65,7 @@ export function AccountPage({ isNew, minPassword }: AccountPageProps) {
               id="password" label="Password" type="password" autoComplete={isNew ? 'new-password' : 'current-password'} required minLength={isNew ? minPassword : 1} maxLength={128}
               help={isNew ? `At least ${minPassword} characters` : undefined} problem={problem} value={password} onChange={(event) => setPassword(event.target.value)}
             />
+            {isNew && <LanguagePick label="Which language should Genie answer in?" value={answers.language} onChange={(next) => void answers.choose(next)} />}
           </div>
           <div className="foot">
             <Button type="submit" className="firm wide" busy={busy}>{made ? 'Take my rules along' : isNew ? 'Create my account' : 'Log in'}</Button>

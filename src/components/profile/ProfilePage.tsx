@@ -7,6 +7,7 @@ import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
 import { useGate } from '@/components/frame/use-gate';
 import { authClient, clearGuestToken, markSignedOut } from '@/components/lib/auth-client';
+import { forgetLanguage } from '@/components/lib/use-language';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { useChoices } from '@/components/lib/use-choices';
 import { clockTime, rupees } from '@/components/lib/words';
@@ -14,6 +15,7 @@ import { LoginEnded, Notice } from '@/components/order/Notices';
 import { Button } from '@/components/parts/Button';
 import { Field } from '@/components/parts/Field';
 import { Icon } from '@/components/parts/Icon';
+import { LanguagePick } from '@/components/parts/LanguagePick';
 import { RulePicker } from '@/components/parts/RulePicker';
 import { Wait } from '@/components/parts/Wait';
 import type { City } from '@/contract';
@@ -34,6 +36,7 @@ function Leave() {
     if (failed) return;
     if (identity.sessionId) markSignedOut(identity.sessionId);
     clearGuestToken();
+    forgetLanguage();
     router.push('/order');
   }
   return (
@@ -52,7 +55,7 @@ function Leave() {
 
 function Form() {
   const desk = useTheDesk();
-  const { account, identity, limits } = desk;
+  const { account, answers, identity, limits } = desk;
   const form = useProfileForm(account.profile, desk);
   const { facts, failed, retry } = useChoices();
   return (
@@ -88,6 +91,8 @@ function Form() {
               id="budget" label="Ask me again above, in rupees" inputMode="numeric" value={form.budget} onChange={(event) => form.setBudget(event.target.value.replace(/\D/g, ''))}
               help={`One yes is enough below this. Above ${rupees(limits.askAgainAbove)} I always ask twice.`}
             />
+            <LanguagePick label="Genie answers in" value={answers.language} onChange={(next) => void answers.choose(next)} />
+            {answers.failed ? <p className="f-problem" role="alert">I could not store the language. Please try again.</p> : <p className="soft">Counts from the next answer. You can speak and type in any language.</p>}
           </div>
           <div className="foot">
             {form.problem && <p className="f-problem" role="alert">{form.problem}</p>}

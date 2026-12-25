@@ -7,6 +7,7 @@ import { hasAccount } from '@/components/lib/identity';
 import { isSpokenYes, type useVoice, VOICE_LANGUAGES, type VoiceLang } from '@/components/lib/use-voice';
 import { LiveButton } from '@/components/parts/Button';
 import { Icon } from '@/components/parts/Icon';
+import { LanguagePick } from '@/components/parts/LanguagePick';
 import { Wait } from '@/components/parts/Wait';
 import { type City, CITIES, MAX_MESSAGE_CHARS } from '@/contract';
 import { CityChips, WishChips } from './Chips';
@@ -21,7 +22,7 @@ const cityIn = (text: string) => CITIES.find((city) => new RegExp(`\\b${city}\\b
 
 /** The one field of the app. The same in every state, so the hand always finds it. */
 export function Say({ menu, small, voice, hasBill, cleaned }: SayProps) {
-  const { identity, draft, chat, account, send, stop, voice: live } = useTheDesk();
+  const { identity, draft, chat, account, answers, send, stop, voice: live } = useTheDesk();
   const mic = useRef<HTMLButtonElement>(null);
   const [hint, setHint] = useState<string | null>(null);
   const { enter, entering } = useEnter();
@@ -93,7 +94,7 @@ export function Say({ menu, small, voice, hasBill, cleaned }: SayProps) {
     return () => clearTimeout(timer);
   });
   const canSpeak = voice.hasInput || Boolean(live.offered) || live.on;
-  const note = live.on ? null : hint ?? live.notice ?? voice.notice ?? (voice.listening ? 'I am listening. Your words appear in the field.' : draft.spoken && text ? 'This is what I heard. Check it before you send it.' : null);
+  const note = live.on ? null : hint ?? live.notice ?? voice.notice ?? (answers.failed ? 'I could not store the language. Please try again.' : null) ?? (voice.listening ? 'I am listening. Your words appear in the field.' : draft.spoken && text ? 'This is what I heard. Check it before you send it.' : null);
 
   return (
     <section className="say" aria-label="Your message" data-small={small || undefined}>
@@ -114,7 +115,8 @@ export function Say({ menu, small, voice, hasBill, cleaned }: SayProps) {
           />
           <div className="bar">
             {canSpeak && <MicButton state={live.state} writing={voice.listening} buttonRef={mic} onPress={() => void listen()} />}
-            {voice.hasInput && !live.offered && (
+            <LanguagePick small id="answer-language-here" label="Language of Genie’s answers" value={answers.language} onChange={(next) => void answers.choose(next)} />
+            {voice.hasInput && !live.offered && answers.language === 'auto' && (
               <span className="pick">
                 <select aria-label="Language of your voice" value={voice.lang} onChange={(event) => voice.setLang(event.target.value as VoiceLang)}>
                   {VOICE_LANGUAGES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}

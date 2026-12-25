@@ -14,7 +14,7 @@ export type LivePhase = 'listening' | 'thinking' | 'speaking';
 export type LiveEnd = 'stop' | 'silence' | 'lost';
 export type LiveHooks = {
   /** One spoken message. Resolves with the words to read aloud, or null when it was not sent, because `wanted` had turned false: he went on talking or ended the talk. */
-  ask: (message: { understood: string; heard: string; language: string }, wanted: () => boolean) => Promise<string | null>;
+  ask: (message: { understood: string; heard: string; /** Only for the eyes. It never reaches the server. */ shown: string; language: string }, wanted: () => boolean) => Promise<string | null>;
   open: (page: string) => void;
   phase: (phase: LivePhase) => void;
   /** What was said since the last answer, while it is said. */
@@ -172,7 +172,7 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
     if (!wanted()) return;
     const words = heard;
     heard = '';
-    const say = await hooks.ask({ understood: String(args.understood ?? ''), heard: words.trim(), language: String(args.language ?? '') }, wanted);
+    const say = await hooks.ask({ understood: String(args.understood ?? ''), heard: words.trim(), shown: String(args.shown ?? ''), language: String(args.language ?? '') }, wanted);
     if (done) return;
     if (say === null) heard = `${words} ${heard}`; // never sent: a rule in it must go along with the next message
     else if (wanted()) {

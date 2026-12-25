@@ -2,9 +2,11 @@ import { isDeepStrictEqual } from 'node:util';
 import { isStepCount, type ModelMessage, streamText } from 'ai';
 import { ASK_AGAIN_ABOVE } from '@/contract/policy';
 import type { ChatError, ChatErrorCode, ChatUsage, Profile, Receipt } from '@/contract';
+import type { AnswerLanguage } from '@/contract/policy';
 import { forgetRules, hearRules, keepLimit, rulesOnCart, viewCart } from '@/server/cart';
 import { logFault } from '@/server/fault';
 import { withShortToken } from '@/server/tokens';
+import { languageOfUser, saveLanguage } from '@/server/users';
 import type { MessageInput } from '@/voice/input';
 import { readBoth } from '@/voice/rules';
 import { alsoHeard, billAloud, spokenIn } from '@/voice/sentences';
@@ -14,6 +16,7 @@ import { holdsYes, isClearYes } from './clear-yes';
 import { readCuisines } from './cuisines';
 import { hintsFor } from './hints';
 import type { Language } from './language';
+import { CHOSEN, languageWish } from './language-wish';
 import { keepsBill } from './keeps-bill';
 import { readLimits } from './limits';
 import { type Brain, costInRupees } from './models';
@@ -21,7 +24,7 @@ import { namedDishes, offeredDishes, UNCLEAR } from './named';
 import { asksElse, lastEnd, namesOther, withoutOrderQuestion } from './order-question';
 import { settle } from './open-question';
 import { PROMPT, recent, situation } from './prompt';
-import { chatError, safetyQuestion, sentencesIn } from './sentences';
+import { chatError, refusalIn, safetyQuestion, sentencesIn } from './sentences';
 import { accepts, type ChatState, hearMessage, lifts, textsOf } from './state';
 import type { OpenChat } from './store';
 import { type Emit, openToolbox, type TurnLog } from './toolbox';
@@ -49,10 +52,17 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   const saysYes = isClearYes(input.message);
   // The word of a model is no proof: all of what was heard must be a yes as well.
   const clearYes = saysYes && (input.heard === undefined || isClearYes(input.heard));
-  const [seen, { open: onCart, asked: oldRules, cap: oldLimit }] = await Promise.all([viewCart(userId), rulesOnCart(userId)]);
+  const [seen, { open: onCart, asked: oldRules, cap: oldLimit }, stored] = await Promise.all([viewCart(userId), rulesOnCart(userId), languageOfUser(userId)]);
   if (!seen.ok) throw new Error(seen.refusal.message);
   if (!chat.messages.length && !seen.item_count && (oldRules || oldLimit)) await forgetRules(userId);
-  const { state, ask } = settle(hearMessage(chat.state, input.message, clearYes, input), chat.state.open ?? onCart, textsOf(input.message, input), { profile, cart: seen, messages: chat.messages });
+  const wishes = languageWish(input.message);
+  if (wishes) await saveLanguage(userId, wishes.choice);
+  const chosen = CHOSEN[wishes?.choice ?? stored];
+  const onlyLanguage = wishes !== null && textsOf(input.message, input).every((text) => !text || languageWish(text)?.only);
+  // The words about the language are no part of an order.
+  const texts = textsOf(input.message, input).map((text) => languageWish(text)?.rest ?? text);
+  const { state, ask } = settle(hearMessage(chat.state, input.message, clearYes, input), chat.state.open ?? onCart, texts, { profile, cart: seen, messages: chat.messages });
+  state.language = chosen ?? state.language;
   const language = state.language ?? 'English';
   const say = sentencesIn(language);
   const usage: ChatUsage = { ...NO_USAGE };
@@ -101,6 +111,20 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   }
 
   return withShortToken(userId, async (token) => {
+    /** Only the language changes. An open bill or question comes again in the new one, and all that was agreed stays as it was. */
+    const changeLanguage = (box: Box, choice: AnswerLanguage) => {
+      const receipt = chat.state.receipt && Date.parse(chat.state.receipt.expires_at) > Date.now() ? chat.state.receipt : null;
+      if (receipt) box.showAgain(receipt);
+      if (state.open) {
+        box.log.question = safetyQuestion(state.open, language);
+        emit({ type: 'data-question', data: box.log.question });
+      }
+      const text = [choice === 'auto' ? say.as_spoken : say.language_set, receipt && say.closing(receipt.receipt)].filter(Boolean).join(' ');
+      emitText(emit, 'answer', text);
+      const done = finish(box.log, text, null, spokenBy([text, box.log.question?.question].filter(Boolean).join(' ')));
+      const { aloud, just_shown } = done.chat.state;
+      return { ...done, chat: { ...done.chat, state: { ...chat.state, language, aloud, just_shown: receipt ? just_shown : chat.state.just_shown, open: state.open } } };
+    };
     // The limit on the cart may come from another chat, so a yes beyond it must reach the cart also when this chat has none.
     // The same amount named again counts for the cart as it is now.
     const newLimit = lifts(chat.state, input.message, clearYes, 'price', input) || textsOf(input.message, input).some((text) => readLimits(text).max_price !== undefined)
@@ -113,10 +137,14 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     const { impossible, only, open } = namedDishes(input.message, profile, state.bans);
     const box = await openToolbox({ token, profile, message: input.message, not_possible: only, agreed: !open && textsOf(input.message, input).some((text) => accepts(text, clearYes) || holdsYes(text)) ? state.instead ?? [] : [], talked: chat.messages.length > 0, state, mayOrder: live ? byVoice === 'order' : clearYes && !input.spoken && !elsewhere, cart, emit });
     try {
+      if (wishes) {
+        emit({ type: 'data-language', data: wishes.choice, transient: true } as unknown as Parameters<Emit>[0]); // for the control on the page, no part of the history
+        if (onlyLanguage) return changeLanguage(box, wishes.choice);
+      }
       // The button, or a yes right after the receipt, has only one meaning. No model is needed, so none can get it wrong.
       // After a question in between the model carries the yes out, and the code does when there is no model: the bill is still the last thing that was asked.
       if (meansBill && state.receipt && (input.receipt_id || state.just_shown || input.spoken || live || !brain)) {
-        const text = byVoice ? await answerYes(byVoice, box, state.receipt, language) : input.spoken ? await askForTap(box, state.receipt, say.spoken_yes) : await orderNow(box, say);
+        const text = byVoice ? await answerYes(byVoice, box, state.receipt, language) : input.spoken ? await askForTap(box, state.receipt, say.spoken_yes, language) : await orderNow(box, language);
         emitText(emit, 'answer', text);
         return finish(box.log, text, null, spokenBy(text));
       }
@@ -142,11 +170,11 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
       }
       if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE', language, logFault('Genie without a model key', undefined)), []);
       const facts = situation(profile, cart, state, impossible,
-        await hintsFor(userId, input.message, state.bans, state.asked && leavesTheChoice(input.message)));
+        await hintsFor(userId, input.message, state.bans, state.asked && leavesTheChoice(input.message)), chosen);
       const messages: ModelMessage[] = [...recent(chat.messages), { role: 'user', content: `Situation (from the server): ${facts}\n\nMessage${live ? ' (spoken; the answer is read aloud to the user, so at most two short sentences, no list)' : ''}: ${input.message}` }];
       const { text, error, request, answer } = await think({ brain, box, messages, usage, emit, say, keeps, own });
       if (meansBill && error && !text && !box.log.tool_calls.length) {
-        const done = await orderNow(box, say);
+        const done = await orderNow(box, language);
         emitText(emit, 'answer', done);
         return finish(box.log, done, null, spokenBy(done));
       }
@@ -193,32 +221,33 @@ const emitText = (emit: Emit, id: string, text: string) => {
 type Say = ReturnType<typeof sentencesIn>;
 
 /** Places the order of the receipt. When it can no longer be ordered as shown, it orders nothing and shows a new receipt. */
-async function orderNow(box: Box, say: Say): Promise<string> {
+async function orderNow(box: Box, language: Language): Promise<string> {
+  const say = sentencesIn(language);
   const placed = await box.call('place_order', {});
   if (placed.ok) return say.placed;
   if (box.log.question) return say.look_again;
   if (placed.refusal.code === 'TEMPORARY_ERROR') return say.order_unknown;
-  const why = say.refused[placed.refusal.code] ?? placed.refusal.message;
+  const why = refusalIn(language, placed.refusal);
   const again = await box.call('preview_order', {});
-  return `${why} ${again.ok ? `${say.new_receipt} ${say.closing(box.log.receipt!.receipt)}` : again.refusal.message}`;
+  return `${why} ${again.ok ? `${say.new_receipt} ${say.closing(box.log.receipt!.receipt)}` : refusalIn(language, again.refusal)}`;
 }
 
 /** A spoken yes orders nothing: the microphone may have heard somebody else. The receipt comes again, for a tap on its button. */
-async function askForTap(box: Box, receipt: NonNullable<ChatState['receipt']>, words: string): Promise<string> {
+async function askForTap(box: Box, receipt: NonNullable<ChatState['receipt']>, words: string, language: Language): Promise<string> {
   if (Date.parse(receipt.expires_at) > Date.now()) box.showAgain(receipt);
   else {
     const fresh = await box.call('preview_order', {});
-    if (!fresh.ok) return fresh.refusal.message;
+    if (!fresh.ok) return refusalIn(language, fresh.refusal);
   }
   return words;
 }
 
 /** The live voice: a yes that counts orders. For any other one the bill comes again, with the question once more or the wish for a tap. */
 async function answerYes(does: NonNullable<ReturnType<typeof voiceYes>>, box: Box, receipt: NonNullable<ChatState['receipt']>, language: Language): Promise<string> {
-  if (does === 'order') return orderNow(box, sentencesIn(language));
+  if (does === 'order') return orderNow(box, language);
   const { again, tap, tap_high } = spokenIn(language);
-  if (does === 'tap') return askForTap(box, receipt, receipt.receipt.second_question.needed ? tap_high(receipt.receipt.total) : tap);
-  const shown = await askForTap(box, receipt, again);
+  if (does === 'tap') return askForTap(box, receipt, receipt.receipt.second_question.needed ? tap_high(receipt.receipt.total) : tap, language);
+  const shown = await askForTap(box, receipt, again, language);
   return box.log.receipt ? `${shown} ${billAloud(box.log.receipt.receipt, language)}` : shown;
 }
 

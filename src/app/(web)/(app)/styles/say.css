@@ -25,6 +25,7 @@
 .say[data-small] .bar { margin: 0; }
 .say[data-small] .bar .live { min-width: 0; padding: 0 1.25rem; min-height: 3rem; }
 .say[data-small] .bar .pick { display: none; }
+@container say (min-width: 40rem) { .say[data-small] .bar .pick { display: block; } }
 @container say (max-width: 330px) { .bar .live { min-width: 0; padding: 0 1.1rem; } .bar .pick select { padding: 0 2rem 0 .75rem; } .bar .pick .icon { right: .7rem; } .say[data-small] textarea { font-size: 1rem; } .say[data-small] .bar .live { padding: 0 .8rem; } .say[data-small] textarea { padding: 0 .4rem; } }
 
 /* The live voice. The word says the state; ring, spin and icon only repeat it. */

@@ -11,7 +11,7 @@ import { markRead, readSchema } from '@/voice/read';
 import { fakeModel, type Script } from '../agent/fake';
 import { must, newUser } from '../server/helpers';
 
-type Call = { understood: string; heard?: string; language?: string };
+type Call = { understood: string; heard?: string; shown?: string; language?: string };
 
 /**
  * A Live server of our own, in the shape of the messages that gemini-4-live sent on 25 Dec 2026. It hears what the test says and reads
@@ -99,9 +99,9 @@ export async function liveWorld(page: Page, scripts: Script[], over: Partial<Pro
     drop: () => google!.close({ code: 1011 }),
     sound: () => sound,
     /** He says something; the voice model cleans it and calls Genie. */
-    hears: ({ understood, heard = understood, language = 'English' }: Call) => {
+    hears: ({ understood, heard = understood, shown = understood, language = 'English' }: Call) => {
       tell({ serverContent: { inputTranscription: { text: heard } } });
-      return call('ask_genie', { understood, language });
+      return call('ask_genie', { understood, shown, language });
     },
     orders: async () => must(await listOrders(user.id)).orders,
   };

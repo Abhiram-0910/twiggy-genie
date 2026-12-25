@@ -11,7 +11,7 @@ import { useFirstLoad } from './use-first-load';
 export type VoiceState = 'off' | 'starting' | LivePhase;
 /** What the voice shall read aloud. With a bill in it, `receipt_id` says which. */
 export type Say = { text: string; receipt_id?: string };
-export type SpokenMessage = { understood: string; heard: string; language: string };
+export type SpokenMessage = { understood: string; heard: string; shown: string; language: string };
 
 const AGREED = 'twiggy_voice_agreed';
 const LANGUAGES: Language[] = ['English', 'Hinglish', 'Hindi', 'Telugu'];
@@ -30,12 +30,14 @@ const ENDS: Record<LiveEnd | 'hidden', string> = {
 type Options = {
   active: boolean;
   chatId: string;
+  /** What he chose. Without it the language that he spoke counts. */
+  language: Language | undefined;
   /** Sends one spoken message like a typed one. Resolves when the answer is there, with what to read aloud. `unsent`: he no longer wanted it. */
   ask: (message: SpokenMessage, wanted: () => boolean) => Promise<Say | null | 'unsent'>;
 };
 
 /** The live conversation. It stands behind all pages of the app, so it goes on when he opens another one. */
-export function useLiveVoice({ active, chatId, ask }: Options) {
+export function useLiveVoice({ active, chatId, language, ask }: Options) {
   /** Null until the server has said whether this visitor may use it. False sends the page to the microphone of the browser. */
   const [offered, setOffered] = useState<boolean | null>(null);
   const [state, setState] = useState<VoiceState>('off');
@@ -50,8 +52,8 @@ export function useLiveVoice({ active, chatId, ask }: Options) {
   const answered = useRef<Say | null>(null);
   const router = useRouter();
   const path = usePathname();
-  const now = useRef({ ask, chatId, path });
-  useEffect(() => { now.current = { ask, chatId, path }; });
+  const now = useRef({ ask, chatId, language, path });
+  useEffect(() => { now.current = { ask, chatId, language, path }; });
 
   const load = useCallback(async () => {
     const res = canTalkLive() ? await apiFetch<{ live: boolean }>('/api/voice/session') : null;
@@ -111,7 +113,7 @@ export function useLiveVoice({ active, chatId, ask }: Options) {
             const say = message.understood.trim() ? await now.current.ask(message, wanted).catch(() => null) : null;
             if (say === 'unsent') return null;
             answered.current = say;
-            return say?.text ?? spokenIn(languageNamed(message.language) ?? 'English').lost;
+            return say?.text ?? spokenIn(now.current.language ?? languageNamed(message.language) ?? 'English').lost;
           },
           open: (page) => { if (PAGES[page]) router.push(PAGES[page]); },
           phase: setState,

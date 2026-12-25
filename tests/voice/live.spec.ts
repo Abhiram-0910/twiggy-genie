@@ -9,7 +9,7 @@ const mic = (page: Page) => page.getByRole('button', { name: 'Turn the microphon
 async function begin(page: Page) {
   await page.goto('/order');
   await page.getByRole('button', { name: /^Bengaluru / }).click();
-  await expect(page.locator('.pick')).toHaveCount(0); // the live voice finds the language itself
+  await expect(page.getByLabel('Language of your voice')).toHaveCount(0); // the live voice finds the language itself
   await page.getByRole('button', { name: 'Speak' }).click();
   await expect(line(page)).toHaveText('Listening');
 }
@@ -165,7 +165,7 @@ test('before the first use a note says where the sound goes, and nothing starts 
   await page.addInitScript(() => { if (!sessionStorage.getItem('seen')) { sessionStorage.setItem('seen', '1'); localStorage.removeItem('twiggy_voice_agreed'); } });
   await page.goto('/order');
   await page.getByRole('button', { name: /^Bengaluru / }).click();
-  await expect(page.locator('.pick')).toHaveCount(0);
+  await expect(page.getByLabel('Language of your voice')).toHaveCount(0);
   await page.getByRole('button', { name: 'Speak' }).click();
   await expect(page.getByText('the sound goes to Google')).toBeVisible();
   await expect(page.getByText('people there may read it')).toBeVisible();
@@ -214,7 +214,7 @@ test('without the live voice: the microphone of the browser, one cleaned sentenc
   await page.route('**/api/voice/clean', (route) => route.fulfill({ json: { ok: true, understood: 'No peanut, onion is fine.' } }));
   await page.goto('/order');
   await page.getByRole('button', { name: /^Bengaluru / }).click();
-  await expect(page.locator('.pick')).toHaveCount(0);
+  await expect(page.getByLabel('Language of your voice')).toHaveCount(0);
   await page.getByRole('button', { name: 'Speak' }).click();
   await expect(page.getByText('I write down what you say')).toBeVisible();
   await hear(page, 'no onion actually onion is fine but no peanut');
@@ -242,4 +242,17 @@ test('without the cleaning step too: the words stand in the field, and he sends 
   await expect(page.locator('.it')).toHaveText('Here you are.');
   expect(live.sent[0]).toMatchObject({ message: 'a dosa no peanuts', spoken: true });
   expect(live.sent[0]).not.toHaveProperty('heard');
+});
+
+test('the page shows his words in his own script, and the server gets the English ones. With a choice Genie answers in it', async ({ page }) => {
+  const live = await liveWorld(page, [bill()]);
+  await begin(page);
+  live.hears({ understood: 'I want kadai paneer, no peanuts.', shown: 'నాకు కడాయి పనీర్ కావాలి, పల్లీలు వద్దు.', heard: 'naku dosa kaadu kadai paneer kavali palli vaddu', language: 'Telugu' });
+  await expect(page.locator('.talk .me')).toHaveText('నాకు కడాయి పనీర్ కావాలి, పల్లీలు వద్దు.');
+  expect(live.sent[0]).toMatchObject({ message: 'I want kadai paneer, no peanuts.', language: 'Telugu' });
+  expect(JSON.stringify(live.sent[0])).not.toContain('కడాయి');
+  await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toBeEnabled();
+  // Another number in the line for the eyes: what was heard stands there instead.
+  live.hears({ understood: 'Make it two.', shown: '3 కావాలి.', heard: 'rendu kavali', language: 'Telugu' });
+  await expect(page.locator('.talk .me')).toHaveText('rendu kavali');
 });

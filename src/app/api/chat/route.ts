@@ -9,7 +9,8 @@ import type { GenieTurn } from '@/agent/turn';
 import type { ChatError, GenieMessage } from '@/contract';
 import { logFault } from '@/server/fault';
 import { checked, readJson, userRoute } from '@/server/http';
-import { loadProfile, PROFILE_MISSING } from '@/server/users';
+import { CHOSEN } from '@/agent/language-wish';
+import { languageOfUser, loadProfile, PROFILE_MISSING } from '@/server/users';
 import { noFreeGoogle } from '@/voice/country';
 import { messageSchema } from '@/voice/input';
 
@@ -23,6 +24,7 @@ export const POST = userRoute(async (userId, request) => checked(messageSchema, 
   if ('refusal' in taken) return taken;
   // To the page this is a lost connection, which it is: it looks at the cart and the orders for what the first request did.
   if (!taken.ok && taken.copy) return new Response(null, { status: 409 });
+  const language = async () => CHOSEN[await languageOfUser(userId).catch(() => 'auto' as const)] ?? languageOf(input.message, input.language);
   const stream = createUIMessageStream<GenieMessage>({
     async execute({ writer }) {
       const emit: Emit = (part) => writer.write(part);
@@ -33,7 +35,7 @@ export const POST = userRoute(async (userId, request) => checked(messageSchema, 
         tell({ text: error.message });
       };
       emit({ type: 'start', messageId: crypto.randomUUID() });
-      if (!taken.ok) fail(chatError(taken.error, languageOf(input.message, input.language)));
+      if (!taken.ok) fail(chatError(taken.error, await language()));
       else {
         try {
           const { usage, say } = await taken.play(emit);
@@ -42,7 +44,7 @@ export const POST = userRoute(async (userId, request) => checked(messageSchema, 
           return;
         } catch (error) {
           const request = logFault('POST /api/chat', error);
-          fail(chatError('TEMPORARY_ERROR', languageOf(input.message, input.language), request));
+          fail(chatError('TEMPORARY_ERROR', await language(), request));
         }
       }
       emit({ type: 'finish' });

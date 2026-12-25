@@ -60,7 +60,10 @@ In all of these a spoken yes brings a tap.
   account, as he could by tapping.
 - The first sound of an answer comes after about six seconds, nearly all of it Genie's own thinking. Two soft notes say at once that he was
   heard.
-- Names of dishes can be heard wrong. The bill is read aloud for this reason.
+- Names of dishes can be heard wrong: in the run below "kadai paneer" became "Chilli Paneer". The bill is read aloud for this reason.
+- Code does not read every way to name an allergy. Such a sentence is left to the model, spoken or typed. The known ones stand as expected
+  failures in `tests/review/checklist-reading.test.ts`.
+- A limit that the transcript has in words ("five hundred") cannot raise an earlier, lower one. The stricter one stays until he types it.
 - Free limits: five live sessions at the same time for the whole site, by Google's page. The sixth visitor gets the way without the live voice.
 - Pages outside the app, such as the documentation, end the conversation. The cart stays.
 
@@ -71,3 +74,27 @@ In all of these a spoken yes brings a tap.
 | `npx vitest run tests/voice` | Rules from both texts, the four conditions one by one, the countries, the routes |
 | `TWIGGY_DB=pglite NODE_OPTIONS=--import=tsx UI_URL=<app> npx playwright test -c tests/voice/playwright.config.ts` | Whole orders in the browser with a Live server of our own |
 | `npm run voice:check` | 40 spoken messages in four languages through the free models. Takes four minutes |
+
+## Measured on 25 Dec 2026
+
+One spoken order in the real page, with a computer voice as the visitor, `gemini-4-live` on the free tier, Claude Haiku as Genie and a
+database in memory. He said "a very good dosa, no, no, I want one plate of kadai paneer, and no peanuts please".
+
+| From | To | Seconds |
+|---|---|---|
+| Start button | listening | 2.5 |
+| End of his sentence | two soft notes | 0.2 |
+| Wish sent to Genie | bill on the page | 4.0 to 6.4 |
+| Bill on the page | first sound of the voice | 0.5 |
+| First sound | bill read to its end | 8 |
+| "Yes" understood | order placed | 0.1 |
+
+`npm run voice:check`, free Gemini. The models answer a little differently each time.
+
+| Understood of 10 | English | Hinglish | Hindi | Telugu |
+|---|---|---|---|---|
+| Live voice | 10 | 9 | 9 | 10 |
+| Cleaning step | 10 | 9 | 10 | 10 |
+
+The sentence that failed on both ways is "bees nahi tees minute" (twenty, no, thirty minutes): the correction stays in the sentence. The check sends
+text, not sound, so it says nothing about how well an accent or a noisy room is heard.

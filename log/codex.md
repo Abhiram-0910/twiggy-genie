@@ -699,3 +699,13 @@ Three dairy restrictions and one total limit were missed. The scripted provider 
 | L16 | `checklist-commerce.test.ts` checks malformed JSON, rejects a million portions and checks that a supplied `user_id` cannot access a second user's cart. |
 | L17 | `checklist-agent.test.ts` reproduces the missing history in a favourite-restaurant prompt. Claude Code owns the trigger. `tests/server/suggestions.test.ts` checks no history and newer quantities. |
 | L18 | `checklist-agent.test.ts` offers the real ₹272 bill and verifies that No, Maybe and an ETA question place no order even when the scripted provider tries `place_order`. |
+
+### C. Published tool compatibility
+
+Captured JSON-RPC `tools/list` over the same endpoint handler before and after. Old 40,351 bytes, SHA-256 `6bcd18a4a39890a5609536e57336410ea91782febec8b447f290692abaf09bf5`. New 41,300 bytes, SHA-256 `b965405223318263baa41c744b07245c4259f3e033ead56cc1b88148d6804650`. The recursive comparison found only these additions:
+
+- On all nine tools, a title and both `destructiveHint` and `idempotentHint`. Existing read-only and open-world hints are identical. Add and preview are the two non-idempotent writes. Read-only tools are non-destructive.
+- On search, optional `sort` (`price`, `eta`, `rating`) and finite maximums on `max_price` and `max_eta_minutes`. Global ranking precedes the restaurant limit, and existing ranking is the default. `price` and `eta` each rank ascending, with the existing deterministic ordering as the tie-breaker.
+- On preview, finite maximums on `max_total` and `max_eta_minutes`. All four ceilings are `Number.MAX_VALUE`, the maximum previously accepted finite number. The old exclusive minimums are unchanged.
+
+Tool names, descriptions, existing argument schemas except for those four finite ceilings, required argument lists and all output schemas compare equal. Diet and status enums were already published. `tests/review/checklist-tools.test.ts` passes successful and refused results for all nine tools through their advertised output schemas and checks the catalogue-wide winners with `limit: 1`. The focused C run passed 51 tests including the temporary wire capture. The previous B run passed 62 with three expected agent failures. The unmodified black box is recorded with the final verification.

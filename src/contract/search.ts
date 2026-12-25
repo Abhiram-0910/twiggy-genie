@@ -12,14 +12,16 @@ export const searchInputSchema = z.strictObject({
     .describe(`Food or restaurant words, for example "${SEARCH_QUERY_EXAMPLE}". Not a whole sentence.`),
   cuisine: z.enum(CUISINES).optional(),
   veg_only: z.boolean().default(false).describe('Only veg dishes, stricter than the diet of the profile'),
-  max_price: z.number().positive().optional().describe('Highest price of one dish in rupees'),
+  max_price: z.number().positive().max(Number.MAX_VALUE).optional().describe('Highest price of one dish in rupees'),
   min_rating: z.number().min(0).max(5).optional().describe('Lowest restaurant rating'),
-  max_eta_minutes: z.number().positive().optional().describe('Preparation plus travel, in minutes'),
+  max_eta_minutes: z.number().positive().max(Number.MAX_VALUE).optional().describe('Preparation plus travel, in minutes'),
   min_spice: z.number().int().min(0).max(5).optional().describe(`0 to 5. "Spicy" means ${SPICY_MINIMUM} or more.`),
   max_spice: z.number().int().min(0).max(5).optional().describe(`0 to 5. "Mild" means ${MILD_MAXIMUM} or less.`),
   open_only: z.boolean().default(true).describe('Closed restaurants cannot take orders'),
   ...askInputShape,
   limit: z.number().int().min(1).max(MAX_SEARCH_RESTAURANTS).default(DEFAULT_SEARCH_RESTAURANTS).describe('How many restaurants to return'),
+  sort: z.enum(['price', 'eta', 'rating']).optional()
+    .describe('Rank all matching dishes by lowest price, shortest arrival time, or highest dish rating before limiting the restaurants.'),
 });
 
 /** The order of the rules is fixed: each count is what is left after this rule and all before it. */

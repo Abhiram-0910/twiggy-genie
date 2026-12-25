@@ -9,6 +9,8 @@ const NEWEST = /\b(?:last|latest|newest|recent|just (?:now|placed|ordered)|pichh
 const OLDEST = /\b(?:first|oldest|older|earlier|pehl[aie]|purana|modati|mundu)\b|पहल|पुरान|మొదటి|పాత/u;
 const EVERY = /\b(?:all|both|every|everything|dono|sab|sabhi|saare|rendu|anni)\b|दोनों|सभी|सारे|రెండు|రెండూ|అన్ని/u;
 export const wantsEvery = (message: string) => EVERY.test(plain(message));
+/** Is this about orders that are placed already? */
+export const speaksOfCancelling = (message: string) => CANCELS.test(plain(message));
 /** Words of a dish or a kitchen that point to it. "Masala" or "special" stand in too many names, and those two orders are asked about then. */
 const wordsOf = (name: string) => plain(name).split(/[^\p{L}\p{M}\p{N}]+/u).filter((word) => word.length > 3 && !/^\d+$/.test(word));
 
@@ -20,6 +22,13 @@ export function openOrders(orders: Order[]): OpenOrder[] {
     (order: Order) => `${order.restaurant.name}, ₹${order.total}, ${order.order_id.slice(-6)}`];
   const label = labels.find((make) => new Set(open.map(make)).size === open.length) ?? labels[3]!;
   return open.map((order) => ({ order_id: order.order_id, label: label(order) }));
+}
+
+/** "Cancel the paneer one, 272": the dish, the kitchen and the total only point to an order, so they are no wish and no limit. Each is taken out once. */
+export function withoutOrders(message: string, orders: Order[]): string {
+  const names = orders.filter(({ can_cancel }) => can_cancel).flatMap(({ restaurant, items, total }) => [restaurant.name, ...items.map(({ name }) => name), ...items.flatMap(({ name }) => wordsOf(name)), `₹? ?${total}`]);
+  return [...new Set(names)].sort((a, b) => b.length - a.length)
+    .reduce((text, name) => text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${name.startsWith('₹?') ? name : name.replace(/[^\p{L}\p{N} ]/gu, '.')}(?![\\p{L}\\p{N}])`, 'iu'), ' '), message);
 }
 
 /**
@@ -36,10 +45,11 @@ export function whichOrder(message: string, orders: Order[], asked: OpenOrder[] 
   const numbers = (text.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
   const has = (names: string[]) => names.flatMap(wordsOf).some((word) => text.includes(word));
   const byId = open.filter(({ order_id }) => message.includes(order_id));
+  const byKitchen = open.filter(({ restaurant }) => text.includes(plain(restaurant.name)));
   const byWords = open.filter(({ restaurant, items }) => has([restaurant.name, ...items.map(({ name }) => name)]));
   const byTotal = open.filter(({ total }) => numbers.includes(total));
   const both = byWords.filter((order) => byTotal.includes(order));
-  const meant = [byId, both, byTotal, byWords].find((found) => found.length) ?? [];
+  const meant = [byId, byKitchen, both, byTotal, byWords].find((found) => found.length) ?? [];
   if (meant.length === 1) return meant[0]!.order_id;
   const among = meant.length ? meant : open;
   if (EVERY.test(text) || (CANCELS.test(text) && among.length === 1 && open.length === 1) || NEWEST.test(text)) return among[0]?.order_id ?? null;

@@ -68,8 +68,8 @@ const DISHES = new Set(catalog.dishes.flatMap(({ name }) => wordsOf(plain(name))
 
 /** Phrases that hold a "no" or a "not" and still say nothing about a food. */
 const HARMLESS = [
-  '(?:make it )?(?:not|\\p{L}+n\'t|dont) (?:make (?:it|that|them) )?(?:too|very|so|that|overly|be too)? ?(?:spicy|hot|heavy|oily|sweet|expensive|costly|far|late)', '(?:not|no|nothing) (?:more|over|above|costlier)(?: than)?(?= (?:₹|rs|\\d))',
-  'no (?:rush|hurry|problem|worries|issues?)(?! with)', '(?:less|lower|cheaper|more|faster|sooner) than(?= (?:₹|rs|\\d))', 'less (?:spicy|oily|sweet|hot)', '(?:also|bhi|kooda) (?=(?:add|get|give|want|bring|order|i want|i need)(?!\\p{L}))',
+  '(?:make it )?(?:not|nothing|\\p{L}+n\'t|dont) (?:make (?:it|that|them) )?(?:too|very|so|that|overly|be too)? ?(?:spicy|hot|heavy|oily|sweet|expensive|costly|far|late)', '(?:not|no|nothing) (?:more|over|above|costlier)(?: than)?(?= (?:₹|rs|\\d))',
+  '(?:do not|don\'t|dont|never) ask (?:me )?(?:again|anymore|any ?more|anything)(?: for (?:anything|this))?', 'no (?:rush|hurry|problem|worries|issues?)(?! with)', '(?:less|lower|cheaper|more|faster|sooner) than(?= (?:₹|rs|\\d))', 'less (?:spicy|oily|sweet|hot)', '(?:also|bhi|kooda) (?=(?:add|get|give|want|bring|order|i want|i need)(?!\\p{L}))',
   // Somebody corrects a wish while speaking: "a dosa, no no, I want biryani".
   `(?:no,? no|nahi+n?,? nahi+n?|arre nahi+n?|नहीं,? नहीं|కాదు,? కాదు),? (?=(?:\\p{L}+ ){0,2}(?:i |we |give|get|make|chahiye|चाहिए|కావాలి|\\p{L}+ (?:chahiye|चाहिए|కావాలి)))`,
   '(?:um+|uh+|(?<!(?:the|an) )er+|hmm+|i mean|you know|no,? wait|matlab|मतलब|అంటే)(?!\\p{L})',

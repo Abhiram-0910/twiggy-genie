@@ -365,7 +365,7 @@ export async function openToolbox({ userId, token, profile, message, texts, says
         question: z.string().min(1).max(300).describe('One question, in the language of the user'),
         options: z.array(z.string().max(60)).max(4).default([]).describe('Up to 4 short answers to click'),
       }),
-      execute: ({ question, options }) => { ask({ kind: 'clarify', question, options }); return { asked: true }; },
+      execute: ({ question, options }) => { if (log.question) return { asked: false, message: OPEN_QUESTION }; ask({ kind: 'clarify', question, options }); return { asked: true }; },
     });
     return set;
   }

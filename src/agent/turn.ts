@@ -7,6 +7,7 @@ import { forgetRules, hearRules, keepLimit, rulesOnCart, viewCart } from '@/serv
 import { logFault } from '@/server/fault';
 import { withShortToken } from '@/server/tokens';
 import { languageOfUser, saveLanguage } from '@/server/users';
+import { listOrders } from '@/server/orders';
 import type { MessageInput } from '@/voice/input';
 import { readBoth } from '@/voice/rules';
 import { alsoHeard, billAloud, spokenIn } from '@/voice/sentences';
@@ -28,6 +29,7 @@ import { chatError, refusalIn, safetyQuestion, sentencesIn } from './sentences';
 import { accepts, type ChatState, hearMessage, lifts, textsOf } from './state';
 import type { OpenChat } from './store';
 import { type Emit, openToolbox, type TurnLog } from './toolbox';
+import { speaksOfCancelling, withoutOrders } from './which-order';
 
 export const MAX_STEPS = 8;
 export const MAX_ANSWER_MS = 45_000;
@@ -60,7 +62,8 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   const chosen = CHOSEN[wishes?.choice ?? stored];
   const onlyLanguage = wishes !== null && textsOf(input.message, input).every((text) => !text || languageWish(text)?.only);
   // The words about the language are no part of an order.
-  const texts = textsOf(input.message, input).map((text) => languageWish(text)?.rest ?? text);
+  const placed = chat.state.which_order || textsOf(input.message, input).some(speaksOfCancelling) ? await listOrders(userId) : null;
+  const texts = textsOf(input.message, input).map((text) => withoutOrders(languageWish(text)?.rest ?? text, placed?.ok ? placed.orders : []));
   const { state, ask } = settle(hearMessage(chat.state, input.message, clearYes, input), chat.state.open ?? onCart, texts, { profile, cart: seen, messages: chat.messages });
   state.language = chosen ?? state.language;
   const language = state.language ?? 'English';

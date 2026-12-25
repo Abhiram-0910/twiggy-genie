@@ -1,16 +1,14 @@
 # AGENTS.md: rules for every agent on twiggy-genie
 
-Rules only, under 12,000 characters. What is settled stands in `CONTEXT.md`, what is current in `STATE.md`.
+Rules only, under 12,000 characters.
 
 ## Start
-Read `CONTEXT.md` and `STATE.md` to the last line and continue from "Next action". If the commit in
-`STATE.md` differs from `git log -1`, trust the code and say so. Never guess a missing fact: ask.
+If the main working folder (the first line of `git worktree list`) holds an `AGENTS.local.md`, read it first and
+follow it. Git ignores that file. Never guess a missing fact: ask.
 
 ## Working together
 - One branch and one copy per agent. Never share a working tree.
-- Only the lead session changes `CONTEXT.md` and `STATE.md`, in the same commit as the work or right after
-  it. Every other agent writes `log/<agent>.md`.
-- A new save raises the save number in the first and the last line of the file.
+- Every agent but the lead writes what it did to `log/<agent>.md`.
 
 ## Never
 - Commit `.env` or a key. Use `--no-verify`.

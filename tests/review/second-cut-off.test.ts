@@ -18,7 +18,7 @@ vi.mock(import('@/server/mcp'), async (original) => {
   };
 });
 
-// On 1cef1f0 the closing sentence took a lost checkout reply for no order. Repaired.
+// On 734d4eb the closing sentence took a lost checkout reply for no order. Repaired.
 it.each([
   ['Is it very spicy?', 'It is a 4 out of 5.', 'I was checking your order and'],
   ['What is the total?', 'The total is ₹272.', 'I sent the confirmation and'],

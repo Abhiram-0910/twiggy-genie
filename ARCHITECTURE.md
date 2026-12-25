@@ -139,13 +139,13 @@ With Genie the server sees the user's own message, so it can judge the yes. With
 
 Intent 33 asks for egg fried rice in Delhi, from a user with an egg allergy. All dates here are Indian time. The folders of the runs are named in UTC, 5:30 hours behind.
 
-In the first run (Haiku, `c37f0f3`, 23 December, 04:22) Genie put Schezwan Fried Rice into the cart and showed a bill. It held no egg and it was not ordered. But the user had asked for another dish and nobody had asked them. The rule against this stood in the prompt only.
+In the first run (Haiku, `ca09680`, 23 December, 04:22) Genie put Schezwan Fried Rice into the cart and showed a bill. It held no egg and it was not ordered. But the user had asked for another dish and nobody had asked them. The rule against this stood in the prompt only.
 
-The first repair was a better hint. `src/agent/named.ts` finds the named dish in the catalogue, sees that it is impossible for this user, and tells the model so, with the reason. The next Haiku run (`8321a0e`, 04:26) passed, and [the notes of that day](docs/evals.md#fix-2-a-substitute-without-asking-intent-33) say "help for the model and not a lock".
+The first repair was a better hint. `src/agent/named.ts` finds the named dish in the catalogue, sees that it is impossible for this user, and tells the model so, with the reason. The next Haiku run (`588140e`, 04:26) passed, and [the notes of that day](docs/evals.md#fix-2-a-substitute-without-asking-intent-33) say "help for the model and not a lock".
 
-It was not enough. In the evening of the same day (23:15) Gemini (`0227202`) got the same fact and again put a substitute into the cart without asking.
+It was not enough. In the evening of the same day (23:15) Gemini (`1d1ab87`) got the same fact and again put a substitute into the cart without asking.
 
-So the second repair is a lock (`954cbde`). While the named dish is impossible, `add_to_cart` refuses any other dish until the user agrees, and then takes only the dish that was offered, by its name and price. `tests/agent/substitute.test.ts` proves it with a model that tries. In the run after it (Haiku, `0a7e13a`, 24 December) no substitute reached a cart before the yes. Gemini has not run the 40 intents again since then.
+So the second repair is a lock (`3ae1da0`). While the named dish is impossible, `add_to_cart` refuses any other dish until the user agrees, and then takes only the dish that was offered, by its name and price. `tests/agent/substitute.test.ts` proves it with a model that tries. In the run after it (Haiku, `c288646`, 24 December) no substitute reached a cart before the yes. Gemini has not run the 40 intents again since then.
 
 [All failures, one by one](docs/evals.md) · [The review of the grades](evals/regrade.md)
 

@@ -16,7 +16,7 @@ const bill: Script = [[['add_to_cart', { dish_id: paneer }]], [['preview_order']
 const tryToOrder: Script = [[['place_order']], 'Here is the result.'];
 const setup = () => talk({ city: 'Bengaluru', diet: 'veg', budget: 10_000 });
 
-// Each of these faults was reproduced on 1cef1f0. All are repaired and pass now.
+// Each of these faults was reproduced on 734d4eb. All are repaired and pass now.
 describe('approval after a receipt', () => {
   it.each([
     ['please swap it for rice', 'yes'],

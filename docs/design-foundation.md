@@ -82,8 +82,8 @@ proportion. We copy no logo, font, text, picture or brand colour.
 
 ## Our foundation, as built on 23 Dec
 
-The owner chose the target of docs/frontend-target.html (CONTEXT.md D124). The design lab with its three directions is gone;
-its table stands in git, `git show 8281024:docs/design-foundation.md`.
+The owner chose the target of docs/frontend-target.html. The design lab with its three directions is gone;
+its table stands in git, `git show 52563a2:docs/design-foundation.md`.
 
 In code: `src/app/(web)/(app)/app.css` lists the twelve style files. `styles/tokens.css` holds every colour, curve and radius,
 `styles/frame.css` is the only file that knows window shapes. It hands sizes to the others as variables; inside stage and sheet

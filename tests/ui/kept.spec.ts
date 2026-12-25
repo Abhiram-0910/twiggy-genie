@@ -277,7 +277,7 @@ test('a veg host and a friend who eats chicken: the bill says whose diet each di
   await expect(sheet(page)).not.toContainText(/fits a veg diet/);
 });
 
-// Found by Antigravity in the review of f723ab2.
+// Found by Antigravity in the review of 006be45.
 test('a diet and a food named in the talk also count on the list of kitchens, while the cart is empty', async ({ page, request }) => {
   await page.setViewportSize({ width: 1536, height: 775 });
   const { token } = (await (await request.post('/api/eval/token', {

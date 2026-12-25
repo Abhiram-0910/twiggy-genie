@@ -116,7 +116,7 @@ it('asks just once when the user leaves a vague food choice to Genie', async () 
   expect(turn.receipt?.receipt.total).toBe(272);
 });
 
-// Open, STATE.md bugs: the tool to ask is gone, the prose of the model is not stopped.
+// Open: the tool to ask is gone, the prose of the model is not stopped.
 it.fails('does not ask a second preference question in model prose after the user delegates the choice', async () => {
   const { send } = await talk({ budget: 1500 });
   expect((await send('Order something nice.', null)).question?.kind).toBe('clarify');

@@ -53,7 +53,7 @@ it('preserves the quantity when the user asks why an existing bill is over budge
   expect(must(await viewCart(user.id)).item_count).toBe(3);
 });
 
-// On 1cef1f0 an ordinary sentence opener and a quoted count slipped past. Repaired.
+// On 734d4eb an ordinary sentence opener and a quoted count slipped past. Repaired.
 it.each<{
   question: string;
   change: Script;

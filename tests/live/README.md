@@ -1,6 +1,6 @@
 # Live UI verification checklist (`https://twiggy-genie-abhiram.vercel.app`)
 
-Manual browser-only test run executed with `playwright-cli` against the live production deployment on 24 Dec 2026 (commit `1cef1f0`, save 39).
+Manual browser-only test run executed with `playwright-cli` against the live production deployment on 24 Dec 2026 (commit `734d4eb`, save 39).
 
 ## Viewports verified
 - Laptop: `1536 x 775`, `1366 x 650`

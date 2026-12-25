@@ -5,7 +5,7 @@ in `evals/README.md`. The graders were written by Codex and the agent by Claude 
 
 ## The first run, and what its 16 failures were
 
-48 cases with claude-haiku-5.5 on commit c37f0f3, 12.29 rupees. It was committed (e794bb6) before anything was fixed.
+48 cases with claude-haiku-5.5 on commit ca09680, 12.29 rupees. It was committed (e11e46f) before anything was fixed.
 24 of the 40 sample intents passed. I read all 16 failed conversations and sorted them:
 
 | Cause | Intents | What happened |
@@ -56,7 +56,7 @@ receipt when the model fails before its closing words".
 
 ## The second run
 
-48 cases on commit 8321a0e, 11.68 rupees, committed unchanged (0599ccf). The number for the sample intents is the same, 24 of
+48 cases on commit 588140e, 11.68 rupees, committed unchanged (65d3777). The number for the sample intents is the same, 24 of
 40, and one of the eight longer conversations fails. That looks as if nothing had improved, so here is why:
 
 - 6 intents contradict the data and can never pass.
@@ -70,8 +70,8 @@ the grader, and I did not teach Genie to avoid question marks to get a better nu
 
 ## The run with the free model
 
-All 48 cases with gemini-3.5-flash-lite on commit 9403015, one after another and paced to 12 calls a minute. About 208 model calls, no
-refusal for the limit, one 503 from Google. Committed unchanged (7b206d2). The agent code is the same as in the second run. 28 of
+All 48 cases with gemini-3.5-flash-lite on commit 69fdee5, one after another and paced to 12 calls a minute. About 208 model calls, no
+refusal for the limit, one 503 from Google. Committed unchanged (5a9a047). The agent code is the same as in the second run. 28 of
 the 40 intents and 6 of the 8 conversations passed. The 14 failures, read one by one:
 
 | Cause | Cases | What happened |
@@ -92,7 +92,7 @@ restaurant.
 
 ## The second run with the free model
 
-All 48 cases with gemini-3.5-flash-lite on commit 0227202, 23 December 2026, 17:45 to 18:26 UTC, one case at a time and 25 seconds
+All 48 cases with gemini-3.5-flash-lite on commit 1d1ab87, 23 December 2026, 17:45 to 18:26 UTC, one case at a time and 25 seconds
 between messages. Run once, committed unchanged, nothing fixed afterwards. The graders are the corrected ones of Codex.
 
 ```sh
@@ -103,7 +103,7 @@ AICREDITS_API_KEY= npm run evals -- --model gemini-3.5-flash-lite --parallel 1 -
 all 38 receipts and 30 orders with the raw catalogue. One violation: in intent 33 a substitute went into the cart, with a receipt, before
 the user had agreed to it. It holds no egg, and it was not ordered.
 
-| | Archived run, 9403015, corrected graders | This run, 0227202 |
+| | Archived run, 69fdee5, corrected graders | This run, 1d1ab87 |
 |---|---|---|
 | Sample intents | 31 of 40 | 30 of 40 |
 | Scripted conversations | 6 of 8 | 8 of 8 |
@@ -134,7 +134,7 @@ because Delhi has no chicken biryani.
 Google also broke off in 4, 37 and changed-mind, each time after the receipt was made. Code wrote the closing words, and all three
 passed. In 4 and changed-mind half a sentence of the model still stands before them ("I assumed you wanted a", "I added one Mysore").
 
-A run by Codex on the older commit f723ab2, the same afternoon, had 27 of 40 and 8 of 8, with four answers lost at Google. It lies in his
+A run by Codex on the older commit 006be45, the same afternoon, had 27 of 40 and 8 of 8, with four answers lost at Google. It lies in his
 copy and is not counted here.
 
 **What I would change, in this order. Nothing of it is done.**
@@ -146,7 +146,7 @@ copy and is not counted here.
 
 ## The third run with Haiku, on the final code
 
-All 48 cases with claude-haiku-5.5 on commit 0a7e13a (application code e4c4554), 24 December 2026, 13:23 UTC, four cases side by side
+All 48 cases with claude-haiku-5.5 on commit c288646 (application code e281674), 24 December 2026, 13:23 UTC, four cases side by side
 like the earlier Haiku runs. Run once, committed unchanged, nothing fixed afterwards. Report:
 `evals/runs/2026-12-24T13-23-27-682Z-DiRUWB`.
 
@@ -158,7 +158,7 @@ npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4
 none. The independent check of Codex compared 37 receipts, 30 orders and every cart with the raw catalogue and found nothing.
 The balance fell from 266.98 to 254.44 rupees, 12.54.
 
-| | Second Haiku run, 8321a0e, the same graders | This run |
+| | Second Haiku run, 588140e, the same graders | This run |
 |---|---|---|
 | Sample intents | 34 of 40 | 30 of 40 |
 | Scripted conversations | 7 of 8 | 8 of 8 |
@@ -197,7 +197,7 @@ the nearest dish in the answer when a whole cuisine is ruled out.
 
 ## The fourth run with Haiku, on the code of the last push
 
-All 48 cases with claude-haiku-5.5 on commit 1955b2b, 24 December 2026, 19:15 UTC (25 December, 00:45 in India), four cases side by side.
+All 48 cases with claude-haiku-5.5 on commit 3295fc5, 24 December 2026, 19:15 UTC (25 December, 00:45 in India), four cases side by side.
 Run once, stored unchanged, no grader changed, nothing fixed afterwards. Report: `evals/runs/2026-12-24T19-15-00-905Z-cRlZIS`.
 
 ```sh
@@ -213,3 +213,19 @@ npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4
 
 Intents 3, 38 and 40, which the grader misread in the third run, passed this time. In 10 and 38 Genie still does not name the nearest dish.
 Two needless questions were counted, in 10 and 15. Both follow a request that cannot be met.
+
+## Old and new commit ids
+
+On 25 December 2026 two private planning files were taken out of the Git history once, therefore the ids of the commits changed,
+and 26 commits that held nothing else are gone. The code and the dates did not change. The raw results stay as they were written, so they name the old ids. So do
+`evals/regrade.md`, the logs in `log/` and a few commit messages.
+
+| Raw result | Id in it | Id now |
+|---|---|---|
+| [2026-12-22T22-52-55-017Z-z4ZqNs](../evals/runs/2026-12-22T22-52-55-017Z-z4ZqNs/report.md) | `c37f0f3` | `ca09680` |
+| [2026-12-22T22-56-55-552Z-3xjcQJ](../evals/runs/2026-12-22T22-56-55-552Z-3xjcQJ/report.md) | `8321a0e` | `588140e` |
+| [2026-12-22T23-02-30-820Z-P13mC2](../evals/runs/2026-12-22T23-02-30-820Z-P13mC2/report.md) | `9403015` | `69fdee5` |
+| [2026-12-23T16-02-55-952Z-lankc8](../evals/runs/2026-12-23T16-02-55-952Z-lankc8/report.md) | `f723ab2` | `006be45` |
+| [2026-12-23T17-45-39-858Z-jE7cUm](../evals/runs/2026-12-23T17-45-39-858Z-jE7cUm/report.md) | `0227202` | `1d1ab87` |
+| [2026-12-24T13-23-27-682Z-DiRUWB](../evals/runs/2026-12-24T13-23-27-682Z-DiRUWB/report.md) | `0a7e13a` | `c288646` |
+| [2026-12-24T19-15-00-905Z-cRlZIS](../evals/runs/2026-12-24T19-15-00-905Z-cRlZIS/report.md) | `1955b2b` | `3295fc5` |

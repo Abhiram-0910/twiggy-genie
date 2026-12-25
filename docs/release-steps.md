@@ -1,14 +1,14 @@
 # Release steps: foundation to the live link
 
-The live link runs commit d3eb800, deployed on 24 December 2026 at 15:46 UTC. This list says what changes on the server between that commit and `foundation`, and in which order to act. No step happens without the owner's yes.
+The live link runs commit 0c8b070, deployed on 24 December 2026 at 15:46 UTC. Vercel shows it under its old id, d3eb800; [why the ids changed](evals.md#old-and-new-commit-ids). This list says what changes on the server between that commit and `foundation`, and in which order to act. No step happens without the owner's yes.
 
 ## What the next release needs
 
 | Question | Answer | How to check |
 | --- | --- | --- |
-| Database migrations | None | `git diff --stat d3eb800..foundation -- drizzle` prints nothing |
+| Database migrations | None | `git diff --stat 0c8b070..foundation -- drizzle` prints nothing |
 | Change of the seeded data | None | the same with `data/twiggy_genie_v1` |
-| Environment variables on Vercel | The same five: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AICREDITS_API_KEY`, `GEMINI_API_KEY` | the code since d3eb800 reads no new name |
+| Environment variables on Vercel | The same five: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AICREDITS_API_KEY`, `GEMINI_API_KEY` | the code since 0c8b070 reads no new name |
 | Saved chats and carts | Stay readable. The price limit of a chat is one more field in the JSON of `cart.asked_for` | `src/domain/guard.ts`, `splitRules` |
 
 `npm run db:setup` is not needed for this release.
@@ -30,4 +30,4 @@ Two checks are only for changes of the database code, and both write to the live
 
 ## If something is wrong
 
-Promote the deployment of d3eb800 again in Vercel. No migration ran, so the old code works with the same database.
+Promote the deployment that Vercel shows as d3eb800 again. No migration ran, so the old code works with the same database.

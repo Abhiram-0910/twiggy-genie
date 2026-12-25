@@ -1,6 +1,6 @@
 # The new look, Part A: the app beside the reference
 
-Left: docs/design-reference.html. Right: the built app with a real answer (spare model, local database), commit 7d706f9.
+Left: docs/design-reference.html. Right: the built app with a real answer (spare model, local database), commit d6475a6.
 Laptop is 1440 x 900, phone is 390 x 844. The `states-*` pictures show answers sent by a test instead of a model. Dishes,
 counts and checks in them come from the dataset, except the second question: its long name and price are made up to test the layout.
 

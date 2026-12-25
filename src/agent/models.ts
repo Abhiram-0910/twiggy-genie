@@ -9,7 +9,7 @@ export const SPARE_MODEL = 'gemini-3.5-flash-lite';
 
 /** The balance fell by 10% more than the listed price in all four runs measured on 23 Dec 2026. The docs name no reason. */
 const BILLED = 1.1;
-/** Listed rupees per million tokens at AICredits, read on 23 Dec 2026 (CONTEXT.md 4.7). No cached price known: the full one counts. */
+/** Listed rupees per million tokens at AICredits, read on 23 Dec 2026. No cached price known: the full one counts. */
 const PRICES: Record<string, { input: number; cached: number; output: number }> = {
   'anthropic/claude-haiku-5.5': { input: 9.71, cached: 0.97, output: 48.56 },
   'openai/gpt-6-luna': { input: 9.7, cached: 9.7, output: 48.6 },

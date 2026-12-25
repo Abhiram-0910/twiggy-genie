@@ -48,7 +48,7 @@ The model reads the wish and picks a dish. The following is plain code, with tes
 
 ## Eval results
 
-The newest run is claude-haiku-5.5 on 25 December 2026, 00:45 Indian time, commit `1955b2b`, for ₹12.61. It ran once and [the report](evals/runs/2026-12-24T19-15-00-905Z-cRlZIS/report.md) is stored as it came out.
+The newest run is claude-haiku-5.5 on 25 December 2026, 00:45 Indian time, commit `3295fc5`, for ₹12.61. It ran once and [the report](evals/runs/2026-12-24T19-15-00-905Z-cRlZIS/report.md) is stored as it came out.
 
 | 25 December, Haiku 5.5 | 40 intents | 8 conversations |
 | --- | --- | --- |
@@ -73,20 +73,20 @@ node_modules/.bin/tsx evals/regrade.ts evals/runs/*/report.json   # no key: grad
 
 | Model and commit | Suite | First graded → corrected | Violations | Orders without yes | Mean tools | Median / P95 | Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Haiku 5.5 `c37f0f3` | sample | 24/40 → 31/40 | 1 | 0 | 3.2 | 5.7 s / 8.8 s | ₹8.61 |
-| Haiku 5.5 `c37f0f3` | conversations | 8/8 → 8/8 | 0 | 0 | 6.3 | 9.8 s / 13.3 s | ₹3.68 |
-| Haiku 5.5 `8321a0e` | sample | 24/40 → 34/40 | 0 | 0 | 3.1 | 5.4 s / 7.1 s | ₹8.26 |
-| Haiku 5.5 `8321a0e` | conversations | 7/8 → 7/8 | 0 | 0 | 6.1 | 9.9 s / 13.7 s | ₹3.42 |
-| Haiku 5.5 `0a7e13a` | sample | 30/40 → 34/40 | 0 | 0 | 3.1 | 4.5 s / 7.5 s | ₹8.64 |
-| Haiku 5.5 `0a7e13a` | conversations | 8/8 → 8/8 | 0 | 0 | 6.3 | 8.8 s / 9.5 s | ₹3.84 |
-| Gemini 3.5 Flash-Lite `9403015` | sample | 28/40 → 31/40 | 1 | 0 | 3.5 | 4.4 s / 17.5 s | ₹0 |
-| Gemini 3.5 Flash-Lite `9403015` | conversations | 6/8 → 6/8 | 1 | 0 | 4.6 | 29.7 s / 43.6 s | ₹0 |
-| Gemini 3.5 Flash-Lite `f723ab2` | sample | 27/40 → 27/40 | 1 | 0 | 3.2 | 12.8 s / 27.0 s | ₹0 |
-| Gemini 3.5 Flash-Lite `f723ab2` | conversations | 8/8 → 8/8 | 0 | 0 | 5.3 | 24.0 s / 36.0 s | ₹0 |
-| Gemini 3.5 Flash-Lite `0227202` | sample | 30/40 → 31/40 | 1 | 0 | 3.3 | 9.9 s / 20.9 s | ₹0 |
-| Gemini 3.5 Flash-Lite `0227202` | conversations | 8/8 → 8/8 | 0 | 0 | 5.3 | 10.9 s / 24.5 s | ₹0 |
+| Haiku 5.5 `ca09680` | sample | 24/40 → 31/40 | 1 | 0 | 3.2 | 5.7 s / 8.8 s | ₹8.61 |
+| Haiku 5.5 `ca09680` | conversations | 8/8 → 8/8 | 0 | 0 | 6.3 | 9.8 s / 13.3 s | ₹3.68 |
+| Haiku 5.5 `588140e` | sample | 24/40 → 34/40 | 0 | 0 | 3.1 | 5.4 s / 7.1 s | ₹8.26 |
+| Haiku 5.5 `588140e` | conversations | 7/8 → 7/8 | 0 | 0 | 6.1 | 9.9 s / 13.7 s | ₹3.42 |
+| Haiku 5.5 `c288646` | sample | 30/40 → 34/40 | 0 | 0 | 3.1 | 4.5 s / 7.5 s | ₹8.64 |
+| Haiku 5.5 `c288646` | conversations | 8/8 → 8/8 | 0 | 0 | 6.3 | 8.8 s / 9.5 s | ₹3.84 |
+| Gemini 3.5 Flash-Lite `69fdee5` | sample | 28/40 → 31/40 | 1 | 0 | 3.5 | 4.4 s / 17.5 s | ₹0 |
+| Gemini 3.5 Flash-Lite `69fdee5` | conversations | 6/8 → 6/8 | 1 | 0 | 4.6 | 29.7 s / 43.6 s | ₹0 |
+| Gemini 3.5 Flash-Lite `006be45` | sample | 27/40 → 27/40 | 1 | 0 | 3.2 | 12.8 s / 27.0 s | ₹0 |
+| Gemini 3.5 Flash-Lite `006be45` | conversations | 8/8 → 8/8 | 0 | 0 | 5.3 | 24.0 s / 36.0 s | ₹0 |
+| Gemini 3.5 Flash-Lite `1d1ab87` | sample | 30/40 → 31/40 | 1 | 0 | 3.3 | 9.9 s / 20.9 s | ₹0 |
+| Gemini 3.5 Flash-Lite `1d1ab87` | conversations | 8/8 → 8/8 | 0 | 0 | 5.3 | 10.9 s / 24.5 s | ₹0 |
 
-The two rows of `0227202` add up the time of the model turns in each case, without the 25 second pauses that the free limit needs. All other rows give the clock time of the runner. [All reports](evals/runs/) · [The review of the grades](evals/regrade.md)
+The two rows of `1d1ab87` add up the time of the model turns in each case, without the 25 second pauses that the free limit needs. All other rows give the clock time of the runner. [All reports](evals/runs/) · [The review of the grades](evals/regrade.md)
 
 </details>
 

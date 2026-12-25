@@ -7,7 +7,7 @@ the rest. Only the lead changes either. If something is missing, write it in `lo
 
 | Owner | Paths | Port |
 |---|---|---|
-| Claude Code (lead) | `src/contract`, `src/db`, `src/domain/{guard,confirm,receipt}.ts`, `src/server`, `src/app/mcp`, `src/app/api`, `tests/{contract,db,server}`, `tests/domain/{guard,confirm,receipt}.test.ts`, all config files, `package.json`, lockfile, `drizzle`, `docs`, `CONTEXT.md`, `STATE.md`, `log/claude.md` | 3000 |
+| Claude Code (lead) | `src/contract`, `src/db`, `src/domain/{guard,confirm,receipt}.ts`, `src/server`, `src/app/mcp`, `src/app/api`, `tests/{contract,db,server}`, `tests/domain/{guard,confirm,receipt}.test.ts`, all config files, `package.json`, lockfile, `drizzle`, `docs`, `log/claude.md` | 3000 |
 | Codex | `src/domain/{search,eta,status}.ts`, `tests/domain/{search,eta,status}.test.ts`, `tests/blackbox`, `evals`, `log/codex.md` | 3001 |
 | Antigravity | `src/app/(web)`, `src/components`, `public`, `tests/ui`, `log/antigravity.md` | 3002 |
 

@@ -43,6 +43,13 @@
       "when": 1798193814476,
       "tag": "0005_user_language",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798196898040,
+      "tag": "0006_sent_mail",
+      "breakpoints": true
     }
   ]
 }

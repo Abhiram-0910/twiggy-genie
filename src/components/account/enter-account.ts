@@ -4,7 +4,7 @@ import { authClient, clearGuestToken } from '@/components/lib/auth-client';
 import { timedFetch } from '@/components/lib/timed-fetch';
 
 type Input = { email: string; password: string; name?: string };
-const NO_NETWORK: Sentence = 'I cannot reach the server. Check your connection and try again.';
+export const NO_NETWORK: Sentence = 'I cannot reach the server. Check your connection and try again.';
 
 /** With the new cookie only, because the guest token would still speak for the guest. */
 async function ask(init?: RequestInit): Promise<{ ok: boolean; refusal?: { code: string } } | null> {

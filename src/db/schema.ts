@@ -132,6 +132,14 @@ export const order = pgTable('order', {
   cancelled_at: at('cancelled_at'),
 }, (table) => [index('order_user_idx').on(table.user_id, table.placed_at)]);
 
+/** One row per mail, kept for a day, only to limit how many are sent. Both hashes are keyed: no address stands here. */
+export const sentMail = pgTable('sent_mail', {
+  id: text('id').primaryKey(),
+  to_hash: text('to_hash').notNull(),
+  made_from: text('made_from').notNull(),
+  created_at: at('created_at').defaultNow().notNull(),
+}, (table) => [index('sent_mail_created_idx').on(table.created_at)]);
+
 /** One conversation with Genie. It is kept here because a history sent by a browser could be forged. */
 export const chat = pgTable('chat', {
   id: text('id').primaryKey(),

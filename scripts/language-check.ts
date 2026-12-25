@@ -5,6 +5,7 @@ import type { Language } from '@/agent/language';
 import { foodIn, LANGUAGES, sentencesIn } from '@/agent/sentences';
 import { hi } from '@/components/words/hi';
 import { te } from '@/components/words/te';
+import { RESET_WORDS } from '@/server/reset-mail';
 import { spokenIn } from '@/voice/sentences';
 
 /** The values that stand in for a dish, a food or a sum. */
@@ -44,6 +45,9 @@ export function languageCheck(): string {
     'An empty cell under English means that English takes the sentence of the server, which names the dish and the numbers. Shown with an example bill.', '',
     row('Where', 'English', 'Hinglish', 'Hindi', 'Telugu'), row('---', '---', '---', '---', '---'),
     ...keys.map((key) => row(key, ...LANGUAGES.map((language) => all[language][key] ?? ''))), '',
+    '## The mail for a new password (src/server/reset-mail.ts)', '',
+    row('Where', 'English', 'Hinglish', 'Hindi', 'Telugu'), row('---', '---', '---', '---', '---'),
+    ...(['subject', 'asked', 'button', 'rules', 'not_you'] as const).map((key) => row(key, ...(['en', 'hinglish', 'hi', 'te'] as const).map((language) => RESET_WORDS[language][key]))), '',
     '## The page (src/components/words/hi.ts, src/components/words/te.ts)', '',
     'Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglish, and the page stays English.', '',
     row('English', 'Hindi', 'Telugu'), row('---', '---', '---'),

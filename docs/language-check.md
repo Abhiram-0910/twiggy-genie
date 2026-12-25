@@ -62,6 +62,16 @@ An empty cell under English means that English takes the sentence of the server,
 | refused OUT_OF_AREA |  | Yeh restaurant aapke shehar mein nahi hai. | यह रेस्टोरेंट आपके शहर में नहीं है। | ఈ రెస్టారెంట్ మీ నగరంలో లేదు. |
 | refused CONFIRMATION_EXPIRED |  | Receipt ka time khatam ho gaya, isliye order nahi hua. | रसीद का समय खत्म हो गया, इसलिए ऑर्डर नहीं हुआ। | రసీదు సమయం అయిపోయింది, కాబట్టి ఆర్డర్ కాలేదు. |
 
+## The mail for a new password (src/server/reset-mail.ts)
+
+| Where | English | Hinglish | Hindi | Telugu |
+| --- | --- | --- | --- | --- |
+| subject | Set a new password for Twiggy Genie | Twiggy Genie ka naya password set kijiye | Twiggy Genie का नया पासवर्ड बनाइए | Twiggy Genie కొత్త పాస్‌వర్డ్ పెట్టుకోండి |
+| asked | Somebody asked for a new password for your account at Twiggy Genie. This link lets you set one: | Kisi ne Twiggy Genie par aapke account ke liye naya password maanga hai. Is link se aap naya password set kar sakte hain: | किसी ने Twiggy Genie पर आपके खाते के लिए नया पासवर्ड माँगा है। इस लिंक से आप नया पासवर्ड बना सकते हैं: | Twiggy Genieలో మీ ఖాతాకు కొత్త పాస్‌వర్డ్ కావాలని ఎవరో అడిగారు. ఈ లింక్‌తో కొత్త పాస్‌వర్డ్ పెట్టుకోవచ్చు: |
+| button | Set a new password | Naya password set karo | नया पासवर्ड बनाइए | కొత్త పాస్‌వర్డ్ పెట్టు |
+| rules | The link works once, for 30 minutes. With the new password you are logged out everywhere, and all your keys for other assistants end. | Yeh link ek hi baar chalega, 30 minute tak. Naye password ke baad aap har jagah se log out ho jaoge, aur doosre assistants ki saari keys band ho jayengi. | यह लिंक एक ही बार चलेगा, 30 मिनट तक। नए पासवर्ड के बाद आप हर जगह से लॉग आउट हो जाएँगे, और दूसरे असिस्टेंट की सारी कुंजियाँ बंद हो जाएँगी। | ఈ లింక్ ఒక్కసారే, 30 నిమిషాల వరకే పనిచేస్తుంది. కొత్త పాస్‌వర్డ్ పెట్టాక మీరు అన్ని చోట్లా లాగ్ అవుట్ అవుతారు, ఇతర అసిస్టెంట్ల కీలన్నీ ఆగిపోతాయి. |
+| not_you | Was it not you? Then ignore this mail. Nothing has changed. | Aapne nahi maanga? Toh is mail ko ignore kijiye. Kuch nahi badla hai. | आपने नहीं माँगा? तो इस मेल को छोड़ दीजिए। कुछ नहीं बदला है। | అడిగింది మీరు కాదా? అయితే ఈ మెయిల్‌ను వదిలేయండి. ఏమీ మారలేదు. |
+
 ## The page (src/components/words/hi.ts, src/components/words/te.ts)
 
 Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglish, and the page stays English.
@@ -409,6 +419,27 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | Which language should Genie answer in? | Genie किस भाषा में जवाब दे? | Genie ఏ భాషలో సమాధానం ఇవ్వాలి? |
 | Take my rules along | मेरे नियम साथ ले चलो | నా నియమాలు వెంట తీసుకెళ్లు |
 | Create my account | मेरा खाता बनाओ | నా ఖాతా సృష్టించు |
+| Forgot your password? | पासवर्ड भूल गए? | పాస్‌వర్డ్ మర్చిపోయారా? |
+| It happens | कोई बात नहीं | పర్వాలేదు |
+| A link in a mail lets you set a new password. Your rules and orders stay as they are. | मेल में आए लिंक से आप नया पासवर्ड बना सकते हैं। आपके नियम और ऑर्डर वैसे ही रहेंगे। | మెయిల్‌లో వచ్చే లింక్‌తో కొత్త పాస్‌వర్డ్ పెట్టుకోవచ్చు. మీ నియమాలు, ఆర్డర్లు అలాగే ఉంటాయి. |
+| Look into your mail | अपना मेल देखिए | మీ మెయిల్ చూడండి |
+| If this address has an account, a link is on its way. It works once, for 30 minutes. | अगर इस पते का खाता है, तो लिंक भेजा जा रहा है। वह एक ही बार चलेगा, 30 मिनट तक। | ఈ అడ్రస్‌కు ఖాతా ఉంటే, లింక్ వస్తోంది. అది ఒక్కసారే, 30 నిమిషాల వరకే పనిచేస్తుంది. |
+| Nothing there after a few minutes? Look into the spam folder too. For one address I send at most three mails an hour. | कुछ मिनट बाद भी नहीं आया? स्पैम फ़ोल्डर भी देखिए। एक पते पर मैं एक घंटे में ज़्यादा से ज़्यादा तीन मेल भेजता हूँ। | కొన్ని నిమిషాల తర్వాత కూడా రాలేదా? స్పామ్ ఫోల్డర్ కూడా చూడండి. ఒక అడ్రస్‌కు గంటలో గరిష్ఠంగా మూడు మెయిల్స్ పంపుతాను. |
+| Back to log in | लॉग इन पर वापस | తిరిగి లాగిన్‌కు |
+| Send me a link | लिंक भेजो | లింక్ పంపు |
+| Send me a new link | नया लिंक भेजो | కొత్త లింక్ పంపు |
+| That did not work. Check your email. | काम नहीं हुआ। अपना ईमेल देखिए। | అది కుదరలేదు. మీ ఈమెయిల్ చూడండి. |
+| New password | नया पासवर्ड | కొత్త పాస్‌వర్డ్ |
+| A fresh start | नई शुरुआत | కొత్త ఆరంభం |
+| After this you are logged out everywhere, and all your keys for other assistants end. | इसके बाद आप हर जगह से लॉग आउट हो जाएँगे, और दूसरे असिस्टेंट की सारी कुंजियाँ बंद हो जाएँगी। | ఇది అయ్యాక మీరు అన్ని చోట్లా లాగ్ అవుట్ అవుతారు, ఇతర అసిస్టెంట్ల కీలన్నీ ఆగిపోతాయి. |
+| This link no longer works | यह लिंक अब नहीं चलता | ఈ లింక్ ఇక పనిచేయదు |
+| A link works once, for 30 minutes. Ask for a new one. | लिंक एक ही बार चलता है, 30 मिनट तक। नया लिंक माँगिए। | లింక్ ఒక్కసారే, 30 నిమిషాల వరకే పనిచేస్తుంది. కొత్తది అడగండి. |
+| Your new password is set | आपका नया पासवर्ड बन गया | మీ కొత్త పాస్‌వర్డ్ సిద్ధం |
+| You are logged out everywhere. All your keys for other assistants have ended, so make new ones in your profile. | आप हर जगह से लॉग आउट हो गए हैं। दूसरे असिस्टेंट की सारी कुंजियाँ बंद हो गई हैं, इसलिए प्रोफ़ाइल में नई बनाइए। | మీరు అన్ని చోట్లా లాగ్ అవుట్ అయ్యారు. ఇతర అసిస్టెంట్ల కీలన్నీ ఆగిపోయాయి, కాబట్టి ప్రొఫైల్‌లో కొత్తవి చేసుకోండి. |
+| Set a new password | नया पासवर्ड बनाइए | కొత్త పాస్‌వర్డ్ పెట్టండి |
+| Save the new password | नया पासवर्ड सेव करो | కొత్త పాస్‌వర్డ్ సేవ్ చేయి |
+| That did not work. Try to log in with the new password before you ask for another link. | काम नहीं हुआ। दूसरा लिंक माँगने से पहले नए पासवर्ड से लॉग इन करके देखिए। | అది కుదరలేదు. మరో లింక్ అడిగే ముందు కొత్త పాస్‌వర్డ్‌తో లాగిన్ అయి చూడండి. |
+| I got no answer. Try to log in with the new password before you ask for another link. | मुझे जवाब नहीं मिला। दूसरा लिंक माँगने से पहले नए पासवर्ड से लॉग इन करके देखिए। | నాకు జవాబు రాలేదు. మరో లింక్ అడిగే ముందు కొత్త పాస్‌వర్డ్‌తో లాగిన్ అయి చూడండి. |
 | I have an account | मेरा खाता है | నాకు ఖాతా ఉంది |
 | I am new here | मैं यहाँ नया हूँ | నేను ఇక్కడ కొత్త |
 | I cannot reach the server. Check your connection and try again. | मैं सर्वर तक नहीं पहुँच पा रहा। अपना कनेक्शन देखकर फिर कोशिश कीजिए। | సర్వర్‌ను చేరుకోలేకపోతున్నాను. మీ కనెక్షన్ చూసి మళ్లీ ప్రయత్నించండి. |

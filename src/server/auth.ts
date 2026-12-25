@@ -1,9 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { betterAuth } from 'better-auth';
+import { eq } from 'drizzle-orm';
 import { db, isLocal } from '@/db/client';
 import * as schema from '@/db/schema';
 import { inTime, kindOf, LOAD_MS, ourFault } from './fault';
+import { canSend, sendMail } from './mail';
+import { LINK_MINUTES, resetMail } from './reset-mail';
+import { languageOfUser } from './users';
 
 /** Local runs and the build need no key: they get a random secret per process. A live server without one must not start. */
 function readSecret(): string {
@@ -22,7 +26,19 @@ export const auth = betterAuth({
   // Next.js reports 127.0.0.1 as localhost, so a local run would refuse the sign-up at the address the browser shows. Never on the live server.
   ...(isLocal && { trustedOrigins: ['http://localhost:*', 'http://127.0.0.1:*'] }),
   database: drizzleAdapter(db, { provider: 'pg', schema }),
-  emailAndPassword: { enabled: true, minPasswordLength: 8 },
+  emailAndPassword: {
+    enabled: true, minPasswordLength: 8, resetPasswordTokenExpiresIn: LINK_MINUTES * 60,
+    // Called by src/server/reset.ts only. The link of the library is not used: it would need a third open route.
+    sendResetPassword: async ({ user, token }) => sendMail(resetMail(user.email, token, await languageOfUser(user.id))),
+    // Whoever knew the old password may hold a session, a key or another link. All of them end.
+    revokeSessionsOnPasswordReset: true,
+    onPasswordReset: async ({ user }) => {
+      await db.delete(schema.apiToken).where(eq(schema.apiToken.user_id, user.id));
+      await db.delete(schema.verification).where(eq(schema.verification.value, user.id));
+    },
+  },
+  // The table keeps only a hash of the token in a link.
+  verification: { storeIdentifier: 'hashed' },
   logger: { level: 'error', log: (_level, _text, ...rest) => console.error('Login service:', kindOf(rest.find((part) => part instanceof Error))) },
   // Otherwise the library prints the whole error, and with it the values of the query. serveAuth logs it instead.
   onAPIError: { throw: true },
@@ -32,15 +48,17 @@ export const auth = betterAuth({
 });
 
 /**
- * The only routes that the pages use. The library has many more: password, mail address, deleting the account, list and end the
- * sessions of others. With a test login from the README one visitor could lock out the next, so they do not exist here.
+ * The only routes that the pages use. The library has many more: change of password or mail address, deleting the account, list and
+ * end the sessions of others. With a test login from the README one visitor could lock out the next, so they do not exist here.
+ * Asking for a link to a new password has a route of its own beside this one.
  */
 const OPEN = ['/sign-up/email', '/sign-in/email', '/sign-out', '/get-session'].map((path) => `/api/auth${path}`);
 
 /** The routes of the login library, with our log and an answer that carries the request id when we are at fault. */
 export async function serveAuth(request: Request): Promise<Response> {
   const { pathname } = new URL(request.url);
-  if (!OPEN.includes(pathname)) return Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 });
+  const isOpen = OPEN.includes(pathname) || (canSend() && request.method === 'POST' && pathname === '/api/auth/reset-password');
+  if (!isOpen) return Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 });
   const where = `${request.method} ${pathname}`;
   let fault: ReturnType<typeof ourFault>;
   try {

@@ -14,10 +14,10 @@ import { Tick } from '@/components/parts/Icon';
 import { LanguagePick } from '@/components/parts/LanguagePick';
 import { enterAccount } from './enter-account';
 
-type AccountPageProps = { isNew: boolean; minPassword: number };
+type AccountPageProps = { isNew: boolean; minPassword: number; /** The server can send a mail with a link. */ canReset?: boolean };
 
 /** Log in and sign up are the same page with one field more. */
-export function AccountPage({ isNew, minPassword }: AccountPageProps) {
+export function AccountPage({ isNew, minPassword, canReset }: AccountPageProps) {
   const { identity, account, answers, limits } = useTheDesk();
   const t = useWords();
   const router = useRouter();
@@ -68,6 +68,7 @@ export function AccountPage({ isNew, minPassword }: AccountPageProps) {
               id="password" label={t('Password')} type="password" autoComplete={isNew ? 'new-password' : 'current-password'} required minLength={isNew ? minPassword : 1} maxLength={128}
               help={isNew ? t('At least {count} characters', { count: minPassword }) : undefined} problem={problem && t.any(problem)} value={password} onChange={(event) => setPassword(event.target.value)}
             />
+            {canReset && <Link className="forgot" href="/forgot">{t('Forgot your password?')}</Link>}
             {isNew && <LanguagePick label={t('Which language should Genie answer in?')} value={answers.language} onChange={(next) => void answers.choose(next)} />}
           </div>
           <div className="foot">

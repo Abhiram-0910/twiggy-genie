@@ -46,7 +46,7 @@ The demands M1 to M6 and G1 to G3 with their pages are in the [README](README.md
 | `/browse` | Kitchens with filters, and one full menu | `src/components/browse` |
 | `/group` | Host and friend of a group order | `src/components/group` |
 | `/orders`, `/profile` | Past orders, food rules and MCP keys | `src/components/orders`, `src/components/profile` |
-| `/login`, `/signup` | Account | `src/components/account` |
+| `/login`, `/signup`, `/forgot`, `/reset` | Account | `src/components/account` |
 
 `frame/Frame` holds the navigation, the stage, the message box and the sheet on every page. `frame/DeskProvider` holds what the pages share: user, cart, rules, chat, orders and group. The styles are plain CSS under `src/app/(web)/(app)/styles`, without a component library. `frame.css` arranges the page for each window shape, and the parts inside it adapt to their own container.
 
@@ -106,7 +106,7 @@ erDiagram
   }
 ```
 
-The source is `src/db/schema.ts`. Two tables of the login library, `verification` and `rate_limit`, have no relation and are left out.
+The source is `src/db/schema.ts`. Three tables have no relation and are left out: `verification` and `rate_limit` of the login library, and `sent_mail`, which counts mails for a day under keyed hashes.
 
 - `cart.version` rises with each change and ties a confirmation to the state that was shown. Changes and orders of one user wait for each other at a lock on the cart row.
 - `cart.asked_for` holds the food rules and the price limits, for the order and for each dish, that were named in the chat.

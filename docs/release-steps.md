@@ -6,13 +6,13 @@ The live link runs commit 6988170, deployed on 25 December 2026 at 07:32 UTC. Th
 
 | Question | Answer | How to check |
 | --- | --- | --- |
-| Database migrations | None | `git diff --stat 6988170..foundation -- drizzle` prints nothing |
+| Database migrations | Two: `0005_user_language` (one column on `user`) and `0006_sent_mail` (one table). Both only add, so the version that is live now keeps working with them | `git diff --stat 6988170 -- drizzle` |
 | Change of the seeded data | None | the same with `data/twiggy_genie_v1` |
-| Environment variables on Vercel | The same five: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AICREDITS_API_KEY`, `GEMINI_API_KEY` | the code since 6988170 reads no new name |
-| Saved chats and carts | Stay as they are | no table and no stored JSON changed |
+| Environment variables on Vercel | The same five, and two new ones, Production only: `MAIL_USER`, `MAIL_APP_PASSWORD`. Without the two, "Forgot your password?" does not appear and all else works | `.env.example` |
+| Saved chats and carts | Stay as they are | the new field on a cart row may be missing, `src/domain/guard.ts` |
 | Addresses | The order page moves from `/` to `/order`. `/` and the old `/chat` lead there; group links, `/mcp` and all API routes stay | `tests/ui/wish.spec.ts` |
 
-`npm run db:setup` is not needed for this release.
+**`npm run db:setup` must run before the push**, with the address of the live database. The new code reads the column `language` for every logged-in user, so without the migration the chat fails.
 
 ## Order
 

@@ -11,5 +11,6 @@
 .f [aria-invalid=true] { border-color: var(--hot); }
 .f .icon { position: absolute; right: 1.1rem; top: calc(var(--field-h) / 2 - .5rem); width: 1rem; pointer-events: none; }
 .f small { display: var(--field-help); font-size: .875rem; color: var(--fg-soft); padding: .35rem .2rem 0; }
+.forgot { display: inline-flex; align-items: center; min-height: 3rem; padding-inline: .2rem; font-size: .9375rem; font-weight: 600; text-underline-offset: .25em; text-decoration: underline; }
 .f-problem { color: var(--hot); font-weight: 600; font-size: .9375rem; padding: .35rem .2rem 0; }
 .f input:-webkit-autofill { -webkit-text-fill-color: var(--chalk); box-shadow: 0 0 0 100vmax var(--night-2) inset; }

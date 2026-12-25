@@ -92,7 +92,7 @@ The two rows of `1d1ab87` add up the time of the model turns in each case, witho
 
 ## Test logins
 
-You need no login: every city tap makes a fresh guest, and `/signup` takes any address, because no mail is sent. To see how saved rules change the answers, log in at [/login](https://twiggy-genie-abhiram.vercel.app/login) with one of these. The password is `testing@2026` for all three.
+You need no login: every city tap makes a fresh guest, and `/signup` takes any address, because it is not checked by mail. The only mail this app sends is a link after "Forgot your password?", so with an address that is not yours you cannot set a new one. The three logins below get no such link. To see how saved rules change the answers, log in at [/login](https://twiggy-genie-abhiram.vercel.app/login) with one of these. The password is `testing@2026` for all three.
 
 | Email | City | Rules |
 | --- | --- | --- |

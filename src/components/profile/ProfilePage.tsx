@@ -32,7 +32,7 @@ function Leave() {
     setStuck(failed);
     setBusy(false);
     if (failed) return;
-    if (!isGuest) markSignedOut(identity.key);
+    if (identity.sessionId) markSignedOut(identity.sessionId);
     clearGuestToken();
     router.push('/order');
   }

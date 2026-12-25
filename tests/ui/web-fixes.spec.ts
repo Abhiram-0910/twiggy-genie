@@ -389,6 +389,26 @@ test('after a logout the same person can come back in another tab, and this one 
   }).toPass({ timeout: 20_000 });
 });
 
+test('a new login in another tab counts here, also when this tab never saw the old one end', async ({ page, context }) => {
+  const [email, password] = [`w8-${Date.now()}@example.com`, 'a long password'];
+  await page.goto('/signup');
+  await page.getByLabel('Your name').fill('Ada');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Create my account' }).click();
+  await page.waitForURL('**/profile');
+  let backIn = () => {};
+  const newLogin = new Promise<void>((done) => { backIn = done; });
+  await page.route('**/api/auth/get-session*', async (route) => { await newLogin; await route.continue(); }); // the look after the logout is slow
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await page.waitForURL((url) => url.pathname === '/order');
+  await expect(page.getByText('Your account')).toHaveCount(0);
+  const login = await context.request.post('/api/auth/sign-in/email', { data: { email, password }, headers: { origin: new URL(page.url()).origin } });
+  expect(login.status()).toBe(200);
+  backIn();
+  await expect(page.getByText('Your account')).toBeVisible();
+});
+
 test('Read all stands only beside an answer that is really cut', async ({ page }) => {
   const question = (options: string[]) => ({ '/api/chat': stream({ type: 'data-question', data: { kind: 'clarify', question: 'What do you feel like eating?', options } }) });
   for (const [width, height] of [[1536, 775], [390, 844], [844, 390]] as const) {

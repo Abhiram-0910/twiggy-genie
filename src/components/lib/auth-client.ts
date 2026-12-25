@@ -14,21 +14,16 @@ export const authClient = createAuthClient({
 });
 
 const GUEST_TOKEN_KEY = 'twiggy_guest_token';
-let signedOutUserId: string | null = null;
+/** The login that ended here, not the person: the same person may come back with a new one, also in another tab. */
+let endedSessionId: string | null = null;
 
-export function getSignedOutUserId(): string | null {
-  return signedOutUserId;
+export function getEndedSessionId(): string | null {
+  return endedSessionId;
 }
 
-export function markSignedOut(userId: string): void {
+export function markSignedOut(sessionId: string): void {
   if (typeof window === 'undefined') return;
-  signedOutUserId = userId;
-  window.dispatchEvent(new Event('twiggy-auth-change'));
-}
-
-export function clearSignedOut(): void {
-  if (typeof window === 'undefined' || signedOutUserId === null) return;
-  signedOutUserId = null;
+  endedSessionId = sessionId;
   window.dispatchEvent(new Event('twiggy-auth-change'));
 }
 
@@ -44,7 +39,6 @@ export function getGuestToken(): string | null {
 export function setGuestToken(token: string): void {
   if (typeof window === 'undefined') return;
   try {
-    signedOutUserId = null;
     window.localStorage.setItem(GUEST_TOKEN_KEY, token);
     window.dispatchEvent(new Event('twiggy-auth-change'));
   } catch {

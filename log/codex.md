@@ -713,3 +713,29 @@ Tool names, descriptions, existing argument schemas except for those four finite
 ### F. Eval reporting and offline replay
 
 `node --import tsx evals/regrade.ts evals/runs/*/report.json` regenerated trace metrics for all seven archives. The checked-in summary is in `evals/regrade.md`. All 14 archived JSON and Markdown files retained their hashes. The latest Haiku archive still grades 33/40 and 8/8. It recorded 122 and 50 MCP calls, p95 of 6,103 and 10,561 ms, and one blocked confirmation call with zero violations. Model call counts were not recorded. The runner now counts actual SDK provider invocations with a per-conversation async scope and records the number separately from MCP calls. A blocked pre-approval tool call no longer counts as a completed violation. The scripted telemetry check recorded three provider calls for two MCP calls, then zero model calls for a successful code-only checkout. The four focused eval test files passed 21 tests.
+
+### D. Page-by-page evidence
+
+Reviewed all 1,017 numbered points and H01–H82. The private copy has one status per line item, the proof frontier through page 53, and a result for L1–L18. It is mode 0600 in the main worktree, and `git check-ignore -v` traced it to `private/` in the repository exclude file. A GAP distinguishes a reproduced fault or missing feature from an assertion that has no executed proof. These counts do not convert to contest points.
+
+| Area | Brief weight | PASS | GAP | NOT US | OWNER |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Auth and data model | 10 | 59 | 12 | 0 | 0 |
+| Commerce | 15 | 120 | 13 | 5 | 0 |
+| MCP | 20 | 129 | 7 | 1 | 3 |
+| Agent quality | 20 | 84 | 67 | 1 | 0 |
+| Guardrails | 15 | 85 | 32 | 1 | 0 |
+| Evals | 10 | 105 | 20 | 0 | 0 |
+| Engineering | 10 | 122 | 17 | 0 | 24 |
+| Extra features | up to +30 within the cap | 59 | 48 | 1 | 2 |
+| Proposed hidden cases | no separate weight | 73 | 8 | 1 | 0 |
+| Total checklist items | | 836 | 224 | 10 | 29 |
+
+Follow-up proof while the black box was waiting for expiry:
+
+- L4. The new Commerce regression checked the entire MCP, HTTP and SSE payload at all five simulated stages. Placement time and countdown matched. Individual transition timestamps remain missing. The lead’s architecture update can cite this test for the simulator’s derived state.
+- L10. One more, remove one, doubling, replacement in the same restaurant, first choice, cheaper choice and a revised 45-minute wait all save the expected basket with scripted tool selection. “Raise the budget to ₹400 total” failed to lift a ₹250 ceiling stated in chat and still refused the ₹272 order. `checklist-edits.test.ts` preserves the failed assertion for the agent owner. No paid or free provider call was made.
+- L12/L13. Chromium shows the actual scripted trace and verifies that Twiggy bearer and confirmation credentials are absent from its visible text. The review browser tests now wait for guest setup before filling the composer. The late-frame case proved that a Placed frame delivered after Delivered rolls the display backward. The expected-failing test is in `last-demo.spec.ts` for the site owner. Missing trace detail also belongs with the site.
+- L14. The 26 locked direct packages declare MIT or Apache-2.0. Local CI steps ran. GitHub execution, the repository licence and publication remain with the release owner.
+- L15. Chromium loaded the official Inspector at port 6274, sent a native browser `tools/list` request to port 3001, and read nine tools without a proxy. The token was held in memory. The Inspector UI’s own connect control did not produce a direct browser POST in this check, so that exact point remains open. The official legacy and modern CLI runs each passed their complete order flow.
+- Account auth. The duplicate-signup test rejects a second signup and verifies the original password is stored in a non-plaintext credential record. The account smoke test checked password rejection, cookies and rate limiting.

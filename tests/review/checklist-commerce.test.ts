@@ -1,10 +1,12 @@
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { POST as auth } from '@/app/api/auth/[...all]/route';
+import { GET as httpTrack } from '@/app/api/orders/[id]/route';
 import { GET as stream } from '@/app/api/orders/[id]/stream/route';
 import { OPTIONS, POST as mcp } from '@/app/mcp/route';
 import { db } from '@/db/client';
-import { dish } from '@/db/schema';
+import { account, dish } from '@/db/schema';
+import { randomUUID } from 'node:crypto';
 import { addToCart } from '@/server/cart';
 import { catalog } from '@/server/catalog';
 import { placeOrder, previewOrder } from '@/server/checkout';
@@ -150,4 +152,58 @@ it('refuses a million portions and keeps a supplied user_id from selecting anoth
   expect(await unpack(await call('view_cart', { user_id: other.id }))).toMatchObject({
     result: { structuredContent: { ok: true, items: [], ignored_arguments: ['user_id'] } },
   });
+});
+
+
+it('reports the same status, placement time and countdown on MCP, HTTP and SSE', async () => {
+  const { id, token } = await newUser();
+  await add(id);
+  const placed = must(await placeOrder(id, (await preview(id)).confirmation_id));
+  const context = { params: Promise.resolve({ id: placed.order_id }) };
+  const path = `http://localhost/api/orders/${placed.order_id}`;
+  const headers = { authorization: `Bearer ${token}` };
+  const stages = [[0, 'PLACED'], [60, 'ACCEPTED'], [90, 'PREPARING'], [150, 'OUT_FOR_DELIVERY'], [240, 'DELIVERED']] as const;
+  try {
+    for (const [elapsed, status] of stages) {
+      vi.setSystemTime(Date.parse(placed.placed_at) + elapsed * 1_000 + 100);
+      const http = await (await httpTrack(new Request(path, { headers }), context)).json();
+      expect(http).toMatchObject({ status, placed_at: placed.placed_at, order_id: placed.order_id });
+      const mcpResponse = await mcp(mcpRequest(token, JSON.stringify({
+        jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'track_order', arguments: { order_id: placed.order_id } },
+      })));
+      const body = await mcpResponse.text();
+      const json = JSON.parse(body.startsWith('event:') ? body.split('\n').find((line) => line.startsWith('data: '))!.slice(6) : body);
+      expect(json.result.structuredContent).toEqual(http);
+      const live = await stream(new Request(`${path}/stream`, { headers }), context);
+      const reader = live.body!.getReader();
+      try {
+        const event = new TextDecoder().decode((await reader.read()).value);
+        expect(JSON.parse(event.slice('data: '.length))).toEqual(http);
+      } finally {
+        await reader.cancel();
+      }
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+
+it('rejects duplicate signup and stores a password hash for the original account', async () => {
+  const email = `signup-${randomUUID()}@fixture.invalid`;
+  const password = randomUUID();
+  const signup = () => auth(new Request('http://localhost/api/auth/sign-up/email', {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+    body: JSON.stringify({ name: 'Signup check', email, password }),
+  }));
+  const original = await signup();
+  expect(original.status).toBe(200);
+  const { user } = await original.json();
+  const duplicate = await signup();
+  expect(duplicate.ok).toBe(false);
+  expect(duplicate.status).toBeLessThan(500);
+  const records = await db.select({ hash: account.password }).from(account).where(eq(account.userId, user.id));
+  expect(records).toHaveLength(1);
+  const hash = records[0]?.hash;
+  expect(Boolean(hash) && hash !== password && !hash?.includes(password)).toBe(true);
 });

@@ -38,11 +38,16 @@ test('a new account from sign up to the second order', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Peanut/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('Anything else you avoid')).toHaveValue('mustard');
 
-  // A key for another assistant: shown once, and ended
+  // A key for another assistant: shown once, listed, and ended one by one
   await page.getByRole('button', { name: 'Make a key' }).click();
   await expect(page.getByText('I show this key only now')).toBeVisible();
+  await page.getByRole('button', { name: 'Make another key' }).click();
+  await expect(page.locator('.keys li')).toHaveCount(2);
+  await page.getByRole('button', { name: 'End this key' }).first().click();
+  await expect(page.locator('.keys li')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Make a key' }).click();
   await page.getByRole('button', { name: 'End all keys' }).click();
-  await expect(page.getByText('1 key ended')).toBeVisible();
+  await expect(page.getByText('2 keys ended')).toBeVisible();
 
   // By hand: a dish, the bill, more of it until the budget is passed
   await page.getByRole('link', { name: 'Browse' }).click();

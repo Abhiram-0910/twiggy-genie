@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { isStepCount, type ModelMessage, streamText } from 'ai';
 import { ASK_AGAIN_ABOVE } from '@/contract/policy';
 import type { ChatError, ChatErrorCode, ChatUsage, Profile, Receipt } from '@/contract';
-import { hearRules, keepLimit, viewCart } from '@/server/cart';
+import { forgetRules, hearRules, keepLimit, rulesOnCart, viewCart } from '@/server/cart';
 import { logFault } from '@/server/fault';
 import { withShortToken } from '@/server/tokens';
 import type { MessageInput } from '@/voice/input';
@@ -19,8 +19,9 @@ import { readLimits } from './limits';
 import { type Brain, costInRupees } from './models';
 import { namedDishes, offeredDishes, UNCLEAR } from './named';
 import { asksElse, lastEnd, namesOther, withoutOrderQuestion } from './order-question';
+import { settle } from './open-question';
 import { PROMPT, recent, situation } from './prompt';
-import { chatError, sentencesIn } from './sentences';
+import { chatError, safetyQuestion, sentencesIn } from './sentences';
 import { accepts, type ChatState, hearMessage, lifts, textsOf } from './state';
 import type { OpenChat } from './store';
 import { type Emit, openToolbox, type TurnLog } from './toolbox';
@@ -48,7 +49,10 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   const saysYes = isClearYes(input.message);
   // The word of a model is no proof: all of what was heard must be a yes as well.
   const clearYes = saysYes && (input.heard === undefined || isClearYes(input.heard));
-  const state = hearMessage(chat.state, input.message, clearYes, input);
+  const [seen, { open: onCart, asked: oldRules, cap: oldLimit }] = await Promise.all([viewCart(userId), rulesOnCart(userId)]);
+  if (!seen.ok) throw new Error(seen.refusal.message);
+  if (!chat.messages.length && !seen.item_count && (oldRules || oldLimit)) await forgetRules(userId);
+  const { state, ask } = settle(hearMessage(chat.state, input.message, clearYes, input), chat.state.open ?? onCart, textsOf(input.message, input), { profile, cart: seen, messages: chat.messages });
   const language = state.language ?? 'English';
   const say = sentencesIn(language);
   const usage: ChatUsage = { ...NO_USAGE };
@@ -101,8 +105,9 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     // The same amount named again counts for the cart as it is now.
     const newLimit = lifts(chat.state, input.message, clearYes, 'price', input) || textsOf(input.message, input).some((text) => readLimits(text).max_price !== undefined)
       || state.limits.max_total !== chat.state.limits.max_total || state.limits.max_price !== chat.state.limits.max_price || state.limits.whole_order !== chat.state.limits.whole_order;
-    const newRules = newLimit || !isDeepStrictEqual([state.bans, state.limits], [chat.state.bans, chat.state.limits]);
-    const cart = newRules ? await hearRules(userId, state.bans, newLimit ? state.limits : undefined) : await viewCart(userId);
+    const newOpen = !isDeepStrictEqual(state.open ?? null, onCart);
+    const newRules = newLimit || newOpen || !isDeepStrictEqual([state.bans, state.limits], [chat.state.bans, chat.state.limits]);
+    const cart = newRules ? await hearRules(userId, state.bans, newLimit ? state.limits : undefined, newOpen ? state.open ?? null : undefined) : seen;
     if (!cart.ok) throw new Error(cart.refusal.message);
     if (newRules && cart.item_count) emit({ type: 'data-cart', id: 'cart', data: cart }); // the page takes a bill away that was made by hand
     const { impossible, only, open } = namedDishes(input.message, profile, state.bans);
@@ -114,6 +119,11 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         const text = byVoice ? await answerYes(byVoice, box, state.receipt, language) : input.spoken ? await askForTap(box, state.receipt, say.spoken_yes) : await orderNow(box, say);
         emitText(emit, 'answer', text);
         return finish(box.log, text, null, spokenBy(text));
+      }
+      if (ask && state.open) {
+        box.log.question = safetyQuestion(state.open, language);
+        emit({ type: 'data-question', data: box.log.question });
+        return finish(box.log, '', null, spokenBy(box.log.question.question));
       }
       const unclear = clarification(input.message, profile, cart);
       if (unclear?.kind === 'restaurant' && state.asked) {

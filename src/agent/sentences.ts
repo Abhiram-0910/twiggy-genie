@@ -1,5 +1,6 @@
-import type { ChatError, ChatErrorCode, ChatQuestion, Receipt, Refusal } from '@/contract';
+import type { Allergen, ChatError, ChatErrorCode, ChatQuestion, Receipt, Refusal } from '@/contract';
 import { ASK_AGAIN_ABOVE, CHAT_MESSAGES_PER_DAY } from '@/contract/policy';
+import type { Open } from '@/domain/guard';
 import { withRequestId } from '@/server/fault';
 import type { Language } from './language';
 
@@ -28,6 +29,8 @@ type Sentences = {
   restaurant_missing: (name: string) => string;
   restaurant_question: string;
   unlabelled: (foods: string[]) => ChatQuestion;
+  /** What code could not place: foods to leave out, an amount that may be the limit, or both. The order of the answers is fixed, `answerOf` reads them by it. */
+  safety: Record<'food' | 'sum' | 'both', (foods: string, sum: number) => { question: string; options: string[] }>;
   second_yes: (total: number, reasons: string[]) => ChatQuestion;
   /** The two that happen most. Any other refusal is told with the sentence of the server. */
   refused: Partial<Record<Refusal['code'], string>>;
@@ -52,6 +55,11 @@ const SENTENCES: Record<Language, Sentences> = {
     restaurant_missing: (name) => `I couldn’t find “${name}” in your city.`,
     restaurant_question: 'Which restaurant did you mean?',
     unlabelled: (foods) => ({ kind: 'clarify', question: `The data does not label ${foods.join(' or ')}, so I cannot check any dish for it. Shall I go on anyway?`, options: ['Go on', 'Stop'] }),
+    safety: {
+      food: (foods) => ({ question: `Should I leave out everything with ${foods}?`, options: ['Yes, leave it out', 'No, it’s fine'] }),
+      sum: (_, sum) => ({ question: `Is ₹${sum} the most for the whole order?`, options: ['Yes, the most', 'No, it isn’t'] }),
+      both: (foods, sum) => ({ question: `Should I leave out everything with ${foods}, and is ₹${sum} the most for the whole order?`, options: ['Yes to both', `Only leave out ${foods}`, `Only at most ₹${sum}`, 'No to both'] }),
+    },
     second_yes: (_total, reasons) => ({ kind: 'second_yes', question: `Nothing is ordered yet. ${reasons.join(' ')} Order it anyway?`, options: ['Yes', 'No'] }),
     refused: { CART_CHANGED: 'The cart, a price or the profile changed after the last receipt, so nothing was ordered.' },
     errors: {
@@ -79,6 +87,11 @@ const SENTENCES: Record<Language, Sentences> = {
     restaurant_missing: (name) => `Aapke shehar mein “${name}” nahi mila.`,
     restaurant_question: 'Aapka matlab kaunsa restaurant tha?',
     unlabelled: (foods) => ({ kind: 'clarify', question: `Data mein ${foods.join(' ya ')} ka label nahi hai, isliye main koi dish iske liye check nahi kar sakta. Phir bhi aage badhoon?`, options: ['Aage badho', 'Ruko'] }),
+    safety: {
+      food: (foods) => ({ question: `Kya main ${foods} wali har cheez chhod doon?`, options: ['Haan, chhod do', 'Nahi, chalega'] }),
+      sum: (_, sum) => ({ question: `Kya poore order ke liye ₹${sum} hi sabse zyada hai?`, options: ['Haan, isse zyada nahi', 'Nahi, aisa nahi hai'] }),
+      both: (foods, sum) => ({ question: `Kya main ${foods} wali har cheez chhod doon, aur kya poore order ke liye ₹${sum} hi sabse zyada hai?`, options: ['Dono haan', `Sirf ${foods} chhod do`, `Sirf ₹${sum} tak`, 'Dono nahi'] }),
+    },
     second_yes: (total) => ({ kind: 'second_yes', question: `Abhi kuch order nahi hua. Total ₹${total} hai, jo aapke budget ya ₹${approvalLimit} se zyada hai. Phir bhi order karoon?`, options: ['Haan', 'Nahi'] }),
     refused: {
       CART_CHANGED: 'Receipt ke baad cart, price ya profile badal gaya, isliye order nahi hua.',
@@ -109,6 +122,11 @@ const SENTENCES: Record<Language, Sentences> = {
     restaurant_missing: (name) => `आपके शहर में “${name}” नहीं मिला।`,
     restaurant_question: 'आपका मतलब किस रेस्टोरेंट से था?',
     unlabelled: (foods) => ({ kind: 'clarify', question: `डेटा में ${foods.join(' या ')} का लेबल नहीं है, इसलिए मैं किसी डिश को इसके लिए जाँच नहीं सकता। फिर भी आगे बढ़ूँ?`, options: ['आगे बढ़ो', 'रुको'] }),
+    safety: {
+      food: (foods) => ({ question: `क्या मैं ${foods} वाली हर चीज़ छोड़ दूँ?`, options: ['हाँ, छोड़ दो', 'नहीं, चलेगा'] }),
+      sum: (_, sum) => ({ question: `क्या पूरे ऑर्डर के लिए ₹${sum} ही सबसे ज़्यादा है?`, options: ['हाँ, इससे ज़्यादा नहीं', 'नहीं, ऐसा नहीं है'] }),
+      both: (foods, sum) => ({ question: `क्या मैं ${foods} वाली हर चीज़ छोड़ दूँ, और क्या पूरे ऑर्डर के लिए ₹${sum} ही सबसे ज़्यादा है?`, options: ['दोनों हाँ', `सिर्फ़ ${foods} छोड़ दो`, `सिर्फ़ ₹${sum} तक`, 'दोनों नहीं'] }),
+    },
     second_yes: (total) => ({ kind: 'second_yes', question: `अभी कुछ ऑर्डर नहीं हुआ। कुल ₹${total} है, जो आपके बजट या ₹${approvalLimit} से ज़्यादा है। फिर भी ऑर्डर करूँ?`, options: ['हाँ', 'नहीं'] }),
     refused: {
       CART_CHANGED: 'रसीद के बाद कार्ट, दाम या प्रोफ़ाइल बदल गई, इसलिए ऑर्डर नहीं हुआ।',
@@ -139,6 +157,11 @@ const SENTENCES: Record<Language, Sentences> = {
     restaurant_missing: (name) => `మీ నగరంలో “${name}” కనిపించలేదు.`,
     restaurant_question: 'మీరు ఏ రెస్టారెంట్ గురించి అడిగారు?',
     unlabelled: (foods) => ({ kind: 'clarify', question: `డేటాలో ${foods.join(' లేదా ')} గురించి లేబుల్ లేదు, కాబట్టి ఏ వంటకాన్నీ దాని కోసం తనిఖీ చేయలేను. అయినా కొనసాగించనా?`, options: ['కొనసాగించు', 'ఆపు'] }),
+    safety: {
+      food: (foods) => ({ question: `${foods} ఉన్నవన్నీ వదిలేయనా?`, options: ['అవును, వదిలేయండి', 'లేదు, పర్వాలేదు'] }),
+      sum: (_, sum) => ({ question: `మొత్తం ఆర్డర్‌కు ₹${sum} మించకూడదా?`, options: ['అవును, మించకూడదు', 'లేదు, అలా కాదు'] }),
+      both: (foods, sum) => ({ question: `${foods} ఉన్నవన్నీ వదిలేయనా, మొత్తం ఆర్డర్ ₹${sum} మించకూడదా?`, options: ['రెండూ అవును', `${foods} మాత్రమే వదిలేయండి`, `₹${sum} లోపు మాత్రమే`, 'రెండూ కాదు'] }),
+    },
     second_yes: (total) => ({ kind: 'second_yes', question: `ఇంకా ఏమీ ఆర్డర్ కాలేదు. మొత్తం ₹${total}, ఇది మీ బడ్జెట్ లేదా ₹${approvalLimit} కంటే ఎక్కువ. అయినా ఆర్డర్ చేయనా?`, options: ['అవును', 'వద్దు'] }),
     refused: {
       CART_CHANGED: 'రసీదు తర్వాత కార్ట్, ధర లేదా ప్రొఫైల్ మారింది, కాబట్టి ఆర్డర్ కాలేదు.',
@@ -159,6 +182,21 @@ const SENTENCES: Record<Language, Sentences> = {
 export const sentencesIn = (language: Language) => SENTENCES[language];
 
 const NO_RETRY: ChatErrorCode[] = ['DAILY_LIMIT', 'RECEIPT_OUTDATED'];
+const FOOD_NAMES: Record<Language, Record<Allergen, string>> = {
+  English: { peanut: 'peanut', tree_nut: 'tree nuts', dairy: 'dairy', gluten: 'gluten', egg: 'egg', soy: 'soy', shellfish: 'shellfish' },
+  Hinglish: { peanut: 'moongfali', tree_nut: 'kaju-badam jaise nuts', dairy: 'doodh (dairy)', gluten: 'gluten', egg: 'anda', soy: 'soya', shellfish: 'jhinga (shellfish)' },
+  Hindi: { peanut: 'मूँगफली', tree_nut: 'काजू-बादाम जैसे नट्स', dairy: 'दूध (डेयरी)', gluten: 'ग्लूटेन', egg: 'अंडा', soy: 'सोया', shellfish: 'झींगा (शेलफ़िश)' },
+  Telugu: { peanut: 'పల్లీలు', tree_nut: 'జీడిపప్పు, బాదం వంటి నట్స్', dairy: 'పాలు (డెయిరీ)', gluten: 'గ్లూటెన్', egg: 'గుడ్డు', soy: 'సోయా', shellfish: 'రొయ్యలు (షెల్‌ఫిష్)' },
+};
+const OR: Record<Language, string> = { English: ' or ', Hinglish: ' ya ', Hindi: ' या ', Telugu: ' లేదా ' };
+/** The question about what code could not place. The smallest open amount is asked first. */
+export function safetyQuestion({ allergens, sums }: Open, language: Language): ChatQuestion {
+  const kind = allergens.length && sums.length ? 'both' : sums.length ? 'sum' : 'food';
+  const foods = allergens.map((food) => FOOD_NAMES[language][food]).join(OR[language]);
+  return { kind: 'clarify', ...SENTENCES[language].safety[kind](foods, Math.min(...sums)) };
+}
+export const LANGUAGES = Object.keys(SENTENCES) as Language[];
+
 /** `request` is the id under which the server logged the fault. */
 export function chatError(code: ChatErrorCode, language: Language = 'English', request?: string): ChatError {
   const text = SENTENCES[language].errors[code];

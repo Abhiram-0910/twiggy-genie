@@ -60,16 +60,27 @@ export function mergeAsked(a: AskedFor | null, b: AskedFor | null): AskedFor | n
  * there are more. `max_price` is for each dish, "under 200 per portion", and holds for any number of them.
  */
 export type Cap = { max_total?: number; portions?: number; max_price?: number };
+/** What Genie has asked about and the user has not answered yet: allergens to leave out, and amounts that may be the most for the order. */
+export type Open = { allergens: Allergen[]; sums: number[] };
 /** What the row of the cart keeps. The cap stands apart from the rules about food, because the published field asked_for has no place for it. */
-export type StoredRules = AskedFor & { cap?: Cap };
+export type StoredRules = AskedFor & { cap?: Cap; open?: Open };
 
-export function splitRules(stored: StoredRules | null): { asked: AskedFor | null; cap: Cap | null } {
-  if (!stored) return { asked: null, cap: null };
-  const { cap = null, ...food } = stored;
-  return { asked: food.diet || food.allergens.length || food.unlabelled_allergies.length ? food : null, cap };
+export function splitRules(stored: StoredRules | null): { asked: AskedFor | null; cap: Cap | null; open: Open | null } {
+  if (!stored) return { asked: null, cap: null, open: null };
+  const { cap = null, open = null, ...food } = stored;
+  return { asked: food.diet || food.allergens.length || food.unlabelled_allergies.length ? food : null, cap, open };
 }
-export const joinRules = (asked: AskedFor | null, cap: Cap | null): StoredRules | null => (
-  cap ? { ...(asked ?? { diet: null, allergens: [], unlabelled_allergies: [] }), cap } : asked
+export const joinRules = (asked: AskedFor | null, cap: Cap | null, open: Open | null): StoredRules | null => (
+  cap || open ? { ...(asked ?? { diet: null, allergens: [], unlabelled_allergies: [] }), ...(cap && { cap }), ...(open && { open }) } : asked
+);
+/** An allergen that Genie has asked about is refused like one that was named, until the answer. */
+export const withOpen = (asked: AskedFor | null, open: Open | null): AskedFor | null => (
+  open?.allergens.length ? mergeAsked(asked, { diet: null, allergens: open.allergens, unlabelled_allergies: [] }) : asked
+);
+export const ANSWER_FIRST = ' Genie has asked you about this in the chat. Answer there first.';
+/** While it is not known if an amount is the most for the order, no total can be right. */
+export const refuseUnknownSum = (open: Open | null) => (
+  open?.sums.length ? refuse('OVER_LIMIT', `You named ${open.sums.join(' and ')} rupees, and it is not clear yet if that is the most for the whole order.${ANSWER_FIRST}`) : undefined
 );
 /** Refuses a dish that costs more than the user wants to pay for one. */
 export const refuseDear = (max_price: number | undefined, dishes: Pick<Dish, 'id' | 'name' | 'price'>[], hint = '') => {

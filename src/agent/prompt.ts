@@ -61,6 +61,7 @@ export function situation(profile: Profile, cart: Cart, state: ChatState, not_po
     ...(state.ordered && { order_already_placed_in_this_chat: state.ordered }),
     ...(not_possible.length && { named_but_not_possible: not_possible }),
     ...hints,
+    ...(state.open && { waits_for_an_answer: { leave_out: state.open.allergens, most_for_the_order: state.open.sums, until_then: 'Offer and add no dish with these. The server asks about it, not you.' } }),
     ...(state.bans && { rules_from_this_chat: state.bans }),
     ...(Object.keys(state.limits).length && { limits_from_this_chat: state.limits }),
   });

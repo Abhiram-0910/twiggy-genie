@@ -71,7 +71,7 @@ describe('approval after a receipt', () => {
     const { user, send } = await setup();
     must(await add(user.id, paneer));
     const earlier = must(await preview(user.id));
-    const turn = await send('Check if a ₹200 bill is possible.', [[['preview_order', { max_total: 200 }]], 'The bill is above ₹200.']);
+    const turn = await send('Check if a cheaper bill is possible.', [[['preview_order', { max_total: 200 }]], 'The bill is above ₹200.']);
     expect(turn.tool_calls.at(-1)).toMatchObject({ name: 'preview_order', refusal_code: 'OVER_LIMIT' });
     expect(turn.receipt).toBeNull();
     expect((await placeOrder(user.id, earlier.confirmation_id)).ok).toBe(false);

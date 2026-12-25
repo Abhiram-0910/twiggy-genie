@@ -6,7 +6,9 @@ import {
 import { type Db, db } from '@/db/client';
 import { cart, cartItem, dish, restaurant } from '@/db/schema';
 import type { CartLine } from '@/domain/bill';
-import { addRules, type Cap, checkDish, joinRules, mergeAsked, readAsk, refuseDear, splitRules, type StoredRules } from '@/domain/guard';
+import {
+  addRules, ANSWER_FIRST, type Cap, checkDish, joinRules, mergeAsked, type Open, readAsk, refuseDear, splitRules, type StoredRules, withOpen,
+} from '@/domain/guard';
 import { toLine } from '@/domain/receipt';
 import { toRestaurantCard } from './catalog';
 import { type OpenGroup, readGroup } from './group-store';
@@ -17,6 +19,7 @@ export type CartContent = {
   version: number;
   asked: AskedFor | null;
   cap: Cap | null;
+  open: Open | null;
   restaurant: Restaurant | null;
   /** The dishes of the user first, then those of friends in a group order. */
   lines: CartLine[];
@@ -71,7 +74,7 @@ export async function storeAsk(tx: Db, userId: string, content: CartContent, inp
   const asked = mergeAsked(content.asked, ask);
   // Merging the stored rules with themselves gives them the same field order, so the texts can be compared.
   if (JSON.stringify(asked) === JSON.stringify(mergeAsked(content.asked, content.asked))) return content;
-  await raiseVersion(tx, userId, joinRules(asked, content.cap));
+  await raiseVersion(tx, userId, joinRules(asked, content.cap, content.open));
   return { ...content, asked, version: content.version + 1 };
 }
 
@@ -91,6 +94,21 @@ export async function viewCart(userId: string): Promise<Result<Cart>> {
   return toCart(await readCart(db, userId));
 }
 
+/** What stands on the cart besides its dishes: rules, price limit and a question about safety that is still open, whichever chat asked it. */
+export async function rulesOnCart(userId: string) {
+  const [row] = await db.select({ asked_for: cart.asked_for }).from(cart).where(eq(cart.user_id, userId));
+  return splitRules(row?.asked_for ?? null);
+}
+
+/** A new chat over an empty cart starts without the rules of an older one. An open question stays. */
+export async function forgetRules(userId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockCart(tx, userId);
+    const { lines, open } = await readCart(tx, userId);
+    if (!lines.length) await raiseVersion(tx, userId, joinRules(null, null, open));
+  });
+}
+
 /** The price limits of a chat: the whole order, the dishes it was said for, or each dish. */
 export type ChatLimit = { max_total?: number; whole_order?: boolean; portions?: number; max_price?: number };
 export const NAMED_IN_CHAT = ' You named it in the chat with Genie. Name a higher one there, or empty the cart.';
@@ -104,13 +122,18 @@ const toCap = ({ max_total, whole_order, portions, max_price }: ChatLimit, lines
   return Object.keys(cap).length ? cap : null;
 };
 
-/** Rules and price limit named in the chat count for the cart at once, and a bill from before them can no longer be ordered, wherever it was made. Without `limit` the one on the cart stays. */
-export async function hearRules(userId: string, asked: AskedFor | null, limit?: ChatLimit): Promise<Result<Cart>> {
+/** Rules and price limit named in the chat count for the cart at once, and a bill from before them can no longer be ordered, wherever it was made. Without `limit` the one on the cart stays, and the same with `open`, which holds for an empty cart too. */
+export async function hearRules(userId: string, asked: AskedFor | null, limit?: ChatLimit, open?: Open | null): Promise<Result<Cart>> {
   return db.transaction(async (tx) => {
     await lockCart(tx, userId);
     const before = await readCart(tx, userId);
-    if (!before.lines.length) return toCart(before);
-    await raiseVersion(tx, userId, joinRules(mergeAsked(before.asked, asked), limit ? toCap(limit, before.lines) : before.cap));
+    const still = open === undefined ? before.open : open;
+    if (!before.lines.length) {
+      // The answer to an open question must hold here too, or a yes would let in what no answer keeps out.
+      if (open !== undefined) await raiseVersion(tx, userId, joinRules(mergeAsked(before.asked, asked), limit?.whole_order ? toCap(limit, []) : before.cap, still));
+      return toCart(before);
+    }
+    await raiseVersion(tx, userId, joinRules(mergeAsked(before.asked, asked), limit ? toCap(limit, before.lines) : before.cap, still));
     return toCart(await readCart(tx, userId));
   });
 }
@@ -119,8 +142,8 @@ export async function hearRules(userId: string, asked: AskedFor | null, limit?: 
 export async function keepLimit(userId: string, limit: ChatLimit): Promise<void> {
   await db.transaction(async (tx) => {
     await lockCart(tx, userId);
-    const { lines, asked } = await readCart(tx, userId);
-    if (lines.length) await tx.update(cart).set({ asked_for: joinRules(asked, toCap(limit, lines)) }).where(eq(cart.user_id, userId));
+    const { lines, asked, open } = await readCart(tx, userId);
+    if (lines.length) await tx.update(cart).set({ asked_for: joinRules(asked, toCap(limit, lines), open) }).where(eq(cart.user_id, userId));
   });
 }
 
@@ -135,9 +158,10 @@ export async function addToCart(userId: string, input: AddInput): Promise<Result
     if (before.lines.length) before = await storeAsk(tx, userId, before, input);
     if (!found) return refuse('NOT_FOUND', `There is no dish ${input.dish_id}.`);
     const about = { dish_ids: [found.dish.id] };
-    const rules = addRules(profile, mergeAsked(before.asked, readAsk(input)));
+    const named = addRules(profile, mergeAsked(before.asked, readAsk(input)));
+    const rules = addRules(named, withOpen(null, before.open));
 
-    const source = checkDish(profile, found.dish).allowed ? ' This was asked for in this order.' : '';
+    const source = checkDish(profile, found.dish).allowed ? (checkDish(named, found.dish).allowed ? ANSWER_FIRST : ' This was asked for in this order.') : '';
     const forbidden = refuseDish(rules, found.dish, source);
     if (forbidden) return forbidden;
     if (found.restaurant.city !== profile.city) {
@@ -180,7 +204,7 @@ export async function updateCartItem(userId: string, input: UpdateInput): Promis
     if (!changed.length) return refuse('NOT_FOUND', `Dish ${input.dish_id} is not among your own dishes in the cart.`);
     const after = await readCart(tx, userId);
     const emptied = after.lines.length === 0;
-    await raiseVersion(tx, userId, emptied ? null : undefined);
+    await raiseVersion(tx, userId, emptied ? joinRules(null, null, after.open) : undefined); // an open question of Genie outlives the dishes
     return toCart({ ...after, asked: emptied ? null : after.asked });
   });
 }

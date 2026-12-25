@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
-import { type AskedFor, type ChatReceipt, CUISINES, type Order, type ToolName } from '@/contract';
-import { mergeAsked, readAsk, stricter } from '@/domain/guard';
+import { type Allergen, type AskedFor, type ChatReceipt, CUISINES, type Order, type ToolName } from '@/contract';
+import { mergeAsked, type Open, readAsk, stricter } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
 import { type Cuisine, readCuisines } from './cuisines';
 import { type Language, languageOf } from './language';
@@ -26,6 +26,11 @@ export type ChatState = {
   instead?: string[];
   /** Allergies that the data does not label and that Genie has not asked about yet. */
   to_ask: string[];
+  /** What code could not place and has asked about. Until the answer it counts as if it had been named. */
+  open?: Open;
+  /** Answers to that question: allergens that may come, and amounts that are no limit. */
+  fine?: Allergen[];
+  noted?: number[];
   /** Missing in chats from before 23 Dec, as are the two fields for cuisines. */
   language?: Language;
   /** Cuisines that the user named in this chat or agreed to. A search for any other one is Genie's own idea. */
@@ -98,7 +103,9 @@ export function tighten(tool: ToolName, given: Record<string, unknown>, state: C
   const cap = (name: string, limit: number | undefined) => {
     if (limit !== undefined && !(typeof args[name] === 'number' && args[name] <= limit)) set(name, limit);
   };
-  const { bans, limits } = state;
+  const { bans, limits, open } = state;
+  // Only the search: a rule in the call of another tool would go on the cart for good.
+  if (tool === 'search_restaurants' && open?.allergens.length) set('exclude_allergens', [...(Array.isArray(args.exclude_allergens) ? args.exclude_allergens : []), ...open.allergens]);
   if (bans && (tool === 'search_restaurants' || tool === 'add_to_cart' || tool === 'preview_order')) {
     const words = Array.isArray(args.exclude_allergens) ? args.exclude_allergens.filter((word) => typeof word === 'string') : [];
     const own = readAsk({ exclude_allergens: words });

@@ -18,6 +18,9 @@ const read = (message: string) => withDigits(plain(message));
 export const N = `(\\d+|${NUMBERS.join('|')})`;
 const valueOf = (word: string) => (/^\d/.test(word) ? Number(word) : NUMBERS.findIndex((names) => new RegExp(`^(?:${names})$`, 'u').test(word)) + 1);
 const START = '(?<![\\p{L}\\p{M}\\p{N}])';
+const HUNDREDS = new RegExp(`${START}(?:${N}|an?) (hundred|sau|सौ|vand(?:a|ala)|వందల?|thousand|haz(?:aa|a)r|हज़ार|हजार|వేల)(?![\\p{L}\\p{M}])`, 'gu');
+/** "Five hundred", "paanch sau", "ఐదు వందల" as 500. `text` has gone through `plain`. */
+export const hundredsInDigits = (text: string) => withDigits(text).replace(HUNDREDS, (_, count: string | undefined, unit: string) => String((count ? valueOf(count) : 1) * (/^(?:thou|haz|ह|వే)/u.test(unit) ? 1000 : 100)));
 /** "15 minutes", "2 more", "2 dozen", "10 cheaper" and "8 pm" are no quantity of the dish. */
 const END = '(?![.,]?\\d|[\\p{L}\\p{M}]| ?(?:dozen|darjan|min|hour|hr|rupee|rs|₹|%|star|percent|bucks|cheaper|off\\b|[ap]\\.?m\\b|more|extra|less|fewer|aur|और|inka|ఇంకా))';
 const NOT_ADDED = '(?<!(?:aur|और|inka|inko|ఇంకా|ఇంకో) )';

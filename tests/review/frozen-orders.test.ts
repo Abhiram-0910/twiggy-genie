@@ -89,7 +89,7 @@ it('honors a reduction phrased as taking one off after previewing an over-budget
 
 it('keeps the closing sentence aligned with a stricter preview that was refused', async () => {
   const { send } = await talk({ budget: 1500 });
-  const turn = await send('Kadai Paneer, please. My ceiling for this is 200 rupees.', [
+  const turn = await send('Kadai Paneer, please.', [
     [['add_to_cart', { dish_id, quantity: 1 }]],
     [['preview_order']],
     [['preview_order', { max_total: 200 }]],

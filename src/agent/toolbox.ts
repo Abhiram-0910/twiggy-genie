@@ -18,7 +18,7 @@ import { readLimits } from './limits';
 import { UNCLEAR } from './named';
 import { withoutKitchens } from './order-question';
 import { leavesNumber, mayLower, namesNumber, readQuantity } from './quantity';
-import { sentencesIn } from './sentences';
+import { safetyQuestion, sentencesIn } from './sentences';
 import { type ChatState, tighten, totalLimit } from './state';
 
 export type Emit = (part: InferUIMessageChunk<GenieMessage>) => void;
@@ -265,10 +265,22 @@ export async function openToolbox({ token, profile, message, not_possible, agree
     return isTotal ? ['update_cart_item', { dish_id, quantity }] : [name, given];
   }
 
+  /** The call needs what the user has not answered yet: a dish with that food, or a bill while an amount may be its limit. */
+  function meetsOpen(name: ToolName, given: Record<string, unknown>): boolean {
+    const { allergens, sums } = log.state.open!;
+    const { dish_id } = renameArguments(name, given);
+    const dishes = name === 'add_to_cart' ? catalog.dishes.filter(({ id }) => id === dish_id) : name === 'preview_order' ? lines : [];
+    return (name === 'preview_order' && sums.length > 0) || dishes.some((dish) => dish.allergens.some((one) => allergens.includes(one)));
+  }
+
   async function call(asked: ToolName, wanted: Record<string, unknown>, id: string = crypto.randomUUID()): Promise<Facts> {
     const [name, given] = totalNotMore(asked, wanted);
     if (CHANGES.includes(name)) {
-      const { to_ask } = log.state;
+      const { to_ask, open } = log.state;
+      if (open && !log.question && meetsOpen(name, given)) {
+        ask(safetyQuestion(open, before.language ?? 'English'));
+        log.state.to_ask = to_ask;
+      }
       if (to_ask.length && !before.asked && !log.question && name !== 'place_order') {
         ask(say.unlabelled(to_ask));
       }

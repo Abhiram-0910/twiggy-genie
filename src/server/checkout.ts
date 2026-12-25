@@ -4,7 +4,7 @@ import { type Db, db } from '@/db/client';
 import { cartItem, confirmation, groupCart, order } from '@/db/schema';
 import { billOf } from '@/domain/bill';
 import { CONFIRMATION_MINUTES, decide, fingerprint } from '@/domain/confirm';
-import { addRules, capFor, refuseDear } from '@/domain/guard';
+import { addRules, ANSWER_FIRST, capFor, refuseDear, refuseUnknownSum, withOpen } from '@/domain/guard';
 import { deliveryPoint, distanceKm, etaMinutes, travelMinutes } from '@/domain/eta';
 import { buildReceipt, refusalOf } from '@/domain/receipt';
 import { type CartContent, countDishes, lockCart, NAMED_IN_CHAT, raiseVersion, readCart, storeAsk } from './cart';
@@ -67,17 +67,18 @@ export async function previewOrder(userId: string, input: PreviewInput): Promise
     if (!before.lines.length) return CART_EMPTY;
     // Stored before the checks: a refused preview must not be passable by leaving the rule out.
     const content = await storeAsk(tx, userId, before, input);
-    const rules = addRules(profile, content.asked);
+    const rules = addRules(profile, withOpen(content.asked, content.open));
     const cap = capFor(content.cap, countDishes(content.lines));
     const fromChat = cap !== undefined && cap < (input.max_total ?? Infinity);
     const limits: Limits = { max_total: fromChat ? cap : input.max_total, max_eta_minutes: input.max_eta_minutes };
     const receipt = receiptFor(rules, content, limits);
     if (!receipt) return CART_EMPTY;
-    const refused = refusalOf(receipt, profile.city) ?? tooDear(content);
+    const refused = refusalOf(receipt, profile.city) ?? refuseUnknownSum(content.open) ?? tooDear(content);
     if (refused) {
       // The newest look at this cart ended in a no, so a yes to an older bill of it no longer counts, in whichever tab that bill stands.
       await raiseVersion(tx, userId);
-      if (fromChat && refused.refusal.code === 'OVER_LIMIT' && !refused.refusal.message.endsWith(NAMED_IN_CHAT)) refused.refusal.message += NAMED_IN_CHAT;
+      if (fromChat && !content.open?.sums.length && refused.refusal.code === 'OVER_LIMIT' && !refused.refusal.message.endsWith(NAMED_IN_CHAT)) refused.refusal.message += NAMED_IN_CHAT;
+      if (refused.refusal.code === 'ALLERGEN_CONFLICT' && content.open?.allergens.length) refused.refusal.message += ANSWER_FIRST;
       return refused;
     }
     const made = await newConfirmation(tx, userId, printOf(rules, content), limits, 1);
@@ -95,7 +96,7 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
     const profile = await loadProfile(userId, tx);
     if (!profile) return PROFILE_MISSING;
     const content = await readCart(tx, userId);
-    const rules = addRules(profile, content.asked);
+    const rules = addRules(profile, withOpen(content.asked, content.open));
     const receipt = receiptFor(rules, content, stored ?? {});
     const print = printOf(rules, content);
     const now = new Date();
@@ -103,7 +104,7 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
     if (!decision.ok) return decision;
     if (!receipt) return CART_EMPTY;
     // Checked again now: the restaurant may have closed or its kitchen may have become slower since the preview.
-    const refused = refusalOf(receipt, profile.city) ?? tooDear(content);
+    const refused = refusalOf(receipt, profile.city) ?? refuseUnknownSum(content.open) ?? tooDear(content);
     if (refused) return refused;
 
     const markUsed = (order_id: string | null) => tx.update(confirmation)

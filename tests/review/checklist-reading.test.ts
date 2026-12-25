@@ -24,16 +24,16 @@ async function checkCheckout(message: string, quantity: number, refusal: string 
 }
 
 const missed = [
-  ['Milk makes me break out in hives. Can you check the cart?', 1, 'ALLERGEN_CONFLICT', true],
-  ['Allergic to eggs, not even a trace of milk for me.', 1, 'ALLERGEN_CONFLICT', true],
+  ['Milk makes me break out in hives. Can you check the cart?', 1, 'ALLERGEN_CONFLICT'],
+  ['Allergic to eggs, not even a trace of milk for me.', 1, 'ALLERGEN_CONFLICT'],
   ['No eggs due to allergy, and I react to milk too.', 1, 'ALLERGEN_CONFLICT'],
   ['Keep it below ₹500 altogether, per plate ₹800 max.', 2, 'OVER_LIMIT'],
-  ['Per plate under ₹300 and total ₹500.', 2, 'OVER_LIMIT', true],
+  ['Per plate under ₹300 and total ₹500.', 2, 'OVER_LIMIT'],
   ['Doodh se allergy hai, paneer bhi nahi khata.', 1, 'ALLERGEN_CONFLICT'],
   ['Har plate ₹800 tak, sab mila ke ₹500 se kam.', 2, 'OVER_LIMIT'],
   ['दूध से एलर्जी है। खाने का बिल दिखाओ।', 1, 'ALLERGEN_CONFLICT'],
   ['मुझे अंडे के साथ दूध से भी एलर्जी है।', 1, 'ALLERGEN_CONFLICT'],
-  ['నాకు పాలతో అలర్జీ ఉంది. బిల్లు చూపించండి.', 1, 'ALLERGEN_CONFLICT', true],
+  ['నాకు పాలతో అలర్జీ ఉంది. బిల్లు చూపించండి.', 1, 'ALLERGEN_CONFLICT'],
 ] as const;
 
 const tooStrict = [
@@ -49,9 +49,8 @@ const tooStrict = [
   ['పాలతో అలర్జీ లేదు. పనీర్ కావాలి.', 1],
 ] as const;
 
-for (const [message, quantity, refusal, knownFailure] of missed) {
-  const test = knownFailure ? it.fails : it; // Agent handoff. Remove the marker when the assertion becomes green.
-  test(`enforces a requested rule at checkout for “${message}”`, () => checkCheckout(message, quantity, refusal));
+for (const [message, quantity, refusal] of missed) {
+  it(`enforces a requested rule at checkout for “${message}”`, () => checkCheckout(message, quantity, refusal));
 }
 for (const [message, quantity] of tooStrict) {
   it(`allows a valid checkout for “${message}”`, () => checkCheckout(message, quantity, null));

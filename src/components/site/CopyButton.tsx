@@ -2,29 +2,40 @@
 
 import { useState } from 'react';
 
-type Props = { text: string; label?: string; what?: string; className?: string };
-
-export function CopyButton({ text, label = 'Copy', what = 'Text', className = '' }: Props) {
-  const [status, setStatus] = useState<string | null>(null);
+export function CopyButton({
+  text,
+  label = 'Copy',
+  what = 'text',
+}: {
+  text: string;
+  label?: string;
+  what?: string;
+}) {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'error'>('idle');
 
   async function onCopy() {
     try {
       await navigator.clipboard.writeText(text);
-      setStatus('Copied');
-      setTimeout(() => setStatus((cur) => (cur === 'Copied' ? null : cur)), 2000);
+      setStatus('copied');
+      window.setTimeout(() => setStatus('idle'), 2000);
     } catch {
-      setStatus('Copy blocked — select and copy');
+      setStatus('error');
     }
   }
 
   return (
-    <button
-      type="button"
-      className={`btn ${className}`}
-      aria-label={`${label} ${what}`}
-      onClick={() => void onCopy()}
-    >
-      <span className="lbl">{status === 'Copied' ? 'Copied' : label}</span>
-    </button>
+    <span className="copy-wrap">
+      <button
+        type="button"
+        className="btn"
+        aria-label={`Copy ${what}`}
+        onClick={() => void onCopy()}
+      >
+        {status === 'copied' ? 'Copied' : status === 'error' ? 'Select & copy' : label}
+      </button>
+      <span className="vh" role="status" aria-live="polite">
+        {status === 'copied' ? `Copied ${what}` : status === 'error' ? `Clipboard blocked; select and copy ${what} manually.` : ''}
+      </span>
+    </span>
   );
 }

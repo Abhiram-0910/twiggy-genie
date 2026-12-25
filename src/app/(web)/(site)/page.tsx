@@ -14,9 +14,9 @@ export default function HomePage() {
     <>
       <section className="site-wrap site-hero">
         <div className="site-hero-copy">
-          <h1 className="big">Say what you want to eat. See the bill. Then say yes.</h1>
+          <h1 className="big">Order food by saying it.</h1>
           <p className="site-lead">
-            Twiggy checks every dish in code against your diet, allergies, budget, and arrival time across {counts.restaurants} restaurants in {counts.cities} Indian cities, in web chat or any MCP assistant.
+            In web chat or your own assistant, Twiggy checks diet, allergies, and budget in code before asking for your yes.
           </p>
         </div>
         <HomeWishBox />
@@ -24,13 +24,11 @@ export default function HomePage() {
 
       <section className="site-band" aria-labelledby="five-checks">
         <div className="site-wrap site-two">
-          <div>
-            <div className="site-band-head">
-              <h2 id="five-checks">Five checks on a real bill</h2>
-              <p className="soft">
-                For a vegetarian user in {receipt.restaurant.city} with a peanut allergy asking for spicy food under ₹300 within 30 minutes, code narrows {counts.dishes.toLocaleString('en-IN')} dishes down step by step before anything reaches a cart.
-              </p>
-            </div>
+          <div className="site-stack">
+            <h2 id="five-checks">Code narrows {counts.dishes.toLocaleString('en-IN')} dishes, then checks the bill</h2>
+            <p className="soft">
+              For a vegetarian user in {receipt.restaurant.city} avoiding peanuts and asking for spicy food under ₹300 within 30 minutes across {counts.restaurants} restaurants, search filters step by step before anything reaches a cart.
+            </p>
             <ol className="funnel">
               {search.counts.map((step) => (
                 <li key={step.rule}>
@@ -57,6 +55,7 @@ export default function HomePage() {
               <span className="soft">Total, dishes only</span>
               <strong className="big">{rupees(receipt.total)}</strong>
             </div>
+            <p className="soft"><b>5 bill checks before you say yes</b></p>
             <ul className="site-checks">
               {receipt.checks.map((check) => (
                 <li key={check.rule}>
@@ -71,9 +70,33 @@ export default function HomePage() {
               ))}
             </div>
             <div className="site-bill-actions">
-              <Link className="btn firm" href={wishLink(EXAMPLE_WISH)}>Try this wish in /order</Link>
-              <Link className="btn bare" href="/how-it-works">How the yes lock works</Link>
+              <Link className="btn firm" href={wishLink(EXAMPLE_WISH)}>Try this in web chat</Link>
+              <Link className="btn bare" href="/how-it-works">How confirmation works</Link>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="site-band" aria-labelledby="voice-section">
+        <div className="site-wrap site-two">
+          <div className="site-stack">
+            <h2 id="voice-section">Speak, change your mind, then confirm</h2>
+            <p className="soft">
+              Press Speak in web chat and talk naturally. Voice only listens and reads aloud — Genie still runs every food rule in code across both what you meant and what you actually said.
+            </p>
+            <div className="site-actions">
+              <Link className="btn firm" href="/order">Try voice in web chat</Link>
+              <Link className="btn" href="/how-it-works">See how voice confirmation works</Link>
+            </div>
+          </div>
+          <div className="site-card">
+            <span className="site-role-tag">What you said aloud</span>
+            <p className="site-quote">&ldquo;a dosa ... no no, biryani, no peanuts&rdquo;</p>
+            <span className="site-role-tag">What the page shows</span>
+            <p className="site-reply">Clean wish: &ldquo;I want biryani, no peanuts.&rdquo;</p>
+            <p className="soft">
+              <b>What I heard</b> keeps your exact transcript alongside the clean wish, applies peanut and rule checks from both texts, reads the bill aloud, and waits for your yes.
+            </p>
           </div>
         </div>
       </section>
@@ -109,7 +132,7 @@ export default function HomePage() {
 
       <section className="site-band" aria-labelledby="group-section">
         <div className="site-wrap site-two">
-          <div className="site-band-head">
+          <div className="site-stack">
             <h2 id="group-section">Group orders with everyone&apos;s own rules</h2>
             <p className="soft">
               Start a cart, copy a link that keeps its secret in the <code>#</code> fragment, and invite up to {counts.maxFriends} friends for {counts.groupHours} hours. Friends join without an account, pick from the same kitchen under their own diet and allergies, and only the host sees the combined bill and places the order.
@@ -132,14 +155,20 @@ export default function HomePage() {
           <div className="site-band-head">
             <h2 id="languages-section">Four languages, one set of rules</h2>
             <p className="soft">
-              Write in English, Hinglish, Hindi, or Telugu. Code reads food bans, limits, and confirmations in all four languages, while the receipt keeps dish names and figures in English so nothing gets lost in translation.
+              Write or speak in English, Hinglish, Hindi, or Telugu. Code reads food bans, limits, and confirmations in all four languages, while the receipt keeps dish names and figures in English so nothing gets lost in translation.
             </p>
           </div>
           <div className="site-grid-2">
             {languages.map((lang) => (
-              <div key={lang.name} className="site-card">
+              <div
+                key={lang.name}
+                className="site-card"
+                lang={lang.name === 'Hindi' ? 'hi' : lang.name === 'Telugu' ? 'te' : 'en'}
+              >
                 <h3>{lang.name}</h3>
+                <span className="site-role-tag">You asked</span>
                 <p className="site-quote">{lang.ask}</p>
+                <span className="site-role-tag">Genie</span>
                 <p className="site-reply">{lang.reply}</p>
               </div>
             ))}

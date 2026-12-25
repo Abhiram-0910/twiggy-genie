@@ -88,6 +88,9 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
   let quiet: ReturnType<typeof setTimeout> | undefined;
   /** The last message that went to Genie, and its answer, until that was read to its end. */
   let last: { understood: string; say: Promise<string | null> } | undefined;
+  /** The message whose answer Google has, and the one whose answer sounds. An older answer can still sound while a new message is under way. */
+  let given: typeof last;
+  let sounding: typeof last;
 
   const send = (message: object) => { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message)); };
   const showPhase = () => { if (!done) hooks.phase(playing.size ? 'speaking' : open.size ? 'thinking' : 'listening'); };
@@ -125,7 +128,8 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
     turnOver = false;
     if (said.trim()) {
       hooks.read(said.trim());
-      last = undefined; // he has heard the answer, so the same words are a new message
+      if (last === sounding) last = undefined; // he has heard the answer, so the same words are a new message
+      sounding = undefined;
     }
     said = '';
   };
@@ -177,12 +181,13 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
     if (!wanted()) return;
     const understood = String(args.understood ?? '').trim();
     // The model asks again by itself, as after "I had to stop": the user has said nothing since then. A message goes out once, and gets its one answer.
-    let say = !heard.trim() && last?.understood === understood ? await last.say : null;
+    let message = !heard.trim() && last?.understood === understood ? last : undefined;
+    let say = message ? await message.say : null;
     // `null`: nothing was sent for it. The call before this one was taken back while it waited, and gave its words back.
     if (say === null && wanted()) {
       const words = heard;
       heard = '';
-      const asked = { understood, say: hooks.ask({ understood, heard: words.trim(), shown: String(args.shown ?? ''), language: String(args.language ?? '') }, wanted) };
+      const asked = message = { understood, say: hooks.ask({ understood, heard: words.trim(), shown: String(args.shown ?? ''), language: String(args.language ?? '') }, wanted) };
       last = asked;
       say = await asked.say;
       if (say === null && last === asked) last = undefined;
@@ -191,6 +196,7 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
     if (done) return;
     if (say !== null && wanted()) {
       toRead = true;
+      given = message;
       respond({ say });
     }
     showPhase();
@@ -219,6 +225,7 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
       if (outputTranscription?.text) said += outputTranscription.text;
       for (const { inlineData } of modelTurn?.parts ?? []) {
         if (!inlineData) continue;
+        if (toRead) sounding = given;
         toRead = false;
         if (!mute) play(inlineData.data);
       }

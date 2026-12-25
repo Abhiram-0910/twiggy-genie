@@ -182,3 +182,19 @@ it('a fault while the keys end leaves the password and the link as they were', a
   expect((await set(link)).status).toBe(200);
   expect(await findToken(token)).toBeUndefined();
 });
+
+it('too many tries end no key', async () => {
+  const { auth } = await import('@/server/auth');
+  const { email, id } = await join();
+  const { token } = await createToken(id);
+  const { mails: [mail] } = await asks(email);
+  const limit = (await auth.$context).rateLimit;
+  const before = { ...limit };
+  Object.assign(limit, { enabled: true, window: 60, max: 1 });
+  try {
+    expect((await set('not-a-link')).status).toBe(400);
+    expect((await set(tokenIn(mail!))).status).toBe(429);
+  } finally { Object.assign(limit, before); }
+  expect(await findToken(token)).toBeDefined();
+  expect(await login(email, OLD)).toBe(200);
+});

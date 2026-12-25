@@ -33,6 +33,8 @@ export type ChatState = {
   which_order?: OpenOrder[];
   /** What code could not place and has asked about. Until the answer it counts as if it had been named. */
   open?: Open;
+  /** That question could not be asked, because another one came first. It is asked with the next answer. */
+  open_waits?: boolean;
   /** Answers to that question: allergens that may come, and amounts that are no limit. */
   fine?: Allergen[];
   noted?: number[];

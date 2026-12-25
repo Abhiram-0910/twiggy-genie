@@ -26,24 +26,25 @@ const LOCAL_TENS: [string, number][] = [['bees|बीस|iravai|ఇరవై', 2
   ['sattar|सत्तर|debbai|డెబ్బై', 70], ['assi|अस्सी|enabhai|ఎనభై', 80], ['nabbe|नब्बे|tombhai|తొంభై', 90]];
 const inList = (list: [string, number][], word: string) => list.find(([names]) => new RegExp(`^(?:${names})$`, 'u').test(word))?.[1];
 const namesOf = (list: [string, number][]) => list.map(([names]) => names).join('|');
-const UNIT_WORD = '(hundred|sau|सौ|vand(?:a|ala)|వందల?|thousand|haz(?:aa|a)r|हज़ार|हजार|వేల)(?![\\p{L}\\p{M}])';
-const HUNDRED = `(?:(${AND_A_HALF}) )?(\\d+(?:\\.\\d+)?|${NUMBERS.join('|')}|${namesOf(HALVES)}|an?) ${UNIT_WORD}`;
+const [HUNDRED_WORD, THOUSAND_WORD] = ['hundred|sau|सौ|vand(?:a|ala)|వందల?', 'thousand|haz(?:aa|a)r|हज़ार|हजार|వేల'];
+const counted = (unit: string) => `(?:(${AND_A_HALF}) )?(\\d+(?:\\.\\d+)?|${NUMBERS.join('|')}|${namesOf(HALVES)}|an?) (${unit})(?![\\p{L}\\p{M}])`;
+const PART = new RegExp(counted(`${HUNDRED_WORD}|${THOUSAND_WORD}`).normalize('NFC'), 'gu');
 const AND = '(?:and |aur |और |మరియు )?';
-const REST = `(\\d{1,2}(?![.\\d])|${namesOf(LOCAL_TENS)}|${NUMBERS.join('|')})(?![\\p{L}\\p{M}\\p{N}])`;
-const AMOUNT = new RegExp(`${START}${HUNDRED}(?: ${AND}${HUNDRED})*(?: ${AND}${REST})?`.normalize('NFC'), 'gu');
-const COUNTS = /^ ?(?:min|hour|hr|ghant|km|people|person|guest|friend|log|plate|portion|piece|serving|star|मिनट|घंट|लोग|nimish|నిమిష|గంట|మంది)/u;
+const REST = `(\\d{1,2}(?![.\\d])|${namesOf(LOCAL_TENS)}|${NUMBERS.join('|')})(?![\\p{L}\\p{M}\\p{N}]| (?:${HUNDRED_WORD}|${THOUSAND_WORD})(?![\\p{L}\\p{M}]))`;
+/** Only "one thousand five hundred" is one amount of two parts. "Two hundred and three hundred" are two. */
+const AMOUNT = new RegExp(`${START}(?:${counted(THOUSAND_WORD)}(?: ${counted(HUNDRED_WORD)})?|${counted(HUNDRED_WORD)})(?: ${AND}${REST})?`.normalize('NFC'), 'gu');
 const RUPEE_NEXT = /^ ?(?:₹|rs|inr|rupee|bucks|rupaye|rupay|रुप|रूप|रु|రూ)/u;
-const SUM_ENDS = /^ ?(?:$|[.,;!?।]|(?:ke|se|mein|me|tak|max|total|budget|limit|or|per|for|in|each|only|please|and|with|के|से|में|तक|లో|లోపు|కంటే)(?![\p{L}\p{M}]))/u;
+const SUM_ENDS = /^ ?(?:$|[.,;!?।]|(?:ke|se|mein|me|tak|max|total|budget|limit|or|per|for|in|each|only|please|and|with|is|should|my|i|we|but|then|now|all|altogether|andar|under|below|only|hai|kante|lopu|lope|के|से|में|तक|है|अंदर|లో|లోపు|కంటే)(?![\p{L}\p{M}]))/u;
 /** "Five hundred", "paanch sau", "ఐదు వందల" as 500, "two hundred and fifty" as 250, "1.5 thousand" and "dedh hazaar" as 1500. `text` has gone through `plain`. */
 export const hundredsInDigits = (text: string) => withDigits(text.normalize('NFC')).replace(AMOUNT, (all: string, ...found: unknown[]) => {
   const [at, whole] = found.slice(-2) as [number, string];
   const last = found.at(-3) as string | undefined;
-  const sum = [...all.matchAll(new RegExp(HUNDRED.normalize('NFC'), 'gu'))].reduce((so_far, [, half, count = '', unit = '']) => (
+  const sum = [...all.matchAll(PART)].reduce((so_far, [, half, count = '', unit = '']) => (
     so_far + ((inList(HALVES, count) ?? (/^an?$/.test(count) ? 1 : valueOf(count))) + (half ? 0.5 : 0)) * (/^(?:thou|haz|ह|వే)/u.test(unit) ? 1000 : 100)), 0);
   if (!last) return String(sum);
-  // "Under two hundred 2 dosas", "five hundred, 30 minutes": not every number behind a hundred belongs to it.
+  // "Under two hundred 20 rotis", "five hundred, 30 minutes": not every number behind a hundred belongs to it. In doubt the lower limit holds.
   const [value, next] = [inList(LOCAL_TENS, last) ?? valueOf(last), whole.slice(at + all.length)];
-  const belongs = value >= 20 ? !COUNTS.test(next) : RUPEE_NEXT.test(next) || (value >= 10 && SUM_ENDS.test(next));
+  const belongs = RUPEE_NEXT.test(next) || (value >= 10 && SUM_ENDS.test(next));
   return belongs ? String(sum + value) : `${sum} ${last}`;
 });
 /** "15 minutes", "2 more", "2 dozen", "10 cheaper" and "8 pm" are no quantity of the dish. */

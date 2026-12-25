@@ -8,10 +8,14 @@ import { isPlainOrder } from './unplaced';
 export type OpenOrder = { order_id: string; label: string };
 
 const CANCELS = /\b(?:cancel\w*|call off|undo (?:the|my|that) order|(?:stop|drop|scrap|forget) (?:the|my|that|this) order|order (?:rok|band|radd|mat)|radd|raddu)\b|रद्द|कैंसल|कैंसिल|కాన్సిల్|క్యాన్సిల్|రద్దు/u;
+/** "Cancel nahi hua": it did not work, which is no wish to keep the order. */
+const NOT_DONE = 'hu[aie]|ho (?:rah|pa|sak|gay)|kiy[ae]|kar pa|हुआ|हुई|हुए|हो (?:रह|पा|सक|गय)|किया|कर पा';
+const COMPLAINS = new RegExp(`\\b(?:not|never|isn't|wasn't|hasn't|haven't)(?: (?:been|yet|getting|being|even)){0,2} cancell?ed\\b|(?:cancel\\w*|radd|रद्द|कैंसल|कैंसिल) (?:nahi+n?|नहीं) (?:${NOT_DONE})`, 'gu');
 /** "Don't cancel it", "cancel none". The word alone is no wish. */
 const KEEPS = new RegExp([
-  "\\b(?:do not|don't|dont|never|not|no need to) (?:(?:want|wish|need|like|going|to|please|ever|have) ){0,3}(?:cancel\\w*|call off)\\b", '\\bcancel\\w* (?:none|nothing|neither|no order|mat|nahi+n?|na)\\b', '\\bmat cancel\\b',
-  '(?:cancel\\w*|radd(?:u)?|रद्द|कैंसल|कैंसिल) (?:मत|न|ना|नहीं)(?![\\p{L}\\p{M}])', 'मत (?:रद्द|कैंसल|कैंसिल)', '\\bradd (?:mat|nahi+n?)\\b', '\\bkoi (?:order )?cancel (?:mat|nahi)',
+  "\\b(?:do not|don't|dont|never|not|no need to) (?:(?:want|wish|need|like|going|to|please|ever|have) ){0,3}(?:cancel(?!l?ed)\\w*|call off)\\b",
+  "\\b(?:do not|don't|dont|never) want (?:it|them|(?:my|the|that|this|any) (?:\\w+ )?orders?) (?:to be |to get |getting )?cancel\\w*", '\\bcancel\\w* (?:none|nothing|neither|no order)\\b', '\\bmat cancel\\b',
+  `(?:cancel\\w*|raddu?|रद्द|कैंसल|कैंसिल) (?:मत|न|ना|mat|na|(?:nahi+n?|नहीं)(?! (?:${NOT_DONE})))(?![\\p{L}\\p{M}])`, 'मत (?:रद्द|कैंसल|कैंसिल)',
   '(?:cancel\\w*|raddu|కాన్సిల్|క్యాన్సిల్|రద్దు) (?:chey+(?:aku|oddu)|cheyavaddu|vaddu|oddu|చేయకు|చెయ్యకు|చేయవద్దు|చేయొద్దు|చెయ్యొద్దు|వద్దు|ఒద్దు)',
 ].map((words) => `(?:${words})`).join('|'), 'gu');
 /** The words about time ("now", "first") say when to cancel. Only beside "order" or "one" they say which. */
@@ -43,7 +47,7 @@ export function openOrders(orders: Order[]): OpenOrder[] {
 const OVER: Order['status'][] = ['DELIVERED', 'CANCELLED'];
 /** Also what the kitchen has begun: he can still mean it, and only the server says that it is too late. */
 const underWay = (orders: Order[]) => orders.filter(({ can_cancel, status }) => can_cancel || !OVER.includes(status));
-const CLAUSES = /(?<=[.,;!?।\n])|(?=(?<!\p{L})(?:because|since|but|and|as (?=i |we |it )|kyunki|lekin|aur|क्योंकि|लेकिन|और|endukante|ఎందుకంటే|కానీ)(?!\p{L}))/iu;
+const CLAUSES = /(?<=[;!?।\n]|[.,](?!\d))|(?=(?<!\p{L})(?:because|since|but|and|as (?=i |we |it )|kyunki|lekin|aur|क्योंकि|लेकिन|और|endukante|ఎందుకంటే|కానీ)(?!\p{L}))/iu;
 /** Words that people say beside the order that shall go. */
 const BESIDE = /\b(?:ordered|placed|wrong|mistake(?:nly)?|accident\w*|immediately|right away|(?:changed|change) my mind|no longer|not needed|any ?more)\b/giu;
 
@@ -88,18 +92,27 @@ export function whichOrder(message: string, orders: Order[], asked: OpenOrder[] 
   const chosen = asked?.filter(({ label }) => text.includes(plain(label))) ?? [];
   if (chosen.length === 1) return chosen[0]!.order_id;
   if (saysYes) return asked ? (asked.length === 1 ? asked[0]!.order_id : null) : open.length === 1 ? open[0]!.order_id : null;
-  if (!CANCELS.test(text) && !asked) return null;
-  const meant = pointedAt(message, open);
-  if (meant.length === 1) return meant[0]!.order_id;
-  if (!meant.length) {
-    const [late] = pointedAt(message, onTheirWay);
-    if (late) return late.order_id;
+  // "It was not cancelled": asked about, because it can be a complaint as well as a wish.
+  if (!CANCELS.test(text.replace(COMPLAINS, ' ')) && (!asked || CANCELS.test(text))) return null;
+  // "Cancel my order, I will take the biryani instead": only the part about cancelling says which one goes.
+  const parts = message.split(CLAUSES);
+  const about = parts.filter((part) => CANCELS.test(plain(part))).join(' ') || message;
+  const words = plain(about).replace(/[.,;!?।\s]+$/u, '');
+  const [near, all] = [pointedAt(about, onTheirWay), pointedAt(message, onTheirWay)];
+  // An order that is named only beside it may be meant or not. With a second one under way he is asked.
+  if (all.some((order) => !near.includes(order)) && onTheirWay.length > 1) return null;
+  const meant = near.filter((order) => all.includes(order));
+  const canGo = meant.filter(({ can_cancel }) => can_cancel);
+  if (canGo.length === 1) return canGo[0]!.order_id;
+  if (!canGo.length) {
+    if (meant[0]) return meant[0].order_id;
     // He names a dish or a total that no order of his has.
-    if (text.split(/[^\p{L}\p{N}]+/u).some((word) => DISH_WORDS.has(word) || DISH_WORDS.has(word.replace(/s$/, ''))) || sumsIn(text).length) return null;
+    const list = plain(parts.filter((part, index) => CANCELS.test(plain(part)) || (index > 0 && /^\s*(?:and|aur|और)(?!\p{L})/iu.test(part) && CANCELS.test(plain(parts[index - 1]!)))).join(' '));
+    if (list.split(/[^\p{L}\p{N}]+/u).some((word) => DISH_WORDS.has(word) || DISH_WORDS.has(word.replace(/s$/, ''))) || sumsIn(words).length) return null;
   }
-  const among = meant.length ? meant : open;
-  if (BOTH.test(text)) return among.length > 2 ? null : among[0]?.order_id ?? null;
-  if (EVERY.test(text) || NEWEST.test(text)) return among[0]?.order_id ?? null;
-  if (OLDEST.test(text)) return (meant.length ? meant : onTheirWay).at(-1)?.order_id ?? null;
-  return CANCELS.test(text) && onTheirWay.length === 1 ? open[0]?.order_id ?? null : null;
+  const among = canGo.length ? canGo : open;
+  if (BOTH.test(words)) return among.length > 2 ? null : among[0]?.order_id ?? null;
+  if (EVERY.test(words) || NEWEST.test(words)) return among[0]?.order_id ?? null;
+  if (OLDEST.test(words)) return (canGo.length ? canGo : onTheirWay).at(-1)?.order_id ?? null;
+  return CANCELS.test(words) && onTheirWay.length === 1 ? open[0]?.order_id ?? null : null;
 }

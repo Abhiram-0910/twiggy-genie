@@ -77,7 +77,7 @@ const SENTENCES: Record<Language, Sentences> = {
     which_order: (orders) => ({ kind: 'clarify', question: orders.length > 1 ? 'Which order should I cancel?' : 'Should I cancel this order?', options: [...orders, 'Cancel none'] }),
     limit_set: (sum, budget) => `The limit for this order is ₹${sum} now.${budget !== null && budget < sum ? ` Your profile still says ₹${budget}, so above that I ask you a second time.` : ''}`,
     second_yes: (_total, reasons) => ({ kind: 'second_yes', question: `Nothing is ordered yet. ${reasons.join(' ')} Order it anyway?`, options: ['Yes', 'No'] }),
-    refused: { CART_CHANGED: 'The cart, a price or the profile changed after the last receipt, so nothing was ordered.', CANNOT_CANCEL: 'The kitchen has started, so that order can no longer be cancelled.' },
+    refused: { CART_CHANGED: 'The cart, a price or the profile changed after the last receipt, so nothing was ordered.', CANNOT_CANCEL: 'That order can no longer be cancelled.' },
     errors: {
       DAILY_LIMIT: `You have used your ${CHAT_MESSAGES_PER_DAY} messages for today. Search, cart and order still work by hand.`,
       CHAT_BUSY: 'Genie is still working on your last message. Please wait a moment.',
@@ -116,7 +116,7 @@ const SENTENCES: Record<Language, Sentences> = {
     limit_set: (sum, budget) => `Is order ki limit ab ₹${sum} hai.${budget !== null && budget < sum ? ` Aapki profile mein ab bhi ₹${budget} hai, isliye usse upar main dobara poochunga.` : ''}`,
     second_yes: (total) => ({ kind: 'second_yes', question: `Abhi kuch order nahi hua. Total ₹${total} hai, jo aapke budget ya ₹${approvalLimit} se zyada hai. Phir bhi order karoon?`, options: ['Haan', 'Nahi'] }),
     refused: {
-      CANNOT_CANCEL: 'Kitchen ne shuru kar diya hai, isliye woh order ab cancel nahi ho sakta.',
+      CANNOT_CANCEL: 'Woh order ab cancel nahi ho sakta.',
       CART_EMPTY: 'Aapka cart khaali hai, isliye bill nahi ban sakta.',
       ALLERGEN_CONFLICT: 'Cart mein aisi dish hai jisme woh cheez hai jo aap nahi kha sakte, isliye order nahi hua.',
       DIET_CONFLICT: 'Cart mein aisi dish hai jo aapki diet mein nahi aati, isliye order nahi hua.',
@@ -165,7 +165,7 @@ const SENTENCES: Record<Language, Sentences> = {
     limit_set: (sum, budget) => `इस ऑर्डर की सीमा अब ₹${sum} है।${budget !== null && budget < sum ? ` आपकी प्रोफ़ाइल में अब भी ₹${budget} है, इसलिए उससे ऊपर मैं दोबारा पूछूँगा।` : ''}`,
     second_yes: (total) => ({ kind: 'second_yes', question: `अभी कुछ ऑर्डर नहीं हुआ। कुल ₹${total} है, जो आपके बजट या ₹${approvalLimit} से ज़्यादा है। फिर भी ऑर्डर करूँ?`, options: ['हाँ', 'नहीं'] }),
     refused: {
-      CANNOT_CANCEL: 'रसोई ने शुरू कर दिया है, इसलिए ऑर्डर अब रद्द नहीं हो सकता।',
+      CANNOT_CANCEL: 'वह ऑर्डर अब रद्द नहीं हो सकता।',
       CART_EMPTY: 'आपका कार्ट ख़ाली है, इसलिए बिल नहीं बन सकता।',
       ALLERGEN_CONFLICT: 'कार्ट में ऐसी डिश है जिसमें वह चीज़ है जो आप नहीं खा सकते, इसलिए ऑर्डर नहीं हुआ।',
       DIET_CONFLICT: 'कार्ट में ऐसी डिश है जो आपके खान-पान के नियम में नहीं आती, इसलिए ऑर्डर नहीं हुआ।',
@@ -214,7 +214,7 @@ const SENTENCES: Record<Language, Sentences> = {
     limit_set: (sum, budget) => `ఈ ఆర్డర్ పరిమితి ఇప్పుడు ₹${sum}.${budget !== null && budget < sum ? ` మీ ప్రొఫైల్‌లో ఇంకా ₹${budget} ఉంది, కాబట్టి దాని పైన మళ్లీ అడుగుతాను.` : ''}`,
     second_yes: (total) => ({ kind: 'second_yes', question: `ఇంకా ఏమీ ఆర్డర్ కాలేదు. మొత్తం ₹${total}, ఇది మీ బడ్జెట్ లేదా ₹${approvalLimit} కంటే ఎక్కువ. అయినా ఆర్డర్ చేయనా?`, options: ['అవును', 'వద్దు'] }),
     refused: {
-      CANNOT_CANCEL: 'వంట మొదలైంది, కాబట్టి ఆర్డర్‌ను ఇక రద్దు చేయలేరు.',
+      CANNOT_CANCEL: 'ఆ ఆర్డర్‌ను ఇక రద్దు చేయలేరు.',
       CART_EMPTY: 'మీ కార్ట్ ఖాళీగా ఉంది, కాబట్టి బిల్లు తయారు కాదు.',
       ALLERGEN_CONFLICT: 'కార్ట్‌లో మీరు తినకూడనిది ఉన్న వంటకం ఉంది, కాబట్టి ఆర్డర్ కాలేదు.',
       DIET_CONFLICT: 'కార్ట్‌లో మీ ఆహార నియమానికి సరిపోని వంటకం ఉంది, కాబట్టి ఆర్డర్ కాలేదు.',

@@ -26,8 +26,8 @@ export async function liveWorld(page: Page, scripts: Script[], over: Partial<Pro
   let google: WebSocketRoute | null = null;
   let closed = 0;
   let sound = 0;
-  /** How the voice says what it was given, and whether it gets to the end. */
-  const voice = { says: (text: string) => text, holds: false, late: false };
+  /** How the voice says what it was given, and whether it gets to the end. `long`: Google is done, and the sound still plays for 4 s. */
+  const voice = { says: (text: string) => text, holds: false, late: false, long: false };
   let later = () => {};
   const tell = (message: object) => google!.send(JSON.stringify(message));
 
@@ -59,7 +59,7 @@ export async function liveWorld(page: Page, scripts: Script[], over: Partial<Pro
   function read(text: string) {
     said.push(text);
     const words = voice.says(text);
-    tell({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: Buffer.alloc(24_000 * (voice.holds ? 4 : 0.2) * 2, 1).toString('base64') } }] } } });
+    tell({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: Buffer.alloc(24_000 * (voice.holds || voice.long ? 4 : 0.2) * 2, 1).toString('base64') } }] } } });
     tell({ serverContent: { outputTranscription: { text: words.slice(0, 20) } } });
     tell({ serverContent: { outputTranscription: { text: words.slice(20) } } });
     if (voice.holds) return;

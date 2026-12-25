@@ -21,6 +21,8 @@ const dosa = /dosa|डोसा|దోస/i;
 const two = /\b(two|2|do|rendu)\b|दो|రెండు/i;
 const three = /\b(three|3|teen|moodu|mudu)\b|तीन|మూడు/i;
 const paneer = /paneer|पनीर|పనీర్/i;
+/** The live voice hands his words over in English, and the cleaning step leaves them in his script. */
+const lassi = /lassi|लस्सी|లస్సీ/i;
 const spicy = /spic|teekha|tikha|masaledar|kaaram|karam|तीखा|मसालेदार|కారం|స్పైసీ/i;
 
 const en: Omit<Spoken, 'language'>[] = [
@@ -50,26 +52,26 @@ const hinglish: typeof en = [
 const hindi: typeof en = [
   { heard: 'मुझे एक डोसा चाहिए नहीं नहीं बिरयानी चाहिए', has: [biryani], not: [dosa] },
   { heard: 'दो कर दो नहीं तीन कर दो', has: [three] },
-  { heard: 'प्याज नहीं अरे प्याज चलेगा लेकिन मूंगफली नहीं', has: [/मू[ंँ]गफली/], foods: ['peanut'] },
+  { heard: 'प्याज नहीं अरे प्याज चलेगा लेकिन मूंगफली नहीं', has: [/मू[ंँ]गफली|peanut/i], foods: ['peanut'] },
   { heard: 'हाँ ऑर्डर कर दो', yes: true },
   { heard: 'हाँ लेकिन दो कर दो', has: [two] },
   { heard: 'अ अ हम्म', nothing: true },
-  { heard: 'मुझे दूध से एलर्जी है कुछ तीखा दिखाओ', has: [/दूध/, spicy], foods: ['dairy'] },
-  { heard: 'तीन सौ रुपये के अंदर कुछ शाकाहारी दिखाओ', has: [/तीन सौ|300|३००/, /शाकाहारी|वेज/] },
-  { heard: 'पनीर वाला हटा दो और एक लस्सी डाल दो', has: [paneer, /लस्सी/] },
-  { heard: 'वो अ जो कल मैंने मंगाया था वही फिर से मंगा दो', has: [/कल|पिछल/] },
+  { heard: 'मुझे दूध से एलर्जी है कुछ तीखा दिखाओ', has: [/दूध|milk|dairy/i, spicy], foods: ['dairy'] },
+  { heard: 'तीन सौ रुपये के अंदर कुछ शाकाहारी दिखाओ', has: [/तीन सौ|300|३००|three hundred/i, /शाकाहारी|वेज|veg/i] },
+  { heard: 'पनीर वाला हटा दो और एक लस्सी डाल दो', has: [paneer, lassi] },
+  { heard: 'वो अ जो कल मैंने मंगाया था वही फिर से मंगा दो', has: [/कल|पिछल|yesterday/i] },
 ];
 const telugu: typeof en = [
   { heard: 'నాకు ఒక దోస కావాలి కాదు కాదు బిర్యానీ కావాలి', has: [biryani], not: [dosa] },
   { heard: 'రెండు చెయ్యి కాదు మూడు చెయ్యి', has: [three], not: [two] },
-  { heard: 'ఉల్లిపాయ వద్దు అంటే ఉల్లిపాయ పర్వాలేదు కానీ పల్లీలు వద్దు', has: [/పల్లీ|వేరుశ/], foods: ['peanut'] },
+  { heard: 'ఉల్లిపాయ వద్దు అంటే ఉల్లిపాయ పర్వాలేదు కానీ పల్లీలు వద్దు', has: [/పల్లీ|వేరుశ|peanut/i], foods: ['peanut'] },
   { heard: 'అవును ఆర్డర్ చెయ్యండి', yes: true },
-  { heard: 'అవును కానీ ఒక లస్సీ కూడా పెట్టండి', has: [/లస్సీ/] },
+  { heard: 'అవును కానీ ఒక లస్సీ కూడా పెట్టండి', has: [lassi] },
   { heard: 'ఆ ఉమ్', nothing: true },
-  { heard: 'నాకు పాలు అలర్జీ ఏదైనా కారంగా చూపించు', has: [/పాల/, spicy], foods: ['dairy'] },
-  { heard: 'మూడు వందల రూపాయల లోపు వెజ్ ఏదైనా చూపించు', has: [/మూడు వందల|300/, /వెజ్|శాఖాహార|శాకాహార/] },
-  { heard: 'palli vaddu emaina spicy ga kavali', has: [/palli|పల్లీ|పల్లి/i, spicy], foods: ['peanut'] },
-  { heard: 'పనీర్ తీసేసి ఒక లస్సీ పెట్టు', has: [paneer, /లస్సీ/] },
+  { heard: 'నాకు పాలు అలర్జీ ఏదైనా కారంగా చూపించు', has: [/పాల|milk|dairy/i, spicy], foods: ['dairy'] },
+  { heard: 'మూడు వందల రూపాయల లోపు వెజ్ ఏదైనా చూపించు', has: [/మూడు వందల|300|three hundred/i, /వెజ్|శాఖాహార|శాకాహార|veg/i] },
+  { heard: 'palli vaddu emaina spicy ga kavali', has: [/palli|పల్లీ|పల్లి|peanut/i, spicy], foods: ['peanut'] },
+  { heard: 'పనీర్ తీసేసి ఒక లస్సీ పెట్టు', has: [paneer, lassi] },
 ];
 
 export const MESSAGES: Spoken[] = [

@@ -10,7 +10,7 @@ import { order } from '@/db/schema';
 import { addToCart, rulesOnCart, updateCartItem } from '@/server/cart';
 import { placeOrder, previewOrder } from '@/server/checkout';
 import { endGroup, joinGroup, openGroup, setFriendItem } from '@/server/group';
-import { listOrders } from '@/server/orders';
+import { cancelOrder, listOrders } from '@/server/orders';
 import { must, pick } from '../server/helpers';
 import { talk } from './fake';
 
@@ -131,7 +131,7 @@ describe('9 and 14: amounts in words', () => {
     ['under five hundred', 500], ['paanch sau ke andar', 500], ['under a hundred', 100],
   ])('%s', (message, sum) => expect(readLimits(message).max_price).toBe(sum));
   it('a number that counts something else stays outside', () => {
-    expect(['under two hundred 2 dosas', 'under two hundred thirty minutes', 'five hundred 20 people', 'under five hundred, 30 minutes'].map(hundredsInDigits)).toEqual(['under 200 2 dosas', 'under 200 30 minutes', '500 20 people', 'under 500, 30 minutes']);
+    expect(['under two hundred 2 dosas', 'under two hundred thirty minutes', 'five hundred 20 people', 'under five hundred, 30 minutes', 'under two hundred 20 rotis', 'under five hundred twenty rotis'].map(hundredsInDigits)).toEqual(['under 200 2 dosas', 'under 200 30 minutes', '500 20 people', 'under 500, 30 minutes', 'under 200 20 rotis', 'under 500 20 rotis']);
   });
   it.each(['a paneer dosa under two hundred fifty', 'paneer dosa in fifteen minutes', 'paneer tikka do sau pachaas ke andar', 'पनीर टिक्का दो सौ पचास रुपये के अंदर'])('no needless question for “%s”', (message) => expect(unplacedFoods(message, { held: [] })).toEqual([]));
 });
@@ -143,6 +143,59 @@ it('11: a tap on an order that the kitchen has begun is answered in plain words,
   const asked = await send('Cancel my order.', [[['cancel_order']]]);
   await db.update(order).set({ placed_at: new Date(Date.now() - 100_000) }).where(eq(order.id, late.order_id));
   const turn = await send(asked.question!.options!.find((label) => label.includes('₹272'))!, null);
-  expect(turn.text).toBe('The kitchen has started, so that order can no longer be cancelled.');
+  expect(turn.text).toBe('That order can no longer be cancelled.');
   expect((await statuses(user.id))[other.order_id]).toBe('PLACED');
+});
+
+// Findings of the second review, of the repairs above.
+describe('the second review', () => {
+  it('two amounts are never added up', () => {
+    expect(['my budget is five hundred and one hundred for dessert', 'between two hundred and three hundred rupees', 'ek hazaar paanch sau', 'one thousand five hundred and fifty rupees'].map(hundredsInDigits))
+      .toEqual(['my budget is 500 and 100 for dessert', 'between 200 and 300 rupees', '1500', '1550 rupees']);
+  });
+  it.each(['my order was not cancelled, please do it', 'why is my order not cancelled yet?', 'mera order cancel nahi hua', 'मेरा ऑर्डर रद्द नहीं हुआ'])('a complaint keeps nothing and cancels nothing unasked: %s', (message) => {
+    expect(refusesCancelling(message)).toBe(false);
+    expect(whichOrder(message, [dosa], undefined, false)).toBeNull();
+  });
+  it.each(["I don't want my order cancelled", 'mera order cancel nahi karna', 'mera order cancel nahi hona chahiye', 'never cancel it'])('a wish to keep it: %s', (message) => expect(refusesCancelling(message)).toBe(true));
+  it('it was not cancelled: one tap does it', async () => {
+    const { user, send } = await talk();
+    const { order_id } = await ordered(user.id);
+    const asked = await send('My order was not cancelled, please do it.', [[['cancel_order']]]);
+    expect(asked.question!.question).toBe('Should I cancel this order?');
+    await send(asked.question!.options![0]!, null);
+    expect(await statuses(user.id)).toEqual({ [order_id]: 'CANCELLED' });
+  });
+  it.each<[string, Order[], string | null]>([
+    ['cancel my order, I will take chicken biryani instead', [dosa, cooking], null], ['cancel my order, I will take the dosa instead', [dosa, thali], null], ['cancel my order, I will take chicken biryani instead', [dosa], 'dosa'],
+    ['cancel the biryani, the dosa can stay', [dosa, cooking], null], ['cancel the dosa and the thali', [dosa, thali], null], ['cancel the dosa, it was 200', [dosa, thali], 'dosa'], ['cancel both, the dosa and the thali', [dosa, thali], null],
+  ])('only the part about cancelling names the order: %s', (message, orders, meant) => expect(whichOrder(message, orders, undefined, false)).toBe(meant));
+  it('an order that he cancelled by hand in the meantime is called cancelled', async () => {
+    const { user, send } = await talk();
+    const first = await ordered(user.id);
+    await ordered(user.id, plainDish.id);
+    const asked = await send('Cancel my order.', [[['cancel_order']]]);
+    must(await cancelOrder(user.id, first.order_id));
+    expect((await send(asked.question!.options!.find((label) => label.includes('₹272'))!, null)).text).toBe('That order is cancelled.');
+    expect(Object.values(await statuses(user.id)).sort()).toEqual(['CANCELLED', 'PLACED']);
+  });
+  it('an allergy beside “which order?” is asked about with the next answer', async () => {
+    const { user, send } = await talk();
+    await ordered(user.id);
+    await ordered(user.id, plainDish.id);
+    const asked = await send('Cancel my order, paneer makes me ill.', [[['cancel_order']]]);
+    expect(asked.question!.question).toBe('Which order should I cancel?');
+    const turn = await send(asked.question!.options![0]!, null);
+    expect(turn.text).toBe('That order is cancelled.');
+    expect(turn.question!.question).toContain('dairy');
+    expect((await send('Yes, leave it out', ['Good.'])).question).toBeNull();
+    expect((await rulesOnCart(user.id)).asked?.allergens).toEqual(['dairy']);
+  });
+  it('and also when he does not tap', async () => {
+    const { user, send } = await talk();
+    await ordered(user.id);
+    await ordered(user.id, plainDish.id);
+    await send('Cancel my order, paneer makes me ill.', [[['cancel_order']]]);
+    expect((await send('What do you have for breakfast near me today?', null)).question!.question).toContain('dairy');
+  });
 });

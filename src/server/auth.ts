@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { betterAuth } from 'better-auth';
+import { createAuthMiddleware } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import { db, isLocal } from '@/db/client';
 import * as schema from '@/db/schema';
@@ -37,6 +38,20 @@ export const auth = betterAuth({
       await db.delete(schema.verification).where(eq(schema.verification.value, user.id));
     },
   },
+  /**
+   * A good link ends the keys for assistants before the password is saved, and after the limit on tries. When that fails, the password stays as it
+   * was and the link still works. The other way round somebody else could keep a key that the user believes to be gone.
+   */
+  hooks: {
+    before: createAuthMiddleware(async ({ path, body, context }) => {
+      if (path !== '/reset-password') return;
+      const { token, newPassword } = (body ?? {}) as { token?: unknown; newPassword?: unknown };
+      const { minPasswordLength, maxPasswordLength } = context.password.config;
+      if (typeof token !== 'string' || typeof newPassword !== 'string' || newPassword.length < minPasswordLength || newPassword.length > maxPasswordLength) return;
+      const found = await context.internalAdapter.findVerificationValue(`reset-password:${token}`);
+      if (found && found.expiresAt > new Date()) await db.delete(schema.apiToken).where(eq(schema.apiToken.user_id, found.value));
+    }),
+  },
   // The table keeps only a hash of the token in a link.
   verification: { storeIdentifier: 'hashed' },
   logger: { level: 'error', log: (_level, _text, ...rest) => console.error('Login service:', kindOf(rest.find((part) => part instanceof Error))) },
@@ -54,28 +69,14 @@ export const auth = betterAuth({
  */
 const OPEN = ['/sign-up/email', '/sign-in/email', '/sign-out', '/get-session'].map((path) => `/api/auth${path}`);
 
-/**
- * A good link ends the keys for assistants first. When that fails, the password stays as it was and the link still works. The other way round
- * somebody else could keep a key that the user believes to be gone.
- */
-async function endKeysFor(request: Request): Promise<void> {
-  const { token, newPassword } = (await request.json().catch(() => ({}))) as { token?: unknown; newPassword?: unknown };
-  const { minPasswordLength: least } = auth.options.emailAndPassword;
-  if (typeof token !== 'string' || typeof newPassword !== 'string' || newPassword.length < least || newPassword.length > 128) return;
-  const found = await (await auth.$context).internalAdapter.findVerificationValue(`reset-password:${token}`);
-  if (found && found.expiresAt > new Date()) await db.delete(schema.apiToken).where(eq(schema.apiToken.user_id, found.value));
-}
-
 /** The routes of the login library, with our log and an answer that carries the request id when we are at fault. */
 export async function serveAuth(request: Request): Promise<Response> {
   const { pathname } = new URL(request.url);
   const isOpen = OPEN.includes(pathname) || (canSend() && request.method === 'POST' && pathname === '/api/auth/reset-password');
   if (!isOpen) return Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 });
   const where = `${request.method} ${pathname}`;
-  const setsPassword = pathname === '/api/auth/reset-password' ? request.clone() : null;
   let fault: ReturnType<typeof ourFault>;
   try {
-    if (setsPassword) await endKeysFor(setsPassword);
     const answer = await (request.method === 'GET' ? inTime(auth.handler(request), LOAD_MS) : auth.handler(request));
     if (answer.status < 500) return answer;
     fault = ourFault(`${where}, status ${answer.status},`, undefined);

@@ -293,3 +293,21 @@ test('a call that is taken back while it waits, and comes again: the message is 
   await expect.poll(() => live.sent.length).toBe(2);
   await expect.poll(() => live.said.length).toBeGreaterThan(1);
 });
+
+test('an answer from before ends while the next message is under way: that message still goes out once', async ({ page }) => {
+  const live = await liveWorld(page, [bill(), bill(), bill()]);
+  live.voice.long = true;
+  await begin(page);
+  live.hears({ understood: 'Kadai paneer.' });
+  await expect.poll(() => live.said.length).toBe(1);
+  let free = () => {};
+  const held = new Promise<void>((resolve) => { free = resolve; });
+  await page.route('**/api/chat', async (route) => { await held; return route.fallback(); });
+  live.hears({ understood: 'Add one more.' });
+  await page.waitForTimeout(5_000); // the sound of the first answer is over
+  live.hears({ understood: 'Add one more.', heard: '' });
+  await page.waitForTimeout(1_500);
+  free();
+  await page.waitForTimeout(2_000);
+  expect(live.sent).toHaveLength(2);
+});

@@ -67,7 +67,13 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   const cancels = textsOf(input.message, input).some((text) => speaksOfCancelling(text) && !refusesCancelling(text));
   const placed = chat.state.which_order || textsOf(input.message, input).some(speaksOfCancelling) ? await listOrders(userId) : null;
   const texts = textsOf(input.message, input).map((text) => withoutOrders(languageWish(text)?.rest ?? text, placed?.ok ? placed.orders : []));
-  const { state, ask } = settle(hearMessage(chat.state, input.message, clearYes, input), chat.state.open ?? onCart, texts, { profile, cart: seen, messages: chat.messages });
+  const { state, ask: comesUp } = settle(hearMessage(chat.state, input.message, clearYes, input), chat.state.open ?? onCart, texts, { profile, cart: seen, messages: chat.messages });
+  const ask = comesUp || Boolean(chat.state.open_waits && state.open);
+  state.open_waits = undefined;
+  const tapped = chat.state.which_order?.find(({ label }) => label === input.message.trim());
+  // Whoever cancels has a minute for it, so that comes first and the question right behind it.
+  const asksAfter = ask && (Boolean(tapped) || (cancels && brain !== null));
+  let openAsked = false;
   state.language = chosen ?? state.language;
   const language = state.language ?? 'English';
   const say = sentencesIn(language);
@@ -99,7 +105,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     const aloud = say && bill && closed ? { receipt_id: bill.receipt_id, text: byVoice === 'tap' ? '' : say, read_at: null, missed: byVoice === null || byVoice === 'order' ? 0 : (chat.state.aloud?.missed ?? 0) + 1 } : undefined;
     return {
       turn: { ...facts, text, outcome, error, usage: { ...usage, ms: Date.now() - started }, ...(say && { say: { text: say, ...(aloud?.text && { receipt_id: aloud.receipt_id }) } }) },
-      chat: { ...chat, state: { ...after, receipt, asked, proposed, just_shown, aloud, ...(closed && { offered: [] }) }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
+      chat: { ...chat, state: { ...after, open_waits: (ask && Boolean(after.open) && !openAsked) || undefined, receipt, asked, proposed, just_shown, aloud, ...(closed && { offered: [] }) }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
     };
   };
   /** What the voice reads: a new bill in the words of code, everything else as it stands on the page. */
@@ -117,19 +123,22 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   }
 
   return withShortToken(userId, async (token) => {
+    const askOpen = (box: Box, open: NonNullable<ChatState['open']>) => {
+      openAsked = true;
+      box.log.question = safetyQuestion(open, language);
+      emit({ type: 'data-question', data: box.log.question });
+      return box.log.question.question;
+    };
     /** Only the language changes. An open bill or question comes again in the new one, and all that was agreed stays as it was. */
     const changeLanguage = (box: Box, choice: AnswerLanguage) => {
       const receipt = chat.state.receipt && Date.parse(chat.state.receipt.expires_at) > Date.now() ? chat.state.receipt : null;
       if (receipt) box.showAgain(receipt);
-      if (state.open) {
-        box.log.question = safetyQuestion(state.open, language);
-        emit({ type: 'data-question', data: box.log.question });
-      }
+      if (state.open) askOpen(box, state.open);
       const text = [choice === 'auto' ? say.as_spoken : say.language_set, receipt && say.closing(receipt.receipt)].filter(Boolean).join(' ');
       emitText(emit, 'answer', text);
       const done = finish(box.log, text, null, spokenBy([text, box.log.question?.question].filter(Boolean).join(' ')));
       const { aloud, just_shown } = done.chat.state;
-      return { ...done, chat: { ...done.chat, state: { ...chat.state, language, aloud, just_shown: receipt ? just_shown : chat.state.just_shown, open: state.open } } };
+      return { ...done, chat: { ...done.chat, state: { ...chat.state, language, aloud, just_shown: receipt ? just_shown : chat.state.just_shown, open: state.open, open_waits: undefined } } };
     };
     // The limit on the cart may come from another chat, so a yes beyond it must reach the cart also when this chat has none.
     // The same amount named again counts for the cart as it is now.
@@ -154,13 +163,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         emitText(emit, 'answer', text);
         return finish(box.log, text, null, spokenBy(text));
       }
-      // Whoever cancels has a minute for it, so that comes first and the question right behind it.
-      const asksAfter = ask && cancels && brain !== null;
-      if (ask && state.open && !asksAfter) {
-        box.log.question = safetyQuestion(state.open, language);
-        emit({ type: 'data-question', data: box.log.question });
-        return finish(box.log, '', null, spokenBy(box.log.question.question));
-      }
+      if (ask && state.open && !asksAfter) return finish(box.log, '', null, spokenBy(askOpen(box, state.open)));
       const unclear = clarification(input.message, profile, cart);
       if (unclear?.kind === 'restaurant' && state.asked) {
         const text = say.restaurant_missing(unclear.name);
@@ -181,11 +184,13 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         return finish(box.log, say.kept, null, spokenBy(say.kept));
       }
       // A tap on one of the orders that the last answer named. No model is needed for it.
-      if (chat.state.which_order?.some(({ label }) => label === input.message.trim())) {
-        const gone = await box.call('cancel_order', {});
+      if (tapped) {
+        // By hand, on the page of the orders, in the meantime.
+        const isGone = placed?.ok && placed.orders.some(({ order_id, status }) => order_id === tapped.order_id && status === 'CANCELLED');
+        const gone = isGone ? { ok: true as const } : await box.call('cancel_order', {});
         const text = gone.ok ? say.cancelled : refusalIn(language, gone.refusal);
         emitText(emit, 'answer', text);
-        return finish(box.log, text, null, spokenBy(text));
+        return finish(box.log, text, null, spokenBy([text, asksAfter && state.open && askOpen(box, state.open)].filter(Boolean).join(' ')));
       }
       if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE', language, logFault('Genie without a model key', undefined)), []);
       const facts = situation(profile, cart, state, impossible,
@@ -212,11 +217,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
       }
       const filled = box.log.tool_calls.some(({ name, ok }) => ok && (name === 'add_to_cart' || name === 'update_cart_item'));
       if (filled && box.log.state.limits.max_price !== undefined) await keepLimit(userId, { ...box.log.state.limits, below: box.log.state.below });
-      if (asksAfter && state.open && !box.log.question) {
-        box.log.question = safetyQuestion(state.open, language);
-        emit({ type: 'data-question', data: box.log.question });
-        endWith(answer, box.log.question.question);
-      }
+      if (asksAfter && state.open && !box.log.question) endWith(answer, askOpen(box, state.open));
       return finish(box.log, text, error && chatError(error, language, request), answer);
     } finally {
       await box.close();

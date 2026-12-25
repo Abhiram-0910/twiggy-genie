@@ -63,3 +63,5 @@
 .notice { border: 1px solid var(--edge); background: var(--night-1); border-radius: var(--r-card); padding: 1rem 1.15rem; display: grid; gap: .6rem; max-width: 40rem; }
 .notice b { font-size: 1.125rem; }
 .notice .chips { margin-top: .25rem; }
+/* The letters of Hindi and Telugu are wider and need more room above and below. At the English size the text would lie on the cities. */
+:is(:lang(hi), :lang(te)) .v-ask h1 { font-size: clamp(1.6rem, min(9cqw, 15cqh), 9rem); max-width: 9em; }

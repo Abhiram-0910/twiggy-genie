@@ -44,6 +44,7 @@ h2 + .rows, .soft + .rows { margin-top: .75rem; }
 .who b { font-weight: 650; }
 
 .ticket { background: var(--paper); color: var(--fg); border-radius: 2rem; padding: 1.4rem 1.5rem; display: grid; gap: .5rem; clip-path: polygon(0 0, calc(100% - 3.5rem) 0, 100% 3.5rem, 100% 100%, 0 100%); }
+:is(:lang(hi), :lang(te)) .ticket .word { font-size: clamp(1.8rem, 7cqw, 3.2rem); }
 .ticket .word { font-size: clamp(2.25rem, 9cqw, 4.5rem); margin: .1rem 0 .4rem; }
 .facts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem 1.5rem; }
 .facts-grid dt { color: var(--fg-soft); font-size: .9375rem; }

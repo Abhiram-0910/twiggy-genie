@@ -25,7 +25,7 @@
 /* After the first message the field is one line. */
 .say[data-small] .field { padding: .25rem .25rem .25rem .5rem; border-radius: 99rem; display: flex; align-items: center; }
 .say[data-small] textarea { border: 0; min-height: 0; height: 1.4em; max-height: 1.4em; font-size: 1.0625rem; line-height: 1.4; padding: 0 .75rem; box-sizing: content-box; white-space: nowrap; overflow: hidden; }
-.say[data-small] .bar { margin: 0; }
+.say[data-small] .bar { margin: 0; flex: none; }
 .say[data-small] .bar .live { min-width: 0; padding: 0 1.25rem; min-height: 3rem; }
 .say[data-small] .bar .pick { display: none; }
 @container say (min-width: 40rem) { .say[data-small] .bar .pick { display: block; } }

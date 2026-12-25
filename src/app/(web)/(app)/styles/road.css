@@ -17,3 +17,4 @@
 .fold summary { display: flex; align-items: center; gap: .6rem; min-height: 3.25rem; cursor: pointer; font-weight: 650; list-style: none; }
 .fold summary .icon:last-child { margin-left: auto; }
 .fold .checks { padding-bottom: .75rem; }
+:is(:lang(hi), :lang(te)) .sheet .word { font-size: clamp(1.8rem, 10cqw, 3.5rem); }

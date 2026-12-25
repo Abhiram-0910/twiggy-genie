@@ -177,17 +177,21 @@ test('before the first use a note says where the sound goes, and nothing starts 
   await expect(line(page)).toHaveText('Listening');
 });
 
-test('he presses before the server has said that there is a live voice: it is the live voice all the same', async ({ page }) => {
+test('he presses before his guest account is there and before the server has answered: it is the live voice all the same', async ({ page }) => {
   await liveWorld(page, []);
   await browserMic(page);
   await page.route('**/api/voice/session', async (route) => {
-    if (route.request().method() === 'GET') await new Promise((resolve) => setTimeout(resolve, 1_500));
+    if (route.request().method() === 'GET') await new Promise((resolve) => setTimeout(resolve, 800));
+    return route.fallback();
+  });
+  await page.route('**/api/eval/token', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3_500));
     return route.fallback();
   });
   await page.goto('/order');
   await page.getByRole('button', { name: /^Bengaluru / }).click();
   await page.getByRole('button', { name: 'Speak' }).click();
-  await expect(line(page)).toHaveText('Listening');
+  await expect(line(page)).toHaveText('Listening', { timeout: 12_000 });
 });
 
 /** The microphone of the browser itself: it hears what the test says. */

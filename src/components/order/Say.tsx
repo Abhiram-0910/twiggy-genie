@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { needsCity, useEnter } from '@/components/frame/use-enter';
 import { hasAccount } from '@/components/lib/identity';
@@ -28,7 +28,11 @@ export function Say({ menu, small, voice, hasBill, cleaned }: SayProps) {
   const text = draft.text.trim();
   const nobody = needsCity({ identity, account });
 
-  const start = async (city: City) => setHint(await enter(city));
+  const start = async (city: City) => {
+    const problem = await enter(city);
+    if (problem) draft.talkLater(false);
+    setHint(problem);
+  };
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!text || chat.isBusy || draft.queued) return;
@@ -70,10 +74,24 @@ export function Say({ menu, small, voice, hasBill, cleaned }: SayProps) {
     setHint(null);
     if (live.on) return live.stop();
     if (voice.listening) return voice.stopListening();
+    if (entering) {
+      draft.talkLater(true);
+      return setHint('One moment, I am getting ready.');
+    }
     if (!await live.canLive()) return voice.startListening();
     if (live.mustAsk()) live.setAsking(true);
     else void talk();
   };
+  // He pressed while his guest account was being made. The page is built anew for the guest, and the press waits beside the draft.
+  const known = !entering && !nobody && live.offered !== null;
+  useEffect(() => {
+    if (!known || !draft.talkRef.current) return;
+    const timer = setTimeout(() => {
+      draft.talkLater(false);
+      void listen();
+    }, 0);
+    return () => clearTimeout(timer);
+  });
   const canSpeak = voice.hasInput || Boolean(live.offered) || live.on;
   const note = live.on ? null : hint ?? live.notice ?? voice.notice ?? (voice.listening ? 'I am listening. Your words appear in the field.' : draft.spoken && text ? 'This is what I heard. Check it before you send it.' : null);
 

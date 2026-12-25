@@ -43,6 +43,9 @@ export function DeskProvider({ limits, children }: ProviderProps) {
   const draftRef = useRef({ text: '', spoken: false, handed: false });
   const [queued, setQueued] = useState(false);
   const queuedRef = useRef(false);
+  /** The microphone was pressed before the guest was known. */
+  const talkRef = useRef(false);
+  const talkLater = useCallback((wanted: boolean) => { talkRef.current = wanted; }, []);
   const set = useCallback((next: string, heard = false, handed = false) => {
     const value = { text: next, spoken: heard, handed };
     draftRef.current = value;
@@ -53,7 +56,7 @@ export function DeskProvider({ limits, children }: ProviderProps) {
     queuedRef.current = next;
     setQueued(next);
   }, []);
-  const draft = useMemo(() => ({ text, spoken, set, read, queued, queue, queuedRef }), [text, spoken, set, read, queued, queue]);
+  const draft = useMemo(() => ({ text, spoken, set, read, queued, queue, queuedRef, talkRef, talkLater }), [text, spoken, set, read, queued, queue, talkLater]);
   return <DeskOf key={identity.key} identity={identity} limits={limits} draft={draft}>{children}</DeskOf>;
 }
 

@@ -27,6 +27,9 @@ export type Draft = {
   queued: boolean;
   queue: (pending?: boolean) => void;
   queuedRef: { current: boolean };
+  /** The microphone was pressed while the guest account was being made. */
+  talkRef: { current: boolean };
+  talkLater: (wanted: boolean) => void;
 };
 /** Numbers that the server defines. They come from the server part of the layout, so no page holds a second copy. */
 export type Limits = { askAgainAbove: number; billMinutes: number };

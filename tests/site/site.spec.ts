@@ -24,6 +24,7 @@ const SITE_PAGES = [
   '/docs/errors',
   '/docs/limits',
   '/docs/questions-and-problems',
+  '/docs/voice',
   '/evals',
   '/status',
   '/changelog',

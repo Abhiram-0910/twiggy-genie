@@ -131,7 +131,7 @@ function limitsLabel(raw: JsonSchema): string {
   const parts: string[] = [];
   if (typeof inner.minimum === 'number') parts.push(`>= ${inner.minimum}`);
   if (typeof inner.exclusiveMinimum === 'number') parts.push(`> ${inner.exclusiveMinimum}`);
-  if (typeof inner.maximum === 'number') parts.push(`<= ${inner.maximum}`);
+  if (typeof inner.maximum === 'number' && inner.maximum < Number.MAX_VALUE) parts.push(`<= ${inner.maximum}`);
   if (typeof inner.minLength === 'number') parts.push(`minLen ${inner.minLength}`);
   if (typeof inner.maxLength === 'number') parts.push(`maxLen ${inner.maxLength}`);
   if (typeof inner.maxItems === 'number') parts.push(`maxItems ${inner.maxItems}`);

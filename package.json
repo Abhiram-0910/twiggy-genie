@@ -2,6 +2,7 @@
   "name": "twiggy-genie",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -20,6 +21,7 @@
     "genie:chat": "TWIGGY_DB=pglite tsx --env-file-if-exists=.env.local scripts/genie-chat.ts",
     "demo:accounts": "tsx scripts/demo-accounts.ts",
     "evals": "TWIGGY_DB=pglite tsx --env-file-if-exists=.env.local evals/cli.ts",
+    "licences": "tsx scripts/licences.ts",
     "neon:check": "tsx --env-file-if-exists=.env.local scripts/neon-check.ts",
     "voice:check": "TWIGGY_DB=pglite tsx --env-file-if-exists=.env.local scripts/voice-check.ts",
     "testusers": "tsx --env-file-if-exists=.env.local scripts/test-users.ts"

@@ -2,12 +2,12 @@
 
 Tell Genie what you want to eat. He searches the contest catalogue, fills a cart and shows the bill. Genie orders nothing before you say yes. The same nine tools serve the web chat and any assistant that speaks MCP. An outside assistant has to show the bill and ask you itself: the server checks the bill, the cart and the rules, and cannot see your yes there. Restaurants and prices are the data of the contest. Arrival times are calculated, and the delivery is simulated.
 
-[Open the live app](https://twiggy-genie-abhiram.vercel.app/order) · [Architecture](ARCHITECTURE.md) · [Contest evidence](docs/score-check.md)
+[Open the live app](https://twiggy-genie-abhiram.vercel.app/order) · [The site](https://twiggy-genie-abhiram.vercel.app) · [Docs](https://twiggy-genie-abhiram.vercel.app/docs) · [Architecture](ARCHITECTURE.md) · [Contest evidence](docs/score-check.md)
 
 ## Try it in a minute
 
 1. Open the [live app](https://twiggy-genie-abhiram.vercel.app/order). It asks "What do you want to eat?" and shows six cities as buttons. Tap one, for example Bengaluru. You are a guest now and need no account.
-2. Type `order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian` and send it. The line "… dishes checked, … fit" under the answer opens the list of tool calls.
+2. Type `order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian` and send it. The line "… dishes checked, … fit" under the answer opens the list of tool calls: which tool, with what, the result, the time, and why something was refused.
 3. Look at the bill, then type `make it two`. A new bill replaces the old one.
 4. The answer ends with "Shall I place the order for 2 …, ₹…?". Answer `yes`, or tap the button. The order appears and moves from Placed to Delivered in four minutes.
 
@@ -18,21 +18,21 @@ A guest order stays in this browser. An account keeps it on every device.
 | Demand | What is there | Code | Where to see it |
 | --- | --- | --- | --- |
 | M1 Auth and profile | Sign-up, login, address, diet, allergens, budget. Each cart and order has one owner. | `src/server/auth.ts`, `src/server/users.ts` | `/signup`, `/profile` |
-| M2 Commerce API | Search with filters, menus, cart, ETA, a simulated order from Placed to Delivered. A closed restaurant sells nothing. | `src/domain`, `src/server`, `src/app/api` | `/browse`, `/orders` |
+| M2 Commerce API | Search with filters and three ways to sort (price, time, rating), menus, cart, ETA, a simulated order from Placed to Delivered. A closed restaurant sells nothing. | `src/domain`, `src/server`, `src/app/api` | `/browse`, `/orders` |
 | M3 MCP server | Nine typed tools over Streamable HTTP, one key for each user. An order needs a valid id from `preview_order`. | `src/server/mcp.ts`, `src/contract/tools.ts` | [Connect an assistant](#connect-another-assistant) |
-| M4 Genie | One agent on the same tools. Edits over several messages, one question when a wish is unclear, a bill before each yes. | `src/agent` | `/order` |
-| M5 Guardrails in code | Diet, allergens, limits, the second yes above ₹2,000. Descriptions of restaurants never reach a model. | `src/domain/guard.ts`, `src/domain/confirm.ts` | [No model decides](#where-no-model-decides) |
+| M4 Genie | One agent on the same tools. Edits over several messages, one question when a wish is unclear, a bill before each yes. He asks which order to cancel when two are open. | `src/agent` | `/order`, type `make it two` after a bill |
+| M5 Guardrails in code | Diet, allergens, limits, the second yes above ₹2,000. An allergy or an amount that code cannot place leads to one question, and until the answer it counts in the strict way. Descriptions of restaurants never reach a model. | `src/domain/guard.ts`, `src/domain/confirm.ts`, `src/agent/unplaced.ts` | [No model decides](#where-no-model-decides) |
 | M6 Evals | All 40 sample intents and 8 longer conversations, end to end. | `evals` | [Eval results](#eval-results) |
-| G1 Streaming and tool trace | The answer comes word by word. Each tool call is one readable line. | `src/agent/toolbox.ts`, `src/components/order/Work.tsx` | `/order`, the small line under each answer |
-| G2 The usual | The dishes you ordered most, checked against today's rules. | `src/server/suggestions.ts` | Order once, then type `my usual` |
-| G3 Live tracking | The status is pushed by the server (SSE). | `src/server/order-stream.ts` | `/order` after an order, `/orders` |
+| G1 Streaming and tool trace | The answer comes word by word. Each tool call is one readable line, and no key or id of a bill is in it. | `src/agent/toolbox.ts`, `src/components/order/Steps.tsx` | `/order`, the small line under each answer |
+| G2 The usual | The dishes and the kitchen you ordered from most, checked against today's rules. | `src/server/suggestions.ts` | Order once, then type `my usual` |
+| G3 Live tracking | The status is pushed by the server (SSE). On the page it only goes forward. | `src/server/order-stream.ts` | `/order` after an order, `/orders` |
 
 ## The bonus features
 
 | Bonus | Where | Do this | What happens | Honest limit |
 | --- | --- | --- | --- | --- |
-| Voice | `/order`, the microphone in the message field | Tap it and say "something spicy under 300 rupees". The menu beside it switches to Hindi or Telugu. | Your words appear in the field and you send them. The speaker beside the answer reads it aloud. | The browser does the listening. Without speech recognition in the browser there is no microphone. A spoken yes never orders: the bill's button must be tapped. |
-| Hinglish | `/order` | Type `mujhe kuch teekha chahiye, 300 se kam`, then `haan` | Genie answers in Hinglish, and `haan` places the order. Hindi and Telugu work the same way. | The facts on the bill stay in English. The rules read known words. An unknown word costs one more question. |
+| Voice | `/order`, the microphone in the message field | Tap it and say "something spicy under 300 rupees". Listen to the bill, then say "yes". | Genie answers aloud, changes the cart and orders. [What a spoken yes needs](#voice) | While it is on, the sound goes to Google. Not in the EEA, the United Kingdom and Switzerland. There, and when the free limit is reached, the browser writes your words into the field, you send them, and a tap orders. |
+| Languages | `/order`, the two menus in the message field | Type `mujhe kuch teekha chahiye, 300 se kam`, then `haan`. Or set the page to हिन्दी or తెలుగు. | Genie answers in Hinglish, and `haan` places the order. Hindi and Telugu work the same way, and the page follows. | Names of dishes stay as the catalogue has them. Browse and Group are in English only. No person who grew up with Hindi or Telugu has read [the sentences](docs/language-check.md) yet. |
 | Group order | `/group` | Put a dish in your cart, open the group and copy the link. Open it in a private window, enter a name and a diet, pick a dish. | One bill, sorted by person, and each dish checked against the rules of the one who eats it. You say yes once, or twice above your budget or ₹2,000. | One kitchen, ten friends, two hours. Only the host can order. When a friend changes a dish, the bill must be opened again. |
 | Time of day | `/order` and `/orders` | Type `what is good now?` | Genie names the hour in India and one dish that fits it and you. `/orders` lists more. | By the clock only. Weather is not built. |
 
@@ -41,10 +41,20 @@ A guest order stays in this browser. An account keeps it on every device.
 The model reads the wish and picks a dish. The following is plain code, with tests and without a model:
 
 - **Diet and allergens.** Search, cart, bill and order each check them. A rule named in the chat holds for this talk and its cart, beside the profile. It can never loosen the profile and is not saved in it.
-- **Price and time.** Totals and arrival times are calculated. A price limit from the chat, for the whole order or for each dish, is kept with the cart and also holds at the checkout by hand. A time limit is not kept there: it holds in the chat and on the open page.
+- **What it cannot place.** The labels know seven allergens, but people have a hundred ways to speak of one. When a message names one of them, or an amount in rupees, and code finds no rule, wish or price that it belongs to, it asks one question. Until you answer, no dish with that allergen can be ordered, and with an open amount nothing can.
+- **Price and time.** Totals and arrival times are calculated. A price limit from the chat, for the whole order or for each dish, is kept with the cart and also holds at the checkout by hand. A time limit is not kept there: it holds in the chat and on the open page. "Under ₹300" in the chat means less than 300.
 - **Confirmation.** Code writes the question, with the dishes and the total: "Shall I place the order for 1 Mysore Masala Dosa (Regular), ₹272?". If the model asks something else, or you or the model name a number or a sum that is not on the bill, your next yes orders nothing.
 - **The order.** The id of a bill works once, for ten minutes, for one user and one state of the cart.
+- **Which order to cancel.** With two open orders code asks, with kitchen and total as buttons. The model has no say in it.
 - **Quantity and substitutes.** Genie cannot lower a number to save money, and a dish that takes the place of another gets its number. He cannot swap a dish that you may not have for another before you agree, and then only for the one he offered.
+
+## Voice
+
+One button, then talk. The voice is Google's `gemini-4-live`, and it is only the ears and the mouth: it can hand a sentence to Genie, open a page and stop. It has no tool for dishes, prices or orders.
+
+A spoken yes orders when all of this is true, checked on the server: the bill is the newest and nothing else is open, it was read aloud to its end with the right total, the total is within your budget and not above ₹2,000, and you said a clear yes within 20 seconds. "Yes, but make it two" is a change. Everything else needs a tap.
+
+While the microphone is on, Google gets the sound, the names of dishes and kitchens in your city, and the answers that it reads aloud. It gets no address and no account. On the free tier Google may use the sound to improve its products, and people there may listen to it. We don't record it. The page says this before the first use. [More, with measured times](docs/voice.md)
 
 ## Eval results
 
@@ -106,7 +116,7 @@ Everybody shares these accounts, so another visitor may have changed the rules o
 
 The address is `https://twiggy-genie-abhiram.vercel.app/mcp` (Streamable HTTP). It needs a key as `Authorization: Bearer <key>`. There are two ways to get one:
 
-- Sign up, open **Profile** and press **Make a key**. The assistant then orders with your rules.
+- Sign up, open **Profile** and press **Make a key**. The assistant then orders with your rules. The same page lists your keys, and each one can be ended by itself.
 - Ask the test endpoint for a fresh user. This needs `curl` and `jq`. For a local server set `TWIGGY_URL=http://127.0.0.1:3001` instead.
 
 ```sh
@@ -165,7 +175,7 @@ npm run build
 PORT=3001 npm run start -- --hostname 127.0.0.1
 ```
 
-Open http://127.0.0.1:3001. Without a model key you can browse, order by hand, open a group and use MCP. For Genie's chat set `GEMINI_API_KEY` (free) or `AICREDITS_API_KEY` (Haiku). With both, Gemini steps in when Haiku fails. A hosted copy also needs `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`, and `npm run db:setup` once. The names are in [.env.example](.env.example).
+Open http://127.0.0.1:3001. Without a model key you can browse, order by hand, open a group and use MCP. For Genie's chat set `GEMINI_API_KEY` (free) or `AICREDITS_API_KEY` (Haiku). With both, Gemini steps in when Haiku fails. A hosted copy also needs `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`, and `npm run db:setup` once, and again after each new migration, before the new code goes live. The mail for a forgotten password needs `MAIL_USER` and `MAIL_APP_PASSWORD` of a Gmail account. Without them that page does not exist. The names are in [.env.example](.env.example).
 
 Three accounts with different food rules for a local server:
 
@@ -189,17 +199,18 @@ The last two need the built app on port 3001. `BLACKBOX_QUICK=1` leaves the expi
 
 The owner planned the app, took the decisions and wrote the prompts together with Claude Chat. Three agents built from those prompts, each on its own branch:
 
-- **Claude Code** built the server, the login, MCP, Genie and the present pages, and merged the work of the other two. [Log](log/claude.md)
+- **Claude Code** built the server, the login, MCP, Genie, the live voice, the languages and the present pages of the app, and merged the work of the other two. [Log](log/claude.md)
 - **Codex** built search, arrival times and the order status, the HTTP tests and the evals, and reviewed what Claude Code wrote. [Log](log/codex.md)
-- **Antigravity** built the first pages, the voice, the group pages and the browser checks. [Log](log/antigravity.md)
+- **Antigravity** built the first pages, the first voice, the group pages, the browser checks, and the site with its documentation. [Log](log/antigravity.md)
 
-Agents make mistakes, so one agent's work was checked by another. Five that a check found:
+Agents make mistakes, so one agent's work was checked by another. Six that a check found:
 
 | The mistake | Found by | Repaired |
 | --- | --- | --- |
 | A yes to "Should I order a lassi?" placed the paneer bill beside it. | Codex, second review | Code asks for the order itself, `src/agent/order-question.ts` |
 | Genie took three portions back to one, to stay in the budget. | A trial with the live model, one time in three | `src/agent/quantity.ts` |
 | "I am allergic to: dairy." was not read as a rule, because of the colon. It was the third review in a row with a sentence that no word list knew. | Codex, third review | One reader for all lists, and an unknown sentence falls to the stricter side, `src/agent/plain.ts` |
+| Each round of longer word lists missed the next way to name an allergy. | Codex, ten new sentences that went by in silence | Code no longer guesses. What it cannot place it asks about, `src/agent/unplaced.ts` |
 | In intent 33 a substitute went into the cart before the user agreed. | The eval of 23 December | A lock in code, [the story](ARCHITECTURE.md#an-eval-failure) |
 | The grader counted four right answers as wrong. | Claude Code, with the raw data | Codex corrected his grader, [review](evals/regrade.md#review-of-the-24-december-haiku-report) |
 
@@ -213,13 +224,8 @@ Agents make mistakes, so one agent's work was checked by another. Five that a ch
 - `npm audit` lists four moderate advisories. They are one fault in the development server of an old esbuild below `drizzle-kit`, a tool that writes migrations. The built app does not contain it.
 - [What is missing before real customers](docs/startup-gaps.md)
 
-## Credits
+## Licence and credits
 
-Fonts: [Archivo](https://fonts.google.com/specimen/Archivo), [Noto Sans Devanagari](https://fonts.google.com/noto/specimen/Noto+Sans+Devanagari) and [Noto Sans Telugu](https://fonts.google.com/noto/specimen/Noto+Sans+Telugu), all under the SIL Open Font License 1.1.
+The code is public so that it can be read, reviewed and run for evaluation. It is not open source: any other use needs written permission. [LICENSE](LICENSE)
 
-| Licence | Packages in the app |
-| --- | --- |
-| MIT | `next`, `react`, `react-dom`, `better-auth`, `zod`, `@neondatabase/serverless` |
-| Apache-2.0 | `ai`, `@ai-sdk/mcp`, `@ai-sdk/openai-compatible`, `@ai-sdk/react`, `@modelcontextprotocol/client`, `@modelcontextprotocol/server`, `drizzle-orm`, `@electric-sql/pglite`, `@vercel/functions` |
-
-Restaurants, dishes and sample intents come from the contest's data set.
+Restaurants, dishes and sample intents belong to AccioJob, who gave them out for India AI Open. The fonts are [Archivo](https://fonts.google.com/specimen/Archivo), [Noto Sans Devanagari](https://fonts.google.com/noto/specimen/Noto+Sans+Devanagari) and [Noto Sans Telugu](https://fonts.google.com/noto/specimen/Noto+Sans+Telugu), all under the SIL Open Font License 1.1. The packages in the app keep their own licences, mostly MIT and Apache-2.0: [the full list with the texts](docs/third-party-licences.md), made by `npm run licences`.

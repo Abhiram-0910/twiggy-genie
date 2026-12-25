@@ -35,6 +35,8 @@ Haiku answers when `AICREDITS_API_KEY` is set. When both keys are set, Gemini st
 | Hidden instructions in restaurant data | Descriptions are left out of each tool result, `src/server/catalog.ts` | `tests/blackbox/descriptions.test.ts` |
 | Closed restaurants | `src/server/cart.ts`, again in `checkout.ts` | `tests/review/checkout.test.ts` |
 | One question when a wish is unclear | `src/agent/clarify.ts`, before a model is called | `tests/agent/genie.test.ts` |
+| An allergen or an amount that code cannot place | `src/agent/unplaced.ts` asks, `src/agent/open-question.ts` holds the order back | `tests/agent/unplaced.test.ts` |
+| A spoken yes | `src/voice/yes.ts`, `src/voice/read.ts`, on the server | `tests/voice` |
 
 The demands M1 to M6 and G1 to G3 with their pages are in the [README](README.md#what-the-brief-asks-for).
 
@@ -42,15 +44,18 @@ The demands M1 to M6 and G1 to G3 with their pages are in the [README](README.md
 
 | Address | Page | Main folder |
 | --- | --- | --- |
-| `/order` | Order: chat, dishes, bill and the order under way. `/` and the old `/chat` lead here. `/order#wish=…` fills the message field and sends nothing. | `src/components/order` |
+| `/order` | Order: chat, dishes, bill and the order under way. The old `/chat` leads here. `/order#wish=…` fills the message field and sends nothing. | `src/components/order` |
 | `/browse` | Kitchens with filters, and one full menu | `src/components/browse` |
 | `/group` | Host and friend of a group order | `src/components/group` |
 | `/orders`, `/profile` | Past orders, food rules and MCP keys | `src/components/orders`, `src/components/profile` |
-| `/login`, `/signup`, `/forgot`, `/reset` | Account | `src/components/account` |
+| `/login`, `/signup`, `/forgot`, `/reset` | Account. The last two exist only when the mail account is set. | `src/components/account` |
+| `/`, `/docs`, `/how-it-works`, `/assistants`, `/evals`, `/safety`, `/privacy`, `/terms` and more | The site about the app. It has its own layout. From the app it takes only small helpers, such as the way to write an amount. | `src/app/(web)/(site)`, `src/content/site` |
 
 `frame/Frame` holds the navigation, the stage, the message box and the sheet on every page. `frame/DeskProvider` holds what the pages share: user, cart, rules, chat, orders and group. The styles are plain CSS under `src/app/(web)/(app)/styles`, without a component library. `frame.css` arranges the page for each window shape, and the parts inside it adapt to their own container.
 
-The JSON API has routes for the profile, restaurants, menus, cart, preview, orders, group, suggestions and tokens. `GET /api/chips` offers wishes that find a dish for this user. `GET /api/choices` lists the cities, cuisines and allergens of the data.
+Most of the app's pages speak English, Hindi or Telugu (`src/components/words`). Browse, Group and the site are in English. The dictionary is keyed by the English sentence and typed, so a sentence that lacks its Hindi or Telugu does not compile.
+
+The JSON API has routes for the profile, language, restaurants, menus, cart, preview, orders, group, suggestions, tokens and the voice. `GET /api/chips` offers wishes that find a dish for this user. `GET /api/choices` lists the cities, cuisines and allergens of the data.
 
 ## Data model
 
@@ -109,7 +114,7 @@ erDiagram
 The source is `src/db/schema.ts`. Three tables have no relation and are left out: `verification` and `rate_limit` of the login library, and `sent_mail`, which counts mails for a day under keyed hashes.
 
 - `cart.version` rises with each change and ties a confirmation to the state that was shown. Changes and orders of one user wait for each other at a lock on the cart row.
-- `cart.asked_for` holds the food rules and the price limits, for the order and for each dish, that were named in the chat.
+- `cart.asked_for` holds the food rules and the price limits, for the order and for each dish, that were named in the chat. It also holds a question that code asked and nobody has answered. While an allergen is open, no dish with it can be ordered. While an amount is open, nothing can. That holds by hand and through an assistant too.
 - Tokens, group links and confirmation ids are stored as hashes. The raw value is given out once.
 - `order.receipt` is the bill as it was shown. `order.bill` splits a group order by person. The status is calculated from `placed_at` and `cancelled_at`.
 - The history of a chat is kept on the server, because one sent by the browser could be forged.
@@ -118,16 +123,22 @@ The source is `src/db/schema.ts`. Three tables have no relation and are left out
 ## From a sentence to an order
 
 1. The browser sends the newest message and the id of the chat. The server checks who owns it and reads diet, allergies, price and time from the sentence. New food rules apply to a filled cart at once. A price limit, for the whole order or for each dish, applies to the cart too, also when the user then checks out by hand. A time limit is not stored with the cart.
-2. Code asks back before a model is called when the wish is too open ("something nice"), when the named restaurant does not exist, or when "make it two" could mean several dishes.
+2. Code asks back before a model is called when the wish is too open ("something nice"), when the named restaurant does not exist, or when "make it two" could mean several dishes. It also asks when the message names one of the seven allergens or an amount in rupees and no rule, wish or price explains it. "Cancel my order" with two open orders is a question too, answered by a button and carried out without a model.
 3. The model searches and picks. The tool layer adds the rules that it left out. It keeps the number that the user named, also when one dish takes the place of another, and it drops a cuisine that nobody asked for.
 4. The preview adds up the prices and takes the longest preparation plus the way. The way is the straight line × 1.3 at 25 km/h, rounded up to a minute. It ends at the coordinates of the address, or in the middle of the city's restaurants if there are none.
 5. The preview makes an id that is valid for ten minutes. In the chat Genie's server keeps it, and the browser gets the bill with another id that only the chat takes. A checkout by hand sends back the id that it was given.
 6. Code writes the question under the bill, with the dishes and the total: "Shall I place the order for 1 Mysore Masala Dosa (Regular), ₹272?". From three dishes on it names only their number. A typed yes counts for this bill only if this question was the last one. If the model asked something else, or the user or the model named a number of portions or a sum that is not on the bill, the bill ends.
 7. Above the budget of the profile or ₹2,000 the first yes leads to a second question. It has a new id with ten minutes of its own.
 8. Placing locks the cart, repeats each check and writes the order and the used id in one transaction. If the connection breaks at this point, Genie says that he does not know the result and sends the user to the orders.
-9. The status follows the clock: Accepted after 60 seconds, Preparing after 90, Out for delivery after 150, Delivered after 240. The server pushes each change.
+9. The status follows the clock: Accepted after 60 seconds, Preparing after 90, Out for delivery after 150, Delivered after 240. The server pushes each change, and the page never takes a step back when an old message comes late.
 
-A spoken yes never orders. It needs a tap.
+When an answer breaks off, the page does not simply send the message again. It looks at the cart and the orders first, because the server may have done its part already. After 65 seconds without an end it stops waiting and does the same.
+
+## The voice
+
+The browser holds one WebSocket to Google's Live API, with a key that our server makes for one conversation of at most 15 minutes. The model there has three functions: pass a sentence to Genie, open a page from a fixed list, stop listening. So a spoken wish takes the same way as a typed one, through `/api/chat`. The transcript comes with it, and rules are read from both texts. The stricter one holds.
+
+An order by voice needs four things: the newest bill with no other question open, a sentence written by code that was read to its end with the right total, a total within the budget and not above ₹2,000, and a clear yes within 20 seconds. If one is missing, a tap orders. The report that the bill was played comes from the user's own page, so somebody can fake it, for an order on the own account. [How it works, what it costs in seconds, what leaves the browser](docs/voice.md)
 
 ## Who can approve
 
@@ -155,7 +166,8 @@ So the second repair is a lock (`3ae1da0`). While the named dish is impossible, 
 | --- | --- | --- |
 | One agent with tools | Each step can be read in the trace, and there is one place for the rules. | A long wish takes several calls to the model. |
 | Haiku first, Gemini Flash-Lite as spare | Haiku broke fewer rules in the stored runs. Gemini is free and covers a failure. | When the spare takes over in the middle, half a sentence of the first model can stay on the page. |
-| Word lists for yes, rules and questions | The same sentence always gives the same result, and tests can prove it. | An unknown word costs one more question. Three reviews in a row found a sentence that slipped through, so an unknown case now falls to the stricter side. English, Hindi, Hinglish and Telugu only. |
+| Word lists for yes, rules and questions | The same sentence always gives the same result, and tests can prove it. | An unknown word costs one more question. Four reviews in a row found a sentence that slipped through, so code now asks when it cannot place an allergen or an amount. English, Hindi, Hinglish and Telugu only. |
+| Google's voice model for ears and mouth only | One set of rules for spoken and typed wishes. | The first sound of an answer comes after about six seconds. Five conversations at once on the free tier. |
 | The bill is stored inside the order | History shows what the user saw, also after a price changed. | No report by dish without reading the bills. |
 | Status from the clock, pushed by SSE | No queue and no worker. A page that reconnects gets the right status. | It is a simulation. A real kitchen would have to send events. |
 | No descriptions in tool results | Text that is not there cannot instruct a model. | Genie cannot answer a question about them. |

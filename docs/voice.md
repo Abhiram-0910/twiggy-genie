@@ -1,0 +1,73 @@
+# The voice of Genie
+
+A visitor presses one button and talks. Genie answers aloud, changes the cart, opens pages and orders. Everything about food, prices,
+bills and orders comes from the same Genie that answers typed messages. The voice model is only the ears and the mouth.
+
+## How a spoken message travels
+
+1. The page asks `POST /api/voice/session` for a key. The server makes one that works for a single conversation of at most 15 minutes. Model,
+   instruction and functions are fixed in it; a browser that sends other instructions is ignored (tried on 25 Dec 2026).
+2. The browser talks to Google's Live API (`gemini-4-live`, the name stands only in `src/voice/live.ts`) over one WebSocket.
+3. The model has three functions: `ask_genie`, `open_page` with a fixed list of pages, and `stop_listening`. It has none for dishes, prices,
+   carts or orders.
+4. `ask_genie` brings one clean sentence. The page sends it to `/api/chat` like a typed message, together with the transcript.
+5. The chat answers as always. One extra part, `data-say`, holds what is read aloud. For a bill that is a sentence written by code.
+
+| Text | What it is | What it decides |
+|---|---|---|
+| `message` | "I'm in the mood for biryani." | The wish. The page shows it |
+| `heard` | "okay now i am in mood to buy a dosa no no i want biriyani" | Food rules and limits, together with `message`. The stricter one holds |
+
+If a rule was heard that the clean sentence lacks, Genie names it aloud. "What I heard" on the page shows the transcript.
+
+## When a spoken yes orders
+
+All of this is checked on the server (`src/voice/yes.ts`, `src/voice/read.ts`):
+
+1. The bill is the newest of this chat, unchanged, and no other question is open.
+2. Code wrote the sentence with the dishes, the numbers and the total, and it was read to its end. The page sends the transcript of the
+   voice to `/api/voice/read`; the server looks for the total in it and for any sum that is not in the sentence.
+3. The total is within the budget and not above ₹2,000. Above that only a tap orders.
+4. All of what was heard is a clear yes, within 20 seconds after the question. "Yes, but make it two" is a change.
+
+If one of them fails, Genie asks once more. After that only a tap orders. The confirmation id is still used once, and every other check of
+an order still runs.
+
+## What leaves the browser
+
+- While the microphone is on, the sound goes from the browser to Google. We do not record or store it. On the free tier Google may use it to improve its
+  products, and people may read it. The page says so before the first use.
+- Google also gets the names of dishes, and of the kitchens in the city, so that it hears them right, and the answers it reads aloud. It gets no address, no account, no id
+  and no text written by a restaurant.
+- Our server gets the two texts, not the sound. The clean sentence is kept in the chat like a typed message.
+- The microphone turns off with the button, with "stop" or "bas", after a minute of silence, and when the tab is hidden.
+
+## Without the live voice
+
+| Case | What happens |
+|---|---|
+| European Economic Area, United Kingdom, Switzerland (country header of Vercel) | No key, no cleaning step, and no free spare model in the chat: the terms of the free tier do not allow it there |
+| Limit reached (12 sessions an hour for a user, 40 for an address), no key, connection fails | The microphone of the browser writes the words down. The free text model turns them into one clean sentence in the field, and the visitor sends it |
+| The cleaning step fails as well | The words stay in the field as they were heard |
+| The browser has no microphone for the page at all | The button is not there, or one line says so |
+
+In all of these a spoken yes brings a tap.
+
+## What it cannot do
+
+- It cannot prove that somebody listened. It proves that the bill was played to its end with the right total.
+- The report comes from the page of the logged-in user. Somebody who changes his own page can send a false one, and orders with his own
+  account, as he could by tapping.
+- The first sound of an answer comes after about six seconds, nearly all of it Genie's own thinking. Two soft notes say at once that he was
+  heard.
+- Names of dishes can be heard wrong. The bill is read aloud for this reason.
+- Free limits: five live sessions at the same time for the whole site, by Google's page. The sixth visitor gets the way without the live voice.
+- Pages outside the app, such as the documentation, end the conversation. The cart stays.
+
+## Checks
+
+| Command | What it does |
+|---|---|
+| `npx vitest run tests/voice` | Rules from both texts, the four conditions one by one, the countries, the routes |
+| `TWIGGY_DB=pglite NODE_OPTIONS=--import=tsx UI_URL=<app> npx playwright test -c tests/voice/playwright.config.ts` | Whole orders in the browser with a Live server of our own |
+| `npm run voice:check` | 40 spoken messages in four languages through the free models. Takes four minutes |

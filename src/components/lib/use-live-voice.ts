@@ -105,7 +105,7 @@ export function useLiveVoice({ active, chatId, ask }: Options) {
             setHearing('');
             await reading.current; // the server must know that the bill was read before it gets the yes
             if (now.current.path !== PAGES.order) router.push(PAGES.order!);
-            const say = message.understood.trim() ? await now.current.ask(message) : null;
+            const say = message.understood.trim() ? await now.current.ask(message).catch(() => null) : null;
             answered.current = say;
             return say?.text ?? spokenIn(languageNamed(message.language) ?? 'English').lost;
           },
@@ -123,6 +123,7 @@ export function useLiveVoice({ active, chatId, ask }: Options) {
       });
       if (run.current !== mine) { opened.close(); return true; }
       session.current = opened;
+      if (document.hidden) off('hidden'); // he left while it was opening
       return true;
     } catch {
       give(null);

@@ -5,8 +5,12 @@ import { type Limits, readLimits } from '@/agent/limits';
 
 const smaller = (a?: number, b?: number) => (a === undefined || b === undefined ? a ?? b : Math.min(a, b));
 
+/** "Moongfali bilkul nahi": a word between the food and the no hid the rule from the reader. Only for speech: typed messages are read as before. */
+const BETWEEN = /(?<=\s)(?:bil+a?ku+l|as+alu|बिल्कुल|बिलकुल|అస(?:్స)?లు)\s+/giu;
+
 /** The rules of the cleaned sentence and of what was really heard. Where they differ the stricter one holds. `extra`: only in what was heard. */
-export function readBoth(message: string, heard = ''): { bans: AskedFor | null; limits: Limits; extra: { bans: AskedFor | null; limits: Limits } } {
+export function readBoth(sentence: string, words = ''): { bans: AskedFor | null; limits: Limits; extra: { bans: AskedFor | null; limits: Limits } } {
+  const [message, heard] = words ? [sentence, words].map((text) => text.replace(BETWEEN, '')) as [string, string] : [sentence, words];
   const clean = { bans: readAsk(readBans(message)), limits: readLimits(message) };
   const { exclude_allergens = [], ...diet } = readBans(heard);
   // "No onion, actually onion is fine": he took it back himself, in words that code reads. The voice model has no say in it.

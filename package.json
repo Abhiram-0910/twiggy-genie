@@ -21,7 +21,8 @@
     "demo:accounts": "tsx scripts/demo-accounts.ts",
     "evals": "TWIGGY_DB=pglite tsx --env-file-if-exists=.env.local evals/cli.ts",
     "neon:check": "tsx --env-file-if-exists=.env.local scripts/neon-check.ts",
-    "testusers": "tsx --env-file-if-exists=.env.local scripts/test-users.ts"
+    "voice:check": "TWIGGY_DB=pglite tsx --env-file-if-exists=.env.local scripts/voice-check.ts",
+    "testusers":"tsx --env-file-if-exists=.env.local scripts/test-users.ts"
   },
   "dependencies": {
     "@ai-sdk/mcp": "^2.0.121",

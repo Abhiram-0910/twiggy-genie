@@ -109,6 +109,11 @@ test('a minute of silence, a hidden tab and a broken line each end it with a wor
   await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: false, configurable: true }));
   await page.getByRole('button', { name: 'Speak' }).click();
   await expect(line(page)).toHaveText('Listening');
+  // An answer that never came may not hold the microphone open.
+  await page.route('**/api/chat', (route) => route.abort());
+  live.hears({ understood: ' Kadai paneer. ' });
+  await expect.poll(() => live.said.at(-1)).toContain('could not get an answer');
+  await expect(line(page)).toHaveText('Listening');
   await live.drop();
   await expect(page.getByText('The live voice broke off')).toBeVisible();
   await page.getByRole('button', { name: 'Speak' }).click();

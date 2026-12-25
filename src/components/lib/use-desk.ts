@@ -125,7 +125,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
   const ask = useCallback(async ({ understood, heard, language }: SpokenMessage) => {
     while (free.current.isBusy) await new Promise((resolve) => setTimeout(resolve, 150));
     toRead.current = null;
-    await free.current.sendSpoken(understood.slice(0, MAX_MESSAGE_CHARS), { spoken: true, live: true, heard: heard.slice(0, MAX_HEARD_CHARS), language: languageNamed(language) });
+    await free.current.sendSpoken(understood.trim().slice(0, MAX_MESSAGE_CHARS), { spoken: true, live: true, heard: heard.slice(0, MAX_HEARD_CHARS), language: languageNamed(language) });
     return toRead.current;
   }, []);
   const voice = useLiveVoice({ active, chatId: chat.chatId, ask });

@@ -6,8 +6,10 @@ import { eq } from 'drizzle-orm';
 import { openChat } from '@/agent/store';
 import { messageSchema } from '@/voice/input';
 import { readBoth } from '@/voice/rules';
+import { isClearYes } from '@/agent/clear-yes';
 import { newUser } from '../server/helpers';
 import { bill, speak } from './helper';
+import { MESSAGES } from './messages';
 
 const both = (message: string, heard: string) => readBoth(message, heard);
 
@@ -82,4 +84,20 @@ it('a message that the browser sends twice by itself counts and runs once', asyn
   expect(await openChat(id, chat, message)).toEqual({ ok: false, error: 'CHAT_BUSY', copy: true });
   expect(await openChat(id, chat, randomUUID())).toEqual({ ok: false, error: 'CHAT_BUSY' });
   expect(await db.select().from(chatUsage).where(eq(chatUsage.user_id, id))).toHaveLength(1);
+});
+
+describe('the 40 spoken messages of voice:check', () => {
+  it('are ten in each language', () => {
+    expect(Object.values(Object.groupBy(MESSAGES, ({ language }) => language)).map((all) => all.length)).toEqual([10, 10, 10, 10]);
+  });
+  // The model may leave a food out. Code reads it from what was heard, whatever the model wrote.
+  it.each(MESSAGES)('$heard: every food to avoid holds without the model, and only a whole yes is a yes', ({ heard, foods = [], yes = false }) => {
+    const { bans } = readBoth('', heard);
+    expect([...bans?.allergens ?? [], ...bans?.unlabelled_allergies ?? []].sort()).toEqual([...foods].sort());
+    expect(isClearYes(heard)).toBe(yes);
+  });
+});
+
+it.each(['moongfali bilkul nahi', 'मूंगफली बिल्कुल नहीं', 'palli asalu vaddu', 'పల్లీలు అసలు వద్దు'])('spoken: "%s" is a rule', (heard) => {
+  expect(readBoth('Kuch bhi.', heard).bans?.allergens).toEqual(['peanut']);
 });

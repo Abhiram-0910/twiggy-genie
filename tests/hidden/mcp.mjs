@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 
 const base = new URL(process.env.HIDDEN_BASE_URL ?? 'http://127.0.0.1:3001');
-assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname), 'Use an isolated local app');
+// A deployed app keeps the users and orders of this suite, so its exact address must be named a second time.
+assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname) || process.env.HIDDEN_ALLOW_LIVE === base.origin,
+  'Use an isolated local app, or name the exact address in HIDDEN_ALLOW_LIVE too');
 
 const required = [
   'search_restaurants', 'get_menu', 'add_to_cart', 'view_cart',

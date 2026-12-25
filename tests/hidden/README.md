@@ -28,4 +28,10 @@ HIDDEN_CLOCK_FILE=/path/to/clock-file node --test --test-concurrency=1 tests/hid
 
 On the same production server, `bash tests/hidden/inspector.sh` uses the official Inspector in both protocol eras and records the wire methods. The script prints only test facts and redacts the approval ID. `node tests/hidden/account-smoke.mjs` checks signup, login, profile and basic HTTP protections. [Recorded output](evidence/)
 
+Against a deployed app, name its address twice. The users and orders stay in its database, and without the stepped clock the run takes over ten minutes:
+
+```sh
+HIDDEN_BASE_URL=https://app.example HIDDEN_ALLOW_LIVE=https://app.example node --test tests/hidden/ordering.test.mjs
+```
+
 The suite creates fresh local test users and places test orders. Stop the server after the run to discard its in-memory state.

@@ -1,8 +1,10 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
 import { useVoice } from '@/components/lib/use-voice';
+import { readWish } from '@/components/lib/wish';
 import { Ask } from './Ask';
 import { BillSheet } from './BillSheet';
 import { CartSheet } from './CartSheet';
@@ -16,6 +18,22 @@ import { Work } from './Work';
 /** One page from the first word to the delivered order. The parts change, the places stay. */
 export function OrderPage() {
   const desk = useTheDesk();
+  const { set: setDraft } = desk.draft;
+  useEffect(() => {
+    const take = () => {
+      const wish = readWish(window.location.hash);
+      if (!wish) return;
+      // Out of the address, so that a reload or a copied link does not bring it back.
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      setDraft(wish, false, true);
+    };
+    const timer = setTimeout(take, 0);
+    window.addEventListener('hashchange', take);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('hashchange', take);
+    };
+  }, [setDraft]);
   const view = orderView(desk);
   const voice = useVoice({ onTranscript: (heard) => desk.draft.set(heard, true) });
   const { state, bill, order } = view;

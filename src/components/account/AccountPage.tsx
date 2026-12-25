@@ -36,7 +36,7 @@ export function AccountPage({ isNew, minPassword }: AccountPageProps) {
       setProblem(res.wrong);
       setMade(res.made);
       setBusy(false);
-    } else router.push(isNew ? '/profile' : '/');
+    } else router.push(isNew ? '/profile' : '/order');
   }
   return (
     <Frame
@@ -52,7 +52,7 @@ export function AccountPage({ isNew, minPassword }: AccountPageProps) {
         </section>
       )}
       sheet={identity.kind === 'user' ? (
-        <div className="part"><h2>You are logged in</h2><p className="soft">As {identity.email}</p><div className="foot"><Link className="btn firm wide" href="/">Order something</Link><Link className="btn wide" href="/profile">Your rules</Link></div></div>
+        <div className="part"><h2>You are logged in</h2><p className="soft">As {identity.email}</p><div className="foot"><Link className="btn firm wide" href="/order">Order something</Link><Link className="btn wide" href="/profile">Your rules</Link></div></div>
       ) : (
         <form className="part" onSubmit={(event) => void submit(event)}>
           <h2>{isNew ? 'Sign up' : 'Log in'}</h2>

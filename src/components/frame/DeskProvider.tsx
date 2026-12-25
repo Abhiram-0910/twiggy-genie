@@ -36,11 +36,11 @@ function DeskOf({ identity, limits, draft, children }: ProviderProps & { identit
 export function DeskProvider({ limits, children }: ProviderProps) {
   const identity = useIdentity();
   const [{ text, spoken }, setDraft] = useState({ text: '', spoken: false });
-  const draftRef = useRef({ text: '', spoken: false });
+  const draftRef = useRef({ text: '', spoken: false, handed: false });
   const [queued, setQueued] = useState(false);
   const queuedRef = useRef(false);
-  const set = useCallback((next: string, heard = false) => {
-    const value = { text: next, spoken: heard };
+  const set = useCallback((next: string, heard = false, handed = false) => {
+    const value = { text: next, spoken: heard, handed };
     draftRef.current = value;
     setDraft(value);
   }, []);

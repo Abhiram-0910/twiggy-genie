@@ -15,7 +15,7 @@ const answer = (...parts: Parameters<typeof stream>) => stream({ type: 'data-car
 const words = (delta: string) => [{ type: 'text-start', id: 't' }, { type: 'text-delta', id: 't', delta }, { type: 'text-end', id: 't' }];
 
 async function ask(page: Page, text = dish.name) {
-  await page.goto('/');
+  await page.goto('/order');
   await page.locator('textarea').fill(text);
   await page.locator('.say form button[type=submit]').click();
 }
@@ -64,7 +64,7 @@ test('a food without a label is kept as a rule and the bill says that it is not 
     '/api/profile': { ok: true, profile: { ...profile, unlabelled_allergies: ['mustard'] } },
     '/api/chat': answer({ type: 'data-receipt', data: { receipt_id: 'r1', expires_at: new Date(Date.now() + 600_000).toISOString(), receipt: { ...receipt, not_known: [note] } } }, ...words('Two of them are on the bill. The data has no label for mustard. Say yes when I should place it.')),
   });
-  await page.goto('/');
+  await page.goto('/order');
   await expect(sheet(page)).toContainText('No mustard');
   await ask(page);
   await expect(sheet(page).locator('.note')).toContainText(note);
@@ -140,7 +140,7 @@ test('a group bill stands under the person who eats it, and only the own lines c
     '/api/cart': { ok: true, ...both }, '/api/orders/preview': { ok: true, ...buildPreviewFromCart(both) },
     '/api/group': { ok: true, group: { restaurant: cart.restaurant, people, total: both.total, expires_at: new Date(Date.now() + 600_000).toISOString() } },
   });
-  await page.goto('/');
+  await page.goto('/order');
   await sheet(page).getByRole('button', { name: 'Show the bill' }).click();
   await expect(sheet(page).locator('.person')).toHaveText([/You/, /Ada/]);
   await expect(sheet(page).locator('.qty')).toHaveCount(1);
@@ -222,7 +222,7 @@ test('no network: every page says it and tries again', async ({ page }) => {
 
 test('no network and nobody known: the page does not wait for ever', async ({ page }) => {
   await page.route('**/api/**', (route) => route.abort());
-  for (const address of ['/', '/browse', '/orders', '/profile', '/group']) {
+  for (const address of ['/order', '/browse', '/orders', '/profile', '/group']) {
     await page.goto(address);
     await expect(page.getByRole('button', { name: 'Try again' }).first(), address).toBeVisible();
   }
@@ -239,7 +239,7 @@ test('a spoken yes never orders and asks for a tap; other spoken words stand in 
     sent += 1;
     return route.fulfill({ headers: { 'content-type': 'text/event-stream', 'x-vercel-ai-ui-message-stream': 'v1' }, body: answer(receiptPart()) });
   });
-  await page.goto('/');
+  await page.goto('/order');
   await page.getByRole('button', { name: 'Speak' }).click();
   await expect(page.locator('textarea')).toHaveValue('something spicy');
   await expect(page.getByText('This is what I heard')).toBeVisible();

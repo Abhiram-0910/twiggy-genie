@@ -24,7 +24,9 @@ export function useEnter() {
   async function enter(city: City): Promise<string | null> {
     if (entering) return null;
     setEntering(true);
-    const hadText = draft.read().text.trim().length > 0;
+    // A wish from a link waits for a press on Send. The tap on a city sends only what the visitor typed.
+    const before = draft.read();
+    const hadText = before.text.trim().length > 0 && !before.handed;
     const res = identity.kind === 'user' ? await saveProfile({ ...FIRST_RULES, city, address: null }) : await createGuestToken({ ...FIRST_RULES, city });
     setEntering(false);
     if (!res.ok) {

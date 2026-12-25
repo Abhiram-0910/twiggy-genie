@@ -29,7 +29,7 @@ test('W1: typed text stays while the guest is being made, and is sent once when 
     });
   });
 
-  await page.goto('/');
+  await page.goto('/order');
   await page.getByRole('button', { name: /Bengaluru/ }).click();
   const box = page.locator('textarea');
   await box.fill('something spicy under 300');
@@ -64,7 +64,7 @@ test('W1b: typed text while the guest is being made stays in the box when Ask Ge
     });
   });
 
-  await page.goto('/');
+  await page.goto('/order');
   const tokenDone = page.waitForResponse('**/api/eval/token');
   await page.getByRole('button', { name: /Bengaluru/ }).click();
   const box = page.locator('textarea');
@@ -138,7 +138,7 @@ test('W2b: a read-only GET retries once by itself, while orders, carts and messa
     chatCalls += 1;
     return route.abort();
   });
-  await page.goto('/');
+  await page.goto('/order');
   await page.locator('textarea').fill('dosa');
   await page.locator('.say form button[type=submit]').click();
   await expect(page.getByText('The connection broke')).toBeVisible();
@@ -153,7 +153,7 @@ test('W2b: a read-only GET retries once by itself, while orders, carts and messa
 test('W3: at 390x844 after each message, Read all and Start new are reachable and bill stays in view', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await replay(page);
-  await page.goto('/');
+  await page.goto('/order');
   for (const message of MESSAGES) {
     await page.locator('textarea').fill(message);
     await page.locator('.say form button[type=submit]').click();
@@ -177,7 +177,7 @@ test('W4: dish cards at 844x390 and 1366x650 never cut name, kitchen, price, tim
   for (const [width, height] of [[1366, 650], [844, 390]] as const) {
     await page.setViewportSize({ width, height });
     await replay(page);
-    await page.goto('/');
+    await page.goto('/order');
     await page.locator('textarea').fill(MESSAGES[0]!);
     await page.locator('.say form button[type=submit]').click();
     await expect(page.locator('.sheet .foot .live.ready')).toBeEnabled();
@@ -242,11 +242,11 @@ test('W5: at 1366x650 on /orders, Order this again is fully visible without scro
 test('W6: signed-out visitor finds Log in on Order and Profile on phones, and Log out is visible at 1536x775', async ({ page }) => {
   for (const [width, height] of [[390, 844], [844, 390]] as const) {
     await page.setViewportSize({ width, height });
-    for (const path of ['/', '/profile'] as const) {
+    for (const path of ['/order', '/profile'] as const) {
       await page.goto(path);
       const login = page.getByRole('link', { name: 'Log in' }).first();
       await expect(login, `${path} at ${width}x${height}`).toBeVisible();
-      expect(await inView(page, path === '/' ? '.sheet a[href="/login"]' : '.stage a[href="/login"]'), `${path} at ${width}x${height}`).toEqual([]);
+      expect(await inView(page, path === '/order' ? '.sheet a[href="/login"]' : '.stage a[href="/login"]'), `${path} at ${width}x${height}`).toEqual([]);
     }
   }
 
@@ -327,7 +327,7 @@ test('W8: after Log out with a dish in cart, no authenticated call or 401 goes o
   });
 
   await page.getByRole('button', { name: 'Log out' }).click();
-  await page.waitForURL((url) => url.pathname === '/');
+  await page.waitForURL((url) => url.pathname === '/order');
   await page.waitForTimeout(500);
 
   const authOnly = afterLogout.filter(({ url }) => !url.startsWith('/api/auth/') && !url.startsWith('/api/choices'));
@@ -339,7 +339,7 @@ test('W9: stranger typing the brief sentence without a city and with model off k
   const sentence = "order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian";
   for (const [width, height] of [[1536, 775], [390, 844], [844, 390]] as const) {
     await page.setViewportSize({ width, height });
-    await page.goto('/');
+    await page.goto('/order');
     await page.evaluate(() => localStorage.removeItem('twiggy_guest_token'));
     await page.reload();
     const box = page.locator('textarea');
@@ -365,7 +365,7 @@ test('a guest whose sign-up got no answer comes in by the login, and the peanut 
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.locator('form').getByRole('button', { name: 'Log in' }).click();
-  await page.waitForURL((url) => url.pathname === '/');
+  await page.waitForURL((url) => url.pathname === '/order');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('twiggy_guest_token'))).toBeNull();
   const own = await page.evaluate(async () => (await fetch('/api/profile')).json() as Promise<{ profile: object }>);
   expect(own.profile).toMatchObject({ city: 'Bengaluru', diet: 'veg', allergens: ['peanut'], budget: 500 });
@@ -380,7 +380,7 @@ test('after a logout the same person can come back in another tab, and this one 
   await page.getByRole('button', { name: 'Create my account' }).click();
   await page.waitForURL('**/profile');
   await page.getByRole('button', { name: 'Log out' }).click();
-  await page.waitForURL((url) => url.pathname === '/');
+  await page.waitForURL((url) => url.pathname === '/order');
   await expect(page.getByText('Your account')).toHaveCount(0);
   await context.request.post('/api/auth/sign-in/email', { data: { email, password }, headers: { origin: new URL(page.url()).origin } });
   await expect(async () => {
@@ -395,7 +395,7 @@ test('Read all stands only beside an answer that is really cut', async ({ page }
     await page.setViewportSize({ width, height });
     for (const options of [[], ['Dosa', 'Biryani']]) {
       await replay(page, question(options));
-      await page.goto('/');
+      await page.goto('/order');
       await page.locator('textarea').fill('something nice');
       await page.locator('.say form button[type=submit]').click();
       await expect(page.locator('.it')).toHaveText('What do you feel like eating?');
@@ -412,7 +412,7 @@ test('the note about the kitchen begins with the food, on a bill of the real ser
   expect((await request.post('/api/cart', { headers: { authorization: `Bearer ${token}` }, data: { dish_id: 'D2707', quantity: 1 } })).ok()).toBe(true);
   await page.addInitScript((value) => localStorage.setItem('twiggy_guest_token', value), token);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/order');
   await page.getByRole('button', { name: 'Show the bill', exact: true }).click();
   await expect(page.locator('.note summary')).toHaveText(/^Peanut: this kitchen also cooks with it/);
   for (const [width, height] of [[390, 844], [844, 390]] as const) {

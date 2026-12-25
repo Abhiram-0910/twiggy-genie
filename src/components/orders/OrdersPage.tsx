@@ -31,7 +31,7 @@ function Again({ order }: { order: Order }) {
     if (!now) return setMissing(['I cannot see what is in your cart right now. Please try again.']);
     if (!sure && ownLines(now).length) return setLosing(now.restaurant?.name ?? 'a kitchen');
     const res = await hand.again(order.items);
-    if (res.added) router.push('/');
+    if (res.added) router.push('/order');
     else setMissing(res.missing);
   }
   return (
@@ -54,7 +54,7 @@ function Empty() {
     <Frame
       label="Dishes for now"
       stage={<section className="view page"><h1 className="big">No orders yet</h1><p className="lead">Your first one will stand here, with its bill and where it is.</p><Genie className="after" /></section>}
-      sheet={<div className="part"><Ideas bill onAdded={() => router.push('/')} /><div className="foot"><Link className="btn firm wide" href="/">Tell Genie what you want</Link><Link className="btn wide" href="/browse">Browse kitchens</Link></div></div>}
+      sheet={<div className="part"><Ideas bill onAdded={() => router.push('/order')} /><div className="foot"><Link className="btn firm wide" href="/order">Tell Genie what you want</Link><Link className="btn wide" href="/browse">Browse kitchens</Link></div></div>}
     />
   );
 }

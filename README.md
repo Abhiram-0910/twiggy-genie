@@ -2,11 +2,11 @@
 
 Tell Genie what you want to eat. He searches the contest catalogue, fills a cart and shows the bill. Genie orders nothing before you say yes. The same nine tools serve the web chat and any assistant that speaks MCP. An outside assistant has to show the bill and ask you itself: the server checks the bill, the cart and the rules, and cannot see your yes there. Restaurants and prices are the data of the contest. Arrival times are calculated, and the delivery is simulated.
 
-[Open the live app](https://twiggy-genie-abhiram.vercel.app/) · [Architecture](ARCHITECTURE.md) · [Contest evidence](docs/score-check.md)
+[Open the live app](https://twiggy-genie-abhiram.vercel.app/order) · [Architecture](ARCHITECTURE.md) · [Contest evidence](docs/score-check.md)
 
 ## Try it in a minute
 
-1. Open the [live app](https://twiggy-genie-abhiram.vercel.app/). It asks "What do you want to eat?" and shows six cities as buttons. Tap one, for example Bengaluru. You are a guest now and need no account.
+1. Open the [live app](https://twiggy-genie-abhiram.vercel.app/order). It asks "What do you want to eat?" and shows six cities as buttons. Tap one, for example Bengaluru. You are a guest now and need no account.
 2. Type `order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian` and send it. The line "… dishes checked, … fit" under the answer opens the list of tool calls.
 3. Look at the bill, then type `make it two`. A new bill replaces the old one.
 4. The answer ends with "Shall I place the order for 2 …, ₹…?". Answer `yes`, or tap the button. The order appears and moves from Placed to Delivered in four minutes.
@@ -20,21 +20,21 @@ A guest order stays in this browser. An account keeps it on every device.
 | M1 Auth and profile | Sign-up, login, address, diet, allergens, budget. Each cart and order has one owner. | `src/server/auth.ts`, `src/server/users.ts` | `/signup`, `/profile` |
 | M2 Commerce API | Search with filters, menus, cart, ETA, a simulated order from Placed to Delivered. A closed restaurant sells nothing. | `src/domain`, `src/server`, `src/app/api` | `/browse`, `/orders` |
 | M3 MCP server | Nine typed tools over Streamable HTTP, one key for each user. An order needs a valid id from `preview_order`. | `src/server/mcp.ts`, `src/contract/tools.ts` | [Connect an assistant](#connect-another-assistant) |
-| M4 Genie | One agent on the same tools. Edits over several messages, one question when a wish is unclear, a bill before each yes. | `src/agent` | `/` |
+| M4 Genie | One agent on the same tools. Edits over several messages, one question when a wish is unclear, a bill before each yes. | `src/agent` | `/order` |
 | M5 Guardrails in code | Diet, allergens, limits, the second yes above ₹2,000. Descriptions of restaurants never reach a model. | `src/domain/guard.ts`, `src/domain/confirm.ts` | [No model decides](#where-no-model-decides) |
 | M6 Evals | All 40 sample intents and 8 longer conversations, end to end. | `evals` | [Eval results](#eval-results) |
-| G1 Streaming and tool trace | The answer comes word by word. Each tool call is one readable line. | `src/agent/toolbox.ts`, `src/components/order/Work.tsx` | `/`, the small line under each answer |
+| G1 Streaming and tool trace | The answer comes word by word. Each tool call is one readable line. | `src/agent/toolbox.ts`, `src/components/order/Work.tsx` | `/order`, the small line under each answer |
 | G2 The usual | The dishes you ordered most, checked against today's rules. | `src/server/suggestions.ts` | Order once, then type `my usual` |
-| G3 Live tracking | The status is pushed by the server (SSE). | `src/server/order-stream.ts` | `/` after an order, `/orders` |
+| G3 Live tracking | The status is pushed by the server (SSE). | `src/server/order-stream.ts` | `/order` after an order, `/orders` |
 
 ## The bonus features
 
 | Bonus | Where | Do this | What happens | Honest limit |
 | --- | --- | --- | --- | --- |
-| Voice | `/`, the microphone in the message field | Tap it and say "something spicy under 300 rupees". The menu beside it switches to Hindi or Telugu. | Your words appear in the field and you send them. The speaker beside the answer reads it aloud. | The browser does the listening. Without speech recognition in the browser there is no microphone. A spoken yes never orders: the bill's button must be tapped. |
-| Hinglish | `/` | Type `mujhe kuch teekha chahiye, 300 se kam`, then `haan` | Genie answers in Hinglish, and `haan` places the order. Hindi and Telugu work the same way. | The facts on the bill stay in English. The rules read known words. An unknown word costs one more question. |
+| Voice | `/order`, the microphone in the message field | Tap it and say "something spicy under 300 rupees". The menu beside it switches to Hindi or Telugu. | Your words appear in the field and you send them. The speaker beside the answer reads it aloud. | The browser does the listening. Without speech recognition in the browser there is no microphone. A spoken yes never orders: the bill's button must be tapped. |
+| Hinglish | `/order` | Type `mujhe kuch teekha chahiye, 300 se kam`, then `haan` | Genie answers in Hinglish, and `haan` places the order. Hindi and Telugu work the same way. | The facts on the bill stay in English. The rules read known words. An unknown word costs one more question. |
 | Group order | `/group` | Put a dish in your cart, open the group and copy the link. Open it in a private window, enter a name and a diet, pick a dish. | One bill, sorted by person, and each dish checked against the rules of the one who eats it. You say yes once, or twice above your budget or ₹2,000. | One kitchen, ten friends, two hours. Only the host can order. When a friend changes a dish, the bill must be opened again. |
-| Time of day | `/` and `/orders` | Type `what is good now?` | Genie names the hour in India and one dish that fits it and you. `/orders` lists more. | By the clock only. Weather is not built. |
+| Time of day | `/order` and `/orders` | Type `what is good now?` | Genie names the hour in India and one dish that fits it and you. `/orders` lists more. | By the clock only. Weather is not built. |
 
 ## Where no model decides
 

@@ -22,7 +22,7 @@ const genie = (rules?: object) => stream(
   { type: 'text-start', id: 't' }, { type: 'text-delta', id: 't', delta: `I picked 1 x ${dish.name} for ₹${dish.price}.` }, { type: 'text-end', id: 't' },
 );
 async function askGenie(page: Page) {
-  await page.goto('/');
+  await page.goto('/order');
   await page.locator('textarea').fill('kadai paneer');
   await page.locator('.say form button[type=submit]').click();
   await expect(yesButton(page)).toBeEnabled();
@@ -37,7 +37,7 @@ test('real server, C1: after "Show the bill for everyone" the sentence has the d
   await request.put('/api/group/friend/items', { headers: { authorization: `Bearer ${friend_key}` }, data: { dish_id: otherDish.id, quantity: 2 } });
   await page.addInitScript((key) => localStorage.setItem('twiggy_guest_token', key), token);
   await page.route('**/api/chat', (route) => route.fulfill({ headers: { 'content-type': 'text/event-stream', 'x-vercel-ai-ui-message-stream': 'v1' }, body: genie() }));
-  await page.goto('/');
+  await page.goto('/order');
   await page.locator('textarea').fill('kadai paneer');
   await page.locator('.say form button[type=submit]').click();
   await expect(says(page)).toContainText(rupees(dish.price));

@@ -60,7 +60,7 @@ test('follows the four README steps in the built browser UI with the current age
     return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
   });
 
-  await page.goto('/');
+  await page.goto('/order');
   await expect(page.getByRole('heading', { name: 'What do you want to eat?' })).toBeVisible();
   for (const city of ['Bengaluru', 'Chennai', 'Delhi', 'Hyderabad', 'Mumbai', 'Pune']) {
     await expect(page.getByRole('button', { name: new RegExp(`^${city} `) })).toBeVisible();

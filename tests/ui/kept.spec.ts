@@ -59,7 +59,7 @@ test('voice: three languages, marked as spoken, read aloud, and a Telugu yes doe
   await replay(page);
   const says = 'ఇదిగో మీ బిల్లు.';
   const sent = await chat(page, stream({ type: 'data-cart', data: cart }, receipt('r1'), ...words(says)));
-  await page.goto('/');
+  await page.goto('/order');
   const pick = page.getByLabel('Language of your voice');
   await expect(pick.locator('option')).toHaveText(['English', 'Hindi', 'Telugu']);
   await pick.selectOption('te-IN');
@@ -84,7 +84,7 @@ test('voice: a browser that cannot listen shows no microphone, and typing works'
   await page.addInitScript(() => Object.assign(window, { SpeechRecognition: undefined, webkitSpeechRecognition: undefined }));
   await replay(page);
   const sent = await chat(page, stream(...words('Here.')));
-  await page.goto('/');
+  await page.goto('/order');
   await page.locator('textarea').fill('a dosa');
   await expect(page.getByRole('button', { name: 'Speak' })).toHaveCount(0);
   await send(page);
@@ -96,7 +96,7 @@ test('voice: a spoken yes to a question is sent, and a late result does not fill
   const { hear } = await ears(page);
   await replay(page);
   const sent = await chat(page, stream(...words('Let me look.', 'a'), ...words('Shall I add it?', 'b')));
-  await page.goto('/');
+  await page.goto('/order');
   await page.getByRole('button', { name: 'Speak' }).click();
   await hear('yes');
   await send(page);
@@ -125,7 +125,7 @@ test('a chat from the question to the delivered order: steps, both bills, and a 
     const next = buildOrderFromCart(cart, connections === 1 ? 'ACCEPTED' : 'DELIVERED');
     return route.fulfill({ headers: { 'content-type': 'text/event-stream' }, body: `: alive\n\ndata: ${JSON.stringify(next)}\n\n` });
   });
-  await page.goto('/');
+  await page.goto('/order');
   await page.locator('textarea').fill('something spicy');
   await send(page);
   await page.locator('.trace').click();
@@ -155,7 +155,7 @@ test('a food ban from the chat goes with a dish added by hand, and only the newe
     added = route.request().postDataJSON() as object;
     return route.fulfill({ json: { ok: false, refusal: { code: 'ALLERGEN_CONFLICT', message: 'This dish contains peanut.' } } });
   });
-  await page.goto('/');
+  await page.goto('/order');
   await page.locator('textarea').fill('spicy');
   await send(page);
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
@@ -170,7 +170,7 @@ test('a food ban from the chat goes with a dish added by hand, and only the newe
 test('the usual is one tap away and brings its bill', async ({ page }) => {
   const usual = [{ dish: toDishCard(dish), restaurant: toRestaurantCard(restaurantById(dish.restaurant_id)), times: 3, quantity: 1, last_ordered_at: new Date().toISOString() }];
   await replay(page, { '/api/suggestions': { ...recorded.suggestions, usual }, 'POST /api/cart': { ok: true, ...cart }, '/api/orders/preview': { ok: true, ...buildPreviewFromCart(cart) } });
-  await page.goto('/');
+  await page.goto('/order');
   await page.getByRole('button', { name: `My usual: ${dish.name}` }).click();
   await expect(sheet(page).getByRole('button', { name: /^Yes, order for/ })).toBeEnabled();
 });
@@ -236,7 +236,7 @@ test('a bill is withdrawn when a friend changes the cart, and a replaced link is
 test('a menu opened from the chat marks the foods named there, before a tap', async ({ page, request }) => {
   const { token } = await (await request.post('/api/eval/token', { data: { city: 'Bengaluru', diet: 'nonveg', allergens: [], budget: 500 } })).json() as { token: string };
   await page.addInitScript((key) => localStorage.setItem('twiggy_guest_token', key), token);
-  await page.goto('/');
+  await page.goto('/order');
   // With an empty cart code asks back without a model, and keeps the ban.
   await page.locator('textarea').fill('make it two, no dairy');
   await send(page);
@@ -265,7 +265,7 @@ test('a veg host and a friend who eats chicken: the bill says whose diet each di
 
   await page.addInitScript((key) => localStorage.setItem('twiggy_guest_token', key), token!);
   const answered = page.waitForResponse('**/api/orders/preview');
-  await page.goto('/');
+  await page.goto('/order');
   await sheet(page).getByRole('button', { name: 'Show the bill' }).click();
   const { receipt: real } = await (await answered).json() as { receipt: { checks: { rule: string; says: string }[] } };
   expect(real.checks.find(({ rule }) => rule === 'diet')?.says).toBe('Every dish fits the diet of the person who eats it (Host veg, Friend 1 nonveg).');
@@ -284,7 +284,7 @@ test('a diet and a food named in the talk also count on the list of kitchens, wh
     data: { city: 'Bengaluru', diet: 'nonveg', allergens: [], budget: 500 },
   })).json()) as { token: string };
   await page.addInitScript((key) => localStorage.setItem('twiggy_guest_token', key), token);
-  await page.goto('/');
+  await page.goto('/order');
   await page.locator('textarea').fill('make it two, no peanuts, I am vegetarian');
   await page.locator('.say form button[type=submit]').click();
   await expect(page.locator('.it')).toContainText('?');

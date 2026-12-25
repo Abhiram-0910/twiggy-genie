@@ -20,8 +20,8 @@ import { useStreamingChat } from './use-streaming-chat';
 export type Draft = {
   text: string;
   spoken: boolean;
-  set: (text: string, spoken?: boolean) => void;
-  read: () => { text: string; spoken: boolean };
+  set: (text: string, spoken?: boolean, handed?: boolean) => void;
+  read: () => { text: string; spoken: boolean; handed: boolean };
   queued: boolean;
   queue: (pending?: boolean) => void;
   queuedRef: { current: boolean };

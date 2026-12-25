@@ -42,7 +42,7 @@ The demands M1 to M6 and G1 to G3 with their pages are in the [README](README.md
 
 | Address | Page | Main folder |
 | --- | --- | --- |
-| `/` | Order: chat, dishes, bill and the order under way | `src/components/order` |
+| `/order` | Order: chat, dishes, bill and the order under way. `/` and the old `/chat` lead here. `/order#wish=…` fills the message field and sends nothing. | `src/components/order` |
 | `/browse` | Kitchens with filters, and one full menu | `src/components/browse` |
 | `/group` | Host and friend of a group order | `src/components/group` |
 | `/orders`, `/profile` | Past orders, food rules and MCP keys | `src/components/orders`, `src/components/profile` |

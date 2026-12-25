@@ -31,7 +31,7 @@ async function guest(page: Page, request: APIRequestContext) {
 
 test('a question that code asks can be read, not only answered', async ({ page, request }) => {
   await guest(page, request);
-  await page.goto('/');
+  await page.goto('/order');
   await say(page, 'something nice');
   await expect(page.locator('.it')).toContainText('?');
   // This one comes from the tools, so it needs a model. The part of the answer is the same.
@@ -79,7 +79,7 @@ test('a group bill never shows old lines above a new total', async ({ page, requ
   const { link_token } = await host.post('/api/group');
   const { friend_key } = await (await request.post('/api/group/join', { headers: { authorization: `Bearer ${link_token}` }, data: { name: 'Ravi', diet: 'nonveg' } })).json() as { friend_key: string };
   await request.put('/api/group/friend/items', { headers: { authorization: `Bearer ${friend_key}` }, data: { dish_id: dish.id, quantity: 1 } });
-  await page.goto('/');
+  await page.goto('/order');
   await sheet(page).getByRole('button', { name: 'Show the bill' }).click();
   await expect(sheet(page).locator('.person')).toHaveCount(2);
   const before = await (await request.get('/api/group', { headers: host.headers })).json() as object;
@@ -157,7 +157,7 @@ for (const [name, limits, quantity, kept] of [
     });
     let asked: { max_total?: number } | undefined;
     await page.route('**/api/orders/preview', (route) => { asked = route.request().postDataJSON() as object; return route.fulfill({ json: { ok: true, ...buildPreviewFromCart(after) } }); });
-    await page.goto('/');
+    await page.goto('/order');
     await say(page, 'spicy under 300');
     if (quantity === 2) await sheet(page).getByRole('button', { name: /^One more/ }).click();
     else await page.locator('.card .add').first().click();
@@ -177,7 +177,7 @@ test('"Stop" still tells what the server did, and a yes on its way cannot be sto
     if (chats > 1) return; // no answer: the server is still at work
     return route.fulfill({ headers: { 'content-type': 'text/event-stream', 'x-vercel-ai-ui-message-stream': 'v1' }, body: stream({ type: 'data-receipt', data: { receipt_id: 'r1', expires_at: made.expires_at, receipt: made.receipt } }, ...words('Shall I?')) });
   });
-  await page.goto('/');
+  await page.goto('/order');
   await say(page, 'kadai');
   await yes(page).click();
   await expect(page.getByRole('button', { name: 'Stop' })).toBeDisabled();
@@ -203,7 +203,7 @@ for (const [width, height] of [[390, 844], [844, 390], [1366, 768]] as const) {
   test(`a new talk can be started with a full cart, at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await replay(page, { '/api/cart': { ok: true, ...cart }, '/api/chat': stream(...words('No dairy, understood.')) });
-    await page.goto('/');
+    await page.goto('/order');
     await say(page, 'no dairy');
     await expect(page.locator('.it')).toHaveText('No dairy, understood.');
     await page.getByRole('button', { name: 'Start new' }).click();

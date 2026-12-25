@@ -9,7 +9,7 @@ test.skip(!process.env.SHOTS, 'only for pictures');
 
 test('the order page from start to placed', async ({ page }) => {
   await replay(page);
-  await page.goto('/');
+  await page.goto('/order');
   await expect(page.locator('.rule-list li.on').first()).toBeVisible();
   await shoot(page, 'order-01-start');
   await page.locator('textarea').fill(MESSAGES[0]!);
@@ -36,7 +36,7 @@ test('Genie at work, and a question back', async ({ page }) => {
   await replay(page, { '/api/chat': stream({ type: 'data-question', data: { kind: 'clarify', question: ASKS, options: [] } }) });
   let answer = () => {};
   await page.route('**/api/chat', async (route) => { await new Promise<void>((done) => { answer = done; }); return route.fallback(); });
-  await page.goto('/');
+  await page.goto('/order');
   await page.locator('textarea').fill('something nice');
   await page.locator('.say form button[type=submit]').click();
   await expect(page.locator('.app')).toHaveAttribute('data-s', 'work');
@@ -48,7 +48,7 @@ test('Genie at work, and a question back', async ({ page }) => {
 
 test('the other pages', async ({ page, browser, request }) => {
   test.setTimeout(90_000);
-  await page.goto('/');
+  await page.goto('/order');
   await expect(page.locator('.chips .chip').first()).toBeVisible();
   await shoot(page, 'order-00-new-visitor');
   for (const path of ['login', 'signup', 'nowhere']) {

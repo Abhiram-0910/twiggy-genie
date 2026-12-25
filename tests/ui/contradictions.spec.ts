@@ -16,7 +16,7 @@ test('real server: a tap on more or less gives the same number and total in the 
   const headers = { authorization: `Bearer ${token}` };
   await request.post('/api/cart', { headers, data: { dish_id: dish.id, quantity: 1 } });
   await page.addInitScript((key) => localStorage.setItem('twiggy_guest_token', key), token);
-  await page.goto('/');
+  await page.goto('/order');
   await sheet(page).getByRole('button', { name: 'Show the bill' }).click();
   await expect(sheet(page).getByRole('button', { name: /^Yes, order for/ })).toBeEnabled();
   for (const [button, quantity] of [['last', 2], ['last', 3], ['first', 2]] as const) {
@@ -37,7 +37,7 @@ test('real server: a bill by person says that it is over the budget of the host'
   const { friend_key } = await (await request.post('/api/group/join', { headers: { authorization: `Bearer ${link_token}` }, data: { name: 'Ada', diet: 'veg', allergens: [] } })).json() as { friend_key: string };
   await request.put('/api/group/friend/items', { headers: { authorization: `Bearer ${friend_key}` }, data: { dish_id: dish.id, quantity: 3 } });
   await page.addInitScript((key) => localStorage.setItem('twiggy_guest_token', key), token);
-  await page.goto('/');
+  await page.goto('/order');
   await sheet(page).getByRole('button', { name: 'Show the bill' }).click();
   await expect(sheet(page).locator('.person')).toHaveText([/You/, /Ada/]);
   await expect(sheet(page).locator('.checks li.hot')).toContainText(`${rupees(dish.price * 4)} is over your ₹500 budget`);
@@ -46,7 +46,7 @@ test('real server: a bill by person says that it is over the budget of the host'
 test('the sentence follows the cart of the answer, also when the server kept another number', async ({ page }) => {
   const kept = buildCartFromDish(dish, 2);
   await replay(page, { '/api/cart': { ok: true, ...kept }, '/api/orders/preview': { ok: true, ...buildPreviewFromCart(kept) } });
-  await page.goto('/');
+  await page.goto('/order');
   await sheet(page).locator('.qty button').last().click();
   await expect(says(page)).toContainText(`2 ${dish.name} now. The bill: 2 dishes, ${rupees(kept.total)} in all.`);
 });
@@ -55,7 +55,7 @@ test('no bill and no end of an answer without a sentence', async ({ page }) => {
   const cart = buildCartFromDish(dish);
   const made = buildPreviewFromCart(cart);
   await replay(page, { '/api/chat': stream({ type: 'data-cart', id: 'cart', data: cart }, { type: 'data-receipt', data: { receipt_id: 'r1', expires_at: made.expires_at, receipt: made.receipt } }) });
-  await page.goto('/');
+  await page.goto('/order');
   const send = async () => {
     await page.locator('textarea').fill(dish.name);
     await page.locator('.say form button[type=submit]').click();

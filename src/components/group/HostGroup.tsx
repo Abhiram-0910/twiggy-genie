@@ -40,7 +40,7 @@ export function HostGroup({ open }: { open: Group }) {
   const own = Object.fromEntries((cart.cart?.items ?? []).filter(({ name }) => !isFriendLine(name)).map(({ dish_id, quantity }) => [dish_id, quantity]));
   const friends = open.people.length - 1;
   async function showBill() {
-    router.push('/');
+    router.push('/order');
     await hand.lookAgain();
   }
   return (

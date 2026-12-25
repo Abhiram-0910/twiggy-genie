@@ -34,7 +34,7 @@ function Leave() {
     if (failed) return;
     if (!isGuest) markSignedOut(identity.key);
     clearGuestToken();
-    router.push('/');
+    router.push('/order');
   }
   return (
     <div className="block">

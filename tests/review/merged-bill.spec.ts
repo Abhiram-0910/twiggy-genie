@@ -15,7 +15,7 @@ async function previewOne(page: Page, request: APIRequestContext) {
   });
   expect(added.status()).toBe(200);
   await page.addInitScript((value) => localStorage.setItem('twiggy_guest_token', value), token);
-  await page.goto('/');
+  await page.goto('/order');
   await page.getByRole('button', { name: 'Show the bill', exact: true }).click();
   const yes = page.getByRole('button', { name: /^Yes, order for/ });
   await expect(yes).toBeEnabled();

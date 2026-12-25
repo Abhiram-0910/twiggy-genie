@@ -23,7 +23,7 @@ const pages = {
   bill: async (page: Page) => {
     const { receipt, expires_at } = buildPreviewFromCart(cart, true);
     await replay(page, { '/api/cart': { ok: true, ...cart }, '/api/chat': stream({ type: 'data-cart', id: 'cart', data: cart }, { type: 'data-receipt', data: { receipt_id: 'r1', expires_at, receipt } }) });
-    await page.goto('/');
+    await page.goto('/order');
     await page.locator('textarea').fill('everything');
     await page.locator('.say form button[type=submit]').click();
     await expect(page.locator('.sheet .foot .live.ready')).toBeVisible();

@@ -42,7 +42,7 @@ const billFor = (cart: typeof shared) => stream({ type: 'data-cart', id: 'cart',
 for (const [name, filled, over] of [['alone', cart, {}], ['by-person', shared, { '/api/group': { ok: true, group } }]] as const) {
   test(`a bill of ${items.length} dishes, 20 of each, ${name}: total, checks and yes stay`, async ({ page }) => {
     await replay(page, { '/api/chat': billFor(filled), '/api/cart': { ok: true, ...filled }, '/api/profile': { ok: true, profile: wide }, ...over });
-    await page.goto('/');
+    await page.goto('/order');
     await page.locator('textarea').fill('everything, twenty times. '.repeat(8));
     await page.locator('.say form button[type=submit]').click();
     await expect(page.locator('.sheet .foot .live.ready')).toBeVisible();

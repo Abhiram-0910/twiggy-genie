@@ -41,7 +41,7 @@ async function interruptedChat(page: Page, original: string) {
     }
     return route.fulfill(answer(message === original ? 'Reply to the original message.' : 'Reply to the new message.'));
   });
-  await page.goto('/');
+  await page.goto('/order');
   await submit(page, original);
   const retry = page.getByRole('button', { name: 'Try again', exact: true });
   await expect(retry).toBeVisible();
@@ -88,7 +88,7 @@ test('a bill by hand orders nothing after the cart changed in another tab', asyn
   const headers = { authorization: `Bearer ${token}` };
   expect((await request.post('/api/cart', { headers, data: { dish_id: 'D0618', quantity: 1 } })).ok()).toBe(true);
   await page.addInitScript((value) => localStorage.setItem('twiggy_guest_token', value), token);
-  await page.goto('/');
+  await page.goto('/order');
   await page.getByRole('button', { name: 'Show the bill', exact: true }).click();
   const yes = page.getByRole('button', { name: /^Yes, order for.*272/ });
   await expect(yes).toBeEnabled();

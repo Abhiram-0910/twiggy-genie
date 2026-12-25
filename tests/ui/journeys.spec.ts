@@ -91,7 +91,7 @@ test('a new account from sign up to the second order', async ({ page }) => {
 });
 
 test('a guest starts with one tap, and the rules go into the new account', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/order');
   await page.locator('textarea').fill('no dairy, something mild');
   let sent = 0;
   await page.route('**/api/chat', (route) => {
@@ -158,7 +158,7 @@ test('host and friend: own rules, one bill by person, one yes', async ({ page, b
 
 test('the keyboard reaches everything, and nothing moves with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/order');
   await pickCity(page);
   await page.keyboard.press('Tab');
   const seen = new Set<string>();

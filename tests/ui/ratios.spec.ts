@@ -22,7 +22,7 @@ for (const [width, height] of SIZES) {
   test(`order page at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await replay(page);
-    await page.goto('/');
+    await page.goto('/order');
     await expect(page.locator('h1')).toBeVisible();
     expect(await faults(page)).toEqual([]);
     for (const [i, message] of MESSAGES.entries()) {

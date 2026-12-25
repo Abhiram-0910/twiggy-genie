@@ -37,7 +37,7 @@ export function MenuSheet({ restaurantId }: { restaurantId: string }) {
     else void hand.change({ dish_id, name }, quantity, { bill: false });
   }
   async function showBill() {
-    router.push('/');
+    router.push('/order');
     await hand.lookAgain();
   }
   return (

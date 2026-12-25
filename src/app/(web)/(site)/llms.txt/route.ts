@@ -1,5 +1,4 @@
-import { publishedTools } from '@/contract';
-import { CITIES, DIETS, ALLERGENS } from '@/contract';
+import { ALLERGENS, CITIES, DIETS, publishedTools } from '@/contract';
 import { ASK_AGAIN_ABOVE, CONFIRMATION_MINUTES, GROUP_HOURS, MAX_FRIENDS } from '@/contract/policy';
 import { getDocs } from '@/content/site/docs';
 
@@ -16,14 +15,14 @@ export function GET() {
     'Built by Abhiram for India AI Open. Uses the contest dataset (120 restaurants, 3,000 dishes across 6 cities). Demo only: no real food is delivered and no money is taken.',
     '',
     '## Key pages',
-    '- /: Home page with request box, live dataset 5-check receipt, MCP overview, group orders, and 4 languages',
+    '- /: Home page with request box, live dataset 5-check receipt, MCP overview, group orders, and voice/language examples',
     '- /order: Web ordering workspace with Genie streaming chat, live cart, and 5-check bill',
-    '- /assistants: Guest token generator (POST /api/eval/token) and setup for Claude, Cursor, VS Code, and MCP Inspector',
+    '- /assistants: Server address, guest token generator (POST /api/eval/token), and setup for Claude, Cursor, VS Code, Gemini CLI, and MCP Inspector',
     '- /how-it-works: Wish-to-order pipeline, confirmation fingerprint lock, and simulated status stages',
     '- /safety: Diet/allergen rules, unlabelled allergy handling, prompt-injection stripping, and known limits',
     '- /evals: Raw evaluation reports across sample intents and multi-turn conversations',
     '- /status: Live web, database, and MCP checks (no historical uptime)',
-    '- /changelog, /about, /privacy, /terms',
+    '- /changelog, /about, /privacy, /terms, /licence',
     '',
     '## Rules summary',
     `- Cities: ${CITIES.join(', ')}`,
@@ -37,13 +36,13 @@ export function GET() {
     '- Mint guest token: POST /api/eval/token with {"diet","allergens","city","budget"}',
     '',
     '## MCP tools',
-    ...tools.map((t) => `- ${t.name} (/docs/tools/${t.name}): ${t.description}`),
+    ...tools.map((t) => `- ${t.name} (/docs/tools/${t.name} · /raw/docs/tools/${t.name}.md): ${t.description}`),
     '',
-    '## Docs index',
-    ...docs.map((d) => `- ${d.title} (${d.href}): ${d.description}`),
+    '## Docs (HTML and Markdown)',
+    ...docs.map((d) => `- ${d.title} (${d.href} · /raw/docs/${d.slug}.md): ${d.description}`),
     '',
   ];
   return new Response(lines.join('\n'), {
-    headers: { 'content-type': 'text/plain; charset=utf-8' },
+    headers: { 'content-type': 'text/markdown; charset=utf-8' },
   });
 }

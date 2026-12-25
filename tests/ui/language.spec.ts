@@ -3,6 +3,8 @@ import { faults, inView, MESSAGES, recorded, replay, setup, shoot, stream } from
 
 test.use({ ...setup, viewport: { width: 1536, height: 775 } });
 const LABEL = 'Language of Genie’s answers';
+/** The recording has a note in words that the server no longer uses. tests/web/words.test.ts holds the notes of today. */
+const OLD_NOTE = 'The same kitchen also cooks dishes with peanut. The data says nothing about traces.';
 const PICK = '#answer-language-here';
 const NAMES = ['Same as I speak', 'English', 'हिन्दी', 'తెలుగు', 'Hinglish'];
 
@@ -12,6 +14,8 @@ test('a visitor chooses, becomes a guest, signs up, and the new account has the 
   await expect(pick.locator('option')).toHaveText(NAMES);
   await expect(pick).toHaveValue('auto');
   await pick.selectOption('te');
+  await expect(page.getByRole('button', { name: /^Bengaluru .*తెరిచిన/ })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready); // the letters arrive now, and the chips move
   const stored = page.waitForResponse((res) => res.url().endsWith('/api/language') && res.request().method() === 'PUT');
   await page.getByRole('button', { name: /^Bengaluru / }).click();
   expect(await (await stored).json()).toEqual({ ok: true, language: 'te' });
@@ -88,7 +92,7 @@ for (const language of ['hi', 'te'] as const) {
   test(`${language}: the order page, the bill and the placed order. Total, five checks and yes are in view at all three sizes`, async ({ page }) => {
     await replay(page, { 'GET /api/language': { ok: true, language } });
     const { restaurant, items } = recorded.cart as unknown as { restaurant: { name: string } | null; items: { name: string }[] };
-    const names = [...new Set([...(JSON.stringify(recorded).match(/(?<=\\?"name\\?":\\?")[^"\\]+/g) ?? []), restaurant?.name, ...items.map(({ name }) => name), 'Bengaluru'])].filter((name) => name !== undefined).sort((a, b) => b.length - a.length);
+    const names = [...new Set([...(JSON.stringify(recorded).match(/(?<=\\?"name\\?":\\?")[^"\\]+/g) ?? []), restaurant?.name, ...items.map(({ name }) => name), 'Bengaluru', OLD_NOTE])].filter((name) => name !== undefined).sort((a, b) => b.length - a.length);
     await page.goto('/order');
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     await expect(page.locator('.rule-list li')).toHaveCount(5);

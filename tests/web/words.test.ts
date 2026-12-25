@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { WORDS } from '@/components/words';
 import { hi } from '@/components/words/hi';
 import { te } from '@/components/words/te';
-import { longCheck, needsSecondYes, ruleWords, shortCheck } from '@/components/lib/rule-words';
+import { longCheck, needsSecondYes, noteWords, ruleWords, shortCheck } from '@/components/lib/rule-words';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { REFUSAL_CODES, type Catalog, type Profile, type Receipt } from '@/contract';
 import { buildReceipt } from '@/domain/receipt';
@@ -69,6 +69,13 @@ describe('a bill in Hindi and Telugu', () => {
       for (const words of [longCheck, shortCheck]) expect(words(check, failed, WORDS[language])).not.toBe(words(good.checks[i]!, good, WORDS[language]));
     }
     expect(failed.checks.filter(({ passed }) => !passed).length).toBeGreaterThan(1);
+  });
+  it.each(['hi', 'te'] as const)('%s: what the data cannot tell keeps its food', (language) => {
+    const notes = bill({ allergens: ['dairy'], unlabelled_allergies: ['mustard'] }).not_known.map((note) => noteWords(note, WORDS[language]));
+    expect(notes).toHaveLength(4);
+    for (const note of notes) expect(note.replace('Mustard', '')).not.toMatch(/[a-z]{3,}/i);
+    expect(notes[0]).toMatch(/^Mustard: /);
+    expect(notes[1]).toContain(WORDS[language].any('Dairy'));
   });
   it.each(['hi', 'te'] as const)('%s: the second question names the total and what it passes', (language) => {
     expect(needsSecondYes(bill({ budget: 250 }), WORDS[language])).toMatch(/₹272.*₹250|₹250.*₹272/);

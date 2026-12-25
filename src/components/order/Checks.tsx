@@ -1,6 +1,5 @@
 import { useWords } from '@/components/lib/use-language';
-import { foodName } from '@/components/lib/words';
-import { CHECK_NAMES, longCheck, shortCheck } from '@/components/lib/rule-words';
+import { CHECK_NAMES, longCheck, noteWords, shortCheck } from '@/components/lib/rule-words';
 import { Icon, Tick } from '@/components/parts/Icon';
 import type { Words } from '@/components/words';
 import type { Receipt } from '@/contract';
@@ -33,16 +32,6 @@ function foodsLine(foods: string[], t: Words): string {
   let shown = foods.length;
   while (shown > 1 && line(shown).length > ONE_LINE) shown -= 1;
   return line(shown);
-}
-
-/** The notes of the server have no code. Two kinds are known by their fixed text, and the foods of a third by the names of the data. The rest stays English. */
-function noteWords(note: string, t: Words): string {
-  if (t.language === 'en') return note;
-  const food = unlabelledFood(note);
-  if (food) return t('{food}: not labelled. The data does not say which dishes contain it. Ask the restaurant before you order.', { food });
-  const kitchen = note.match(/^([^:]+): this kitchen also cooks with (?:it|them)\. The data says nothing about traces\.$/)?.[1];
-  if (kitchen) return t('{foods}: this kitchen also cooks with it. The data says nothing about traces.', { foods: kitchen.split(', ').map((name) => foodName(name, t)).join(', ') });
-  return t.any(note);
 }
 
 /** What the data cannot tell. The foods stand in the closed line, so nobody can miss that something is unknown. */

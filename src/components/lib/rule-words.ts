@@ -1,6 +1,7 @@
 import type { Receipt, ReceiptCheck, SearchResult } from '@/contract';
 import { type Sentence, WORDS, type Words } from '@/components/words';
-import { DIET_WORDS, foodList, plain, rupees } from './words';
+import { unlabelledFood } from '@/domain/receipt';
+import { DIET_WORDS, foodList, foodName, plain, rupees } from './words';
 
 type Count = SearchResult['counts'][number];
 
@@ -109,4 +110,14 @@ export function needsSecondYes({ total, second_question }: Receipt, t = WORDS.en
   const budget = second_question.reasons.map((reason) => first(reason, /your budget of (\d+)/)).find(Boolean);
   const above = second_question.reasons.map((reason) => first(reason, /above (\d+) rupees/)).find(Boolean);
   return budget ? t('{total} is over your {limit} budget', { total: rupees(total), limit: rupees(Number(budget)) }) : t('{total} is above {limit}, so I ask twice', { total: rupees(total), limit: rupees(Number(above)) });
+}
+
+/** The notes of the server have no code. Two kinds are known by their fixed text, and the foods of a third by the names of the data. The rest stays English. */
+export function noteWords(note: string, t: Words): string {
+  if (t.language === 'en') return note;
+  const food = unlabelledFood(note);
+  if (food) return t('{food}: not labelled. The data does not say which dishes contain it. Ask the restaurant before you order.', { food });
+  const kitchen = note.match(/^([^:]+): this kitchen also cooks with (?:it|them)\. The data says nothing about traces\.$/)?.[1];
+  if (kitchen) return t('{foods}: this kitchen also cooks with it. The data says nothing about traces.', { foods: kitchen.split(', ').map((name) => foodName(name, t)).join(', ') });
+  return t.any(note);
 }

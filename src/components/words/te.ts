@@ -116,7 +116,7 @@ export const te: Record<keyof typeof hi, string> = {
   'The connection was cut off while I placed the order, so I cannot say if it went through. Check your orders before you try again.': 'ఆర్డర్ చేస్తుండగా కనెక్షన్ తెగిపోయింది, కాబట్టి ఆర్డర్ అయిందో లేదో చెప్పలేను. మళ్లీ ప్రయత్నించే ముందు మీ ఆర్డర్లు చూడండి.',
 
   // The order page.
-  'What do you want to eat?': 'ఏం తినాలని ఉంది?',
+  'What do you want to eat?': 'ఏం తింటారు?',
   'Follow it': 'ఎక్కడుందో చూడండి',
   'There in about {minutes} min': 'సుమారు {minutes} నిమిషాల్లో',
   ', measured to the middle of the city': ', నగరం మధ్య వరకు లెక్కించి',
@@ -414,7 +414,7 @@ export const te: Record<keyof typeof hi, string> = {
   'Order': 'ఆర్డర్',
   'Browse': 'చూడు',
   'Group': 'గ్రూప్',
-  'Orders': 'నా ఆర్డర్లు',
+  'Orders': 'ఆర్డర్లు',
   'Profile': 'ప్రొఫైల్',
   '{page}, {count} dish in the cart': '{page}, కార్ట్‌లో {count} వంటకం',
   '{page}, {count} dishes in the cart': '{page}, కార్ట్‌లో {count} వంటకాలు',

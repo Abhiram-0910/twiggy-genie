@@ -177,7 +177,7 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | Could not reach the server. Check your connection, then try again. | सर्वर तक नहीं पहुँच पाया। अपना कनेक्शन देखिए, फिर कोशिश कीजिए। | సర్వర్‌ను చేరుకోలేకపోయాను. మీ కనెక్షన్ చూసి, మళ్లీ ప్రయత్నించండి. |
 | Could not reach the server. Check your connection and look if it was done, then try again. | सर्वर तक नहीं पहुँच पाया। अपना कनेक्शन देखिए और यह भी कि काम हुआ या नहीं, फिर कोशिश कीजिए। | సర్వర్‌ను చేరుకోలేకపోయాను. మీ కనెక్షన్, పని జరిగిందో లేదో చూసి, మళ్లీ ప్రయత్నించండి. |
 | The connection was cut off while I placed the order, so I cannot say if it went through. Check your orders before you try again. | ऑर्डर करते समय कनेक्शन कट गया, इसलिए मैं नहीं कह सकता कि ऑर्डर हुआ या नहीं। दोबारा कोशिश से पहले अपने ऑर्डर देख लीजिए। | ఆర్డర్ చేస్తుండగా కనెక్షన్ తెగిపోయింది, కాబట్టి ఆర్డర్ అయిందో లేదో చెప్పలేను. మళ్లీ ప్రయత్నించే ముందు మీ ఆర్డర్లు చూడండి. |
-| What do you want to eat? | आज क्या खाना है? | ఏం తినాలని ఉంది? |
+| What do you want to eat? | आज क्या खाना है? | ఏం తింటారు? |
 | Follow it | देखिए कहाँ है | ఎక్కడుందో చూడండి |
 | There in about {minutes} min | लगभग {minutes} मिनट में | సుమారు {minutes} నిమిషాల్లో |
 | , measured to the middle of the city | , शहर के बीच तक नापकर | , నగరం మధ్య వరకు లెక్కించి |
@@ -464,10 +464,10 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | Pages | पेज | పేజీలు |
 | Skip to content | सीधे सामग्री पर जाओ | నేరుగా విషయానికి వెళ్లు |
 | Twiggy Genie, start | Twiggy Genie, शुरुआत | Twiggy Genie, మొదలు |
-| Order | ऑर्डर | ఆర్డర్ |
+| Order | मँगाओ | ఆర్డర్ |
 | Browse | देखो | చూడు |
 | Group | ग्रुप | గ్రూప్ |
-| Orders | मेरे ऑर्डर | నా ఆర్డర్లు |
+| Orders | ऑर्डर | ఆర్డర్లు |
 | Profile | प्रोफ़ाइल | ప్రొఫైల్ |
 | {page}, {count} dish in the cart | {page}, कार्ट में {count} डिश | {page}, కార్ట్‌లో {count} వంటకం |
 | {page}, {count} dishes in the cart | {page}, कार्ट में {count} डिश | {page}, కార్ట్‌లో {count} వంటకాలు |

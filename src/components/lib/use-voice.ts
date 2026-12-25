@@ -48,7 +48,7 @@ function guessSpeechLang(text: string, fallback: VoiceLang): VoiceLang {
   return fallback;
 }
 
-export function useVoice({ onTranscript }: { onTranscript: (text: string) => void }) {
+export function useVoice({ onTranscript, onEnd }: { onTranscript: (text: string) => void; /** He has finished, with all that was heard. */ onEnd: (text: string) => void }) {
   const [mounted, setMounted] = useState(false);
   const [hasInput, setHasInput] = useState(false);
   const [hasOutput, setHasOutput] = useState(false);
@@ -58,10 +58,12 @@ export function useVoice({ onTranscript }: { onTranscript: (text: string) => voi
   const [notice, setNotice] = useState<string | null>(null);
   const recRef = useRef<SpeechRecognitionInstance | null>(null);
   const onTranscriptRef = useRef(onTranscript);
+  const onEndRef = useRef(onEnd);
 
   useEffect(() => {
     onTranscriptRef.current = onTranscript;
-  }, [onTranscript]);
+    onEndRef.current = onEnd;
+  }, [onTranscript, onEnd]);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -103,6 +105,7 @@ export function useVoice({ onTranscript }: { onTranscript: (text: string) => voi
       rec.interimResults = true;
       rec.maxAlternatives = 1;
       rec.continuous = false;
+      let all = '';
       rec.onresult = (event) => {
         const parts: string[] = [];
         for (let i = 0; i < event.results.length; i += 1) {
@@ -110,7 +113,7 @@ export function useVoice({ onTranscript }: { onTranscript: (text: string) => voi
           if (item) parts.push(item);
         }
         const heard = parts.join(' ').trim();
-        if (heard) onTranscriptRef.current(heard);
+        if (heard) onTranscriptRef.current(all = heard);
       };
       rec.onerror = (event) => {
         setListening(false);
@@ -126,6 +129,7 @@ export function useVoice({ onTranscript }: { onTranscript: (text: string) => voi
       };
       rec.onend = () => {
         setListening(false);
+        if (all) onEndRef.current(all);
       };
       recRef.current = rec;
       setListening(true);

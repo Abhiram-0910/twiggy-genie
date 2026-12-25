@@ -23,12 +23,15 @@ function withoutWords({ turns, chat, cart, gone, dropNote }: ReturnType<typeof u
   return told ? '' : NO_END;
 }
 
+/** Without marks and capitals, so that a comma more is no difference. */
+const plainWords = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+
 type TalkProps = { view: OrderView; voice: ReturnType<typeof useVoice> };
 
 /** What was said, what Genie answered, what he did for it, and the dishes that fit. */
 export function Talk({ view, voice }: TalkProps) {
   const desk = useTheDesk();
-  const { turns, hand, cart, chat, send, orders, startOver } = desk;
+  const { turns, hand, cart, chat, send, orders, startOver, lastHeard, voice: live } = desk;
   const [open, setOpen] = useState(false);
   const [expandedTurn, setExpandedTurn] = useState<string | null>(null);
   const [clipped, setClipped] = useState(false);
@@ -70,10 +73,17 @@ export function Talk({ view, voice }: TalkProps) {
     <section className={`view v-fit ${alone ? 'alone' : ''}`} data-expanded={expanded || undefined} data-clipped={clipped || undefined}>
       <div className="talk scroll" id="full-answer" ref={talkRef}>
         {open && turns.slice(0, -1).map((old) => <div className="past stack" key={old.id}><p className="me">{old.asked}</p><p className="steps">{old.answer?.text}</p></div>)}
-        {turn && !byHand && <p className="me">{turn.asked}</p>}
+        {turn && !byHand && (
+          <div className="said" data-spoken={lastHeard?.understood === turn.asked || undefined}>
+            <p className="me">{turn.asked}</p>
+            {lastHeard?.understood === turn.asked && plainWords(lastHeard.heard) !== plainWords(turn.asked) && (
+              <details className="heard"><summary>What I heard</summary><p>{lastHeard.heard}</p></details>
+            )}
+          </div>
+        )}
         <div className="answer-row">
           <p className="it" aria-live="polite">{says || (chat.isBusy || cart.busy ? 'One moment.' : '')}</p>
-          {voice.hasOutput && says && !chat.isBusy && (
+          {voice.hasOutput && !live.on && says && !chat.isBusy && (
             <button type="button" className="btn round" aria-label={voice.speakingId ? 'Stop reading' : 'Read it to me'} onClick={() => voice.toggleSpeaking(turn?.id ?? 'hand', says)}><Icon name={voice.speakingId ? 'stop' : 'sound'} /></button>
           )}
         </div>

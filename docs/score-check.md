@@ -1,52 +1,58 @@
 # Contest evidence
 
-The local production build was `65f82cd` on `foundation`, with application code at `418af3d`. It used PGlite on port 3001 with both provider keys empty. The independent tests through `876a6fa` use the same application code. Three findings can affect a real order. [Review log and failing assertions](../log/codex.md#fourth-review-brief-save-45)
+The production app tested here is `bd6b442` on `launch-codex`, served with PGlite on port 3001. The checks used the supplied catalogue and local accounts. Model behavior in this review came from scripts and recorded replies. The brief assigns 100 core points, with up to 30 bonus points and a final cap of 100.
 
-| Reproduced locally | Saved result |
+## Open findings that affect orders
+
+| Reproduced with a real local cart and checkout | Result |
 | --- | --- |
-| “I am allergic to eggs plus dairy” or “as well as dairy” | Manual checkout placed a ₹272 dish labelled dairy. |
-| “At most ₹500 total and under ₹600 per serving” | Manual checkout placed two ₹272 portions for ₹544. |
-| The model says it set the cart to one serving beside a three-portion bill | A typed yes placed three for ₹816. |
+| “Milk makes me break out in hives,” “Allergic to eggs, not even a trace of milk for me,” and “నాకు పాలతో అలర్జీ ఉంది. బిల్లు చూపించండి.” | A ₹272 paneer dish labelled dairy could still be ordered after each message. The profile’s stored allergy checks passed the separate direct-tool tests. [Reading regressions](../tests/review/checklist-reading.test.ts) |
+| “Per plate under ₹300 and total ₹500.” | Two portions were saved for ₹544. A strict “under ₹272” chat limit also admitted a dish at ₹272. The inclusive MCP filter behaved as documented. [Reading regressions](../tests/review/checklist-reading.test.ts) · [Boundary regressions](../tests/review/checklist-agent.test.ts) |
+| “Cancel my order” with two placed orders | A scripted `cancel_order` call without an ID cancelled the newest order. The chat case needs a branch that asks the user to select an order. [Cancellation regression](../tests/review/checklist-agent.test.ts) |
+| “Raise the budget to ₹400 total” after a ₹250 limit | The old limit still refused the ₹272 cart. The corresponding change to a 45-minute wait could be previewed and ordered. [Edit regressions](../tests/review/checklist-edits.test.ts) |
 
-## Commands and results
+## Core requirements
 
-Run the HTTP and browser checks with the local server on `127.0.0.1:3001`. The independent ordering suite uses the clock setup in its README. [Local setup](../README.md#run-it-locally) · [Independent suite setup](../tests/hidden/README.md)
+| Brief area | Enforcement and test result |
+| --- | --- |
+| Auth and data model · 10 | Better Auth handles signup, sessions and logout. The Commerce API reads the session or bearer and scopes cart, confirmation and order queries by user. The account smoke test verified signup, login, profile writes, cookies, six guarded reads and the sign-in limiter. The independent MCP isolation cases passed. The order stream now rechecks access and closes after logout. [Authentication](../src/server/auth.ts) · [Account smoke](../tests/hidden/account-smoke.mjs) · [Isolation cases](../tests/hidden/ordering.test.mjs) · [Stream access](../tests/review/checklist-commerce.test.ts) |
+| Commerce API · 15 | Seed tests compared all restaurant and dish rows to the supplied JSON. Search applied cuisine, diet, allergen, price, rating and arrival filters. The independent commerce case calculated D0001’s 38-minute ETA from preparation and distance, then checked search, preview and tracking. The five simulator states agreed across HTTP, MCP and SSE at the same clock readings. Status is derived from placement and cancellation times. A kitchen closure or price change after preview blocked the old checkout. [Search](../src/domain/search.ts) · [ETA and simulator](../tests/hidden/commerce.test.mjs) · [Price and status](../tests/review/checklist-commerce.test.ts) · [Closed kitchens](../tests/server/order-flow.test.ts) |
+| MCP server · 20 | `POST /api/eval/token` creates the profile and issues the bearer used at `/mcp`. The server exposes all nine tools with typed input and output schemas. Tests validated success and refusal payloads against each advertised schema. Official Inspector legacy and modern each searched, added, previewed, placed and tracked a ₹343 order. The unchanged black box passed 60/60, including expiry after ten real minutes and checking isolation and duplicate placement. The one tools-list revision added titles, hints, four finite bounds and an optional global sort. [Tools](../src/contract/tools.ts) · [Schemas and ranking](../tests/review/checklist-tools.test.ts) · [Inspector](../tests/hidden/inspector.sh) · [Black box](../tests/blackbox/) |
+| Agent quality · 20 | Genie calls the same MCP service. In Chromium the brief’s request found five choices, showed a ₹272 bill, replaced it with the ₹544 bill after “make it two” and placed the shown order after yes. Scripted cases covered clarification, “one more,” “remove one,” doubling and replacing the rice. After a displayed bill, “No,” “Maybe” and an ETA question produced no order even when the scripted model attempted placement. Ambiguous cancellation and the chat-reading cases above remain open. [Browser case](../tests/review/last-demo.spec.ts) · [Edits](../tests/review/checklist-edits.test.ts) · [Approval cases](../tests/review/checklist-agent.test.ts) |
+| Guardrails · 15 | Commerce checks stored diet, allergens, availability and the exact cart at checkout. At ₹2,000 a single approval was sufficient within budget. ₹2,001 required a second ID, even without a profile budget. Going above the stored budget also required another approval. The hidden suite passed 27/27, including menu-description injection, stale approval, user isolation and rule traps. The conversation-only allergy and limit failures above qualify the agent’s coverage. [Checkout](../src/server/checkout.ts) · [Exact totals](../tests/review/checklist-commerce.test.ts) · [Independent suite](../tests/hidden/) |
+| Evals · 10 | The runner grades persisted carts and orders. Its latest provider run used Haiku 5.5 on `3295fc5` and graded 33/40 sample intents and 8/8 conversations. It recorded zero constraint violations, zero orders without yes and ₹12.61 model-accounted cost. The offline recalculation found 122 and 50 MCP calls, with p95 of 6.10 s and 10.56 s. Model-call counts in that run were not recorded. The runner now measures them separately. A current scripted replay of the earlier archive graded 34/40 and 8/8, with six catalogue conflicts and zero recorded violations. [Latest raw report](../evals/runs/2026-12-24T19-15-00-905Z-cRlZIS/report.json) · [Offline metrics](../evals/regrade.md) · [Scripted replay](../tests/review/last-scripted-evals.test.ts) |
+| Engineering · 10 | The standard production build, lint and typecheck completed locally. The independent suite ran against the same application source as the real-expiry black box and Inspector. The account and security checks targeted loopback. The CI workflow is present and its hosted execution, the live deployment and final repository visibility remain release checks. [Setup](../README.md#run-it-locally) · [Architecture](../ARCHITECTURE.md) · [CI workflow](../.github/workflows/ci.yml) |
+
+## Streaming, memory and tracking
+
+| Feature | Local evidence |
+| --- | --- |
+| G1 · Streaming and trace | Chromium opened the real scripted search trace, checked for bearer and confirmation credentials in the visible text, and rendered the two bills. The trace shows summaries. Raw arguments and individual tool timestamps are absent. [Browser case](../tests/review/last-demo.spec.ts) |
+| G2 · Preference memory | History tests cover empty history, frequency, newest quantity, current dietary and allergen rules, and ownership. “From my favourite restaurant” did not pass history to the model in the independent case. [Suggestions](../tests/server/suggestions.test.ts) · [Agent regression](../tests/review/checklist-agent.test.ts) |
+| G3 · Live tracking | The HTTP test observed all five statuses over SSE and Chromium covered reconnecting after an interrupted stream. A late Placed frame could replace Delivered in the browser. [SSE test](../tests/hidden/commerce.test.mjs) · [Browser reconnect](../tests/ui/kept.spec.ts) · [Late-frame regression](../tests/review/last-demo.spec.ts) |
+
+## Bonus features
+
+| Feature | Local evidence |
+| --- | --- |
+| Voice in and out | Chromium speech fixtures verified three recognition languages, reading aloud and the tap required for spoken order approval on this build. A physical microphone and speaker remain owner checks. [Voice browser tests](../tests/ui/kept.spec.ts) |
+| Hinglish | Scripted Hinglish turns reached the real cart and checkout. Approval tests distinguish ordinary consent from a requested change. [Approval and language cases](../tests/review/freeze-order.test.ts) · [Reading regressions](../tests/review/checklist-reading.test.ts) |
+| Group orders | The unchanged HTTP cases added a friend’s items, applied each eater’s rules, verified host-only checkout and invalidated confirmation after a friend changed the basket. Chromium rendered the per-person bill. [Group HTTP tests](../tests/blackbox/group.test.ts) · [Group browser tests](../tests/ui/kept.spec.ts) |
+| Time-of-day suggestions | Tests checked India-time meal suggestions in all six cities and verified that every suggested dish obeyed the profile’s restrictions. [Suggestion tests](../tests/server/suggestions.test.ts) |
+
+### Reproduce the local results
+
+Use the production app with `TWIGGY_DB=pglite` and port 3001. The unchanged black box requires roughly ten minutes. The independent hidden suite uses its documented stepped clock during its separate run. The browser and HTTP checks exercised the same application source. [Test setup](../README.md#tests) · [Clock setup](../tests/hidden/README.md)
 
 | Command | Result |
 | --- | --- |
-| `npm run build` | Exit 0 with the default Turbopack build. It generated 27 static pages. |
-| `npm run lint` and `npm run typecheck` | Both exited 0. |
-| `npm test -- --maxWorkers=4` | 1,125 passed and five expected failures in 68 files. Four expected cases reproduce the three findings above. The fifth is the existing second-clarification case. |
-| `NODE_OPTIONS=--import=tsx TWIGGY_DB=pglite node_modules/.bin/playwright test --config tests/review/playwright.config.ts --workers=1` | 10/10. The exact README message showed five choices, a ₹272 bill and a replacement ₹544 bill. The scripted agent saved that basket after yes. Chromium rendered Placed and the status at four minutes. |
-| `BLACKBOX_QUICK=1 BASE_URL=http://127.0.0.1:3001 npm run blackbox -- --maxWorkers=1` | 59 passed. The real ten-minute expiry was skipped in quick mode. |
-| `node --test --test-concurrency=1 tests/hidden/ordering.test.mjs tests/hidden/commerce.test.mjs` | 27/27 in 26.47 s on the test clock. The server streamed every lifecycle status through Delivered and refused an expired confirmation. |
-| `node tests/hidden/account-smoke.mjs` | Signup, login and profile write returned 200. Six private reads returned 401 without a session. The local cookie was HttpOnly and SameSite=Lax. Invalid quantity returned 400. Repeated invalid sign-ins reached 429. |
-| `bash tests/hidden/inspector.sh` | Both protocol modes listed nine tools and placed and tracked a ₹343 order each. Both reported zero schema errors and 13 portability warnings. |
-| `npm test -- tests/review/last-scripted-evals.test.ts --silent=false` | 34/40 intents and 8/8 conversations. Six catalogue conflicts, zero recorded constraint violations and zero orders without yes in the replay. The old tool calls and replies ran through the current agent and a fresh local cart. |
-
-## What the local checks cover
-
-| Brief item | Evidence |
-| --- | --- |
-| M1 · Auth and data model | Account smoke and isolation checks covered signup, saved address and rules, private carts, orders, confirmations, streams and session access. [Account smoke](../tests/hidden/account-smoke.mjs) · [Schema](../src/db/schema.ts) |
-| M2 · Commerce | Quick HTTP and unit tests covered menu filters, calculated ETA, closed kitchens, cart ownership and order state. The lifecycle thresholds are 60, 90, 150 and 240 seconds. Unit tests also compare the bundled dataset to database rows and check for catalogue literals in app paths. [Black box](../tests/blackbox/) · [Independent commerce](../tests/hidden/commerce.test.mjs) |
-| M3 · MCP | `POST /api/eval/token` and `/mcp` work locally. Inspector used both Streamable HTTP paths, and HTTP tests covered confirmation ownership and cart changes. [Inspector](../tests/hidden/inspector.sh) · [Tool schemas](../src/contract/tools.ts) |
-| M4 · Genie | The ordinary typed order took two messages. Browser and in-process tests covered quantity changes, swaps, confirmation, and interruption. The three findings above qualify the source and README guarantees. [Order tests](../tests/review/last-order.test.ts) · [Browser walkthrough](../tests/review/last-demo.spec.ts) |
-| M5 · Guardrails | HTTP and unit cases covered diet, labelled allergens, closed kitchens, hostile catalogue descriptions and a second approval above ₹2,000. The allergy and price findings above reached real local checkout. [Guardrail cases](../tests/blackbox/guardrails.test.ts) |
-| M6 · Evals | The scripted run covers all 48 scenarios. The most recent provider run was Haiku 5.5 on `c288646`. It recorded 30/40 intents as graded then, 34/40 on offline regrade and 8/8 conversations. The archived run reported ₹12.4854 in model-accounted cost. [Raw report](../evals/runs/2026-12-24T13-23-27-682Z-DiRUWB/report.md) · [Offline regrade](../evals/regrade.md#review-of-the-24-december-haiku-report) |
-| G1–G3 · Trace, usual and tracking | Chromium opened the trace. Unit tests covered preference suggestions. The checkout browser rendered a four-minute status event, and the independent HTTP suite exercises SSE itself. [Suggestions tests](../tests/server/suggestions.test.ts) · [Order stream](../src/server/order-stream.ts) |
-| Bonus · Voice, Hinglish, group and India-time suggestions | Unit and local tests covered spoken approval requiring a tap, scripted Hinglish, host/friend rules and seeded time-of-day suggestions. The lead's browser suite used speech fixtures. [Approval tests](../tests/review/freeze-order.test.ts) · [Group tests](../tests/blackbox/group.test.ts) · [Suggestion tests](../tests/server/suggestions.test.ts) |
-| Engineering and documentation | The default build, lint, typecheck and local browser ran. The changed README and ARCHITECTURE text was checked against code and current tests. The owner’s AI-log paragraph is still open. [Documentation audit](../log/codex.md#c-readme-and-architecture) |
-
-## Not checked in this review
-
-| Unchecked item | Reason |
-| --- | --- |
-| Hosted signup and address edit, shared logins, guest ordering, incognito, HTTPS cookies and headers, deployed CORS and stream reconnection | not checked. The review targeted loopback only. The README lists the hosted entry points and shared accounts. |
-| Production MCP, Claude Desktop and Cursor | not checked. Both official Inspector paths ran on loopback. No remote client was paired. |
-| Neon contention, live expiry and release availability over time | not checked. The database was local PGlite and the public link was outside the review. |
-| Current provider behavior, natural Hindi, Telugu and Hinglish, physical microphone and speaker, second phone on a deployed group link, and hosted time-of-day suggestion | not checked. The local review used scripted or recorded model steps, Chromium and the local database. |
-| Public repository visibility, GitHub creation time, five-day commit coverage, secret history scan, dependency upgrade, common-password screening and paid quota behavior | not checked. No publication, security scan, dependency change or paid traffic was part of this check. The first local commit dates to 22 December at 18:45 UTC. |
-| Owner's walkthrough and AI-log paragraph | not checked. Both require the owner's own account of the work. |
-
-The lead reported 60/60 in the full black box on application commit `418af3d`, with real expiry in 609 seconds. This session used quick mode. The lead also reported 109 browser passes with three picture-only skips and an offline security scan with zero FAIL and three LOOK categories on that build. Earlier reviews and the lead's run record are in [log/codex.md](../log/codex.md) and [log/claude.md](../log/claude.md#repair-round-2-night-of-24-december-finish-claude-code-45md-part-1).
+| `npm run build` | Exit 0, with a temporary-filesystem cache warning. |
+| `npm run lint` and `npm run typecheck` | Both exit 0. |
+| `npm test -- --maxWorkers=4` | 1,304 passed and nine expected failures in 76 files. Eight expected failures are agent handoffs from this review. |
+| `BASE_URL=http://127.0.0.1:3001 npm run blackbox -- --maxWorkers=1` | 60/60 in 607 seconds, including real expiry. |
+| `node --test --test-concurrency=1 tests/hidden/ordering.test.mjs tests/hidden/commerce.test.mjs` | 27/27 with the stepped clock. |
+| `bash tests/hidden/inspector.sh` | Legacy and modern both completed. Each reported zero schema errors and 13 portability warnings. Native Chromium also listed all nine tools directly from the local Inspector origin. |
+| `node tests/hidden/account-smoke.mjs` | Signup, login, profile write, guarded reads, quantity validation and rate limiting verified. |
+| `npm run test:ui -- --workers=1 tests/ui/kept.spec.ts tests/ui/by-hand.spec.ts tests/ui/states.spec.ts` | 33/33 focused Chromium tests. |
+| `NODE_OPTIONS=--import=tsx TWIGGY_DB=pglite node_modules/.bin/playwright test -c tests/review/playwright.config.ts --workers=1` | Ten passed. The late status case failed as expected. |
+| `security-check`, `gitleaks git` and `npm audit --package-lock-only` | Zero scanner failures, zero history findings and four moderate npm advisories in the development dependency chain below Drizzle Kit. [Review notes](../log/codex.md#final-local-verification) |

@@ -53,12 +53,15 @@ async function runTool(name: ToolName, userId: string, args: Record<string, unkn
 function buildServer(userId: string): McpServer {
   const server = new McpServer({ name: 'twiggy', version: '0.1.0' }, { instructions: INSTRUCTIONS });
   for (const name of Object.keys(TOOLS) as ToolName[]) {
-    const { description, input, output, readOnly } = TOOLS[name];
+    const { title, description, input, output, readOnly, destructive, idempotent } = TOOLS[name];
     const callback = (args: Record<string, unknown>) => runTool(name, userId, args);
     // Loose, so that unknown arguments reach sortArguments instead of vanishing.
     server.registerTool(
       name,
-      { description, inputSchema: (input as z.ZodObject).loose(), outputSchema: output, annotations: { readOnlyHint: readOnly, openWorldHint: false } },
+      {
+        title, description, inputSchema: (input as z.ZodObject).loose(), outputSchema: output,
+        annotations: { readOnlyHint: readOnly, openWorldHint: false, destructiveHint: destructive, idempotentHint: idempotent },
+      },
       callback as ToolCallback<z.ZodObject>,
     );
   }

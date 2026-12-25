@@ -1,0 +1,160 @@
+import { expect, describe, it } from 'vitest';
+import { sentencesIn } from '@/agent/sentences';
+import { updateCartItem } from '@/server/cart';
+import { YES_MS } from '@/voice/yes';
+import { must } from '../server/helpers';
+import { bill, DISH, speak } from './helper';
+
+/** A bill for 272 rupees that was read aloud to its end. */
+async function atTheQuestion(over = {}) {
+  const talk = await speak(over);
+  const turn = await talk.say('I want kadai paneer', { script: bill() });
+  expect(turn.say).toEqual({ text: expect.stringMatching(/^I took the best rated one\. 1 Kadai Paneer \(Regular\) from .+, there in about \d+ minutes\. The total is ₹272\. Shall I place the order\?$/), receipt_id: turn.receipt!.receipt_id });
+  return talk;
+}
+
+describe('a spoken yes orders when all four conditions hold', () => {
+  it.each(['Yes', 'yes, place the order', 'haan, order kar do', 'हाँ, ऑर्डर कर दो', 'అవును, ఆర్డర్ చేయండి'])('%s', async (words) => {
+    const { say, read, orders } = await atTheQuestion();
+    expect(await read()).toBe(true);
+    const turn = await say(words);
+    expect(turn).toMatchObject({ outcome: 'ordered', order: { total: 272 } });
+    expect(turn.say!.receipt_id).toBeUndefined();
+    expect(await orders()).toBe(1);
+    // Once and never again: the bill is gone.
+    await say(words, { script: ['What would you like?'] });
+    expect(await orders()).toBe(1);
+  });
+  it('and with the transcript that the voice model writes', async () => {
+    const { say, read, orders, stateOf } = await atTheQuestion();
+    expect(await read((await stateOf()).aloud!.text.replace('₹272', '272 rupees'))).toBe(true);
+    await say('Yes, place the order.', { heard: 'Place the order.' });
+    expect(await orders()).toBe(1);
+  });
+});
+
+describe('condition 1: the newest bill, unchanged, and no other question open', () => {
+  it('a cart that changed after the reading: nothing is ordered, and the new bill comes', async () => {
+    const { user, say, read, orders } = await atTheQuestion();
+    await read();
+    must(await updateCartItem(user.id, { dish_id: DISH, quantity: 2 }));
+    const turn = await say('Yes');
+    // Dish, kitchen and time by name, not only the number.
+    expect(turn).toMatchObject({ outcome: 'receipt', receipt: { receipt: { total: 544 } }, say: { text: expect.stringMatching(/2 Kadai Paneer \(Regular\) from .+ minutes\. The total is ₹544\. Shall I place the order\?$/) } });
+    expect(await orders()).toBe(0);
+    // The new bill has to be read as well.
+    expect(await say('Yes')).toMatchObject({ outcome: 'receipt' });
+    expect(await orders()).toBe(0);
+  });
+  it('another question stands open: the yes belongs to that one', async () => {
+    const { say, read, orders } = await atTheQuestion();
+    await read();
+    await say('how spicy is it?', { script: ['Spice 4 of 5. Do you want a lassi with it?'] });
+    await read();
+    const turn = await say('Yes', { script: [[['place_order']], 'I will add one.'] });
+    expect(turn.tool_calls).toMatchObject([{ name: 'place_order', refusal_code: 'CONFIRMATION_INVALID' }]);
+    expect(await orders()).toBe(0);
+  });
+  it('the report names an older bill', async () => {
+    const { say, read, orders } = await atTheQuestion();
+    expect(await read(undefined, 'rcp_other')).toBe(false);
+    await say('Yes');
+    expect(await orders()).toBe(0);
+  });
+});
+
+describe('condition 2: read aloud, right and to its end', () => {
+  it.each([
+    ['never reported, because he interrupted it', undefined],
+    ['another total', '1 Kadai Paneer (Regular). The total is ₹372. Shall I place the order?'],
+    ['the total and a second sum', '1 Kadai Paneer (Regular). The total is ₹272, was ₹350. Shall I place the order?'],
+    ['no total', '1 Kadai Paneer (Regular). Shall I place the order?'],
+  ])('%s: asks once more, and orders on the next yes when that was read', async (_, said) => {
+    const { say, read, orders } = await atTheQuestion();
+    if (said) expect(await read(said)).toBe(false);
+    const again = await say('Yes');
+    expect(again).toMatchObject({ outcome: 'receipt', say: { text: expect.stringMatching(/^Let me ask once more.+₹272\. Shall I place the order\?$/) } });
+    expect(await orders()).toBe(0);
+    expect(await read()).toBe(true);
+    expect(await say('Yes')).toMatchObject({ outcome: 'ordered' });
+  });
+});
+
+describe('condition 3: a total within the budget and 2,000 rupees', () => {
+  it.each([['above the budget', { budget: 200 }, 1], ['above 2,000 rupees', {}, 8]])('%s: only a tap', async (_, over, quantity) => {
+    const { say, read, orders, stateOf } = await speak(over);
+    await say('kadai paneer', { script: bill(DISH, quantity) });
+    expect(await read()).toBe(true);
+    const turn = await say('Yes');
+    expect(turn).toMatchObject({ outcome: 'receipt', say: { text: expect.stringContaining('tap the button') } });
+    expect(turn.say!.receipt_id).toBeUndefined();
+    expect((await stateOf()).receipt).not.toBeNull();
+    await say('Yes');
+    expect(await orders()).toBe(0);
+  });
+});
+
+describe('condition 4: all of what was heard is a clear yes, in time', () => {
+  it.each(['yes whatever you know', 'Yeah, he said so on the phone', '', 'mm hmm', 'yes?'])('unclear, "%s": once more, then only a tap', async (heard) => {
+    const { say, read, orders } = await atTheQuestion();
+    await read();
+    expect((await say('Yes.', { heard })).say!.text).toContain('once more');
+    await read();
+    const tap = await say('Yes.', { heard });
+    expect(tap.say).toEqual({ text: expect.stringContaining('tap the yes button') });
+    expect(await read()).toBe(false);
+    expect(await say('Yes')).toMatchObject({ outcome: 'receipt' });
+    expect(await orders()).toBe(0);
+  });
+  it('"yes, but make it two" is a change', async () => {
+    const { say, read, orders } = await atTheQuestion();
+    await read();
+    const turn = await say('Make it two.', { heard: 'Yes, but make it two.', script: [[['update_cart_item', { dish_id: DISH, quantity: 2 }]], [['preview_order']], 'Two now.'] });
+    expect(turn).toMatchObject({ outcome: 'receipt', receipt: { receipt: { total: 544 } } });
+    expect(await orders()).toBe(0);
+  });
+  it('"yes, but no peanuts", cleaned to "Yes": the rule holds and the bill is over', async () => {
+    const { say, read, orders } = await atTheQuestion();
+    await read();
+    const turn = await say('Yes.', { heard: 'Yes, but no peanuts.', script: [[['preview_order']], 'Checked again.'] });
+    expect(turn.tool_calls[0]!.args).toMatchObject({ exclude_allergens: ['peanut'] });
+    expect(turn.say!.text).toMatch(/^I also heard no peanut, and I keep to that\. /);
+    expect(await orders()).toBe(0);
+  });
+  it('21 seconds after the question', async () => {
+    const { say, read, orders, change, stateOf } = await atTheQuestion();
+    await read();
+    await change({ aloud: { ...(await stateOf()).aloud, read_at: Date.now() - YES_MS - 1000 } });
+    expect((await say('Yes')).say!.text).toContain('once more');
+    expect(await orders()).toBe(0);
+  });
+  it('the reading cannot be reported a second time to win time', async () => {
+    const { read, stateOf } = await atTheQuestion();
+    await read();
+    const { read_at } = (await stateOf()).aloud!;
+    expect(await read()).toBe(false);
+    expect((await stateOf()).aloud!.read_at).toBe(read_at);
+  });
+});
+
+it('a bill from a typed message was never read aloud, so a spoken yes to it asks first', async () => {
+  const { say, orders, read } = await speak();
+  expect((await say('kadai paneer', { heard: null, script: bill() })).say).toBeUndefined();
+  expect(await read()).toBe(false);
+  expect(await say('Yes')).toMatchObject({ outcome: 'receipt', say: { text: expect.stringContaining('once more') } });
+  await read();
+  expect(await say('Yes')).toMatchObject({ outcome: 'ordered', text: sentencesIn('English').placed });
+  expect(await orders()).toBe(1);
+});
+
+it('the way without the live voice: the rules of both texts hold, and a yes orders nothing', async () => {
+  const { say, read, orders } = await speak();
+  await say('kadai paneer', { script: bill() });
+  await read();
+  const turn = await say('Yes', { live: undefined });
+  expect(turn).toMatchObject({ outcome: 'receipt', text: expect.stringContaining('tap') });
+  expect(turn.say).toBeUndefined();
+  const next = await say('Something spicy', { heard: 'something spicy no peanuts', live: undefined, script: [[['search_restaurants', {}]], 'Here.'] });
+  expect(next.tool_calls[0]!.args).toMatchObject({ exclude_allergens: ['peanut'] });
+  expect(await orders()).toBe(0);
+});

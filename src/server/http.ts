@@ -15,7 +15,7 @@ export function reply(result: Result<object>): Response {
 const bearerOf = (request: Request) => request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
 
 /** The session cookie of the web app, or a bearer token. */
-async function currentUser(request: Request): Promise<string | undefined> {
+export async function currentUser(request: Request): Promise<string | undefined> {
   const token = bearerOf(request);
   if (token) return (await findToken(token))?.userId;
   return (await auth.api.getSession({ headers: request.headers }))?.user.id;

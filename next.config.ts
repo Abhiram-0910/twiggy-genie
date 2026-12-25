@@ -8,6 +8,8 @@ const contentSecurityPolicy = [
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
+  // The voice: the browser talks to the Live API of Google directly.
+  "connect-src 'self' wss://generativelanguage.googleapis.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

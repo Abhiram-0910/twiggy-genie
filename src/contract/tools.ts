@@ -20,8 +20,8 @@ export const updateInputSchema = z.strictObject({
   quantity: z.number().int().min(0).max(MAX_QUANTITY).describe('The new quantity. 0 removes the dish.'),
 });
 export const previewInputSchema = z.strictObject({
-  max_total: z.number().positive().optional().describe('Hard limit in rupees, if the user named one'),
-  max_eta_minutes: z.number().positive().optional().describe('Hard limit in minutes, if the user named one'),
+  max_total: z.number().positive().max(Number.MAX_VALUE).optional().describe('Hard limit in rupees, if the user named one'),
+  max_eta_minutes: z.number().positive().max(Number.MAX_VALUE).optional().describe('Hard limit in minutes, if the user named one'),
   ...askInputShape,
 });
 export const placeInputSchema = z.strictObject({
@@ -57,6 +57,7 @@ export const TOOLS = {
     input: searchInputSchema,
     output: output(searchResultSchema),
     readOnly: true,
+    title: 'Search restaurants', destructive: false, idempotent: true,
     description:
       'Find restaurants with dishes that fit. The diet and allergens of the user always apply and cannot be turned off. '
       + 'If the user names a food to avoid or a diet in the conversation, pass exclude_allergens and diet. '
@@ -67,12 +68,14 @@ export const TOOLS = {
     input: menuInputSchema,
     output: output(menuSchema),
     readOnly: true,
+    title: 'Get menu', destructive: false, idempotent: true,
     description: 'All 25 dishes of one restaurant. Each says if this user may order it, and why not.',
   },
   add_to_cart: {
     input: addInputSchema,
     output: output(cartSchema),
     readOnly: false,
+    title: 'Add to cart', destructive: true, idempotent: false,
     description:
       'Add a dish by its id. Names repeat, so always use the dish_id from search_restaurants or get_menu. '
       + 'Refuses dishes that break the diet or hold an allergen of the user. One restaurant per cart. '
@@ -82,18 +85,21 @@ export const TOOLS = {
     input: updateInputSchema,
     output: output(cartSchema),
     readOnly: false,
+    title: 'Update cart item', destructive: true, idempotent: true,
     description: 'Set the quantity of a dish that is in the cart. 0 removes it.',
   },
   view_cart: {
     input: noInputSchema,
     output: output(cartSchema),
     readOnly: true,
+    title: 'View cart', destructive: false, idempotent: true,
     description: 'The cart of this user with prices and total.',
   },
   preview_order: {
     input: previewInputSchema,
     output: output(previewSchema),
     readOnly: false,
+    title: 'Preview order', destructive: true, idempotent: false,
     description:
       `Check the cart and get a receipt plus a confirmation_id that is valid for ${CONFIRMATION_MINUTES} minutes. Orders nothing. `
       + 'Pass max_total, max_eta_minutes, exclude_allergens and diet when the user named them. '
@@ -103,6 +109,7 @@ export const TOOLS = {
     input: placeInputSchema,
     output: output(orderSchema),
     readOnly: false,
+    title: 'Place order', destructive: true, idempotent: true,
     description:
       'Place the order. Only after the user saw the receipt and said yes. Needs the confirmation_id from preview_order. '
       + `Over ${ASK_AGAIN_ABOVE.toLocaleString('en-IN')} rupees or over the budget of the profile the first call orders nothing and returns `
@@ -113,12 +120,14 @@ export const TOOLS = {
     input: orderInputSchema,
     output: output(orderSchema),
     readOnly: true,
+    title: 'Track order', destructive: false, idempotent: true,
     description: 'Status of an order. The status comes from a simulator.',
   },
   cancel_order: {
     input: orderInputSchema,
     output: output(orderSchema),
     readOnly: false,
+    title: 'Cancel order', destructive: true, idempotent: true,
     description: 'Cancel an order. Possible only while it is PLACED or ACCEPTED.',
   },
 } as const;

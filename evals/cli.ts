@@ -13,11 +13,16 @@ export function saveReport(report: Report, output: string, commit: string, date 
   const directory = into ?? mkdtempSync(join(output, `${date.replace(/[:.]/g, '-')}-`));
   const { suites } = report;
   const number = (value: number | null, digits = 2) => value === null ? '—' : value.toFixed(digits);
+  const recorded = (value: number | null) => value ?? 'not recorded';
   const rows = Object.entries(suites).map(([name, counts]) => [
     name, `${counts.completed_cases}/${counts.planned}`, counts.task_successes, number(counts.task_success_rate === null ? null : counts.task_success_rate * 100),
     counts.constraint_violations, number(counts.average_tool_calls), number(counts.median_latency_ms), number(counts.p95_latency_ms),
     number(counts.rupees, 4), counts.cases_with_unknown_cost, counts.needless_questions, counts.orders_without_yes,
   ].join(' | '));
+  const trace = Object.entries(suites).map(([name, counts]) => `| ${[
+    name, recorded(counts.total_tool_calls), counts.observed_tool_calls, recorded(counts.model_calls),
+    counts.turns_with_model_call_counts, recorded(counts.refused_tool_calls), recorded(counts.blocked_rule_attempts),
+  ].join(' | ')} |`);
   const details = report.results.map(({ id, success, failure, violations, data_conflict }) => {
     const notes = [failure, ...violations, data_conflict].filter(Boolean).join('. ').replace(/[|\r\n]/g, ' ');
     return `| ${id} | ${success ? 'Pass' : 'Fail'} | ${notes || '—'} |`;
@@ -28,6 +33,9 @@ export function saveReport(report: Report, output: string, commit: string, date 
     '| Suite | Cases run / planned | Successes | Success % | Violations | Avg tool calls | Median ms | P95 ms | Observed ₹ | Unknown-cost cases | Needless questions | Orders without yes |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map((row) => `| ${row} |`), '',
+    '| Suite | Total MCP calls | Observed MCP calls | Model calls | Turns with model counts | Refused calls | Blocked rule attempts |',
+    '| --- | --- | --- | --- | --- | --- | --- |', ...trace, '',
+    'Blocked attempts include food, limit, availability and confirmation refusals. Violations above describe recorded rule breaches. Success still requires the requested outcome.', '',
     '| Case | Result | Findings |', '| --- | --- | --- |', ...details, '',
   ].join('\n');
   for (const [name, text] of [['report.json', JSON.stringify({ date, commit, ...report }, null, 2) + '\n'], ['report.md', markdown]] as const) {
@@ -90,7 +98,7 @@ async function main() {
       // A free model that refuses twice in a row has used up its limit. Going on would count that as faults of the agent.
       refusedInARow = failure === 'MODEL_UNAVAILABLE' ? refusedInARow + 1 : 0;
       if (refusedInARow === 2) return false;
-      const calls = turns.reduce((sum, { reply }) => sum + (reply.usage.input_tokens ? reply.tool_calls.length + 1 : 0), 1);
+      const calls = turns.reduce((sum, { model_calls }) => sum + (model_calls ?? 0), 1);
       await wait(Math.max(0, (calls * 60_000) / perMinute - latency_ms));
       return true;
     },

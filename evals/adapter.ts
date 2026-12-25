@@ -4,6 +4,6 @@ import type { Snapshot } from './http';
 
 export type EvalBackend = {
   start(profile: Intent['profile']): Promise<string>;
-  run: typeof runGenie;
+  run(conversation: Parameters<typeof runGenie>[0]): Promise<Awaited<ReturnType<typeof runGenie>> & { model_calls?: number }>;
   snapshot(token: string): Promise<Snapshot>;
 };

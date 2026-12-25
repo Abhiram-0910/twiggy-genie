@@ -48,9 +48,10 @@ export const modelById = (id: string) => (id.startsWith('gemini-') ? freeModel(i
 /** Without a spare: for the evals, where another model must not answer unnoticed. */
 export const single = (model: LanguageModelV4): Brain => ({ model, used: () => model.modelId });
 
-export function defaultBrain(): Brain | null {
+/** `free` false: nothing of this visitor may go to the free tier of Google, see src/voice/country.ts. */
+export function defaultBrain(free = true): Brain | null {
   const main = paidModel(MAIN_MODEL);
-  const spare = freeModel(SPARE_MODEL);
+  const spare = free ? freeModel(SPARE_MODEL) : null;
   if (main && spare) return withSpare(main, spare);
   const only = main ?? spare;
   return only && single(only);

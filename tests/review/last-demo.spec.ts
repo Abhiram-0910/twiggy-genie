@@ -17,7 +17,7 @@ async function submit(page: Page, message: string) {
   await page.locator('.say form button[type=submit]').click();
 }
 
-test('follows the four README steps in the built browser UI with the current agent and a scripted model', async ({ page }) => {
+async function checkOrderInBrowser(page: Page, lateEvent: boolean) {
   const user = await newUser({ city: 'Bengaluru' });
   const profile = (await loadProfile(user.id))!;
   const scripts: (Script | null)[] = [
@@ -34,7 +34,8 @@ test('follows the four README steps in the built browser UI with the current age
     const afterFourMinutes = new Date(placedAt.getTime() + 240_000);
     return route.fulfill({
       contentType: 'text/event-stream',
-      body: `data: ${JSON.stringify({ ...placed, ...orderProgress(placedAt, null, afterFourMinutes) })}\n\n`,
+      body: `data: ${JSON.stringify({ ...placed, ...orderProgress(placedAt, null, afterFourMinutes) })}\n\n`
+        + (lateEvent ? `data: ${JSON.stringify(placed)}\n\n` : ''),
     });
   });
 
@@ -66,12 +67,14 @@ test('follows the four README steps in the built browser UI with the current age
     await expect(page.getByRole('button', { name: new RegExp(`^${city} `) })).toBeVisible();
   }
   await page.getByRole('button', { name: /^Bengaluru / }).click();
+  await expect(page.getByRole('button', { name: /^Bengaluru / })).toBeHidden();
 
   await submit(page, request);
   const trace = page.getByRole('button', { name: /dishes checked, 5 fit/ });
   await expect(trace).toBeVisible();
   await trace.click();
   await expect(page.locator('.steps li').first()).toBeVisible();
+  await expect(page.locator('.steps')).not.toContainText(/(?:Bearer\s|(?:twg|conf)_[A-Za-z0-9_-]{12})/);
   await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toBeEnabled();
 
   await submit(page, 'make it two');
@@ -85,9 +88,13 @@ test('follows the four README steps in the built browser UI with the current age
   } finally {
     deliver.resolve();
   }
-  await expect(page.locator('.word')).toHaveAttribute('aria-label', 'Delivered');
   expect(sent).toEqual([request, 'make it two', 'yes']);
   expect(must(await listOrders(user.id)).orders).toMatchObject([
     { status: 'PLACED', total: 544, items: [{ dish_id: dish, quantity: 2, unit_price: 272 }] },
   ]);
-});
+  if (lateEvent) test.fail(true, 'Site handoff: a late stream event can roll the visible status backward.');
+  await expect(page.locator('.word')).toHaveAttribute('aria-label', 'Delivered');
+}
+
+test('follows the four README steps in the built browser UI with the current agent and a scripted model', ({ page }) => checkOrderInBrowser(page, false));
+test('keeps Delivered when an older Placed event arrives late', ({ page }) => checkOrderInBrowser(page, true));

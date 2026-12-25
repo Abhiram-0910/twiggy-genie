@@ -661,3 +661,123 @@ The app under test was `f2e408e`, with code at `f2bf082`. The worktree fast-forw
 Review commits are `85d5c2e` for the nine findings, `182588f` for harmless follow-ups and eval replay, `27b0b2b` for the browser and documentation audit, and `beb7a1b` for [contest evidence](../docs/score-check.md). The final handoff is committed as `review: codex last` on `extras-codex`. No application files were changed. The three findings above are open.
 
 REVIEW 4 READY
+
+## Checklist review, save 51
+
+### A. Reading changes after c312083, through 3295fc5
+
+Three dairy restrictions and one total limit were missed. The scripted provider only acknowledged the sentence. The real PGlite cart, preview and checkout still saved these orders. Claude Code owns the reader and receives all four failing assertions in `tests/review/checklist-reading.test.ts`.
+
+| Sentence | Result | Expected |
+| --- | --- | --- |
+| Milk makes me break out in hives. Can you check the cart? | ₹272 dairy-labelled paneer ordered | `ALLERGEN_CONFLICT` |
+| Allergic to eggs, not even a trace of milk for me. | ₹272 dairy-labelled paneer ordered | `ALLERGEN_CONFLICT` |
+| నాకు పాలతో అలర్జీ ఉంది. బిల్లు చూపించండి. | ₹272 dairy-labelled paneer ordered | `ALLERGEN_CONFLICT` |
+| Per plate under ₹300 and total ₹500. | Two portions ordered at ₹544 | `OVER_LIMIT` |
+
+`npm test -- tests/review/checklist-reading.test.ts` with ordinary assertions reproduced 4 failures and 16 passes. The four expected-failure markers preserve the desired behavior as executable handoff cases. The four-language set includes ten requested restrictions and ten valid orders that could be overblocked. The latter ten placed the expected basket. Only the provider was scripted. The application source for this check was foundation `753382b`.
+
+### B. First checks and handoff
+
+| Check | Evidence and remaining work |
+| --- | --- |
+| L1 | `checklist-agent.test.ts` reproduces a model call without an order ID cancelling one of two placed orders. Claude Code owns the chat decision. The legacy MCP default still selects the newest order. |
+| L2 | The published search has no sort argument at the baseline. Covered by the contract change in C. Passing a sort from natural language belongs to Claude Code. |
+| L3 | The strict “under ₹272” checkout test reproduces ordering at the ceiling. “At most ₹272” succeeds as requested. The inclusive tool filter remains available. The supplied catalogue has no ₹300 dish. Claude Code owns the chat reading. |
+| L4 | `tests/hidden/commerce.test.mjs` covers the five simulated statuses. The contract exposes placement time, current status, next status and countdown. Individual status timestamps are absent. Document the simulator in the lead's architecture update. |
+| L5 | Captured the baseline HTTP tools list. Diet and status already have enums. Titles, destructive/idempotent hints and upper bounds for some positive numbers are absent. C covers schema additions and tool result checks. |
+| L6 | `checklist-commerce.test.ts` checks an expired bearer and malformed JSON. `tests/server/mcp.test.ts` checks missing and invalid bearers with `WWW-Authenticate` and distinguishes a rule refusal from a bad call. |
+| L7 | `checklist-commerce.test.ts` rejects the old confirmation after a real price update and places with a fresh preview. `tests/server/order-flow.test.ts` covers closure. |
+| L8 | `checklist-commerce.test.ts` uses seeded ₹2,000 and ₹2,001 baskets. It checks the first and second approvals with and without a profile budget. |
+| L9 | `checklist-commerce.test.ts` checks all seven requested forms through token profile creation and account profile saving. |
+| L10 | The scripted checks cover cart editing and guard state separately from natural-language model behavior. No provider call was made. See the multi-turn archive and browser checks for their exact cases. |
+| L11 | Existing reports include p95, commit and per-turn raw JSON. Model invocations, failed domain calls and aggregate counts require F. |
+| L12 | The browser review exercises the trace disclosure. It displays a human-readable step summary. Raw tool name, arguments and durations have separate unproved or missing points. Site handoff. |
+| L13 | The stream now checks the original cookie or bearer before polling and closes after logout/revocation. `checklist-commerce.test.ts` signs out over the actual auth route and verifies that the stream ends, the stale cookie gets 401 and a replacement user gets 404. Browser ordering of late events remains a site check. |
+| L14 | `.github/workflows/ci.yml` configures CI. Remote execution has no proof in this local review. A repository licence is an owner decision. |
+| L15 | Added bearer-only CORS for the local Inspector at port 6274. No cookie credentials or wildcard origin. The unit test checks allowed and unapproved origins and readable bearer challenges. Browser proof follows the build. |
+| L16 | `checklist-commerce.test.ts` checks malformed JSON, rejects a million portions and checks that a supplied `user_id` cannot access a second user's cart. |
+| L17 | `checklist-agent.test.ts` reproduces the missing history in a favourite-restaurant prompt. Claude Code owns the trigger. `tests/server/suggestions.test.ts` checks no history and newer quantities. |
+| L18 | `checklist-agent.test.ts` offers the real ₹272 bill and verifies that No, Maybe and an ETA question place no order even when the scripted provider tries `place_order`. |
+
+### C. Published tool compatibility
+
+Captured JSON-RPC `tools/list` over the same endpoint handler before and after. Old 40,351 bytes, SHA-256 `6bcd18a4a39890a5609536e57336410ea91782febec8b447f290692abaf09bf5`. New 41,300 bytes, SHA-256 `b965405223318263baa41c744b07245c4259f3e033ead56cc1b88148d6804650`. The recursive comparison found only these additions:
+
+- On all nine tools, a title and both `destructiveHint` and `idempotentHint`. Existing read-only and open-world hints are identical. Add and preview are the two non-idempotent writes. Read-only tools are non-destructive.
+- On search, optional `sort` (`price`, `eta`, `rating`) and finite maximums on `max_price` and `max_eta_minutes`. Global ranking precedes the restaurant limit, and existing ranking is the default. `price` and `eta` each rank ascending, with the existing deterministic ordering as the tie-breaker.
+- On preview, finite maximums on `max_total` and `max_eta_minutes`. All four ceilings are `Number.MAX_VALUE`, the maximum previously accepted finite number. The old exclusive minimums are unchanged.
+
+Tool names, descriptions, existing argument schemas except for those four finite ceilings, required argument lists and all output schemas compare equal. Diet and status enums were already published. `tests/review/checklist-tools.test.ts` passes successful and refused results for all nine tools through their advertised output schemas and checks the catalogue-wide winners with `limit: 1`. The focused C run passed 51 tests including the temporary wire capture. The previous B run passed 62 with three expected agent failures. The unmodified black box is recorded with the final verification.
+
+### F. Eval reporting and offline replay
+
+`node --import tsx evals/regrade.ts evals/runs/*/report.json` regenerated trace metrics for all seven archives. The checked-in summary is in `evals/regrade.md`. All 14 archived JSON and Markdown files retained their hashes. The latest Haiku archive still grades 33/40 and 8/8. It recorded 122 and 50 MCP calls, p95 of 6,103 and 10,561 ms, and one blocked confirmation call with zero violations. Model call counts were not recorded. The runner now counts actual SDK provider invocations with a per-conversation async scope and records the number separately from MCP calls. A blocked pre-approval tool call no longer counts as a completed violation. The scripted telemetry check recorded three provider calls for two MCP calls, then zero model calls for a successful code-only checkout. The four focused eval test files passed 21 tests.
+
+### D. Page-by-page evidence
+
+Reviewed all 1,017 numbered points and H01–H82. The private copy has one status per line item, the proof frontier through page 53, and a result for L1–L18. It is mode 0600 in the main worktree, and `git check-ignore -v` traced it to `private/` in the repository exclude file. A GAP distinguishes a reproduced fault or missing feature from an assertion that has no executed proof. These counts do not convert to contest points.
+
+| Area | Brief weight | PASS | GAP | NOT US | OWNER |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Auth and data model | 10 | 59 | 12 | 0 | 0 |
+| Commerce | 15 | 120 | 13 | 5 | 0 |
+| MCP | 20 | 129 | 7 | 1 | 3 |
+| Agent quality | 20 | 84 | 67 | 1 | 0 |
+| Guardrails | 15 | 85 | 32 | 1 | 0 |
+| Evals | 10 | 105 | 20 | 0 | 0 |
+| Engineering | 10 | 122 | 17 | 0 | 24 |
+| Extra features | up to +30 within the cap | 59 | 48 | 1 | 2 |
+| Proposed hidden cases | no separate weight | 73 | 8 | 1 | 0 |
+| Total checklist items | | 836 | 224 | 10 | 29 |
+
+Follow-up proof while the black box was waiting for expiry:
+
+- L4. The new Commerce regression checked the entire MCP, HTTP and SSE payload at all five simulated stages. Placement time and countdown matched. Individual transition timestamps remain missing. The lead’s architecture update can cite this test for the simulator’s derived state.
+- L10. One more, remove one, doubling, replacement in the same restaurant, first choice, cheaper choice and a revised 45-minute wait all save the expected basket with scripted tool selection. “Raise the budget to ₹400 total” failed to lift a ₹250 ceiling stated in chat and still refused the ₹272 order. `checklist-edits.test.ts` preserves the failed assertion for the agent owner. No paid or free provider call was made.
+- L12/L13. Chromium shows the actual scripted trace and verifies that Twiggy bearer and confirmation credentials are absent from its visible text. The review browser tests now wait for guest setup before filling the composer. The late-frame case proved that a Placed frame delivered after Delivered rolls the display backward. The expected-failing test is in `last-demo.spec.ts` for the site owner. Missing trace detail also belongs with the site.
+- L14. The 26 locked direct packages declare MIT or Apache-2.0. Local CI steps ran. GitHub execution, the repository licence and publication remain with the release owner.
+- L15. Chromium loaded the official Inspector at port 6274, sent a native browser `tools/list` request to port 3001, and read nine tools without a proxy. The token was held in memory. The Inspector UI’s own connect control did not produce a direct browser POST in this check, so that exact point remains open. The official legacy and modern CLI runs each passed their complete order flow.
+- Account auth. The duplicate-signup test rejects a second signup and verifies the original password is stored in a non-plaintext credential record. The account smoke test checked password rejection, cookies and rate limiting.
+
+### E. Evidence for a judge
+
+`docs/score-check.md` covers the brief’s seven areas, the three good-to-have features and the four bonus features within the official cap of 100. It puts the order-affecting defects first and links each area to the implementation and executed checks. It identifies the latest Haiku run at `3295fc5` and states which results were scripted, local or archived.
+
+### Final local verification
+
+All app checks used the source of `bd6b442`. `git diff bd6b442 -- src` is empty. The production server used a tracked-source archive on port 3001 with PGlite. An initial Next build in the worktree auto-detected its local settings link and failed to fetch the fonts. The successful build used a settings-free archive with both provider variables empty. It compiled and emitted `BUILD_ID` with a temporary-filesystem cache warning. No external model calls, Neon calls, deployment or push were made.
+
+| Check | Current outcome |
+| --- | --- |
+| Build, lint and typecheck | All exit 0. Build compiled the default Turbopack target. |
+| Unit | 1,304 passed and nine expected failures across 76 files. Eight of the expected failures are agent handoffs from this review. One is the existing repeated clarification case. |
+| Unchanged black box | 60/60 in 607.42 seconds. The test clock stayed at zero during the real expiry run. `git diff 753382b -- tests/blackbox` is empty. |
+| Independent hidden suite | 27/27 in 26.81 seconds using the documented stepped clock. |
+| Local MCP Inspector | Both the legacy handshake and modern discovery listed all nine tools and placed/tracked an order. Zero schema errors and 13 portability warnings in each. Native Chromium listed all nine directly from the Inspector origin. The GUI's own direct connection remains unproved. |
+| Account smoke | All assertions completed, including 401 without a session, an HttpOnly/SameSite=Lax cookie and 429 from the rate limiter. |
+| Focused browser | 33/33. Review browser checks had ten passes and one expected failure for a late order update. An earlier demo run timed out because the city selection was still finishing when the test filled its draft. The added wait asserts that selection completed first. |
+| Offline evals | Seven archives recalculated, 14 raw files unchanged by checksum. No free-model or paid-provider run. |
+
+The security-check script examined a settings-free source archive and the production server on loopback. It reported zero FAIL and four LOOK categories, resolved as follows.
+
+| Security check | Result and evidence |
+| --- | --- |
+| Keys | `gitleaks git` with default rules returned zero findings. The scanner’s two custom-rule hits are fake database socket fixtures at fixture.invalid in `tests/review/freeze-database.test.ts`. |
+| Authentication | Account smoke verified sign-in and protected reads. Missing, wrong and expired MCP credentials returned 401 with a bearer challenge. |
+| Environment | The omitted names were test URL settings (`BASE_URL`, `BLACKBOX_URL`), the Next runtime marker (`NEXT_PHASE`) and the local database switch (`TWIGGY_DB`). The archive had only the example settings file. |
+| Per-user access | Hidden cases 15 and 24 isolate carts, confirmations and orders. The stream regression checks the old cookie and a new account after logout. |
+| Admin endpoints | No administrative route was found by the source check. |
+| Validation | Malformed JSON and a quantity of one million were refused. A foreign `user_id` could not change the active cart. |
+| Rate limits | Account smoke observed HTTP 429 after repeated rejected sign-ins. The token route test checked the 120-token window. |
+| Rendering | The scanner found no raw HTML rendering path. The black-box cases assert that injected descriptions stay out of tool results. |
+| Route guards | The flagged host and chat mutations use `userRoute`. The flagged group-guest mutations use `friendRoute` with service-side validation of the scoped key. Black box exercised host and guest separation. |
+| Error details | The account smoke and `tests/server/api.test.ts` check public errors without stack, request or database details. |
+| CORS | The browser proof and test cover the exact local Inspector origin, explicit request headers and no cookie credentials. |
+| Exposed files | The local scanner checked common private file paths. The inspected app was built from a tracked-source archive. |
+| Dependencies | The lockfile audit returned four moderate advisories and zero high or critical. The affected `esbuild` development-server dependency reaches the lockfile through `@esbuild-kit/core-utils`, `@esbuild-kit/esm-loader` and `drizzle-kit`. This app used Next's production server. |
+| Headers | Account smoke verified content and frame headers on loopback. HTTPS cookie and header behavior remain release checks. |
+| Password storage | The duplicate-signup case verifies the original credential has a hash value distinct from the submitted password. |
+| Password requirements | The checker found a minimum of eight characters in Better Auth. Common-password screening was not exercised. |
+
+This is an application-level local review. Hosted CI, production auth, the physical voice setup and the final combined submission were not exercised. Claude Code receives the eight failing chat assertions and the simulator documentation evidence. Antigravity receives the late status regression and trace display gaps. The owner retains production, licence and physical-device checks.

@@ -18,9 +18,34 @@ const read = (message: string) => withDigits(plain(message));
 export const N = `(\\d+|${NUMBERS.join('|')})`;
 const valueOf = (word: string) => (/^\d/.test(word) ? Number(word) : NUMBERS.findIndex((names) => new RegExp(`^(?:${names})$`, 'u').test(word)) + 1);
 const START = '(?<![\\p{L}\\p{M}\\p{N}])';
-const HUNDREDS = new RegExp(`${START}(?:${N}|an?) (hundred|sau|सौ|vand(?:a|ala)|వందల?|thousand|haz(?:aa|a)r|हज़ार|हजार|వేల)(?![\\p{L}\\p{M}])`, 'gu');
-/** "Five hundred", "paanch sau", "ఐదు వందల" as 500. `text` has gone through `plain`. */
-export const hundredsInDigits = (text: string) => withDigits(text).replace(HUNDREDS, (_, count: string | undefined, unit: string) => String((count ? valueOf(count) : 1) * (/^(?:thou|haz|ह|వే)/u.test(unit) ? 1000 : 100)));
+/** "One and a half hundred", "two and a half": each is one word in Hindi. */
+const HALVES: [string, number][] = [['dedh|डेढ़', 1.5], ['dhai|dhaai|ढाई', 2.5]];
+const AND_A_HALF = 'sadhe|saadhe|साढ़े';
+/** Behind a hundred only. "Saath" is left out: it is far more often "with". */
+const LOCAL_TENS: [string, number][] = [['bees|बीस|iravai|ఇరవై', 20], ['pachees|pachchis|पच्चीस', 25], ['tees|तीस|muppai|ముప్పై', 30], ['cha?alis|चालीस|nalabhai|నలభై', 40], ['pacha+s|पचास|ya+bhai|యాభై', 50], ['साठ|aravai|అరవై', 60],
+  ['sattar|सत्तर|debbai|డెబ్బై', 70], ['assi|अस्सी|enabhai|ఎనభై', 80], ['nabbe|नब्बे|tombhai|తొంభై', 90]];
+const inList = (list: [string, number][], word: string) => list.find(([names]) => new RegExp(`^(?:${names})$`, 'u').test(word))?.[1];
+const namesOf = (list: [string, number][]) => list.map(([names]) => names).join('|');
+const UNIT_WORD = '(hundred|sau|सौ|vand(?:a|ala)|వందల?|thousand|haz(?:aa|a)r|हज़ार|हजार|వేల)(?![\\p{L}\\p{M}])';
+const HUNDRED = `(?:(${AND_A_HALF}) )?(\\d+(?:\\.\\d+)?|${NUMBERS.join('|')}|${namesOf(HALVES)}|an?) ${UNIT_WORD}`;
+const AND = '(?:and |aur |और |మరియు )?';
+const REST = `(\\d{1,2}(?![.\\d])|${namesOf(LOCAL_TENS)}|${NUMBERS.join('|')})(?![\\p{L}\\p{M}\\p{N}])`;
+const AMOUNT = new RegExp(`${START}${HUNDRED}(?: ${AND}${HUNDRED})*(?: ${AND}${REST})?`.normalize('NFC'), 'gu');
+const COUNTS = /^ ?(?:min|hour|hr|ghant|km|people|person|guest|friend|log|plate|portion|piece|serving|star|मिनट|घंट|लोग|nimish|నిమిష|గంట|మంది)/u;
+const RUPEE_NEXT = /^ ?(?:₹|rs|inr|rupee|bucks|rupaye|rupay|रुप|रूप|रु|రూ)/u;
+const SUM_ENDS = /^ ?(?:$|[.,;!?।]|(?:ke|se|mein|me|tak|max|total|budget|limit|or|per|for|in|each|only|please|and|with|के|से|में|तक|లో|లోపు|కంటే)(?![\p{L}\p{M}]))/u;
+/** "Five hundred", "paanch sau", "ఐదు వందల" as 500, "two hundred and fifty" as 250, "1.5 thousand" and "dedh hazaar" as 1500. `text` has gone through `plain`. */
+export const hundredsInDigits = (text: string) => withDigits(text.normalize('NFC')).replace(AMOUNT, (all: string, ...found: unknown[]) => {
+  const [at, whole] = found.slice(-2) as [number, string];
+  const last = found.at(-3) as string | undefined;
+  const sum = [...all.matchAll(new RegExp(HUNDRED.normalize('NFC'), 'gu'))].reduce((so_far, [, half, count = '', unit = '']) => (
+    so_far + ((inList(HALVES, count) ?? (/^an?$/.test(count) ? 1 : valueOf(count))) + (half ? 0.5 : 0)) * (/^(?:thou|haz|ह|వే)/u.test(unit) ? 1000 : 100)), 0);
+  if (!last) return String(sum);
+  // "Under two hundred 2 dosas", "five hundred, 30 minutes": not every number behind a hundred belongs to it.
+  const [value, next] = [inList(LOCAL_TENS, last) ?? valueOf(last), whole.slice(at + all.length)];
+  const belongs = value >= 20 ? !COUNTS.test(next) : RUPEE_NEXT.test(next) || (value >= 10 && SUM_ENDS.test(next));
+  return belongs ? String(sum + value) : `${sum} ${last}`;
+});
 /** "15 minutes", "2 more", "2 dozen", "10 cheaper" and "8 pm" are no quantity of the dish. */
 const END = '(?![.,]?\\d|[\\p{L}\\p{M}]| ?(?:dozen|darjan|min|hour|hr|rupee|rs|₹|%|star|percent|bucks|cheaper|off\\b|[ap]\\.?m\\b|more|extra|less|fewer|aur|और|inka|ఇంకా))';
 const NOT_ADDED = '(?<!(?:aur|और|inka|inko|ఇంకా|ఇంకో) )';

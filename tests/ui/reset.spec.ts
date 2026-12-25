@@ -66,3 +66,26 @@ test('a lost answer names what to try first', async ({ page }) => {
   await expect(page.locator('.f-problem')).toContainText('Try to log in with the new password');
   await expect(page.getByRole('button', { name: 'Save the new password' })).toBeEnabled();
 });
+
+for (const who of ['a guest', 'a login'] as const) {
+  test(`the link works in a browser that has ${who}, and says at the end that it did`, async ({ page }) => {
+    // The page learns who it is after its first picture, and is built anew then.
+    if (who === 'a guest') await page.addInitScript(() => localStorage.setItem('twiggy_guest_token', 'guest-of-this-browser'));
+    else {
+      await page.addInitScript(() => localStorage.removeItem('twiggy_guest_token'));
+      await page.route('**/api/auth/get-session*', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        return route.fulfill({ json: { user: { id: 'u-reset', name: 'Asha', email: 'asha@mail.example.com' }, session: { id: 's-reset', userId: 'u-reset', expiresAt: '2099-01-01T00:00:00Z' } } });
+      });
+    }
+    const sent: unknown[] = [];
+    await page.route('**/api/auth/reset-password', (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: { status: true } }); });
+    await page.goto('/reset#token=abc123');
+    await page.waitForTimeout(1_000);
+    await expect(page).toHaveURL(/\/reset$/);
+    await page.locator('#password').fill('a brand new one');
+    await page.getByRole('button', { name: 'Save the new password' }).click();
+    await expect(page.getByRole('heading', { name: 'Your new password is set' })).toBeVisible();
+    expect(sent).toEqual([{ newPassword: 'a brand new one', token: 'abc123' }]);
+  });
+}

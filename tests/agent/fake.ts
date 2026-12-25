@@ -52,9 +52,9 @@ export function fakeModel(script: Script, modelId = 'anthropic/claude-haiku-5.5'
 
 export type Part = Parameters<Emit>[0];
 
-/** A conversation of one fresh user. */
-export async function talk(over: Partial<ProfileInput> = {}) {
-  const user = await newUser(over);
+/** A conversation of one fresh user, or another one of a user who is there already. */
+export async function talk(over: Partial<ProfileInput> = {}, known?: Awaited<ReturnType<typeof newUser>>) {
+  const user = known ?? await newUser(over);
   const id = randomUUID();
   const parts: Part[] = [];
   async function send(message: string, script: Script | Brain | null = [], receipt_id?: string, spoken?: boolean) {

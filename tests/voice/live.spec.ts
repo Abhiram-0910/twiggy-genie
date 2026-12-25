@@ -257,17 +257,39 @@ test('the page shows his words in his own script, and the server gets the Englis
   await expect(page.locator('.talk .me')).toHaveText('rendu kavali');
 });
 
-test('the model asks again by itself: the message goes out once, and the same answer is read', async ({ page }) => {
-  const live = await liveWorld(page, [bill()]);
+test('the model asks again by itself before it has read the answer: the message goes out once', async ({ page }) => {
+  const live = await liveWorld(page, [bill(), bill()]);
+  live.voice.late = true;
   await begin(page);
   live.hears({ understood: 'Kadai paneer.' });
-  await expect.poll(() => live.said.length).toBe(1);
+  await expect.poll(() => live.sent.length).toBe(1);
+  await page.waitForTimeout(500);
   // Nobody has spoken since then.
   live.hears({ understood: 'Kadai paneer.', heard: '' });
-  await expect.poll(() => live.said.length).toBe(2);
-  expect(live.said[1]).toBe(live.said[0]);
+  await page.waitForTimeout(1_500);
   expect(live.sent).toHaveLength(1);
-  // He says it once more himself: that is a new message.
-  live.hears({ understood: 'Kadai paneer.', heard: 'kadai paneer' });
+  // The answer was read to its end. The same words are a new message now, also when their transcript never comes.
+  live.speakNow();
+  await expect.poll(() => live.said.length).toBe(1);
+  await page.waitForTimeout(600);
+  live.hears({ understood: 'Kadai paneer.', heard: '' });
   await expect.poll(() => live.sent.length).toBe(2);
+});
+
+test('a call that is taken back while it waits, and comes again: the message is sent and answered', async ({ page }) => {
+  const live = await liveWorld(page, [bill(), bill()]);
+  await begin(page);
+  let free = () => {};
+  const held = new Promise<void>((resolve) => { free = resolve; });
+  await page.route('**/api/chat', async (route) => { await held; return route.fallback(); });
+  live.hears({ understood: 'Kadai paneer.' });
+  await page.waitForTimeout(700);
+  const second = live.hears({ understood: 'Make it two.' });
+  await page.waitForTimeout(700);
+  live.tell({ toolCallCancellation: { ids: [second] } });
+  live.hears({ understood: 'Make it two.', heard: '' });
+  await page.waitForTimeout(1_300);
+  free();
+  await expect.poll(() => live.sent.length).toBe(2);
+  await expect.poll(() => live.said.length).toBeGreaterThan(1);
 });

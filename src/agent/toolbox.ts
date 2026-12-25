@@ -6,7 +6,7 @@ import {
   type SearchResult, type ToolName, TOOLS,
 } from '@/contract';
 import { secondQuestion } from '@/domain/confirm';
-import { addRules, checkDish, mergeAsked, refuseAtLimit, refuseDear, rulesInForce } from '@/domain/guard';
+import { addRules, checkDish, mergeAsked, readAsk, refuseAtLimit, refuseDear, rulesInForce } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
 import { catalog } from '@/server/catalog';
 import { logFault, withRequestId } from '@/server/fault';
@@ -22,7 +22,7 @@ import { leavesNumber, mayLower, namesNumber, readQuantity } from './quantity';
 import { safetyQuestion, sentencesIn } from './sentences';
 import { readSort } from './sort-wish';
 import { type ChatState, tighten, totalLimit } from './state';
-import { openOrders, wantsEvery, whichOrder } from './which-order';
+import { openOrders, refusesCancelling, wantsEvery, whichOrder } from './which-order';
 
 export type Emit = (part: InferUIMessageChunk<GenieMessage>) => void;
 export type CallLog = { name: ToolName; args: Record<string, unknown>; added: string[]; ok: boolean; refusal_code?: Refusal['code'] };
@@ -49,6 +49,7 @@ const NOT_CLEAR = 'Blocked by code: it is not clear which dish the user agreed t
 const ONLY_ASKS = 'Blocked by code: the user only asks about the bill and wishes no change. Leave the cart as it is and answer the question.';
 const OPEN_QUESTION = 'Blocked by code: a question to the user is open. Wait for the answer.';
 const whichUnclear = (labels: string[]) => `Blocked by code: the user has not said which order to cancel, so nothing was cancelled. Open orders: ${labels.join('; ')}. Name them by restaurant and total and wait for the answer.`;
+const KEEP_ORDERS = 'Blocked by code: the user does not want an order cancelled. Nothing was cancelled.';
 const CHANGES: ToolName[] = ['add_to_cart', 'update_cart_item', 'preview_order', 'place_order'];
 
 /** A real MCP client of our own endpoint. Only its fetch is special: the request goes to the handler in this process. */
@@ -284,6 +285,14 @@ export async function openToolbox({ userId, token, profile, message, texts, says
     return (name === 'preview_order' && sums.length > 0) || dishes.some((dish) => dish.allergens.some((one) => allergens.includes(one)));
   }
 
+  /** For the page, which takes the foods of a call as rules of the user and keeps them. What he was only asked about is none yet. */
+  function withoutOpen(args: Record<string, unknown>): Record<string, unknown> {
+    const waiting = log.state.open?.allergens ?? [];
+    if (!waiting.length || !Array.isArray(args.exclude_allergens)) return args;
+    const isOpen = (word: unknown) => { const found = typeof word === 'string' ? readAsk({ exclude_allergens: [word] })?.allergens ?? [] : []; return found.length > 0 && found.every((one) => waiting.includes(one)); };
+    return { ...args, exclude_allergens: args.exclude_allergens.filter((word) => !isOpen(word)) };
+  }
+
   /** The id of the order that the user means, or the question which one. A model that guesses would cancel somebody's dinner. */
   async function orderToCancel(): Promise<Record<string, unknown> | null> {
     if (cancelled && !wantsEvery(message)) return { order_id: cancelled };
@@ -293,6 +302,7 @@ export async function openToolbox({ userId, token, profile, message, texts, says
     if (!open.length) return {}; // the server says why nothing can be cancelled
     const [meant, ...others] = texts.map((text) => whichOrder(text, orders, before.which_order, saysYes && before.asked));
     if (meant && others.every((other) => other === meant)) return { order_id: meant };
+    if (cancelled) return { order_id: cancelled }; // "both dosa orders" are gone, and the next one was not meant
     log.state.which_order = open;
     if (!before.asked) ask(say.which_order(open.map(({ label }) => label)));
     return null;
@@ -301,6 +311,7 @@ export async function openToolbox({ userId, token, profile, message, texts, says
   async function call(asked: ToolName, wanted: Record<string, unknown>, id: string = crypto.randomUUID()): Promise<Facts> {
     const [name, first] = totalNotMore(asked, wanted);
     if (name === 'cancel_order' && log.question) return refuse('INVALID_INPUT', OPEN_QUESTION);
+    if (name === 'cancel_order' && texts.some(refusesCancelling)) return refuse('INVALID_INPUT', KEEP_ORDERS);
     const given = name === 'cancel_order' ? await orderToCancel() : first;
     if (!given) return refuse('INVALID_INPUT', log.question ? OPEN_QUESTION : whichUnclear(log.state.which_order!.map(({ label }) => label)));
     if (CHANGES.includes(name)) {
@@ -332,7 +343,7 @@ export async function openToolbox({ userId, token, profile, message, texts, says
       putBack(args, added);
       if (isNew) keepNumber(args, added);
     }
-    const step: ChatStep = { tool: name, says: describeCall(name, args), state: 'running', args, added, at: new Date().toISOString() };
+    const step: ChatStep = { tool: name, says: describeCall(name, args), state: 'running', args: withoutOpen(args), added, at: new Date().toISOString() };
     const began = Date.now();
     emit({ type: 'data-step', id, data: step });
     const repeated = name === 'add_to_cart' && justAdded.has(args.dish_id);

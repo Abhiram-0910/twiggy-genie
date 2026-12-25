@@ -1,0 +1,148 @@
+import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { readLimits } from '@/agent/limits';
+import { hundredsInDigits } from '@/agent/quantity';
+import { unplacedFoods } from '@/agent/unplaced';
+import { refusesCancelling, whichOrder } from '@/agent/which-order';
+import type { Order } from '@/contract';
+import { db } from '@/db/client';
+import { order } from '@/db/schema';
+import { addToCart, rulesOnCart, updateCartItem } from '@/server/cart';
+import { placeOrder, previewOrder } from '@/server/checkout';
+import { endGroup, joinGroup, openGroup, setFriendItem } from '@/server/group';
+import { listOrders } from '@/server/orders';
+import { must, pick } from '../server/helpers';
+import { talk } from './fake';
+
+// Findings of the review of 25 Dec, in its order. Each was a wrong order, a lost rule or a wrong limit.
+const PANEER = 'D0618'; // Kadai Paneer, 272 rupees, dairy, Bengaluru
+const plainDish = pick(({ price, allergens }, open, city) => open && city === 'Bengaluru' && price > 0 && price < 272 && !allergens.length);
+const line = (dish_id: string) => ({ dish_id, quantity: 1, replace_cart: true });
+async function ordered(id: string, dish = PANEER) {
+  must(await addToCart(id, line(dish)));
+  return must(await placeOrder(id, must(await previewOrder(id, {})).confirmation_id));
+}
+const statuses = async (id: string) => Object.fromEntries(must(await listOrders(id)).orders.map((row) => [row.order_id, row.status]));
+
+/** Newest first, as the server lists them. */
+const an = (order_id: string, kitchen: string, dish: string, total: number, can_cancel = true, status: Order['status'] = can_cancel ? 'PLACED' : 'PREPARING') => (
+  { order_id, status, can_cancel, total, restaurant: { restaurant_id: kitchen, name: kitchen }, items: [{ name: dish }], placed_at: '2026-12-25T10:00:00.000Z' }) as unknown as Order;
+const dosa = an('dosa', 'Dosa Corner 4', 'Mysore Masala Dosa', 200);
+const cooking = an('biryani', 'Biryani House 7', 'Chicken Biryani', 310, false);
+const thali = an('thali', 'Desi Tadka 9', 'Special Thali', 250);
+
+describe('1, 2 and 10: the order that is meant, or none', () => {
+  it.each<[string, Order[], string | null]>([
+    ['cancel my biryani order', [dosa, cooking], 'biryani'], ['cancel the 310 one', [dosa, cooking], 'biryani'], ['cancel my first order', [dosa, cooking], 'biryani'],
+    ['cancel my order', [dosa, cooking], null], ['cancel my order', [dosa], 'dosa'], ['cancel my pizza and the noodles', [dosa], null], ['cancel the ₹500 order', [dosa], null],
+    ['cancel my order, nobody is at the house', [dosa, an('sweet', 'Sweet House 2', 'Rasmalai', 180)], null], ['cancel it, the price is too high', [dosa, an('ord_3', 'Tiffin 3', 'Lemon Rice', 180)], null],
+    ['naa order ippudu cancel cheyyi', [dosa, thali], null], ['నా ఆర్డర్ ఇప్పుడు రద్దు చేయి', [dosa, thali], null], ['cancel my order just now', [dosa, thali], null], ['ippudu pettina order cancel cheyyi', [dosa, thali], 'dosa'],
+    ['pehle order cancel karo', [dosa, thali], null], ['pehla order cancel karo', [dosa, thali], 'thali'], ['cancel both orders', [dosa, thali, an('ord_4', 'Chaat Hub 1', 'Pani Puri', 90)], null], ['cancel all my orders', [dosa, thali], 'dosa'],
+    ["don't cancel my order", [dosa], null], ['do not cancel the dosa, cancel the thali', [dosa, thali], null], ['Cancel none', [dosa], null], ['order cancel mat karo', [dosa], null], ['मेरा ऑर्डर रद्द मत करो', [dosa], null], ['నా ఆర్డర్ రద్దు చేయకు', [dosa], null],
+    ["why don't you cancel my order", [dosa], 'dosa'], ['the food is not here, cancel my order', [dosa], 'dosa'],
+  ])('%s', (message, orders, meant) => expect(whichOrder(message, orders, undefined, false)).toBe(meant));
+  it('a tap on “Cancel none” and a plain “don\'t” never reach the tool', async () => {
+    expect(["don't cancel it", 'Cancel none', 'कोई रद्द मत करो', 'ఏదీ రద్దు చేయకు', 'Koi cancel mat karo'].map(refusesCancelling)).toEqual([true, true, true, true, true]);
+    expect(['cancel it', "don't cancel the dosa, cancel the thali", 'a dosa please'].map(refusesCancelling)).toEqual([false, false, false]);
+    const { user, send } = await talk();
+    await ordered(user.id);
+    await send('Thanks, that was nice.', [[['cancel_order']]]); // "Should I cancel this order?"
+    expect((await send('Cancel none', null)).text).toBe('Nothing was cancelled.');
+    const turn = await send("Please don't cancel my order.", [[['cancel_order']], 'It stays.']);
+    expect(turn.question).toBeNull();
+    expect(Object.values(await statuses(user.id))).toEqual(['PLACED']);
+  });
+  it('“both dosa orders” never reaches a third one, however often the model calls', async () => {
+    const { user, send } = await talk();
+    const other = (await ordered(user.id, plainDish.id)).order_id;
+    const [a, b] = [(await ordered(user.id)).order_id, (await ordered(user.id)).order_id];
+    await send('Cancel both the paneer orders.', [[['cancel_order']], [['cancel_order']], [['cancel_order']], 'Both are cancelled.']);
+    expect(await statuses(user.id)).toEqual({ [other]: 'PLACED', [a]: 'CANCELLED', [b]: 'CANCELLED' });
+  });
+});
+
+it('3: an allergy beside a cancellation is asked about, right behind the cancellation', async () => {
+  const { user, send } = await talk();
+  await ordered(user.id);
+  const turn = await send('Cancel my order, paneer makes me ill.', [[['cancel_order']], 'It is cancelled.']);
+  expect(Object.values(await statuses(user.id))).toEqual(['CANCELLED']);
+  expect(turn.question!.question).toContain('dairy');
+  expect((await rulesOnCart(user.id)).open?.allergens).toEqual(['dairy']);
+  expect(await addToCart(user.id, line(PANEER))).toMatchObject({ ok: false, refusal: { code: 'ALLERGEN_CONFLICT' } });
+});
+
+describe('4: an unanswered question about a food outlives an order', () => {
+  it('that is placed by hand', async () => {
+    const { user, send } = await talk();
+    await send('Paneer makes me ill.', null);
+    await ordered(user.id, plainDish.id);
+    expect(await addToCart(user.id, line(PANEER))).toMatchObject({ ok: false, refusal: { code: 'ALLERGEN_CONFLICT' } });
+  });
+  it('and the end of a group that takes the last dish away', async () => {
+    const { user, send } = await talk();
+    await send('Paneer makes me ill.', null);
+    must(await addToCart(user.id, line(plainDish.id)));
+    const { link_token } = must(await openGroup(user.id));
+    const { friend_key } = must(await joinGroup(link_token, { name: 'Ravi', diet: 'nonveg', allergens: [] }));
+    must(await setFriendItem(friend_key, { dish_id: plainDish.id, quantity: 1 }));
+    must(await updateCartItem(user.id, { dish_id: plainDish.id, quantity: 0 }));
+    must(await endGroup(user.id));
+    expect((await rulesOnCart(user.id)).open?.allergens).toEqual(['dairy']);
+  });
+});
+
+it('6: a limit on an empty cart can be raised and lifted', async () => {
+  const { user, send } = await talk();
+  await send('I have 300 with me.', null);
+  await send('Yes, the most', ['Good.']);
+  expect((await rulesOnCart(user.id)).cap?.max_total).toBe(300);
+  await send('Raise my budget to 800 in total.', ['Good.']);
+  expect((await rulesOnCart(user.id)).cap?.max_total).toBe(800);
+  await send('Any price is fine.', ['Good.']);
+  expect((await rulesOnCart(user.id)).cap).toBeNull();
+});
+
+describe('7 and 8: the page gets the rules that hold, and no others', () => {
+  it('a food that he was only asked about is no rule on the page', async () => {
+    const { send, parts } = await talk();
+    await send('Paneer makes me ill.', null);
+    parts.length = 0;
+    const turn = await send('Which kitchens near me are good and what do they cook there?', [[['search_restaurants', { exclude_allergens: ['milk', 'peanut'] }]], 'Some.']);
+    expect(turn.tool_calls[0]!.args.exclude_allergens).toContain('dairy');
+    const steps = parts.filter(({ type }) => type === 'data-step') as unknown as { data: { args: { exclude_allergens: string[] } } }[];
+    expect(steps.map(({ data }) => data.args.exclude_allergens)).toEqual([['peanut'], ['peanut']]);
+  });
+  it('a new chat over an empty cart shows none of the old rules', async () => {
+    const { user, send } = await talk();
+    await send('Paneer makes me ill.', null);
+    await send('Yes, leave it out', ['Good.']);
+    expect((await rulesOnCart(user.id)).asked?.allergens).toEqual(['dairy']);
+    const fresh = await talk({}, user);
+    await fresh.send('a dosa please', ['Here.']);
+    const rules = fresh.parts.filter(({ type }) => type === 'data-rules') as unknown as { data: { asked_for: unknown } }[];
+    expect(rules.map(({ data }) => data.asked_for)).toEqual([null]);
+  });
+});
+
+describe('9 and 14: amounts in words', () => {
+  it.each([
+    ['under two hundred and fifty rupees', 250], ['under two hundred fifty', 250], ['under one thousand five hundred', 1500], ['budget 1.5 thousand rupees', 1500], ['under one thousand two hundred and fifty rupees', 1250],
+    ['under two hundred and five rupees', 205], ['do sau pachaas rupaye ke andar', 250], ['dhai sau se kam', 250], ['sadhe teen sau ke andar', 350], ['dedh hazaar ke andar', 1500], ['दो सौ पचास रुपये के अंदर', 250], ['రెండు వందల యాభై రూపాయల లోపు', 250],
+    ['under five hundred', 500], ['paanch sau ke andar', 500], ['under a hundred', 100],
+  ])('%s', (message, sum) => expect(readLimits(message).max_price).toBe(sum));
+  it('a number that counts something else stays outside', () => {
+    expect(['under two hundred 2 dosas', 'under two hundred thirty minutes', 'five hundred 20 people', 'under five hundred, 30 minutes'].map(hundredsInDigits)).toEqual(['under 200 2 dosas', 'under 200 30 minutes', '500 20 people', 'under 500, 30 minutes']);
+  });
+  it.each(['a paneer dosa under two hundred fifty', 'paneer dosa in fifteen minutes', 'paneer tikka do sau pachaas ke andar', 'पनीर टिक्का दो सौ पचास रुपये के अंदर'])('no needless question for “%s”', (message) => expect(unplacedFoods(message, { held: [] })).toEqual([]));
+});
+
+it('11: a tap on an order that the kitchen has begun is answered in plain words, and the other one stays', async () => {
+  const { user, send } = await talk();
+  const late = await ordered(user.id);
+  const other = await ordered(user.id, plainDish.id);
+  const asked = await send('Cancel my order.', [[['cancel_order']]]);
+  await db.update(order).set({ placed_at: new Date(Date.now() - 100_000) }).where(eq(order.id, late.order_id));
+  const turn = await send(asked.question!.options!.find((label) => label.includes('₹272'))!, null);
+  expect(turn.text).toBe('The kitchen has started, so that order can no longer be cancelled.');
+  expect((await statuses(user.id))[other.order_id]).toBe('PLACED');
+});

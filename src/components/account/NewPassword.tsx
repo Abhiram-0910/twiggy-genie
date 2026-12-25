@@ -53,6 +53,9 @@ export function ForgotPage() {
   );
 }
 
+/** The page is built anew when it finds out who uses this browser. What came with the link must outlive that, and is kept in memory only. */
+let link: { token: string; step: 'open' | 'done' | 'old' } | null = null;
+
 /** The page behind the link of the mail. `null`: not read yet. */
 export function ResetPage({ minPassword }: { minPassword: number }) {
   const t = useWords();
@@ -61,13 +64,18 @@ export function ResetPage({ minPassword }: { minPassword: number }) {
   const [problem, setProblem] = useState<Sentence | null>(null);
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<'open' | 'done' | 'old'>('open');
+  const end = (how: 'done' | 'old') => { link = { token: '', step: how }; setStep(how); };
 
   useEffect(() => {
     // Out of the address at once, so that it stands neither in the history nor in a picture of the screen.
     const found = new URLSearchParams(window.location.hash.slice(1)).get('token');
-    if (found) window.history.replaceState(null, '', window.location.pathname);
+    if (found) {
+      link = { token: found, step: 'open' };
+      window.history.replaceState(null, '', window.location.pathname);
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the server never sees what stands behind the #
-    setToken((before) => found ?? before ?? '');
+    setToken(link?.token ?? '');
+    setStep(link?.step ?? 'old');
   }, []);
 
   async function submit(event: FormEvent) {
@@ -77,15 +85,15 @@ export function ResetPage({ minPassword }: { minPassword: number }) {
     setProblem(null);
     try {
       const { error } = await authClient.resetPassword({ newPassword: password, token });
-      if (!error) setStep('done');
-      else if (error.code === 'INVALID_TOKEN' || error.status === 404) setStep('old');
+      if (!error) end('done');
+      else if (error.code === 'INVALID_TOKEN' || error.status === 404) end('old');
       else setProblem(error.status === 429 ? 'That were many tries. Wait a minute, then try again.' : 'That did not work. Try to log in with the new password before you ask for another link.');
     } catch {
       setProblem('I got no answer. Try to log in with the new password before you ask for another link.');
     }
     setBusy(false);
   }
-  const now = token === '' ? 'old' : step;
+  const now = step;
   return (
     <Frame
       label={t('New password')}

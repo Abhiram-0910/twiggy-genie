@@ -25,11 +25,11 @@ import { namedDishes, offeredDishes, UNCLEAR } from './named';
 import { asksElse, lastEnd, namesOther, withoutOrderQuestion } from './order-question';
 import { settle } from './open-question';
 import { PROMPT, recent, situation } from './prompt';
-import { chatError, refusalIn, safetyQuestion, sentencesIn } from './sentences';
+import { cancelsNone, chatError, refusalIn, safetyQuestion, sentencesIn } from './sentences';
 import { accepts, type ChatState, hearMessage, lifts, textsOf } from './state';
 import type { OpenChat } from './store';
 import { type Emit, openToolbox, type TurnLog } from './toolbox';
-import { speaksOfCancelling, withoutOrders } from './which-order';
+import { refusesCancelling, speaksOfCancelling, withoutOrders } from './which-order';
 
 export const MAX_STEPS = 8;
 export const MAX_ANSWER_MS = 45_000;
@@ -54,14 +54,17 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   const saysYes = isClearYes(input.message);
   // The word of a model is no proof: all of what was heard must be a yes as well.
   const clearYes = saysYes && (input.heard === undefined || isClearYes(input.heard));
-  const [seen, { open: onCart, asked: oldRules, cap: oldLimit }, stored] = await Promise.all([viewCart(userId), rulesOnCart(userId), languageOfUser(userId)]);
-  if (!seen.ok) throw new Error(seen.refusal.message);
-  if (!chat.messages.length && !seen.item_count && (oldRules || oldLimit)) await forgetRules(userId);
+  const [found, { open: onCart, asked: oldRules, cap: oldLimit }, stored] = await Promise.all([viewCart(userId), rulesOnCart(userId), languageOfUser(userId)]);
+  if (!found.ok) throw new Error(found.refusal.message);
+  const starts = !chat.messages.length && !found.item_count && (oldRules || oldLimit);
+  if (starts) await forgetRules(userId);
+  const seen = starts ? { ...found, asked_for: undefined } : found;
   const wishes = languageWish(input.message);
   if (wishes) await saveLanguage(userId, wishes.choice);
   const chosen = CHOSEN[wishes?.choice ?? stored];
   const onlyLanguage = wishes !== null && textsOf(input.message, input).every((text) => !text || languageWish(text)?.only);
   // The words about the language are no part of an order.
+  const cancels = textsOf(input.message, input).some((text) => speaksOfCancelling(text) && !refusesCancelling(text));
   const placed = chat.state.which_order || textsOf(input.message, input).some(speaksOfCancelling) ? await listOrders(userId) : null;
   const texts = textsOf(input.message, input).map((text) => withoutOrders(languageWish(text)?.rest ?? text, placed?.ok ? placed.orders : []));
   const { state, ask } = settle(hearMessage(chat.state, input.message, clearYes, input), chat.state.open ?? onCart, texts, { profile, cart: seen, messages: chat.messages });
@@ -151,7 +154,9 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         emitText(emit, 'answer', text);
         return finish(box.log, text, null, spokenBy(text));
       }
-      if (ask && state.open) {
+      // Whoever cancels has a minute for it, so that comes first and the question right behind it.
+      const asksAfter = ask && cancels && brain !== null;
+      if (ask && state.open && !asksAfter) {
         box.log.question = safetyQuestion(state.open, language);
         emit({ type: 'data-question', data: box.log.question });
         return finish(box.log, '', null, spokenBy(box.log.question.question));
@@ -170,6 +175,10 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         box.log.question = { kind: 'clarify', question, options: [] };
         emit({ type: 'data-question', data: box.log.question });
         return finish(box.log, '', null, spokenBy(question));
+      }
+      if (chat.state.which_order && cancelsNone(input.message)) {
+        emitText(emit, 'answer', say.kept);
+        return finish(box.log, say.kept, null, spokenBy(say.kept));
       }
       // A tap on one of the orders that the last answer named. No model is needed for it.
       if (chat.state.which_order?.some(({ label }) => label === input.message.trim())) {
@@ -203,6 +212,11 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
       }
       const filled = box.log.tool_calls.some(({ name, ok }) => ok && (name === 'add_to_cart' || name === 'update_cart_item'));
       if (filled && box.log.state.limits.max_price !== undefined) await keepLimit(userId, { ...box.log.state.limits, below: box.log.state.below });
+      if (asksAfter && state.open && !box.log.question) {
+        box.log.question = safetyQuestion(state.open, language);
+        emit({ type: 'data-question', data: box.log.question });
+        endWith(answer, box.log.question.question);
+      }
       return finish(box.log, text, error && chatError(error, language, request), answer);
     } finally {
       await box.close();

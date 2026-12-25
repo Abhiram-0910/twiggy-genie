@@ -4,7 +4,7 @@ import { type Db, db } from '@/db/client';
 import { cartItem, confirmation, groupCart, order } from '@/db/schema';
 import { billOf } from '@/domain/bill';
 import { CONFIRMATION_MINUTES, decide, fingerprint } from '@/domain/confirm';
-import { addRules, ANSWER_FIRST, capFor, refuseAtLimit, refuseDear, refuseUnknownSum, withOpen } from '@/domain/guard';
+import { addRules, ANSWER_FIRST, capFor, joinRules, refuseAtLimit, refuseDear, refuseUnknownSum, withOpen } from '@/domain/guard';
 import { deliveryPoint, distanceKm, etaMinutes, travelMinutes } from '@/domain/eta';
 import { buildReceipt, refusalOf } from '@/domain/receipt';
 import { type CartContent, countDishes, lockCart, NAMED_IN_CHAT, raiseVersion, readCart, storeAsk } from './cart';
@@ -129,7 +129,7 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
     await tx.delete(cartItem).where(eq(cartItem.user_id, userId));
     // Ends the link and the friends' keys, and takes their dishes out of the cart.
     await tx.delete(groupCart).where(eq(groupCart.user_id, userId));
-    await raiseVersion(tx, userId, null);
+    await raiseVersion(tx, userId, joinRules(null, null, content.open)); // the question about a food is still unanswered
     return { ok: true as const, ...toOrder(row, now) };
   });
 }

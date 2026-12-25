@@ -86,7 +86,7 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
   let mute = false;
   let done = false;
   let quiet: ReturnType<typeof setTimeout> | undefined;
-  /** The last message that went to Genie, and its answer. */
+  /** The last message that went to Genie, and its answer, until that was read to its end. */
   let last: { understood: string; say: Promise<string | null> } | undefined;
 
   const send = (message: object) => { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message)); };
@@ -123,7 +123,10 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
   const readToEnd = () => {
     if (!turnOver || playing.size) return;
     turnOver = false;
-    if (said.trim()) hooks.read(said.trim());
+    if (said.trim()) {
+      hooks.read(said.trim());
+      last = undefined; // he has heard the answer, so the same words are a new message
+    }
     said = '';
   };
   function play(data: string) {
@@ -172,18 +175,21 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
     const wanted = () => !done && open.has(id);
     for (const from = Date.now(); Date.now() - from < TRANSCRIPT_MS && !(heard && Date.now() - heardAt >= QUIET_MS);) await new Promise((resolve) => setTimeout(resolve, 50));
     if (!wanted()) return;
-    const words = heard;
-    heard = '';
     const understood = String(args.understood ?? '').trim();
     // The model asks again by itself, as after "I had to stop": the user has said nothing since then. A message goes out once, and gets its one answer.
-    const again = !words.trim() && last?.understood === understood ? last : undefined;
-    const asked = again ?? { understood, say: hooks.ask({ understood, heard: words.trim(), shown: String(args.shown ?? ''), language: String(args.language ?? '') }, wanted) };
-    last = asked;
-    const say = await asked.say;
-    if (say === null && last === asked) last = undefined;
+    let say = !heard.trim() && last?.understood === understood ? await last.say : null;
+    // `null`: nothing was sent for it. The call before this one was taken back while it waited, and gave its words back.
+    if (say === null && wanted()) {
+      const words = heard;
+      heard = '';
+      const asked = { understood, say: hooks.ask({ understood, heard: words.trim(), shown: String(args.shown ?? ''), language: String(args.language ?? '') }, wanted) };
+      last = asked;
+      say = await asked.say;
+      if (say === null && last === asked) last = undefined;
+      if (say === null) heard = `${words} ${heard}`; // never sent: a rule in it must go along with the next message
+    }
     if (done) return;
-    if (say === null) heard = `${words} ${heard}`; // never sent: a rule in it must go along with the next message
-    else if (wanted()) {
+    if (say !== null && wanted()) {
       toRead = true;
       respond({ say });
     }

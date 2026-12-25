@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import {
   type AddInput, type AskedFor, type AskInput, type Cart, type Dish, MAX_QUANTITY, type Profile, type Restaurant, type Result, refuse,
@@ -130,7 +131,10 @@ export async function hearRules(userId: string, asked: AskedFor | null, limit?: 
     const still = open === undefined ? before.open : open;
     if (!before.lines.length) {
       // The answer to an open question must hold here too, or a yes would let in what no answer keeps out.
-      if (open !== undefined) await raiseVersion(tx, userId, joinRules(mergeAsked(before.asked, asked), limit?.whole_order ? toCap(limit, []) : before.cap, still));
+      // And a limit that stands there already can be raised or lifted.
+      const lifted = limit && limit.max_total === undefined && limit.max_price === undefined;
+      const cap = limit?.whole_order ? toCap(limit, []) : lifted ? null : before.cap;
+      if (open !== undefined || (before.cap && !isDeepStrictEqual(cap, before.cap))) await raiseVersion(tx, userId, joinRules(mergeAsked(before.asked, asked), cap, still));
       return toCart(before);
     }
     await raiseVersion(tx, userId, joinRules(mergeAsked(before.asked, asked), limit ? toCap(limit, before.lines) : before.cap, still));

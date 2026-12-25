@@ -5,7 +5,7 @@ import {
 import { type Db, db } from '@/db/client';
 import { groupCart, groupFriend, groupItem } from '@/db/schema';
 import { billOf } from '@/domain/bill';
-import { parseAllergies } from '@/domain/guard';
+import { joinRules, parseAllergies } from '@/domain/guard';
 import { type CartContent, findDish, lockCart, raiseVersion, readCart, refuseClosed, refuseDish } from './cart';
 import { catalog, menuFor, toRestaurantCard } from './catalog';
 import { friendOfKey, groupOfLink, type OpenGroup } from './group-store';
@@ -78,10 +78,10 @@ export async function removeFriend(hostId: string, number: number): Promise<Resu
   });
 }
 
-/** Kills every older confirmation id of the host. When the last dish is gone, the rules asked for in this order go too. */
+/** Kills every older confirmation id of the host. When the last dish is gone, the rules asked for in this order go too, and only an unanswered question about a food stays. */
 async function afterChange(tx: Db, hostId: string): Promise<CartContent> {
   const content = await readCart(tx, hostId);
-  await raiseVersion(tx, hostId, content.lines.length ? undefined : null);
+  await raiseVersion(tx, hostId, content.lines.length ? undefined : joinRules(null, null, content.open));
   return content;
 }
 

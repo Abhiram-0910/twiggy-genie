@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as authGet, POST as authPost } from '@/app/api/auth/[...all]/route';
 import { POST as ask } from '@/app/api/auth/request-password-reset/route';
 import { db } from '@/db/client';
-import { sentMail, session, user, verification } from '@/db/schema';
+import { apiToken, sentMail, session, user, verification } from '@/db/schema';
 import { RESET_LIMITS } from '@/server/reset';
 import { RESET_WORDS } from '@/server/reset-mail';
 import { createToken, findToken } from '@/server/tokens';
@@ -165,4 +165,20 @@ describe('the new password', () => {
     expect(await login(other.email, OLD)).toBe(200);
     expect(await db.select().from(user).where(eq(user.email, other.email))).toHaveLength(1);
   });
+});
+
+it('a fault while the keys end leaves the password and the link as they were', async () => {
+  const { email, id } = await join();
+  const { token } = await createToken(id);
+  const { mails: [mail] } = await asks(email);
+  const link = tokenIn(mail!);
+  const real = db.delete.bind(db);
+  const broken = vi.spyOn(db, 'delete').mockImplementation(((table: Parameters<typeof db.delete>[0]) => { if (table === apiToken) throw new Error('the connection is gone'); return real(table); }) as typeof db.delete);
+  expect((await set(link)).status).toBe(503);
+  broken.mockRestore();
+  expect(await login(email, OLD)).toBe(200);
+  expect((await set('not-a-link')).status).toBe(400);
+  expect(await findToken(token)).toBeDefined(); // a made-up link ends nobody's keys
+  expect((await set(link)).status).toBe(200);
+  expect(await findToken(token)).toBeUndefined();
 });

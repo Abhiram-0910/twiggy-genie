@@ -3,6 +3,7 @@
 import { type RefObject, useCallback, useRef, useState } from 'react';
 import type { Cart, Order, PersonBill, Receipt, Refusal } from '@/contract';
 import { cancelOrder, fetchOrderBill, fetchOrders } from './api';
+import { newestOf } from './newest-order';
 
 /** An answer runs up to 45 seconds on the server, also when the page no longer listens. */
 const LOOK_AGAIN_MS = [0, 5_000, 20_000, 50_000];
@@ -39,7 +40,7 @@ export function useChatOrders({ billRef, syncCart, onNewOrder }: Options) {
   /** Every news of an order comes through here: from the chat, the yes by hand, the status stream or a look at the server. */
   const hearOrder = useCallback((order: Order, shown = billRef.current) => {
     const id = order.order_id;
-    setOrders((before) => ({ ...before, [id]: order }));
+    setOrders((before) => ({ ...before, [id]: newestOf(before[id], order) }));
     loadPeople(id);
     if (known.current.has(id)) return;
     known.current.add(id);
@@ -74,7 +75,7 @@ export function useChatOrders({ billRef, syncCart, onNewOrder }: Options) {
     setCancelRefusal(null);
     const res = await cancelOrder(orderId);
     setCancellingId(null);
-    if (res.ok) setOrders((before) => ({ ...before, [orderId]: res }));
+    if (res.ok) setOrders((before) => ({ ...before, [orderId]: newestOf(before[orderId], res) }));
     else setCancelRefusal(res.refusal);
   }
 

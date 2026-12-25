@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { and, count, eq, gt } from 'drizzle-orm';
+import { and, count, desc, eq, gt } from 'drizzle-orm';
 import { type ProfileInput, refuse, type Result } from '@/contract';
 import { TEST_TOKEN_LIFETIME_END, TEST_TOKEN_WINDOW_MINUTES, TEST_TOKENS_PER_WINDOW } from '@/contract/policy';
 import { db } from '@/db/client';
@@ -37,6 +37,24 @@ export async function findToken(token: string) {
   const [row] = await db.select({ userId: apiToken.user_id, expiresAt: apiToken.expires_at }).from(apiToken)
     .where(and(eq(apiToken.token_hash, hashSecret(token)), gt(apiToken.expires_at, new Date())));
   return row;
+}
+
+/** Names a key without saying anything about it: not its hash and no part of it. */
+const idOf = (hash: string) => createHmac('sha256', authSecret).update(`key ${hash}`).digest('hex').slice(0, 20);
+/** The keys that he made for assistants. Those that Genie needs for two minutes are none of them. */
+async function ownTokens(userId: string) {
+  const rows = await db.select({ hash: apiToken.token_hash, made: apiToken.created_at, until: apiToken.expires_at }).from(apiToken)
+    .where(and(eq(apiToken.user_id, userId), gt(apiToken.expires_at, new Date()))).orderBy(desc(apiToken.created_at));
+  return rows.filter(({ made, until }) => until.getTime() - made.getTime() > 60 * 60_000);
+}
+export async function listTokens(userId: string) {
+  return { ok: true as const, keys: (await ownTokens(userId)).map(({ hash, made, until }) => ({ id: idOf(hash), made_at: made.toISOString(), expires_at: until.toISOString() })) };
+}
+export async function endToken(userId: string, id: string): Promise<Result<{ ended: string }>> {
+  const found = (await ownTokens(userId)).find(({ hash }) => idOf(hash) === id);
+  if (!found) return refuse('NOT_FOUND', 'There is no such key. It may have ended already.');
+  await db.delete(apiToken).where(and(eq(apiToken.token_hash, found.hash), eq(apiToken.user_id, userId)));
+  return { ok: true, ended: id };
 }
 
 export async function revokeTokens(userId: string): Promise<number> {

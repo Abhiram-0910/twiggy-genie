@@ -81,11 +81,11 @@ export function Problems() {
           {chat.canRetryHttp && <div className="actions"><Button className="firm" onClick={() => void retry()}>{t('Try again')}</Button></div>}
         </Notice>
       )}
-      {failed && !chat.isBusy && (
+      {failed && !chat.isBusy && !dropNote && (
         <Notice title={t(failed.code === 'MODEL_UNAVAILABLE' ? 'I cannot think right now' : failed.code === 'DAILY_LIMIT' ? 'That was a lot for one day' : 'I had to stop')} alert>
           <p>{failed.message}</p>
           <div className="actions">
-            {failed.can_retry && <Button className="firm" onClick={() => void chat.retryLast()}>{t('Try again')}</Button>}
+            {failed.can_retry && <Button className="firm" onClick={() => void retry()}>{t('Try again')}</Button>}
             <Link className={failed.can_retry ? 'btn' : 'btn firm'} href="/browse">{t('Pick by hand')}</Link>
           </div>
         </Notice>

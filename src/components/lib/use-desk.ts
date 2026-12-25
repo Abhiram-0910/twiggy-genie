@@ -17,6 +17,7 @@ import { useHand } from './use-hand';
 import { useHistory } from './use-history';
 import { useHostGroup } from './use-host-group';
 import { CHOSEN } from '@/agent/language-wish';
+import { spokenIn } from '@/voice/sentences';
 import { shownLine } from '@/voice/shown';
 import type { Sentence } from '@/components/words';
 import { useLanguage, useWords } from './use-language';
@@ -133,15 +134,19 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
   }, [begin, sendText]);
 
   /** One message at a time: the server refuses a second one while the first is answered. */
-  const free = useRef({ isBusy, sendSpoken });
-  useEffect(() => { free.current = { isBusy, sendSpoken }; });
+  const now = { isBusy, sendSpoken, lookAtServer: orders.lookAtServer, language: answers.language };
+  const free = useRef(now);
+  useEffect(() => { free.current = now; });
   const ask = useCallback(async ({ understood, heard, shown, language }: SpokenMessage, wanted: () => boolean) => {
     while (free.current.isBusy) await new Promise((resolve) => setTimeout(resolve, 150));
     if (!wanted()) return 'unsent' as const;
     toRead.current = null;
     const text = understood.trim().slice(0, MAX_MESSAGE_CHARS);
     await free.current.sendSpoken(text, { spoken: true, live: true, heard: heard.slice(0, MAX_HEARD_CHARS), language: languageNamed(language) }, shownLine({ shown, understood: text, heard }));
-    return toRead.current;
+    if (toRead.current) return toRead.current;
+    // The answer got lost on its way. What the server knows is said, and the sentence is never sent a second time.
+    const { isNew } = await free.current.lookAtServer();
+    return isNew ? { text: spokenIn(CHOSEN[free.current.language] ?? languageNamed(language) ?? 'English').lost_ordered } : null;
   }, []);
   const voice = useLiveVoice({ active, chatId: chat.chatId, language: CHOSEN[answers.language], ask });
   const { hush } = voice;
@@ -179,7 +184,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     retrying.current = -1;
     if (!isNew && !orders.recovered && !(now && contents(now) !== cartAtSend)) return void chat.retryLast();
     chat.clearError();
-    setDropNote('I had already done something when the connection broke, so your message was not sent again. Look at the bill and your orders, then go on.');
+    setDropNote('I had already done something when the answer broke off, so your message was not sent again. Look at the bill and your orders, then go on.');
   }
 
   // Chips that are already in the sentence count too, so the others say what is left after them.

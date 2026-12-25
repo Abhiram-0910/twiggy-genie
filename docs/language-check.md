@@ -45,6 +45,10 @@ An empty cell under English means that English takes the sentence of the server,
 | restaurant_question | Which restaurant did you mean? | Aapka matlab kaunsa restaurant tha? | आपका मतलब किस रेस्टोरेंट से था? | మీరు ఏ రెస్టారెంట్ గురించి అడిగారు? |
 | restaurant_missing | I couldn’t find “Curry Leaf” in your city. | Aapke shehar mein “Curry Leaf” nahi mila. | आपके शहर में “Curry Leaf” नहीं मिला। | మీ నగరంలో “Curry Leaf” కనిపించలేదు. |
 | no answer | I could not get an answer. Please look at your cart and your orders before you ask again. | Mujhe jawab nahi mila. Dobara poochne se pehle apna cart aur orders dekh lijiye. | मुझे जवाब नहीं मिला। दोबारा पूछने से पहले अपना कार्ट और ऑर्डर देख लीजिए। | నాకు జవాబు రాలేదు. మళ్లీ అడిగే ముందు మీ కార్ట్, ఆర్డర్లు చూడండి. |
+| no answer, but the order is there | The answer got lost, but your order went through. It is not ordered twice. | Jawab raste mein kho gaya, par aapka order ho gaya hai. Yeh do baar order nahi hua. | जवाब रास्ते में खो गया, पर आपका ऑर्डर हो गया है। यह दो बार ऑर्डर नहीं हुआ। | జవాబు దారిలో పోయింది, కానీ మీ ఆర్డర్ అయింది. ఇది రెండుసార్లు ఆర్డర్ కాలేదు. |
+| which order to cancel | Which order should I cancel? [Dosa Co 25, ₹272] [Chaat Hub 1, ₹343] [Cancel none] | Kaunsa order cancel karoon? [Dosa Co 25, ₹272] [Chaat Hub 1, ₹343] [Koi cancel mat karo] | कौन सा ऑर्डर रद्द करूँ? [Dosa Co 25, ₹272] [Chaat Hub 1, ₹343] [कोई रद्द मत करो] | ఏ ఆర్డర్‌ను రద్దు చేయాలి? [Dosa Co 25, ₹272] [Chaat Hub 1, ₹343] [ఏదీ రద్దు చేయకు] |
+| cancelled | That order is cancelled. | Woh order cancel ho gaya. | वह ऑर्डर रद्द हो गया। | ఆ ఆర్డర్ రద్దు అయింది. |
+| new limit | The limit for this order is ₹600 now. Your profile still says ₹300, so above that I ask you a second time. | Is order ki limit ab ₹600 hai. Aapki profile mein ab bhi ₹300 hai, isliye usse upar main dobara poochunga. | इस ऑर्डर की सीमा अब ₹600 है। आपकी प्रोफ़ाइल में अब भी ₹300 है, इसलिए उससे ऊपर मैं दोबारा पूछूँगा। | ఈ ఆర్డర్ పరిమితి ఇప్పుడు ₹600. మీ ప్రొఫైల్‌లో ఇంకా ₹300 ఉంది, కాబట్టి దాని పైన మళ్లీ అడుగుతాను. |
 | refused CART_CHANGED | The cart, a price or the profile changed after the last receipt, so nothing was ordered. | Receipt ke baad cart, price ya profile badal gaya, isliye order nahi hua. | रसीद के बाद कार्ट, दाम या प्रोफ़ाइल बदल गई, इसलिए ऑर्डर नहीं हुआ। | రసీదు తర్వాత కార్ట్, ధర లేదా ప్రొఫైల్ మారింది, కాబట్టి ఆర్డర్ కాలేదు. |
 | error DAILY_LIMIT | You have used your 60 messages for today. Search, cart and order still work by hand. | Aaj ke 60 messages poore ho gaye. Search, cart aur order haath se ab bhi chalte hain. | आज के 60 संदेश पूरे हो गए। खोज, कार्ट और ऑर्डर हाथ से अब भी चलते हैं। | ఈ రోజు 60 సందేశాలు అయిపోయాయి. వెతకడం, కార్ట్, ఆర్డర్ చేతితో ఇప్పటికీ పనిచేస్తాయి. |
 | error CHAT_BUSY | Genie is still working on your last message. Please wait a moment. | Genie abhi aapke pichhle message par kaam kar raha hai. Thoda rukiye. | Genie अभी आपके पिछले संदेश पर काम कर रहा है। थोड़ा रुकिए। | Genie ఇంకా మీ ముందు సందేశంపై పనిచేస్తోంది. కొంచెం ఆగండి. |
@@ -250,7 +254,7 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | All right | ठीक है | సరే |
 | Your cart and your orders are safe there. | आपका कार्ट और ऑर्डर वहाँ सुरक्षित हैं। | మీ కార్ట్, ఆర్డర్లు అక్కడ భద్రంగా ఉన్నాయి. |
 | Not sent twice | दो बार नहीं भेजा | రెండుసార్లు పంపలేదు |
-| I had already done something when the connection broke, so your message was not sent again. Look at the bill and your orders, then go on. | कनेक्शन कटने तक मैं कुछ कर चुका था, इसलिए आपका संदेश दोबारा नहीं भेजा। बिल और अपने ऑर्डर देखिए, फिर आगे बढ़िए। | కనెక్షన్ తెగే ముందే నేను కొంత పని చేశాను, కాబట్టి మీ సందేశం మళ్లీ పంపలేదు. బిల్లు, మీ ఆర్డర్లు చూసి కొనసాగండి. |
+| I had already done something when the answer broke off, so your message was not sent again. Look at the bill and your orders, then go on. | जवाब बीच में कटने तक मैं कुछ कर चुका था, इसलिए आपका संदेश दोबारा नहीं भेजा। बिल और अपने ऑर्डर देखिए, फिर आगे बढ़िए। | జవాబు ఆగిపోయే ముందే నేను కొంత పని చేశాను, కాబట్టి మీ సందేశం మళ్లీ పంపలేదు. బిల్లు, మీ ఆర్డర్లు చూసి కొనసాగండి. |
 | That did not work | यह नहीं हुआ | అది కుదరలేదు |
 | The connection broke | कनेक्शन कट गया | కనెక్షన్ తెగిపోయింది |
 | The answer was cut off. I look what the server has done before I send anything again. | जवाब बीच में कट गया। कुछ भी दोबारा भेजने से पहले मैं देखता हूँ कि सर्वर ने क्या किया है। | జవాబు మధ్యలో ఆగిపోయింది. మళ్లీ ఏదైనా పంపే ముందు సర్వర్ ఏం చేసిందో చూస్తాను. |
@@ -489,6 +493,24 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | {count} keys ended. An assistant that used one has no way in any more. | {count} कुंजियाँ बंद हुईं। उनसे चलने वाला असिस्टेंट अब अंदर नहीं आ सकता। | {count} కీలు ముగిశాయి. వాటిని వాడిన అసిస్టెంట్‌కు ఇక ప్రవేశం లేదు. |
 | A key belongs to an account. Sign up and you can make one. | कुंजी खाते की होती है। साइन अप कीजिए, फिर बना सकते हैं। | కీ ఖాతాకు చెందుతుంది. సైన్ అప్ చేస్తే ఒకటి తయారు చేసుకోవచ్చు. |
 | I show this key only now. It works until {time}. | यह कुंजी मैं सिर्फ़ अभी दिखाता हूँ। यह {time} तक चलेगी। | ఈ కీని ఇప్పుడు మాత్రమే చూపిస్తాను. ఇది {time} వరకు పనిచేస్తుంది. |
+| Running | चल रहा है | నడుస్తోంది |
+| Done | हो गया | అయింది |
+| Did not work | काम नहीं हुआ | పని జరగలేదు |
+| Refused: {reason} | मना हुआ: {reason} | కుదరలేదు: {reason} |
+| {count} dish in the cart | कार्ट में {count} डिश | కార్ట్‌లో {count} వంటకం |
+| {count} dishes in the cart | कार्ट में {count} डिश | కార్ట్‌లో {count} వంటకాలు |
+| at {time} | समय {time} | సమయం {time} |
+| Your keys | आपकी कुंजियाँ | మీ కీలు |
+| Made {time} | बनाई: {time} | చేసింది: {time} |
+| Valid until {time} | {time} तक चलेगी | {time} వరకు పనిచేస్తుంది |
+| End this key | यह कुंजी बंद करो | ఈ కీ ముగించు |
+| That key has ended. An assistant that used it has no way in any more. | वह कुंजी बंद हो गई। जो सहायक उसे इस्तेमाल करता था, वह अब अंदर नहीं आ सकता। | ఆ కీ ముగిసింది. దాన్ని వాడిన సహాయకుడు ఇక లోపలికి రాలేడు. |
+| No key yet, so no other assistant can order for you. | अभी कोई कुंजी नहीं है, इसलिए कोई और सहायक आपके लिए ऑर्डर नहीं कर सकता। | ఇంకా కీ లేదు, కాబట్టి వేరే సహాయకుడు మీ కోసం ఆర్డర్ చేయలేడు. |
+| About Twiggy Genie | Twiggy Genie के बारे में | Twiggy Genie గురించి |
+| Docs | दस्तावेज़ | పత్రాలు |
+| Safety | सुरक्षा | భద్రత |
+| Privacy | निजता | గోప్యత |
+| Terms | शर्तें | నిబంధనలు |
 | Make another key | एक और कुंजी बनाओ | ఇంకో కీ తయారు చేయి |
 | Make a key | कुंजी बनाओ | కీ తయారు చేయి |
 | End all keys | सब कुंजियाँ बंद करो | అన్ని కీలు ముగించు |

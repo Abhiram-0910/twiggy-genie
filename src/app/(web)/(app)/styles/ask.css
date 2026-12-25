@@ -62,6 +62,8 @@
 .steps { color: var(--ash); font-size: .9375rem; }
 .steps li { display: flex; gap: .6rem; padding: .25rem 0; align-items: flex-start; overflow-wrap: anywhere; }
 .steps small { font-size: .875rem; }
+.steps li > div { display: grid; gap: .1rem; min-width: 0; }
+.steps code { font: inherit; font-weight: 600; }
 .notice { border: 1px solid var(--edge); background: var(--night-1); border-radius: var(--r-card); padding: 1rem 1.15rem; display: grid; gap: .6rem; max-width: 40rem; }
 .notice b { font-size: 1.125rem; }
 .notice .chips { margin-top: .25rem; }

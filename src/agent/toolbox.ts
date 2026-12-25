@@ -13,7 +13,7 @@ import { logFault, withRequestId } from '@/server/fault';
 import { serveMcp } from '@/server/mcp';
 import { listOrders } from '@/server/orders';
 import { wishedCuisine } from './cuisines';
-import { brief, describeCall, isFriendLine } from './describe';
+import { brief, describeCall, isFriendLine, resultOf } from './describe';
 import { numbersOf, onlyAsksAboutBill } from './keeps-bill';
 import { readLimits } from './limits';
 import { UNCLEAR } from './named';
@@ -332,12 +332,13 @@ export async function openToolbox({ userId, token, profile, message, texts, says
       putBack(args, added);
       if (isNew) keepNumber(args, added);
     }
-    const step: ChatStep = { tool: name, says: describeCall(name, args), state: 'running', args, added };
+    const step: ChatStep = { tool: name, says: describeCall(name, args), state: 'running', args, added, at: new Date().toISOString() };
+    const began = Date.now();
     emit({ type: 'data-step', id, data: step });
     const repeated = name === 'add_to_cart' && justAdded.has(args.dish_id);
     const facts = await (repeated ? send('view_cart', {}) : send(name, args));
     const refusal_code = facts.ok ? undefined : facts.refusal.code;
-    emit({ type: 'data-step', id, data: { ...step, state: facts.ok ? 'done' : 'refused', ...(refusal_code && { refusal_code }) } });
+    emit({ type: 'data-step', id, data: { ...step, state: facts.ok ? 'done' : 'refused', ms: Date.now() - began, ...(facts.ok ? { result: resultOf(name, facts) } : { refusal_code, problem: facts.refusal.message }) } });
     log.tool_calls.push({ name, args, added, ok: facts.ok, ...(refusal_code && { refusal_code }) });
     if (facts.ok && name === 'cancel_order') cancelled = String((facts as { order_id?: unknown }).order_id);
     learn(name, id, facts, args);

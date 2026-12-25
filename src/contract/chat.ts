@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AskedFor, Profile } from './catalog';
 import type { RefusalCode } from './refusal';
 import type { SearchResult } from './search';
-import type { Cart, Order, Receipt } from './shop';
+import type { Cart, Order, Receipt, OrderStatus } from './shop';
 import type { ToolName } from './tools';
 
 export const MAX_MESSAGE_CHARS = 500;
@@ -30,6 +30,13 @@ export type ChatStep = {
   /** Names of the arguments that code added or tightened from the user's own words. */
   added: string[];
   refusal_code?: RefusalCode;
+  /** The words of the refusal. */
+  problem?: string;
+  /** When it began, and how long it took. */
+  at?: string;
+  ms?: number;
+  /** The few numbers of the result that a person wants to see. */
+  result?: { dishes?: number; in_cart?: number; total?: number; status?: OrderStatus };
 };
 export type ChatQuestion = {
   /** second_yes: nothing is ordered yet, the total is above 2,000 rupees or the budget. */

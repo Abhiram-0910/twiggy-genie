@@ -17,6 +17,8 @@ type Spoken = {
   minutes: (minutes: number) => string;
   /** The page could not get an answer. */
   lost: string;
+  /** The same, but the order is there. */
+  lost_ordered: string;
 };
 
 const SPOKEN: Record<Language, Spoken> = {
@@ -28,6 +30,7 @@ const SPOKEN: Record<Language, Spoken> = {
     also: (rules) => `I also heard ${rules.join(' and ')}, and I keep to that.`,
     no: (food) => `no ${food}`, diet: (diet) => `${diet} only`, price: (rupees) => `at most ₹${rupees}`, minutes: (minutes) => `at most ${minutes} minutes`,
     lost: 'I could not get an answer. Please look at your cart and your orders before you ask again.',
+    lost_ordered: 'The answer got lost, but your order went through. It is not ordered twice.',
   },
   Hinglish: {
     bill: (dishes, kitchen, minutes, total) => `${kitchen} se ${dishes}, lagbhag ${minutes} minute mein. Total ₹${total} hai. Kya main order kar doon?`,
@@ -37,6 +40,7 @@ const SPOKEN: Record<Language, Spoken> = {
     also: (rules) => `Maine yeh bhi suna: ${rules.join(' aur ')}. Main iska dhyan rakhunga.`,
     no: (food) => `${food} nahi`, diet: (diet) => `sirf ${diet}`, price: (rupees) => `₹${rupees} tak`, minutes: (minutes) => `${minutes} minute ke andar`,
     lost: 'Mujhe jawab nahi mila. Dobara poochne se pehle apna cart aur orders dekh lijiye.',
+    lost_ordered: 'Jawab raste mein kho gaya, par aapka order ho gaya hai. Yeh do baar order nahi hua.',
   },
   Hindi: {
     bill: (dishes, kitchen, minutes, total) => `${kitchen} से ${dishes}, लगभग ${minutes} मिनट में। कुल ₹${total} है। क्या मैं ऑर्डर कर दूँ?`,
@@ -46,6 +50,7 @@ const SPOKEN: Record<Language, Spoken> = {
     also: (rules) => `मैंने यह भी सुना: ${rules.join(' और ')}। मैं इसका ध्यान रखूँगा।`,
     no: (food) => `${food} नहीं`, diet: (diet) => `सिर्फ़ ${diet}`, price: (rupees) => `₹${rupees} तक`, minutes: (minutes) => `${minutes} मिनट के अंदर`,
     lost: 'मुझे जवाब नहीं मिला। दोबारा पूछने से पहले अपना कार्ट और ऑर्डर देख लीजिए।',
+    lost_ordered: 'जवाब रास्ते में खो गया, पर आपका ऑर्डर हो गया है। यह दो बार ऑर्डर नहीं हुआ।',
   },
   Telugu: {
     bill: (dishes, kitchen, minutes, total) => `${kitchen} నుండి ${dishes}, సుమారు ${minutes} నిమిషాల్లో. మొత్తం ₹${total}. ఆర్డర్ చేయనా?`,
@@ -55,6 +60,7 @@ const SPOKEN: Record<Language, Spoken> = {
     also: (rules) => `ఇది కూడా విన్నాను: ${rules.join(', ')}. దాన్ని పాటిస్తాను.`,
     no: (food) => `${food} వద్దు`, diet: (diet) => `${diet} మాత్రమే`, price: (rupees) => `₹${rupees} లోపు`, minutes: (minutes) => `${minutes} నిమిషాల లోపు`,
     lost: 'నాకు జవాబు రాలేదు. మళ్లీ అడిగే ముందు మీ కార్ట్, ఆర్డర్లు చూడండి.',
+    lost_ordered: 'జవాబు దారిలో పోయింది, కానీ మీ ఆర్డర్ అయింది. ఇది రెండుసార్లు ఆర్డర్ కాలేదు.',
   },
 };
 export const spokenIn = (language: Language) => SPOKEN[language];

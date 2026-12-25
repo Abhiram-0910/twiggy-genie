@@ -5,12 +5,12 @@ import { useTheDesk } from '@/components/frame/DeskProvider';
 import { billWords } from '@/components/lib/use-hand';
 import type { useVoice } from '@/components/lib/use-voice';
 import { useWords } from '@/components/lib/use-language';
-import { stepWords } from '@/components/lib/step-words';
 import { langOf, type Sentence } from '@/components/words';
 import { Genie } from '@/components/parts/Genie';
-import { Icon, Tick } from '@/components/parts/Icon';
+import { Icon } from '@/components/parts/Icon';
 import { DishCard } from './DishCard';
 import { NothingFits, Problems } from './Notices';
+import { Steps } from './Steps';
 import type { OrderView } from './use-order-view';
 import { useShownDishes } from './use-shown-dishes';
 
@@ -98,10 +98,7 @@ export function Talk({ view, voice }: TalkProps) {
         <Problems />
         {orders.recovered && <p role="status">{t('This order went through although the answer was cut off. It is not ordered twice.')}</p>}
         {open && answer && (
-          <ul className="steps">
-            {answer.steps.map((step, i) => <li key={i}><Tick on={step.state !== 'running'} hot={step.state === 'refused'} /><span>{stepWords(step, t)}</span></li>)}
-            {answer.usage && <li><small>{answer.usage.rupees === null ? t('{seconds} seconds', { seconds: (answer.usage.ms / 1000).toFixed(1) }) : t('{seconds} seconds, {price} for the thinking', { seconds: (answer.usage.ms / 1000).toFixed(1), price: `₹${answer.usage.rupees.toFixed(2)}` })}</small></li>}
-          </ul>
+          <Steps steps={answer.steps} usage={answer.usage} />
         )}
       </div>
       {(clipped || expanded || hasSteps || hasFresh) && (

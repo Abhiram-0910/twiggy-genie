@@ -119,6 +119,10 @@ export async function createGuestToken(
 export const createApiToken = () =>
   apiFetch<{ token: string; expires_at: string }>('/api/tokens', { method: 'POST' });
 
+export type ApiKey = { id: string; made_at: string; expires_at: string };
+export const fetchApiKeys = () => apiFetch<{ keys: ApiKey[] }>('/api/tokens');
+export const endApiKey = (id: string) => apiFetch<{ ended: string }>(`/api/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
 export const revokeApiTokens = () =>
   apiFetch<{ revoked: number }>('/api/tokens', { method: 'DELETE' });
 

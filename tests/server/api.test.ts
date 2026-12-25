@@ -3,8 +3,10 @@ import { GET as authGet, POST as authPost } from '@/app/api/auth/[...all]/route'
 import * as cartRoute from '@/app/api/cart/route';
 import { POST as evalToken } from '@/app/api/eval/token/route';
 import * as profileRoute from '@/app/api/profile/route';
+import * as tokenRoute from '@/app/api/tokens/[id]/route';
 import * as tokensRoute from '@/app/api/tokens/route';
 import { userRoute } from '@/server/http';
+import { findToken, hashSecret, withShortToken } from '@/server/tokens';
 import { newUser } from './helpers';
 
 const none = { params: Promise.resolve({}) };
@@ -51,6 +53,31 @@ describe('sign-up, login and profile', () => {
     expect(bad.status).toBe(400);
   });
 
+  it('lists the keys of a user without the key or its hash, and ends one; the key of somebody else is not found', async () => {
+    const [{ token: own }, { token: foreign }] = [await newUser(), await newUser()];
+    const [bearer, other] = [{ authorization: `Bearer ${own}` }, { authorization: `Bearer ${foreign}` }];
+    const made = await (await tokensRoute.POST(request('/api/tokens', 'POST', undefined, bearer), none)).json();
+    const answer = await (await tokensRoute.GET(request('/api/tokens', 'GET', undefined, bearer), none)).json();
+    expect(answer.keys).toHaveLength(2);
+    expect(Object.keys(answer.keys[0]).sort()).toEqual(['expires_at', 'id', 'made_at']);
+    for (const token of [made.token, own]) for (const secret of [token, hashSecret(token), hashSecret(token).slice(0, 12)]) expect(JSON.stringify(answer)).not.toContain(secret);
+    const end = async (id: string, who: Record<string, string>) => (await tokenRoute.DELETE(request(`/api/tokens/${id}`, 'DELETE', undefined, who), { params: Promise.resolve({ id }) })).status;
+    const [newest] = answer.keys;
+    expect(await end(newest.id, other)).toBe(404);
+    expect(await end('made-up', bearer)).toBe(404);
+    expect(await findToken(made.token)).toBeDefined();
+    expect(await end(newest.id, bearer)).toBe(200);
+    expect(await findToken(made.token)).toBeUndefined();
+    expect(await findToken(own)).toBeDefined();
+    expect(await end(newest.id, bearer)).toBe(404);
+  });
+  it('does not show the short key that Genie uses for one answer', async () => {
+    const user = await newUser();
+    const bearer = { authorization: `Bearer ${user.token}` };
+    await withShortToken(user.id, async () => {
+      expect((await (await tokensRoute.GET(request('/api/tokens', 'GET', undefined, bearer), none)).json()).keys).toHaveLength(1);
+    });
+  });
   it('ends all tokens of a user', async () => {
     const bearer = { authorization: `Bearer ${(await newUser()).token}` };
     const { token } = await (await tokensRoute.POST(request('/api/tokens', 'POST', undefined, bearer), none)).json();

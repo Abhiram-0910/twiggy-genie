@@ -92,7 +92,6 @@ async function checkOrderInBrowser(page: Page, lateEvent: boolean) {
   expect(must(await listOrders(user.id)).orders).toMatchObject([
     { status: 'PLACED', total: 544, items: [{ dish_id: dish, quantity: 2, unit_price: 272 }] },
   ]);
-  if (lateEvent) test.fail(true, 'Site handoff: a late stream event can roll the visible status backward.');
   await expect(page.locator('.word')).toHaveAttribute('aria-label', 'Delivered');
 }
 

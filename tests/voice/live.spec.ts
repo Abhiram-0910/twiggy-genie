@@ -256,3 +256,18 @@ test('the page shows his words in his own script, and the server gets the Englis
   live.hears({ understood: 'Make it two.', shown: '3 కావాలి.', heard: 'rendu kavali', language: 'Telugu' });
   await expect(page.locator('.talk .me')).toHaveText('rendu kavali');
 });
+
+test('the model asks again by itself: the message goes out once, and the same answer is read', async ({ page }) => {
+  const live = await liveWorld(page, [bill()]);
+  await begin(page);
+  live.hears({ understood: 'Kadai paneer.' });
+  await expect.poll(() => live.said.length).toBe(1);
+  // Nobody has spoken since then.
+  live.hears({ understood: 'Kadai paneer.', heard: '' });
+  await expect.poll(() => live.said.length).toBe(2);
+  expect(live.said[1]).toBe(live.said[0]);
+  expect(live.sent).toHaveLength(1);
+  // He says it once more himself: that is a new message.
+  live.hears({ understood: 'Kadai paneer.', heard: 'kadai paneer' });
+  await expect.poll(() => live.sent.length).toBe(2);
+});

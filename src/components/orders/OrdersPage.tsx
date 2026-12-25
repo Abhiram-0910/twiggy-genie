@@ -7,6 +7,7 @@ import { Ideas } from '@/components/browse/Ideas';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { Frame } from '@/components/frame/Frame';
 import { useGate } from '@/components/frame/use-gate';
+import { newestOf } from '@/components/lib/newest-order';
 import { ownLines } from '@/components/lib/use-hand';
 import { useWords } from '@/components/lib/use-language';
 import { refusalWords } from '@/components/lib/refusal-words';
@@ -68,7 +69,7 @@ export function OrdersPage() {
   const gate = useGate('Your orders');
   const { orders: rows, problem, load } = desk.history;
   const { loadPeople, orders: moved } = desk.orders;
-  const list = rows?.map((row) => moved[row.order_id] ?? row);
+  const list = rows?.map((row) => { const heard = moved[row.order_id]; return heard ? newestOf(row, heard) : row; });
   const [picked, setPicked] = useState<string | null>(null);
   const shown = list?.find(({ order_id }) => order_id === picked) ?? list?.find(isRunning) ?? list?.[0];
   const shownId = shown?.order_id;

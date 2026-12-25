@@ -1,4 +1,4 @@
-import type { Cart, FoundDish, Menu, Order, Preview, Refusal, RestaurantCard, SearchResult, ToolName } from '@/contract';
+import type { Cart, ChatStep, FoundDish, Menu, Order, Preview, Refusal, RestaurantCard, SearchResult, ToolName } from '@/contract';
 import { catalog } from '@/server/catalog';
 
 type Args = Record<string, unknown>;
@@ -52,6 +52,17 @@ const lines = (items: Cart['items']) => items.map(({ dish_id, name, quantity, un
 export const briefCart = (cart: Cart) => ({ restaurant: cart.restaurant?.name ?? null, items: lines(cart.items), total: cart.total });
 
 type Facts = { ok: true } | { ok: false; refusal: Pick<Refusal, 'code' | 'message'> };
+
+/** The numbers of a result for the list of steps on the page. */
+export function resultOf(tool: ToolName, facts: Facts): ChatStep['result'] {
+  switch (tool) {
+    case 'search_restaurants': return { dishes: (facts as unknown as SearchResult).fitting_dishes };
+    case 'get_menu': return { dishes: (facts as unknown as Menu).dishes.filter(({ allowed }) => allowed).length };
+    case 'add_to_cart': case 'update_cart_item': case 'view_cart': return { in_cart: (facts as unknown as Cart).item_count, total: (facts as unknown as Cart).total };
+    case 'preview_order': return { total: (facts as unknown as Preview).receipt.total };
+    default: return { status: (facts as unknown as Order).status, total: (facts as unknown as Order).total };
+  }
+}
 
 /**
  * The part of a result the model needs. A full search result is about ten times longer, and the page has it already.

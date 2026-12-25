@@ -108,7 +108,8 @@ export function useStreamingChat({
           const stop = () => both.abort();
           if (init?.signal?.aborted) stop();
           init?.signal?.addEventListener('abort', stop);
-          setTimeout(stop, ANSWER_MS); // without effect once the answer has ended
+          // Not a stop by the user: the page then looks what the server has done, and says it. Without effect once the answer has ended.
+          setTimeout(() => both.abort(new Error('no answer in time')), ANSWER_MS);
           return fetch(input, { ...init, signal: both.signal });
         },
       }),

@@ -10,6 +10,12 @@
 .stack .chips { margin-top: .35rem; }
 .block { display: grid; gap: .45rem; justify-items: start; }
 .block .code { width: 100%; }
+.keys { width: 100%; display: grid; }
+.keys li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem 1rem; padding: .6rem 0; border-top: 1px solid var(--edge); }
+.keys small { display: block; color: var(--ash); font-size: .9375rem; }
+.site-links { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.site-links a { display: inline-flex; align-items: center; min-height: 3rem; color: var(--ash); font-weight: 550; }
+.site-links a:is(:hover, :focus-visible) { text-decoration: underline; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 
 /* A row with a drawing: a dish on a menu, a dish in an order */

@@ -12,6 +12,7 @@ import { Field } from '@/components/parts/Field';
 import { Genie } from '@/components/parts/Genie';
 import { Tick } from '@/components/parts/Icon';
 import { LanguagePick } from '@/components/parts/LanguagePick';
+import { SiteLinks } from '@/components/parts/SiteLinks';
 import { enterAccount } from './enter-account';
 
 type AccountPageProps = { isNew: boolean; minPassword: number; /** The server can send a mail with a link. */ canReset?: boolean };
@@ -74,6 +75,7 @@ export function AccountPage({ isNew, minPassword, canReset }: AccountPageProps) 
           <div className="foot">
             <Button type="submit" className="firm wide" busy={busy}>{t(made ? 'Take my rules along' : isNew ? 'Create my account' : 'Log in')}</Button>
             <Link className="btn wide" href={isNew ? '/login' : '/signup'}>{t(isNew ? 'I have an account' : 'I am new here')}</Link>
+            <SiteLinks />
           </div>
         </form>
       )}

@@ -17,6 +17,7 @@ import { Field } from '@/components/parts/Field';
 import { Icon } from '@/components/parts/Icon';
 import { LanguagePick } from '@/components/parts/LanguagePick';
 import { RulePicker } from '@/components/parts/RulePicker';
+import { SiteLinks } from '@/components/parts/SiteLinks';
 import { Wait } from '@/components/parts/Wait';
 import type { City } from '@/contract';
 import { OtherAssistants } from './OtherAssistants';
@@ -71,6 +72,7 @@ function Form() {
             <div className="later stack">
               <OtherAssistants isGuest={identity.kind === 'guest'} />
               <Leave />
+              <SiteLinks />
             </div>
           </div>
         </section>

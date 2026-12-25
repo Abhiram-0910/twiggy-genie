@@ -48,6 +48,9 @@ const OVER: Order['status'][] = ['DELIVERED', 'CANCELLED'];
 /** Also what the kitchen has begun: he can still mean it, and only the server says that it is too late. */
 const underWay = (orders: Order[]) => orders.filter(({ can_cancel, status }) => can_cancel || !OVER.includes(status));
 const CLAUSES = /(?<=[;!?।\n]|[.,](?!\d))|(?=(?<!\p{L})(?:because|since|but|and|as (?=i |we |it )|kyunki|lekin|aur|क्योंकि|लेकिन|और|endukante|ఎందుకంటే|కానీ)(?!\p{L}))/iu;
+const SPARES = /(?<!\p{L})(?:not|except|keep|stays?|nahi+n?|mat|rehne|नहीं|मत|रहने|vaddu|kaadu|kadu|వద్దు|కాదు|ఉంచ\p{L}*)(?![\p{L}\p{M}])/u;
+/** A dish or an amount stands in one of these parts. */
+const namesFood = (parts: string[]) => { const text = plain(parts.join(' ')); return text.split(/[^\p{L}\p{N}]+/u).some((word) => DISH_WORDS.has(word) || DISH_WORDS.has(word.replace(/s$/, ''))) || sumsIn(text).length > 0; };
 /** "I will take the biryani instead": a dish that he wants next. */
 const NEW_WISH = /(?<!\p{L})(?:instead|rather|i(?: will|'ll| would|'d) (?:take|have|like|order|go)|i (?:want|need)|(?:get|give|bring|show|find) (?:me|us)|order (?:me|a|an|the|some)|add|(?:uski|iski) jagah|badle|chahiye|mangwa\p{L}*|manga\p{L}*|kavali|ki badulu|चाहिए|मंगा\p{L}*|की जगह|కావాలి|బదులు)(?!\p{L})/u;
 /** Words that people say beside the order that shall go. */
@@ -109,8 +112,10 @@ export function whichOrder(message: string, orders: Order[], asked: OpenOrder[] 
   if (!canGo.length) {
     if (meant[0]) return meant[0].order_id;
     // He names a dish or a total that no order of his has. In "I will take the biryani instead" it is a new wish.
-    const list = plain(parts.filter((part) => CANCELS.test(plain(part)) || !NEW_WISH.test(plain(part))).join(' '));
-    if (!all.length && (list.split(/[^\p{L}\p{N}]+/u).some((word) => DISH_WORDS.has(word) || DISH_WORDS.has(word.replace(/s$/, ''))) || sumsIn(list).length)) return null;
+    const [first, beside] = [parts.filter((part) => CANCELS.test(plain(part))), parts.filter((part) => !CANCELS.test(plain(part)))];
+    if (namesFood(first) || (!all.length && namesFood(beside.filter((part) => !NEW_WISH.test(plain(part)))))) return null;
+    // "Not the biryani", and that is the only one he has.
+    if (all.length && beside.some((part) => SPARES.test(plain(part)))) return null;
   }
   const among = canGo.length ? canGo : open;
   if (BOTH.test(words)) return among.length > 2 ? null : among[0]?.order_id ?? null;

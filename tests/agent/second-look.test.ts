@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { readLimits } from '@/agent/limits';
+import { answerOf } from '@/agent/open-question';
 import { hundredsInDigits } from '@/agent/quantity';
 import { unplacedFoods } from '@/agent/unplaced';
 import { refusesCancelling, whichOrder } from '@/agent/which-order';
@@ -244,4 +245,21 @@ describe('the third review', () => {
   ])('one order, and he names another dish: %s', (message, meant) => expect(whichOrder(message, [dosa], undefined, false)).toBe(meant));
   it.each([['under two hundred and fifty near me', 250], ['under two hundred fifty veg thali', 250], ['paneer under two hundred fifty which is spicy', 250], ['under two hundred twenty rotis', 200], ['under three hundred thirty minutes', 300]])('%s', (message, sum) => (
     expect(readLimits(message).max_price).toBe(sum)));
+});
+
+// And of the fourth.
+describe('the fourth review', () => {
+  it.each<[string, Order[], string | null]>([
+    ['Cancel the thali, not the dosa', [dosa], null], ['cancel my order, not the dosa', [dosa], null], ['cancel my order, it was the dosa', [dosa], 'dosa'], ['cancel my order, the dosa took too long', [dosa], 'dosa'],
+  ])('never the order that he wants to keep: %s', (message, orders, meant) => expect(whichOrder(message, orders, undefined, false)).toBe(meant));
+  it.each([
+    ['under two hundred 20 gulab jamuns', 200], ['under five hundred 20 burgers', 500], ['under five hundred fifteen hai', 515], ['my budget is two hundred ten but I want dosa', 210], ['under two hundred 50 rupees', 250], ['under two hundred fifty near me', 250],
+  ])('%s', (message, sum) => expect(readLimits(message).max_price).toBe(sum));
+  it('no mark of ours is left in the text', () => expect(hundredsInDigits('two hundred 20 gulab jamuns and one hundred and 5 rolls')).toBe('200 20 gulab jamuns and 100 5 rolls'));
+  it('a rule in the usual words settles an amount that he was not asked about yet, a bare yes or no does not', () => {
+    const open = { allergens: [], sums: [400] };
+    expect(answerOf(open, ['under 400 in total'], true).noted).toEqual([400]);
+    expect(answerOf(open, ['any price is fine'], true).noted).toEqual([400]);
+    expect([answerOf(open, ['no'], true), answerOf(open, ['yes'], true)]).toEqual([{ out: [], fine: [], noted: [] }, { out: [], fine: [], noted: [] }]);
+  });
 });

@@ -70,7 +70,7 @@ function foodAnswer(message: string, allergens: Allergen[]): typeof YES | typeof
 }
 
 /** Reads the answer to an open question. `texts`: both texts of a spoken message, or the one that was typed. One yes is enough, a no must stand in each. */
-export function answerOf(open: Open, texts: string[]): Answer {
+export function answerOf(open: Open, texts: string[], unseen = false): Answer {
   const { allergens, sums } = open;
   const both = allergens.length > 0 && sums.length > 0;
   const sum = Math.min(...sums);
@@ -93,7 +93,7 @@ export function answerOf(open: Open, texts: string[]): Answer {
   // A rule in the usual words settles it too: "no dairy", "under 400 in total", "any price is fine".
   const ruled = texts.flatMap((text) => (readBans(text).exclude_allergens ?? []).flatMap((one) => allergensOf(one)));
   const limited = texts.some((text) => readLimits(text).max_total !== undefined || limitSums(text).some((one) => sums.includes(one))) || texts.every((text) => readLifted(text).price);
-  const [eats, pays] = [verdict(food), sums.length ? verdict(money) : undefined];
+  const [eats, pays] = unseen ? [] : [verdict(food), sums.length ? verdict(money) : undefined];
   return {
     out: eats === YES ? allergens : allergens.filter((one) => ruled.includes(one)),
     fine: eats === NO ? allergens.filter((one) => !ruled.includes(one)) : [],
@@ -117,10 +117,10 @@ function pageNumbers(state: ChatState, { profile, cart, messages }: Seen): numbe
 /**
  * Takes the answer to the open question into the state and looks for what code cannot place in the newest message. `state`: with the message
  * read into it. `open`: from before, of this chat or of the cart. `ask`: the question comes now, before anything else.
- * `unseen`: he has not been asked yet, because another question came first. His yes or no belongs to that one.
+ * `unseen`: he has not been asked yet, because another question came first. His yes or no belongs to that one, and only a rule in the usual words settles this.
  */
 export function settle(state: ChatState, open: Open | null, texts: string[], seen: Seen, unseen = false): { state: ChatState; ask: boolean } {
-  const { out, fine, most, noted } = open && !unseen ? answerOf(open, texts) : { out: [], fine: [], most: undefined, noted: [] };
+  const { out, fine, most, noted } = open ? answerOf(open, texts, unseen) : { out: [], fine: [], most: undefined, noted: [] };
   const answered = out.length + fine.length + noted.length > 0;
   const bans = out.length ? mergeAsked(state.bans, { diet: null, allergens: out, unlabelled_allergies: [] }) : state.bans;
   const { limits } = state;

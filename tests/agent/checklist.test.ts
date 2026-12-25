@@ -4,6 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { readSort } from '@/agent/sort-wish';
 import { sumsBelow } from '@/agent/limits';
+import { withSpare } from '@/agent/models';
 import { DIETS, searchInputSchema, TOOLS } from '@/contract';
 import { db } from '@/db/client';
 import { order } from '@/db/schema';
@@ -15,7 +16,7 @@ import { placeOrder, previewOrder } from '@/server/checkout';
 import { listOrders } from '@/server/orders';
 import { loadProfile } from '@/server/users';
 import { must, pick, PROFILE } from '../server/helpers';
-import { talk } from './fake';
+import { fakeModel, talk } from './fake';
 
 /**
  * Open points of the checklist of 62 pages, areas 4, 5 and 8. The number in brackets is page.position in private/checklist-status.md.
@@ -212,7 +213,6 @@ describe('which order to cancel', () => {
   async function talkOf(id: string) {
     const { answerIn } = await import('@/agent/answer');
     const { single } = await import('@/agent/models');
-    const { fakeModel } = await import('./fake');
     const chat = randomUUID();
     return async (message: string, script: Parameters<typeof fakeModel>[0]) => {
       const taken = await answerIn({ userId: id, profile: (await loadProfile(id))!, input: { id: chat, message }, brain: single(fakeModel(script)) });
@@ -336,7 +336,7 @@ describe('rules that no sentence opens', () => {
 });
 
 describe('what he had before', () => {
-  it('[49.31, L17] the favourite restaurant is the one with the most orders of his own, and without any the model is told so', async () => {
+  it('[49.31, 49.23, L17] the favourite restaurant is the one with the most orders of his own, and without any the model is told so', async () => {
     const other = pick((dish, ...rest) => inCity(dish, ...rest) && dish.restaurant_id !== place(PANEER).id);
     const { user, send } = await talk();
     const asks = async (says: string, message = 'Something from my favourite restaurant') => send(message, [(options) => { expect(seen(options)).toContain(says); return 'Fine.'; }]);
@@ -346,14 +346,13 @@ describe('what he had before', () => {
     await ordered(user.id);
     for (const message of ['Something from my favourite restaurant', 'mere pasandida restaurant se kuch', 'मेरे पसंदीदा रेस्टोरेंट से कुछ', 'నాకు ఇష్టమైన రెస్టారెంట్ నుండి']) await asks(`"favourite_restaurant":{"name":"${place(PANEER).name}"`, message);
   });
-  it('[49.25, 49.26, 49.30, 49.32, 50.09 to 50.17] “same as last time” in a new chat: price, kitchen and rules of today, then a new bill and a yes', async () => {
+  it('[49.25, 49.26, 49.30, 49.32, 50.09 to 50.12, 50.15 to 50.17] “same as last time” in a new chat: price, kitchen and rules of today, then a new bill and a yes', async () => {
     const { user } = await talk();
     const old = await ordered(user.id);
     // The old receipt says another price. What counts is the data of today.
     await db.update(order).set({ receipt: sql`jsonb_set(${order.receipt}, '{items,0,unit_price}', '5')` }).where(eq(order.id, old.order_id));
     const { answerIn } = await import('@/agent/answer');
     const { single } = await import('@/agent/models');
-    const { fakeModel } = await import('./fake');
     const chat = randomUUID();
     const send = async (message: string, script: Parameters<typeof fakeModel>[0] | null) => {
       const taken = await answerIn({ userId: user.id, profile: (await loadProfile(user.id))!, input: { id: chat, message }, brain: script && single(fakeModel(script)) });
@@ -372,10 +371,63 @@ describe('what he had before', () => {
     expect((await send('yes', null)).order!.total).toBe(272);
     expect((await loadProfile(user.id))!.allergens).toEqual([]);
   });
+  it('[50.13, 50.14] a closed kitchen and a dish that is gone are not offered again, and the model is told why', async () => {
+    const { user, send } = await talk();
+    const { order_id } = await ordered(user.id);
+    const asks = (says: RegExp) => send('My usual please', [(options) => { expect(seen(options)).toMatch(says); return 'Not today.'; }]);
+    const kitchen = place(PANEER);
+    kitchen.is_open = false;
+    try { await asks(/"usual":\[\].*"usual_not_possible_today":\[.*closed/); } finally { kitchen.is_open = true; }
+    await db.update(order).set({ receipt: sql`jsonb_set(${order.receipt}, '{items,0,dish_id}', '"D9999"')` }).where(eq(order.id, order_id));
+    await asks(/"usual":\[\]/);
+  });
+  it('[50.18] what he often eats becomes no rule of the profile', async () => {
+    const { user, send } = await talk();
+    const before = await loadProfile(user.id);
+    for (let i = 0; i < 3; i += 1) await ordered(user.id);
+    await send('My usual please', [[['add_to_cart', { dish_id: PANEER }], ['preview_order']], 'Your usual.']);
+    expect(await loadProfile(user.id)).toEqual(before);
+  });
   it('[50.09] a habit does not pass a limit of today', async () => {
     const { user, send } = await talk();
     await ordered(user.id);
     const turn = await send('My usual, but at most ₹100.', [[['add_to_cart', { dish_id: PANEER }]], 'That is above your limit.']);
     expect(turn.tool_calls).toMatchObject([{ ok: false, refusal_code: 'OVER_LIMIT' }]);
+  });
+});
+
+describe('when something is missing or fails', () => {
+  it('[24.09, 25.13, 25.21, 25.08] without an address the bill says to where the time is measured, with one it shows it, and it gives a reason for each rule', async () => {
+    const without = await talk({ diet: 'veg', allergens: ['peanut'] });
+    const bill = (await without.send('Kadai Paneer please', [[['add_to_cart', { dish_id: PANEER }], ['preview_order']], 'Here.'])).receipt!.receipt;
+    expect(bill.delivery).toMatchObject({ address: null, measured_to: 'city_middle' });
+    expect(bill.not_known.join(' ')).toContain('measured to the middle of the city');
+    expect(bill.checks.map(({ rule }) => rule)).toEqual(expect.arrayContaining(['diet', 'allergens', 'total', 'eta']));
+    expect(bill.checks.every(({ says, based_on }) => says && based_on)).toBe(true);
+    const flat = await talk({ address: { text: 'Flat 402, 12th Main, Indiranagar', lat: 12.97, lng: 77.64 } });
+    const sent = await flat.send('Kadai Paneer please', [[['add_to_cart', { dish_id: PANEER }], ['preview_order']], 'Here.']);
+    expect(sent.receipt!.receipt.delivery).toMatchObject({ address: 'Flat 402, 12th Main, Indiranagar', measured_to: 'address' });
+    expect(sent.order).toBeNull();
+  });
+  it.each([
+    ['no answer in time', new DOMException('no answer within 10 seconds', 'TimeoutError')],
+    ['too many requests', Object.assign(new Error('Too many requests'), { statusCode: 429 })],
+  ])('[26.08, 26.09] %s: the other model goes on, and without one the cart, the bill and the yes stay', async (_, fault) => {
+    const { user, send } = await talk();
+    const rescued = await send('Kadai Paneer please', withSpare(fakeModel([fault]), fakeModel([[['add_to_cart', { dish_id: PANEER }], ['preview_order']], 'Here.'])));
+    expect(rescued).toMatchObject({ outcome: 'receipt', error: null });
+    const before = await cartOf(user.id);
+    const failed = await send('What else is there?', [fault]);
+    expect(failed.error).toMatchObject({ code: 'MODEL_UNAVAILABLE', can_retry: true });
+    expect(failed.error!.message).toContain('Search, cart and order still work by hand');
+    expect(await cartOf(user.id)).toEqual(before);
+    expect((await send('Show me the bill again', [PREVIEW, 'Here.'])).receipt!.receipt.total).toBe(272);
+  });
+  it('[21.04, 20.12] of two wishes that exclude each other the stricter one holds', async () => {
+    const chicken = pick((dish, ...rest) => inCity(dish, ...rest) && dish.veg_type === 'nonveg');
+    const { user, send } = await talk();
+    const turn = await send('I am vegetarian, get me a chicken curry, as spicy as possible.', [[['add_to_cart', { dish_id: chicken.id }]], 'You said vegetarian, so I leave the chicken.']);
+    expect(turn.tool_calls).toMatchObject([{ ok: false, refusal_code: 'DIET_CONFLICT' }]);
+    expect((await cartOf(user.id)).items).toEqual([]);
   });
 });

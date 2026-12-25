@@ -1,7 +1,7 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { describe, expect, it } from 'vitest';
 import { POST } from '@/app/mcp/route';
-import { TOOLS } from '@/contract';
+import { publishedTools, TOOLS } from '@/contract';
 import { renameArguments, sortArguments } from '@/server/aliases';
 import { addToCart } from '@/server/cart';
 import { catalog } from '@/server/catalog';
@@ -46,6 +46,18 @@ describe.each(['legacy', 'auto'] as const)('a client in mode %s', (mode) => {
 });
 
 describe('/mcp', () => {
+  it('publishes exactly what the function for the docs returns', async () => {
+    const { tools } = await (await connect((await newUser()).token, 'auto')).listTools();
+    const fields = ({ properties = {}, required = [] }: { properties?: object; required?: string[] }) => (
+      Object.entries(properties).map(([name, schema]) => ({ name, required: required.includes(name), schema: schema as unknown }))
+    );
+    const served = tools.map(({ name, description, inputSchema, outputSchema }) => ({ name, description, input: fields(inputSchema), output: fields(outputSchema as object) }));
+    const forDocs = publishedTools();
+    expect(forDocs.map(({ name, description, input, output }) => ({ name, description, input, output }))).toEqual(served);
+    expect(forDocs.map(({ title }) => title)).toContain('Search restaurants');
+    expect(forDocs.find(({ name }) => name === 'add_to_cart')?.input.find(({ name }) => name === 'dish_id')).toMatchObject({ required: true });
+  });
+
   it.each([undefined, 'Bearer wrong', 'Basic abc'])('answers 401 for the login %s', async (authorization) => {
     const response = await POST(new Request(URL_, { method: 'POST', body: '{}', headers: authorization ? { authorization } : {} }));
     expect(response.status).toBe(401);

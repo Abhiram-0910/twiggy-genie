@@ -676,3 +676,26 @@ Three dairy restrictions and one total limit were missed. The scripted provider 
 | Per plate under ₹300 and total ₹500. | Two portions ordered at ₹544 | `OVER_LIMIT` |
 
 `npm test -- tests/review/checklist-reading.test.ts` with ordinary assertions reproduced 4 failures and 16 passes. The four expected-failure markers preserve the desired behavior as executable handoff cases. The four-language set includes ten requested restrictions and ten valid orders that could be overblocked. The latter ten placed the expected basket. Only the provider was scripted. The application source for this check was foundation `753382b`.
+
+### B. First checks and handoff
+
+| Check | Evidence and remaining work |
+| --- | --- |
+| L1 | `checklist-agent.test.ts` reproduces a model call without an order ID cancelling one of two placed orders. Claude Code owns the chat decision. The legacy MCP default still selects the newest order. |
+| L2 | The published search has no sort argument at the baseline. Covered by the contract change in C. Passing a sort from natural language belongs to Claude Code. |
+| L3 | The strict “under ₹272” checkout test reproduces ordering at the ceiling. “At most ₹272” succeeds as requested. The inclusive tool filter remains available. The supplied catalogue has no ₹300 dish. Claude Code owns the chat reading. |
+| L4 | `tests/hidden/commerce.test.mjs` covers the five simulated statuses. The contract exposes placement time, current status, next status and countdown. Individual status timestamps are absent. Document the simulator in the lead's architecture update. |
+| L5 | Captured the baseline HTTP tools list. Diet and status already have enums. Titles, destructive/idempotent hints and upper bounds for some positive numbers are absent. C covers schema additions and tool result checks. |
+| L6 | `checklist-commerce.test.ts` checks an expired bearer and malformed JSON. `tests/server/mcp.test.ts` checks missing and invalid bearers with `WWW-Authenticate` and distinguishes a rule refusal from a bad call. |
+| L7 | `checklist-commerce.test.ts` rejects the old confirmation after a real price update and places with a fresh preview. `tests/server/order-flow.test.ts` covers closure. |
+| L8 | `checklist-commerce.test.ts` uses seeded ₹2,000 and ₹2,001 baskets. It checks the first and second approvals with and without a profile budget. |
+| L9 | `checklist-commerce.test.ts` checks all seven requested forms through token profile creation and account profile saving. |
+| L10 | The scripted checks cover cart editing and guard state separately from natural-language model behavior. No provider call was made. See the multi-turn archive and browser checks for their exact cases. |
+| L11 | Existing reports include p95, commit and per-turn raw JSON. Model invocations, failed domain calls and aggregate counts require F. |
+| L12 | The browser review exercises the trace disclosure. It displays a human-readable step summary. Raw tool name, arguments and durations have separate unproved or missing points. Site handoff. |
+| L13 | The stream now checks the original cookie or bearer before polling and closes after logout/revocation. `checklist-commerce.test.ts` signs out over the actual auth route and verifies that the stream ends, the stale cookie gets 401 and a replacement user gets 404. Browser ordering of late events remains a site check. |
+| L14 | `.github/workflows/ci.yml` configures CI. Remote execution has no proof in this local review. A repository licence is an owner decision. |
+| L15 | Added bearer-only CORS for the local Inspector at port 6274. No cookie credentials or wildcard origin. The unit test checks allowed and unapproved origins and readable bearer challenges. Browser proof follows the build. |
+| L16 | `checklist-commerce.test.ts` checks malformed JSON, rejects a million portions and checks that a supplied `user_id` cannot access a second user's cart. |
+| L17 | `checklist-agent.test.ts` reproduces the missing history in a favourite-restaurant prompt. Claude Code owns the trigger. `tests/server/suggestions.test.ts` checks no history and newer quantities. |
+| L18 | `checklist-agent.test.ts` offers the real ₹272 bill and verifies that No, Maybe and an ETA question place no order even when the scripted provider tries `place_order`. |

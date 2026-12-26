@@ -123,7 +123,7 @@ for (const language of ['hi', 'te'] as const) {
       await page.goto(path);
       await expect(page.locator('html')).toHaveAttribute('lang', language);
       await page.waitForTimeout(600);
-      expect(await english(page, ['Bengaluru', 'http://localhost:3000/mcp']), path).toEqual([]);
+      expect(await english(page, ['Bengaluru', `${process.env.UI_URL ?? 'http://localhost:3000'}/mcp`]), path).toEqual([]);
       for (const [width, height] of [[1536, 775], [390, 844], [844, 390]] as const) {
         await page.setViewportSize({ width, height });
         await page.waitForTimeout(300);

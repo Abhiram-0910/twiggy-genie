@@ -672,3 +672,25 @@ Not run: Haiku, the black box and the hidden tests on 614e623, a phone.
 - The voice check looked for Telugu words in the English sentence that the live voice hands over. It accepts both now.
 - **A third review, of those,** found six more, five of them around the question that waits: a "no" to "should I cancel this order?" also answered the question about an allergy that he had not seen yet. Now nothing answers a question before it was shown, and whatever answers "which order?" is dealt with first. And "cancel my order, the chicken biryani" no longer cancels the only order when that is a dosa. Twelve of the new tests fail on d2c0621.
 - **A fourth, short review, of those,** found five. Four are repaired, and eight of the new tests fail on ca66835: "cancel the thali, not the dosa" cancelled the dosa when it was the only order, "two hundred 20 gulab jamuns" was read as 220, "five hundred fifteen hai" as 500, and an amount that he had just settled was asked about. Left on purpose: "cancel my order, we already cooked biryani at home" asks before it cancels, which costs one tap. The code of this last repair was not reviewed again.
+
+## Last round, 26 Dec, branch `round-lead` (lead-64)
+
+### A. Merge
+
+`launch-codex` (41bd1a2) already held `round-lead` (111de06, the merge base) and `launch-antigravity` (9a05694), so the merge is a fast-forward. Codex reviewed 111de06 with all its repairs. None of his three order faults was repaired by it.
+
+The expected failures of `tests/review` and `tests/ui` after the merge, 28 in vitest and 1 in the browser:
+
+| Test | Number | Verdict |
+|---|---|---|
+| `frozen-orders` · a second preference question in the model's prose | 1 | accepted: only the model does it, code asks once (point 74) |
+| `round56-checklist` · "Cancel the paneer order not the dosa" | 1 | to repair, B1 |
+| `round56-language-rules` · HG02, butter in Hinglish, a silent miss | 1 | to repair, B3 |
+| `round56-language-rules` · needless question about a food: EN06 to 08, HG06, HI06 to 08, TE06 to 08 | 10 | to repair, B3 |
+| `round56-language-rules` · needless question about an amount: 09 and 10 in each language | 8 | accepted: D290 sends every amount that is not clear to the question, and D291 allows at most 9 |
+| `round56-voice` · the bill counts as read without its question | 1 | to repair, C1 |
+| `round56-language-display` · a wrong line on the page | 3 | to repair, C2 |
+| `round56-docs` · port, "single-use", number of duplicate names | 3 | to repair by Antigravity (site-64, A), the pages are his |
+| `ui/checklist` · the time of each status | 1 | to repair, D1 |
+
+The two language tests in the browser failed on port 3001 because the fixture knew only port 3000. It takes the address from `UI_URL` now.

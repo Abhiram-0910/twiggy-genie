@@ -378,7 +378,9 @@ test('worst-case long kitchen name and Telugu labels hold without overflow or ov
 
 // The map is a picture of the order. A finger that lands on it wants to scroll the page.
 for (const [width, height] of [[390, 844], [880, 255]] as const) {
-  test(`a swipe that begins on the map scrolls the page at ${width}x${height}, and the kitchen is not covered`, async ({ page, context }) => {
+  test(`a swipe that begins on the map scrolls the page at ${width}x${height}, and the kitchen is not covered`, async ({ browser }) => {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true });
+    const page = await context.newPage();
     await page.setViewportSize({ width, height });
     await stubTiles(page);
     await openPlacedOrder(page, 195);
@@ -389,10 +391,18 @@ for (const [width, height] of [[390, 844], [880, 255]] as const) {
     const kitchen = (await stage.getByText(BASE_TRACKED.kitchen_name).boundingBox())!;
     const note = (await stage.locator('.track-line-note').boundingBox())!;
     expect(kitchen.y, 'the label of the kitchen begins below the note').toBeGreaterThanOrEqual(note.y + note.height - 1);
-    await stage.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+    await stage.evaluate((node) => node.scrollIntoView({ block: 'center' }));
     const at = (await stage.boundingBox())!;
     const cdp = await context.newCDPSession(page);
-    await cdp.send('Input.synthesizeScrollGesture', { x: at.x + at.width / 2, y: Math.min(at.y + at.height, height) - 45, yDistance: -40, gestureSourceType: 'touch', speed: 200 });
+    // Real finger events: Input.synthesizeScrollGesture scrolls nothing here, not even beside the map.
+    const x = at.x + at.width / 2;
+    const y = Math.min(at.y + at.height, height) - 60;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 10; step += 1) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - step * 8 }] });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await page.waitForTimeout(400);
     expect((await stage.boundingBox())!.y).toBeLessThan(at.y - 15);
   });

@@ -14,7 +14,7 @@ const LOW_SIZES = [
   [932, 300],
 ] as const;
 
-const SHOT_DIR = 'shots/round-74';
+const SHOT_DIR = process.env.SHOTS; // pictures only on request, as in helpers.shoot
 
 const kitchenDishes = catalog.dishes.filter(({ restaurant_id }) => restaurant_id === 'R025').slice(0, 8);
 const oneDish = kitchenDishes[0]!;
@@ -160,8 +160,8 @@ for (const [width, height] of LOW_SIZES) {
 
       if (lang === 'en') {
         await scrollBox.evaluate((el) => { el.scrollTop = 0; });
-        fs.mkdirSync(SHOT_DIR, { recursive: true });
-        await page.screenshot({ path: `${SHOT_DIR}/low-bill-${width}x${height}.png` });
+        if (SHOT_DIR) fs.mkdirSync(SHOT_DIR, { recursive: true });
+        if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/low-bill-${width}x${height}.png` });
       }
 
       // Tap checks summary button to show all 5 checks, then tap again to hide.

@@ -5,7 +5,7 @@ import { ALLERGIC, ALLERGY_AFTER, allergensOf, BEFORE, END, FILLER, foodsIn, JOI
 import { withoutCuisines } from './cuisines';
 import { limitSums } from './limits';
 import { plain } from './plain';
-import { hundredsInDigits, sumsIn } from './quantity';
+import { readAmounts, sumsIn } from './quantity';
 
 /*
  * What code cannot place, it asks about (D256). The ways to describe an allergy are endless, so nothing here looks for them. A message that
@@ -155,13 +155,14 @@ const NO_SUM = 100_000;
 const TOTAL = `(?:total|in all|altogether|overall|whole order|budget|most|max(?:imum)?|sab mila ?(?:kar|ke)?|kul|कुल|मिलाकर|మొత్తం)`;
 
 /**
- * Amounts in rupees that code gave to no limit and that stand on no page: "I have 500 with me". `prices`: what the page shows of dishes.
+ * Amounts in rupees that code gave to no limit and that stand on no page: "I have 500 with me", and those in words that it is not sure of. `prices`: what the page shows of dishes.
  * Beside a word like "total" only the total of the cart itself is known.
  */
 export function unplacedSums(message: string, { max_total, whole_order }: { max_total?: number; whole_order?: boolean }, prices: number[], total?: number): number[] {
-  const text = hundredsInDigits(plain(message)).replace(KITCHENS, ' ').replace(NOT_MONEY, ' ');
+  const read = readAmounts(plain(message).replace(KITCHENS, ' '));
+  const text = read.text.replace(NOT_MONEY, ' ');
   const placed = limitSums(message);
-  return [...new Set(sumsIn(text))].filter((sum) => {
+  return [...new Set([...sumsIn(text), ...read.unsure])].filter((sum) => {
     if (sum >= NO_SUM || sum === total || (whole_order && max_total !== undefined && max_total <= sum)) return false;
     const named = new RegExp(`${START}${TOTAL}${END}[^.,;!?\\d]{0,12}${sum}(?!\\d)|(?<!\\d)${sum}(?!\\d)[^.,;!?\\d]{0,12}${START}${TOTAL}${END}`, 'u').test(text);
     return !placed.includes(sum) && (named || !prices.includes(sum));

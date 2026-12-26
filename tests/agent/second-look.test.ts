@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readLimits } from '@/agent/limits';
 import { answerOf } from '@/agent/open-question';
 import { hundredsInDigits } from '@/agent/quantity';
-import { unplacedFoods } from '@/agent/unplaced';
+import { unplacedFoods, unplacedSums } from '@/agent/unplaced';
 import { refusesCancelling, whichOrder } from '@/agent/which-order';
 import type { Order } from '@/contract';
 import { db } from '@/db/client';
@@ -132,6 +132,8 @@ describe('7 and 8: the page gets the rules that hold, and no others', () => {
   });
 });
 
+/** The limit that code reads, and the amounts that it asks about. */
+const money = (message: string) => ({ limit: readLimits(message).max_price, asks: unplacedSums(message, readLimits(message), []) });
 describe('9 and 14: amounts in words', () => {
   it.each([
     ['under two hundred and fifty rupees', 250], ['under two hundred fifty', 250], ['under one thousand five hundred', 1500], ['budget 1.5 thousand rupees', 1500], ['under one thousand two hundred and fifty rupees', 1250],
@@ -139,7 +141,20 @@ describe('9 and 14: amounts in words', () => {
     ['under five hundred', 500], ['paanch sau ke andar', 500], ['under a hundred', 100],
   ])('%s', (message, sum) => expect(readLimits(message).max_price).toBe(sum));
   it('a number that counts something else stays outside', () => {
-    expect(['under two hundred 2 dosas', 'under two hundred thirty minutes', 'five hundred 20 people', 'under five hundred, 30 minutes', 'under two hundred 20 rotis', 'under five hundred twenty rotis'].map(hundredsInDigits)).toEqual(['under 200 2 dosas', 'under 200 30 minutes', '500 20 people', 'under 500, 30 minutes', 'under 200 20 rotis', 'under 500 20 rotis']);
+    expect(['under two hundred 2 dosas', 'under two hundred thirty minutes', 'five hundred 20 people', 'under five hundred, 30 minutes', 'under two hundred 20 rotis', 'under five hundred twenty rotis'].map(hundredsInDigits)).toEqual(['under two hundred 2 dosas', 'under two hundred 30 minutes', 'five hundred 20 people', 'under 500, 30 minutes', 'under two hundred 20 rotis', 'under five hundred 20 rotis']);
+  });
+  // D290: only money or the end of the sentence behind the whole phrase makes it an amount. Everything else is asked about.
+  it.each<[string, number]>([
+    ['under two hundred 2 dosas', 200], ['five hundred 20 people', 500], ['under two hundred 20 rotis', 200], ['under two hundred twenty rotis', 220], ['I have two hundred and that is it', 200], ['a couple hundred for food', 100], ['under hundred rupees', 100],
+    ['ek sau ikkis rupaye ke andar', 100], ['सौ रुपये के अंदर', 100], ['వంద రూపాయల లోపు', 100], ['రెండు వందల యాభై ఉన్నాయి', 250], ['one thousand something is all I have', 1000],
+  ])('%s: asked about', (message, sum) => expect(money(message)).toEqual({ limit: undefined, asks: [sum] }));
+  it('nothing can be ordered before the answer', async () => {
+    const { user, send } = await talk({ budget: null });
+    must(await addToCart(user.id, line(PANEER)));
+    expect((await send('paneer under two hundred fifty near me', null)).question!.question).toBe('Is ₹250 the most for the whole order?');
+    expect(await previewOrder(user.id, {})).toMatchObject({ ok: false, refusal: { code: 'OVER_LIMIT' } });
+    await send('Yes, the most', ['Good.']);
+    expect(await previewOrder(user.id, {})).toMatchObject({ ok: false, refusal: { code: 'OVER_LIMIT' } });
   });
   it.each(['a paneer dosa under two hundred fifty', 'paneer dosa in fifteen minutes', 'paneer tikka do sau pachaas ke andar', 'पनीर टिक्का दो सौ पचास रुपये के अंदर'])('no needless question for “%s”', (message) => expect(unplacedFoods(message, { held: [] })).toEqual([]));
 });
@@ -159,7 +174,8 @@ it('11: a tap on an order that the kitchen has begun is answered in plain words,
 describe('the second review', () => {
   it('two amounts are never added up', () => {
     expect(['my budget is five hundred and one hundred for dessert', 'between two hundred and three hundred rupees', 'ek hazaar paanch sau', 'one thousand five hundred and fifty rupees'].map(hundredsInDigits))
-      .toEqual(['my budget is 500 and 100 for dessert', 'between 200 and 300 rupees', '1500', '1550 rupees']);
+      .toEqual(['my budget is five hundred and one hundred for dessert', 'between two hundred and 300 rupees', '1500', '1550 rupees']);
+    expect(money('between two hundred and three hundred rupees').asks.sort()).toEqual([200, 300]);
   });
   it.each(['my order was not cancelled, please do it', 'why is my order not cancelled yet?', 'mera order cancel nahi hua', 'मेरा ऑर्डर रद्द नहीं हुआ'])('a complaint keeps nothing and cancels nothing unasked: %s', (message) => {
     expect(refusesCancelling(message)).toBe(false);
@@ -250,8 +266,8 @@ describe('the third review', () => {
     ['cancel my order, the chicken biryani', null], ['cancel the order, the 450 one', null], ['Cancel my order. It was the biryani.', null], ['cancel my order, the dosa', 'dosa'],
     ['cancel my order and get me noodles', null], ['cancel my order, I want biryani under 300', null],
   ])('one order, and he names another dish: %s', (message, meant) => expect(whichOrder(message, [dosa], undefined, false)).toBe(meant));
-  it.each([['under two hundred and fifty near me', 250], ['under two hundred fifty veg thali', 250], ['paneer under two hundred fifty which is spicy', 250], ['under two hundred twenty rotis', 200], ['under three hundred thirty minutes', 300]])('%s', (message, sum) => (
-    expect(readLimits(message).max_price).toBe(sum)));
+  it.each([['under two hundred and fifty near me', 250], ['under two hundred fifty veg thali', 250], ['paneer under two hundred fifty which is spicy', 250], ['under two hundred twenty rotis', 220], ['under three hundred thirty minutes', 330]])('%s: asked about, never read silently', (message, sum) => (
+    expect(money(message)).toEqual({ limit: undefined, asks: [sum] })));
 });
 
 // And of the fourth.
@@ -260,9 +276,9 @@ describe('the fourth review', () => {
     ['Cancel the thali, not the dosa', [dosa], null], ['cancel my order, not the dosa', [dosa], null], ['cancel my order, it was the dosa', [dosa], null], ['cancel my order, the dosa took too long', [dosa], null],
   ])('never the order that he wants to keep: %s', (message, orders, meant) => expect(whichOrder(message, orders, undefined, false)).toBe(meant));
   it.each([
-    ['under two hundred 20 gulab jamuns', 200], ['under five hundred 20 burgers', 500], ['under five hundred fifteen hai', 515], ['my budget is two hundred ten but I want dosa', 210], ['under two hundred 50 rupees', 250], ['under two hundred fifty near me', 250],
-  ])('%s', (message, sum) => expect(readLimits(message).max_price).toBe(sum));
-  it('no mark of ours is left in the text', () => expect(hundredsInDigits('two hundred 20 gulab jamuns and one hundred and 5 rolls')).toBe('200 20 gulab jamuns and 100 5 rolls'));
+    ['under two hundred 20 gulab jamuns', 200], ['under five hundred 20 burgers', 500], ['under five hundred fifteen hai', 515], ['my budget is two hundred ten but I want dosa', 210], ['under two hundred 50 rupees', 200], ['under two hundred fifty near me', 250],
+  ])('%s: asked about, never read silently', (message, sum) => { expect(money(message).limit).toBeUndefined(); expect(money(message).asks).toContain(sum); });
+  it('no mark of ours is left in the text', () => expect(hundredsInDigits('two hundred 20 gulab jamuns and one hundred and 5 rolls')).toBe('two hundred 20 gulab jamuns and one hundred and 5 rolls'));
   it('a rule in the usual words settles an amount that he was not asked about yet, a bare yes or no does not', () => {
     const open = { allergens: [], sums: [400] };
     expect(answerOf(open, ['under 400 in total'], true).noted).toEqual([400]);

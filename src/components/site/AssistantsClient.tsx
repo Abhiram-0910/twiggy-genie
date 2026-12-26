@@ -384,7 +384,7 @@ export function AssistantsClient({
                 <span className={`site-badge ${clientStatus['claude-code'] !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus['claude-code']}</span>
               </div>
               <p className="soft">
-                Source: <a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noreferrer">Claude Code MCP docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Export <code>TWIGGY_TOKEN</code> in your shell so your secret never sits inside the command or config file.
+                Source: <a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noreferrer">Claude Code MCP docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). The first line waits for your token and shows nothing while you paste it, so it stays out of your shell history. Claude Code then saves the token in its own settings, <code>~/.claude.json</code>.
               </p>
               <div className="docs-code">
                 <div className="docs-code-head">

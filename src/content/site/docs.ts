@@ -709,7 +709,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
           blocks: [
             {
               type: 'p',
-              text: `Register the Streamable HTTP endpoint (${origin}/mcp) with \`claude mcp add --transport http\` (status: ${clientStatus['claude-code']}). Pass \`--scope user\` if you want Twiggy available across every project instead of only the current folder.`,
+              text: `Register the Streamable HTTP endpoint (${origin}/mcp) with \`claude mcp add --transport http\` (status: ${clientStatus['claude-code']}). Claude Code saves the token in its own settings, \`~/.claude.json\`. Pass \`--scope user\` if you want Twiggy available across every project instead of only the current folder.`,
             },
             {
               type: 'code',
@@ -1068,7 +1068,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
             {
               type: 'ul',
               items: [
-                `Why do two dishes have the same name at one restaurant? In the contest dataset, ${distinctPriceGroups} dish names stand more than once in the same kitchen with different prices (out of ${repeatedGroups} repeated restaurant-dish names). Rava Upma at Chaat Hub 1 costs ₹343 as one dish and ₹286 as another. Always pass \`dish_id\` (like \`D2114\`), never a name string.`,
+                `Why do two dishes have the same name at one restaurant? The contest dataset has ${distinctPriceGroups} duplicate dish names inside the same kitchen with different prices (out of ${repeatedGroups} repeated restaurant-dish names). Rava Upma at Chaat Hub 1 costs ₹343 as one dish and ₹286 as another. Always pass \`dish_id\` (like \`D2114\`), never a name string.`,
                 'Why does Twiggy ask before adding an unlabelled allergy like mustard or sesame? The dataset labels only 7 allergens (`dairy`, `egg`, `gluten`, `peanut`, `shellfish`, `soy`, `tree_nut`). Twiggy never guesses or calls a dish "safe" for unlabelled foods.',
                 'Why are restaurant descriptions missing from search and menus? Eight descriptions in the dataset carry prompt injections. `toRestaurantCard()` drops `description`, `lat`, and `lng` before any tool or API route responds.',
                 'Why does ETA say "city_middle" for guests? Guest and `/api/eval/token` profiles have no map coordinates, so `deliveryPoint()` measures straight-line travel from the mean coordinates of that city’s 20 restaurants.',

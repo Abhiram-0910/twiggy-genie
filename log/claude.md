@@ -743,4 +743,10 @@ Fast-forward to `launch-codex` (`5edfc44`), which holds the site (`4051948`) and
 - "Prefer" is an ordinary word now. On Codex' new 40 sentences: 0 silent misses (5 before) and 7 needless questions (8 before).
 - `docs/client-status.md` is new, with the Inspector only.
 
-Of Codex' six findings on the site this closes one. The other five are sentences in files of Antigravity.
+Of Codex' six findings on the site this closes one. The owner gave the other five to the lead, text only (Antigravity is finished):
+
+- `src/content/site/docs.ts`, questions: 510 duplicate names with different prices out of **739** repeated names. It said 882, which counts the extra rows. "Regular vs Large" was wrong as an example, because those are different names. Rava Upma at Chaat Hub 1 is a real one.
+- `src/app/(web)/(site)/changelog/page.tsx`: keys are listed with `GET /api/tokens` and ended with `DELETE /api/tokens/{id}`. The entry on mail no longer says "24-hour".
+- `src/app/(web)/(site)/privacy/page.tsx`, two places: the hashes of reset mails go only when the next reset request for an existing account comes in, and then only those older than 24 hours. Without one they stay.
+- `src/app/(web)/(site)/how-it-works/page.tsx`: the shorter closing question after another question.
+- `src/content/site/docs.ts` and `src/components/site/AssistantsClient.tsx`, Claude Code: `read -rs TWIGGY_TOKEN && export TWIGGY_TOKEN`. Typed into a real bash with Claude Code 2.1.358 against the local build: no token on the screen, none in the history, "Connected". Claude Code writes the real token into `~/.claude.json`, so both pages say that now. Before, one said the opposite. Not tried in zsh.

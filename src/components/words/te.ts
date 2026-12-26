@@ -316,6 +316,7 @@ export const te: Record<keyof typeof hi, string> = {
   'Time it needed': 'పట్టిన సమయం',
   'About {minutes} min': 'సుమారు {minutes} నిమిషాలు',
   'Brought to': 'ఎక్కడికి',
+  'So far': 'ఇప్పటివరకు',
   'Order number': 'ఆర్డర్ నంబర్',
   'What was checked': 'ఏమేం తనిఖీ చేశాం',
   'I cannot see what is in your cart right now. Please try again.': 'ఇప్పుడు మీ కార్ట్ చూడలేకపోతున్నాను. మళ్లీ ప్రయత్నించండి.',

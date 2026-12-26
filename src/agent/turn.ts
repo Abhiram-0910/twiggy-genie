@@ -146,9 +146,11 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     // The same amount named again counts for the cart as it is now.
     const newLimit = lifts(chat.state, input.message, clearYes, 'price', input) || textsOf(input.message, input).some((text) => readLimits(text).max_price !== undefined)
       || state.limits.max_total !== chat.state.limits.max_total || state.limits.max_price !== chat.state.limits.max_price || state.limits.whole_order !== chat.state.limits.whole_order;
+    const newEta = lifts(chat.state, input.message, clearYes, 'eta', input) || textsOf(input.message, input).some((text) => readLimits(text).max_eta_minutes !== undefined)
+      || state.limits.max_eta_minutes !== chat.state.limits.max_eta_minutes;
     const newOpen = !isDeepStrictEqual(state.open ?? null, onCart);
-    const newRules = newLimit || newOpen || !isDeepStrictEqual([state.bans, state.limits], [chat.state.bans, chat.state.limits]);
-    const cart = newRules ? await hearRules(userId, state.bans, newLimit ? { ...state.limits, below: state.below } : undefined, newOpen ? state.open ?? null : undefined) : seen;
+    const newRules = newLimit || newEta || newOpen || !isDeepStrictEqual([state.bans, state.limits], [chat.state.bans, chat.state.limits]);
+    const cart = newRules ? await hearRules(userId, state.bans, newLimit ? { ...state.limits, below: state.below } : undefined, newOpen ? state.open ?? null : undefined, newEta ? state.limits.max_eta_minutes ?? null : undefined) : seen;
     if (!cart.ok) throw new Error(cart.refusal.message);
     if (newRules && cart.item_count) emit({ type: 'data-cart', id: 'cart', data: cart }); // the page takes a bill away that was made by hand
     const { impossible, only, open } = namedDishes(input.message, profile, state.bans);
@@ -218,7 +220,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
         box.log.state.instead = offer[0] === UNCLEAR && !only.length && !tried.length ? state.instead : offer;
       }
       const filled = box.log.tool_calls.some(({ name, ok }) => ok && (name === 'add_to_cart' || name === 'update_cart_item'));
-      if (filled && box.log.state.limits.max_price !== undefined) await keepLimit(userId, { ...box.log.state.limits, below: box.log.state.below });
+      if (filled && (box.log.state.limits.max_price ?? box.log.state.limits.max_eta_minutes) !== undefined) await keepLimit(userId, { ...box.log.state.limits, below: box.log.state.below });
       if (asksAfter && state.open && !box.log.question) endWith(answer, askOpen(box, state.open));
       return finish(box.log, text, error && chatError(error, language, request), answer);
     } finally {

@@ -105,14 +105,17 @@ function nearestMiss(candidates: Candidate[], rules: Preferences, vegOnly: boole
   } : null;
 }
 
+/** The way from a restaurant to this user. Search and menu both take it from here. */
+export function wayTo(restaurants: Restaurant[], profile: Pick<Profile, 'city' | 'address'>, restaurant: Restaurant, point = deliveryPoint(restaurants, profile, restaurant.city)) {
+  const km = distanceKm(restaurant, point);
+  return { km, travel: travelMinutes(km) };
+}
+
 function cityCandidates(catalog: Catalog, profile: Profile, city: Profile['city']): Candidate[] {
   const restaurants = catalog.restaurants.filter((restaurant) => restaurant.city === city);
   if (!restaurants.length) return [];
   const point = deliveryPoint(catalog.restaurants, profile, city);
-  const locations = new Map(restaurants.map((restaurant) => {
-    const km = distanceKm(restaurant, point);
-    return [restaurant.id, { restaurant, km, travel: travelMinutes(km) }] as const;
-  }));
+  const locations = new Map(restaurants.map((restaurant) => [restaurant.id, { restaurant, ...wayTo(catalog.restaurants, profile, restaurant, point) }] as const));
   return catalog.dishes.flatMap((dish) => {
     const location = locations.get(dish.restaurant_id);
     if (!location) return [];

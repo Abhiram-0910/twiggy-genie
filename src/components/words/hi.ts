@@ -314,6 +314,7 @@ export const hi = {
   'Time it needed': 'लगा समय',
   'About {minutes} min': 'लगभग {minutes} मिनट',
   'Brought to': 'कहाँ पहुँचाया',
+  'So far': 'अब तक',
   'Order number': 'ऑर्डर नंबर',
   'What was checked': 'क्या-क्या जाँचा',
   'I cannot see what is in your cart right now. Please try again.': 'मैं अभी आपका कार्ट नहीं देख पा रहा। फिर से कोशिश कीजिए।',

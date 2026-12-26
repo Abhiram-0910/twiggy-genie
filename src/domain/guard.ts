@@ -56,11 +56,12 @@ export function mergeAsked(a: AskedFor | null, b: AskedFor | null): AskedFor | n
 }
 
 /**
- * The price limits of the order in the cart, named in the chat. `max_total` with `portions` was meant for so many dishes and ends when
+ * The limits of the order in the cart, named in the chat. `max_total` with `portions` was meant for so many dishes and ends when
  * there are more. `max_price` is for each dish, "under 200 per portion", and holds for any number of them. `below`: amounts that were said
  * as "under" or "less than", so that exactly this much is too much already. In the tools a limit includes its own amount.
+ * `max_eta_minutes`: the longest time until the food arrives, however many dishes there are.
  */
-export type Cap = { max_total?: number; portions?: number; max_price?: number; below?: number[] };
+export type Cap = { max_total?: number; portions?: number; max_price?: number; below?: number[]; max_eta_minutes?: number };
 /** What Genie has asked about and the user has not answered yet: allergens to leave out, and amounts that may be the most for the order. */
 export type Open = { allergens: Allergen[]; sums: number[] };
 /** What the row of the cart keeps. The cap stands apart from the rules about food, because the published field asked_for has no place for it. */
@@ -92,6 +93,13 @@ export const refuseDear = (max_price: number | undefined, dishes: Pick<Dish, 'id
 export const refuseAtLimit = (total: number, limit: number | undefined, below: number[] = [], hint = '') => (
   total === limit && below.includes(total) ? refuse('OVER_LIMIT', `The total is ${total} rupees, and you said under ${total}.${hint}`) : undefined
 );
+/** The cap with another limit on the time. Undefined leaves the one that is there, null takes it away. */
+export function withEta(cap: Cap | null, minutes: number | null | undefined): Cap | null {
+  if (minutes === undefined) return cap;
+  const { max_eta_minutes: _, ...prices } = cap ?? {};
+  const next: Cap = { ...prices, ...(minutes !== null && { max_eta_minutes: minutes }) };
+  return Object.keys(next).length ? next : null;
+}
 export const capFor = (cap: Cap | null, dishes: number): number | undefined => (
   cap && (cap.portions === undefined || dishes <= cap.portions) ? cap.max_total : undefined
 );

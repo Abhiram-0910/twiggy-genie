@@ -13,6 +13,7 @@
 .road { margin-top: .75rem; display: var(--steps-road); }
 .road li { display: flex; align-items: center; gap: .8rem; padding: min(.6rem, 1.2vh) 0; border-bottom: 1px solid var(--edge); color: var(--fg-soft); font-size: 1.0625rem; transition: color .3s; }
 .road li.on { color: var(--fg); font-weight: 650; }
+.road time { margin-left: auto; color: var(--fg-soft); font-weight: 400; font-variant-numeric: tabular-nums; }
 .road-says { margin-top: .85rem; font-size: 1.0625rem; }
 .fold summary { display: flex; align-items: center; gap: .6rem; min-height: 3.25rem; cursor: pointer; font-weight: 650; list-style: none; }
 .fold summary .icon:last-child { margin-left: auto; }

@@ -216,11 +216,14 @@ test('profile: the keys for assistants stand in a list and end one by one, and t
 });
 
 test('[51.08, 51.15, L4] each status that an order has reached stands there with its time', async ({ page }) => {
-  // Waits for the field that Codex adds to track_order, the stream and the order route. The page must not work the times out by itself.
-  test.fail(true, 'No field for the time of each status yet.');
+  // Times that no clock rule gives, so the page shows what the server sent and works nothing out.
+  const history = [['PLACED', '14:02'], ['ACCEPTED', '14:09'], ['PREPARING', '14:31']].map(([status, time]) => ({ status, reached_at: new Date(`2026-12-26T${time}:00+05:30`).toISOString() }));
   await replay(page, { '/api/chat': stream({ type: 'data-order', data: order }, ...words('Your order is placed.')) });
-  await page.route('**/api/orders/*/stream', (route) => route.fulfill(events(at('PREPARING'))));
+  await page.route('**/api/orders/*/stream', (route) => route.fulfill(events(at('PREPARING', { status_history: history }))));
   await ask(page, 'yes');
   await expect(page.locator('.road li.on')).toHaveCount(3);
   await expect(page.locator('.road li.on').first()).toContainText(/\d{1,2}:\d{2}/, { timeout: 2_000 });
+  await expect(page.locator('.road li').nth(1).locator('time')).toHaveText(/^(?:0?2|14):09/);
+  await expect(page.locator('.road li').nth(2).locator('time')).toHaveText(/^(?:0?2|14):31/);
+  await expect(page.locator('.road li').nth(3).locator('time')).toBeEmpty();
 });

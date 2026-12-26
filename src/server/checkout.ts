@@ -70,7 +70,9 @@ export async function previewOrder(userId: string, input: PreviewInput): Promise
     const rules = addRules(profile, withOpen(content.asked, content.open));
     const cap = capFor(content.cap, countDishes(content.lines));
     const fromChat = cap !== undefined && cap < (input.max_total ?? Infinity);
-    const limits: Limits = { max_total: fromChat ? cap : input.max_total, max_eta_minutes: input.max_eta_minutes };
+    const minutes = content.cap?.max_eta_minutes;
+    const timeFromChat = minutes !== undefined && minutes < (input.max_eta_minutes ?? Infinity);
+    const limits: Limits = { max_total: fromChat ? cap : input.max_total, max_eta_minutes: timeFromChat ? minutes : input.max_eta_minutes };
     const receipt = receiptFor(rules, content, limits);
     if (!receipt) return CART_EMPTY;
     const refused = refusalOf(receipt, profile.city) ?? refuseUnknownSum(content.open) ?? tooDear(content)
@@ -79,6 +81,7 @@ export async function previewOrder(userId: string, input: PreviewInput): Promise
       // The newest look at this cart ended in a no, so a yes to an older bill of it no longer counts, in whichever tab that bill stands.
       await raiseVersion(tx, userId);
       if (fromChat && !content.open?.sums.length && refused.refusal.code === 'OVER_LIMIT' && !refused.refusal.message.endsWith(NAMED_IN_CHAT)) refused.refusal.message += NAMED_IN_CHAT;
+      if (timeFromChat && refused.refusal.code === 'TOO_SLOW') refused.refusal.message += NAMED_IN_CHAT;
       if (refused.refusal.code === 'ALLERGEN_CONFLICT' && content.open?.allergens.length) refused.refusal.message += ANSWER_FIRST;
       return refused;
     }

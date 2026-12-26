@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { askInputShape, dishIdSchema, restaurantIdSchema } from './catalog';
 import { ASK_AGAIN_ABOVE, CONFIRMATION_MINUTES, MAX_QUANTITY } from './policy';
 import { refusalSchema } from './refusal';
-import { searchInputSchema, searchResultSchema } from './search';
+import { foundDishSchema, searchInputSchema, searchResultSchema } from './search';
 import { cartSchema, dishCardSchema, orderSchema, previewSchema, restaurantCardSchema } from './shop';
 
 export { MAX_QUANTITY };
@@ -37,6 +37,7 @@ export const menuSchema = z.object({
   dishes: z.array(dishCardSchema.extend({
     allowed: z.boolean().describe('False: this user can never add this dish'),
     why: z.string(),
+    eta_minutes: foundDishSchema.shape.eta_minutes.optional().describe('Preparation plus travel to this user, in minutes, as in search_restaurants'),
   })),
 });
 

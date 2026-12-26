@@ -8,7 +8,7 @@ import { type Db, db } from '@/db/client';
 import { cart, cartItem, dish, restaurant } from '@/db/schema';
 import type { CartLine } from '@/domain/bill';
 import {
-  addRules, ANSWER_FIRST, type Cap, checkDish, joinRules, mergeAsked, type Open, readAsk, refuseDear, splitRules, type StoredRules, withOpen,
+  addRules, ANSWER_FIRST, type Cap, checkDish, joinRules, mergeAsked, type Open, readAsk, refuseDear, splitRules, type StoredRules, withEta, withOpen,
 } from '@/domain/guard';
 import { toLine } from '@/domain/receipt';
 import { toRestaurantCard } from './catalog';
@@ -124,30 +124,33 @@ const toCap = ({ max_total, whole_order, portions, max_price, below }: ChatLimit
 };
 
 /** Rules and price limit named in the chat count for the cart at once, and a bill from before them can no longer be ordered, wherever it was made. Without `limit` the one on the cart stays, and the same with `open`, which holds for an empty cart too. */
-export async function hearRules(userId: string, asked: AskedFor | null, limit?: ChatLimit, open?: Open | null): Promise<Result<Cart>> {
+export async function hearRules(userId: string, asked: AskedFor | null, limit?: ChatLimit, open?: Open | null, eta?: number | null): Promise<Result<Cart>> {
   return db.transaction(async (tx) => {
     await lockCart(tx, userId);
     const before = await readCart(tx, userId);
     const still = open === undefined ? before.open : open;
+    /** A new price leaves the limit on the time, and the other way round. */
+    const capWith = (prices: Cap | null) => withEta(limit ? withEta(prices, before.cap?.max_eta_minutes) : before.cap, eta);
     if (!before.lines.length) {
       // The answer to an open question must hold here too, or a yes would let in what no answer keeps out.
       // And a limit that stands there already can be raised or lifted.
       const lifted = limit && limit.max_total === undefined && limit.max_price === undefined;
-      const cap = limit?.whole_order ? toCap(limit, []) : lifted ? null : before.cap;
+      const cap = capWith(limit?.whole_order ? toCap(limit, []) : lifted ? null : before.cap);
       if (open !== undefined || (before.cap && !isDeepStrictEqual(cap, before.cap))) await raiseVersion(tx, userId, joinRules(mergeAsked(before.asked, asked), cap, still));
       return toCart(before);
     }
-    await raiseVersion(tx, userId, joinRules(mergeAsked(before.asked, asked), limit ? toCap(limit, before.lines) : before.cap, still));
+    await raiseVersion(tx, userId, joinRules(mergeAsked(before.asked, asked), capWith(limit ? toCap(limit, before.lines) : null), still));
     return toCart(await readCart(tx, userId));
   });
 }
 
-/** Puts the price limit of the chat on a cart that the chat has just filled. Its bill was checked against the limit already, so it stays valid. */
-export async function keepLimit(userId: string, limit: ChatLimit): Promise<void> {
+/** Puts the limits of the chat on a cart that the chat has just filled. Its bill was checked against the limit already, so it stays valid. */
+export async function keepLimit(userId: string, { max_eta_minutes, ...limit }: ChatLimit & { max_eta_minutes?: number }): Promise<void> {
   await db.transaction(async (tx) => {
     await lockCart(tx, userId);
-    const { lines, asked, open } = await readCart(tx, userId);
-    if (lines.length) await tx.update(cart).set({ asked_for: joinRules(asked, toCap(limit, lines), open) }).where(eq(cart.user_id, userId));
+    const { lines, asked, cap, open } = await readCart(tx, userId);
+    const prices = limit.max_price === undefined ? cap : withEta(toCap(limit, lines), cap?.max_eta_minutes);
+    if (lines.length) await tx.update(cart).set({ asked_for: joinRules(asked, withEta(prices, max_eta_minutes), open) }).where(eq(cart.user_id, userId));
   });
 }
 

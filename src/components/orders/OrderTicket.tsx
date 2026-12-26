@@ -3,7 +3,7 @@
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { useWords } from '@/components/lib/use-language';
 import { refusalWords } from '@/components/lib/refusal-words';
-import { clockTime, dayAndTime, isRunning, rupees, statusWords } from '@/components/lib/words';
+import { clockTime, dayAndTime, isRunning, reachedLine, rupees, statusWords } from '@/components/lib/words';
 import { Checks } from '@/components/order/Checks';
 import { CancelButton, Progress, StatusWord } from '@/components/order/RoadSheet';
 import { Sticker } from '@/components/parts/Sticker';
@@ -53,6 +53,7 @@ export function OrderTicket({ order }: { order: Order }) {
         <div><dt>{t('Ordered')}</dt><dd>{dayAndTime(order.placed_at, t)}</dd></div>
         <div><dt>{t('Total')}</dt><dd>{rupees(order.total)}</dd></div>
         <div><dt>{t(running ? 'Time it needs' : 'Time it needed')}</dt><dd>{t('About {minutes} min', { minutes: order.eta_minutes })}</dd></div>
+        {order.status_history && <div className="full"><dt>{t('So far')}</dt><dd>{reachedLine(order, t)}</dd></div>}
         {order.address && <div className="full"><dt>{t('Brought to')}</dt><dd>{order.address}</dd></div>}
         <div className="full"><dt>{t('Order number')}</dt><dd>{order.order_id}</dd></div>
       </dl>

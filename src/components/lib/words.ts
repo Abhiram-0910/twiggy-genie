@@ -1,4 +1,4 @@
-import type { Allergen, Diet, Meal, OrderStatus } from '@/contract';
+import type { Allergen, Diet, Meal, Order, OrderStatus } from '@/contract';
 import { type Sentence, WORDS } from '@/components/words';
 
 export const DIET_WORDS: Record<Diet, Sentence> = { veg: 'Veg', jain: 'Jain', eggetarian: 'Veg and egg', nonveg: 'Any diet' };
@@ -28,6 +28,13 @@ export function statusWords(status: OrderStatus, t = WORDS.en): { word: string; 
   const { word, says } = ROAD.find((step) => step.status === status) ?? CANCELLED;
   return { word: t(word), says: t(says) };
 }
+/** When the order reached a status, as the server says. The page never works a time out. */
+export const reachedAt = ({ status_history }: Pick<Order, 'status_history'>, status: OrderStatus, t = WORDS.en) => {
+  const reached = status_history?.find((one) => one.status === status)?.reached_at;
+  return reached && clockTime(reached, t);
+};
+/** "Placed 7:30 pm, Accepted 7:31 pm": every status that was reached, also of a cancelled order. */
+export const reachedLine = ({ status_history = [] }: Pick<Order, 'status_history'>, t = WORDS.en) => status_history.map(({ status, reached_at }) => `${statusWords(status, t).word} ${clockTime(reached_at, t)}`).join(', ');
 export const isRunning = ({ status }: { status: OrderStatus }) => status !== 'DELIVERED' && status !== 'CANCELLED';
 /** The server marks a friend's line in its name. People see the friend's own name elsewhere. */
 export const withoutLabel = (name: string) => name.replace(/ \(Friend \d+\)$/, '');

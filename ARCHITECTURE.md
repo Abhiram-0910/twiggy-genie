@@ -122,7 +122,7 @@ The source is `src/db/schema.ts`. Three tables have no relation and are left out
 
 ## From a sentence to an order
 
-1. The browser sends the newest message and the id of the chat. The server checks who owns it and reads diet, allergies, price and time from the sentence. New food rules apply to a filled cart at once. A price limit, for the whole order or for each dish, applies to the cart too, also when the user then checks out by hand. A time limit is not stored with the cart.
+1. The browser sends the newest message and the id of the chat. The server checks who owns it and reads diet, allergies, price and time from the sentence. New food rules apply to a filled cart at once. A price limit, for the whole order or for each dish, and a limit on the arrival time apply to the cart too, also when the user then checks out by hand, in another tab or through another assistant.
 2. Code asks back before a model is called when the wish is too open ("something nice"), when the named restaurant does not exist, or when "make it two" could mean several dishes. It also asks when the message names one of the seven allergens or an amount in rupees and no rule, wish or price explains it. "Cancel my order" with two open orders is a question too, answered by a button and carried out without a model.
 3. The model searches and picks. The tool layer adds the rules that it left out. It keeps the number that the user named, also when one dish takes the place of another, and it drops a cuisine that nobody asked for.
 4. The preview adds up the prices and takes the longest preparation plus the way. The way is the straight line × 1.3 at 25 km/h, rounded up to a minute. It ends at the coordinates of the address, or in the middle of the city's restaurants if there are none.

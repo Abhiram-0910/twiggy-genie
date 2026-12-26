@@ -12,7 +12,8 @@ import type { Aloud } from '@/voice/yes';
 
 /** What the server remembers of a conversation besides its messages. Nothing in here comes from the browser or the model. */
 export type ChatState = {
-  receipt: (ChatReceipt & { confirmation_id: string }) | null;
+  /** `second`: the question above the budget or 2,000 rupees was asked, and this is its id. */
+  receipt: (ChatReceipt & { confirmation_id: string; second?: true }) | null;
   /** The receipt was shown in the last answer, which ended with the question of the code if it shall be ordered. A bare "yes" can only mean that. */
   just_shown: boolean;
   /** The last answer was a question. Then the next one must act. */

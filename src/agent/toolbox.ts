@@ -61,7 +61,7 @@ const connect = (token: string) => createMCPClient({
 });
 
 /**
- * `mayOrder`: the newest message is a clear yes that was typed or tapped. `not_possible`: the only dishes it wishes for, and none can be had.
+ * `mayOrder`: the newest message is a clear yes that was typed or tapped, or a spoken one that counts (src/voice/yes.ts). `not_possible`: the only dishes it wishes for, and none can be had.
  * `agreed`: it says yes to an offer in place of such a dish, and these are the dishes of the offer. `talked`: it is not the first message of this chat.
  */
 type Start = { userId: string; token: string; profile: Profile; message: string; /** What he said, for a spoken message in both forms. */ texts: string[]; saysYes: boolean; not_possible: string[]; agreed: string[]; talked: boolean; state: ChatState; mayOrder: boolean; cart: Cart; emit: Emit };
@@ -111,9 +111,9 @@ export async function openToolbox({ userId, token, profile, message, texts, says
   tellRules(cartBefore.asked_for);
 
   const forgetReceipt = () => { orderable = null; log.receipt = null; log.state.receipt = null; };
-  const showReceipt = (receipt: Preview['receipt'], confirmation_id: string, expires_at: string) => {
+  const showReceipt = (receipt: Preview['receipt'], confirmation_id: string, expires_at: string, second?: true) => {
     log.receipt = { receipt_id: crypto.randomUUID(), expires_at, receipt };
-    log.state.receipt = { ...log.receipt, confirmation_id };
+    log.state.receipt = { ...log.receipt, confirmation_id, ...(second && { second }) };
     orderable = null;
     emit({ type: 'data-receipt', id: 'receipt', data: log.receipt });
   };
@@ -171,7 +171,7 @@ export async function openToolbox({ userId, token, profile, message, texts, says
       if (name === 'place_order' && facts.refusal.code === 'SECOND_CONFIRMATION_NEEDED' && confirmation_id && expires_at && orderable) {
         const { receipt } = orderable;
         ask(say.second_yes(receipt.total, receipt.second_question.reasons));
-        showReceipt(receipt, confirmation_id, expires_at);
+        showReceipt(receipt, confirmation_id, expires_at, true);
       }
       return;
     }
@@ -382,10 +382,16 @@ export async function openToolbox({ userId, token, profile, message, texts, says
   }
 
   /** The receipt from before once more, with the same id. Nothing about it changes, so a tap on its button still counts. */
-  const showAgain = ({ confirmation_id: _secret, ...receipt }: NonNullable<ChatState['receipt']>) => {
+  const showAgain = ({ confirmation_id: _secret, second: _asked, ...receipt }: NonNullable<ChatState['receipt']>) => {
     log.receipt = receipt;
     emit({ type: 'data-receipt', id: 'receipt', data: receipt });
   };
 
-  return { log, call, forModel, showAgain, close: () => mcp.close() };
+  /** The second question once more, with the bill that it belongs to. */
+  const askSecond = (receipt: NonNullable<ChatState['receipt']>) => {
+    ask(say.second_yes(receipt.receipt.total, receipt.receipt.second_question.reasons));
+    showAgain(receipt);
+  };
+
+  return { log, call, forModel, showAgain, askSecond, close: () => mcp.close() };
 }

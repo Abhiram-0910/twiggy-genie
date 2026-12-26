@@ -122,9 +122,11 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
       );
     }
 
+    // The place as it is at the yes: a later change of the profile does not move a running order.
+    const { lat, lng } = deliveryPoint(catalog.restaurants, profile);
     const row = {
       id: newSecret('ord'), user_id: userId, restaurant_id: receipt.restaurant.restaurant_id,
-      confirmation_hash: id_hash, receipt, placed_at: now, cancelled_at: null,
+      confirmation_hash: id_hash, receipt: { ...receipt, destination: { lat, lng } }, placed_at: now, cancelled_at: null,
       bill: content.group?.lines.length ? billOf(content.lines, content.group.friends).filter((person) => person.lines.length) : null,
     };
     await tx.insert(order).values(row);

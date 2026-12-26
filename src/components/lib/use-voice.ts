@@ -36,14 +36,6 @@ function getRecognitionCtor(): SpeechRecognitionCtor | null {
   return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
 }
 
-const SPOKEN_YES_RE =
-  /^(?:yes|yeah|yep|yup|sure|ok|okay|confirm|order|place\s+order|go\s+ahead|haan|han|ha|theek\s+hai|thik\s+hai|achha|accha|ji|हाँ|हां|जी|ठीक\s+है|ओके|अच्छा|అవును|సరే|ఓకే|ఆర్డర్\s*చేయండి)[.!?,।\s]*$/i;
-
-/** Returns true when a spoken transcript is an order confirmation phrase that must never auto-order. */
-export function isSpokenYes(text: string): boolean {
-  return SPOKEN_YES_RE.test(text.trim());
-}
-
 function guessSpeechLang(text: string, fallback: VoiceLang): VoiceLang {
   if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN';
   if (/[\u0900-\u097F]/.test(text)) return 'hi-IN';

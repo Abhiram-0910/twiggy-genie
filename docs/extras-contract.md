@@ -90,8 +90,8 @@ Every call has `Authorization: Bearer <...>`: the link token for `join`, the fri
 
 - Speech to text and text to speech of the browser. No audio reaches our server. Hide the button when the browser has none.
 - Send a heard message with `spoken: true` in the body, next to `id` and `message`. Show the text that was heard.
-- A spoken yes never orders. The answer then says so and brings the same receipt again (`data-receipt`, same `receipt_id`),
-  so that the yes button stands below it. A tap sends `Yes` with `receipt_id` and without `spoken`.
+- "Place the order", spoken in any of the four languages, orders the bill on the screen. A bare spoken yes does not: the answer says so and
+  brings the same receipt again (`data-receipt`, same `receipt_id`), so that the yes button stands below it. All rules: [voice.md](voice.md). A tap sends `Yes` with `receipt_id` and without `spoken`.
 
 ## 5. Order status stream
 

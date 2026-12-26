@@ -78,7 +78,6 @@ export const te: Record<keyof typeof hi, string> = {
   'Say it your way. You see the bill first, and nothing is ordered until you say yes.': 'మీ మాటల్లో చెప్పండి. ముందు బిల్లు చూస్తారు, మీరు అవును అనే వరకు ఏమీ ఆర్డర్ కాదు.',
   'An order is placed only after your own yes. Your rules, your cart and your orders are kept on the server.': 'మీరు స్వయంగా అవును అన్నాకే ఆర్డర్ అవుతుంది. మీ నియమాలు, కార్ట్, ఆర్డర్లు సర్వర్‌లో ఉన్నాయి.',
   'Nothing was ordered by this': 'దీనితో ఏమీ ఆర్డర్ కాలేదు',
-  'I heard a yes. An order needs your tap, so please press the button on the bill.': 'అవును విన్నాను. ఆర్డర్‌కు మీరు నొక్కాలి, కాబట్టి బిల్లు మీద బటన్ నొక్కండి.',
   'Your sentence can add rules. It can never loosen them.': 'మీ వాక్యం నియమాలను చేర్చగలదు, ఎప్పుడూ సడలించలేదు.',
   'Ask me again above, in rupees': 'ఇన్ని రూపాయలు దాటితే మళ్లీ అడుగు',
   'One yes is enough below this. Above {price} I always ask twice.': 'దీని కంటే తక్కువైతే ఒక్క అవును చాలు. {price} దాటితే ఎప్పుడూ రెండుసార్లు అడుగుతాను.',

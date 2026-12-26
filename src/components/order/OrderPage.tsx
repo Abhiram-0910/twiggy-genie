@@ -57,7 +57,7 @@ export function OrderPage() {
     <Frame
       state={state} light={view.sheet === 'bill' || view.sheet === 'order'} label={t('Rules, bill and order')}
       stage={state === 'ask' ? <Ask /> : state === 'work' ? <Work /> : <Talk view={view} voice={voice} />}
-      say={(menu) => <Say menu={menu} small={state !== 'ask'} voice={voice} hasBill={bill !== null} cleaned={cleaned} />}
+      say={(menu) => <Say menu={menu} small={state !== 'ask'} voice={voice} cleaned={cleaned} />}
       sheet={sheet}
     />
   );

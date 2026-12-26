@@ -76,7 +76,6 @@ export const hi = {
   'Say it your way. You see the bill first, and nothing is ordered until you say yes.': 'अपने शब्दों में कहिए। पहले बिल दिखेगा, और आपकी हाँ के बिना कुछ ऑर्डर नहीं होगा।',
   'An order is placed only after your own yes. Your rules, your cart and your orders are kept on the server.': 'ऑर्डर सिर्फ़ आपकी अपनी हाँ के बाद होता है। आपके नियम, कार्ट और ऑर्डर सर्वर पर रखे हैं।',
   'Nothing was ordered by this': 'इससे कुछ ऑर्डर नहीं हुआ',
-  'I heard a yes. An order needs your tap, so please press the button on the bill.': 'मैंने हाँ सुनी। ऑर्डर के लिए आपका टैप चाहिए, इसलिए बिल पर बटन दबाइए।',
   'Your sentence can add rules. It can never loosen them.': 'आपका वाक्य नियम जोड़ सकता है, उन्हें कभी ढीला नहीं कर सकता।',
   'Ask me again above, in rupees': 'इतने रुपये से ऊपर दोबारा पूछो',
   'One yes is enough below this. Above {price} I always ask twice.': 'इससे कम पर एक हाँ काफ़ी है। {price} से ऊपर मैं हमेशा दो बार पूछता हूँ।',

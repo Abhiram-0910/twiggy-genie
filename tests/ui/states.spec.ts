@@ -228,8 +228,9 @@ test('no network and nobody known: the page does not wait for ever', async ({ pa
   }
 });
 
-test('a spoken yes never orders and asks for a tap; other spoken words stand in the field first', async ({ page }) => {
+test('D326: a spoken yes goes to the server, which decides; spoken words stand in the field first', async ({ page }) => {
   let sent = 0;
+  let last: object = {};
   await page.addInitScript(() => {
     class Fake { onresult?: (event: object) => void; onend?: () => void; start() { setTimeout(() => { this.onresult?.({ results: [[{ transcript: (window as unknown as { heard: string }).heard }]] }); this.onend?.(); }, 50); } stop() {} abort() {} }
     Object.assign(window, { webkitSpeechRecognition: Fake, SpeechRecognition: Fake, heard: 'something spicy' });
@@ -237,6 +238,7 @@ test('a spoken yes never orders and asks for a tap; other spoken words stand in 
   await replay(page);
   await page.route('**/api/chat', (route) => {
     sent += 1;
+    last = route.request().postDataJSON() as object;
     return route.fulfill({ headers: { 'content-type': 'text/event-stream', 'x-vercel-ai-ui-message-stream': 'v1' }, body: answer(receiptPart()) });
   });
   await page.goto('/order');
@@ -251,7 +253,7 @@ test('a spoken yes never orders and asks for a tap; other spoken words stand in 
   await page.getByRole('button', { name: 'Speak' }).click();
   await expect(page.locator('textarea')).toHaveValue('haan');
   await page.locator('.say form button[type=submit]').click();
-  await expect(page.getByText('An order needs your tap')).toBeVisible();
+  await expect.poll(() => sent).toBe(2);
+  expect(last).toMatchObject({ message: 'haan', spoken: true });
   await shoot(page, 'order-18-spoken-yes');
-  expect(sent).toBe(1);
 });

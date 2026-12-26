@@ -202,7 +202,7 @@ export function useStreamingChat({
     } else {
       await chat.sendMessage(
         { text: lastSent.text },
-        // Nobody reads the second try aloud, so a yes in it wants a tap.
+        // Nobody reads the second try aloud, so a bare yes in it orders nothing. "Place the order" does.
         lastSent.spoken ? { body: { ...lastSent.spoken, live: undefined } } : undefined,
       );
     }

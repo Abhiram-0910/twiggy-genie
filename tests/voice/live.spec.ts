@@ -61,6 +61,40 @@ test('he interrupts the bill: the voice stops at once, and his yes brings the qu
   await expect(page.locator('.word')).toHaveAttribute('aria-label', 'Placed');
 });
 
+test('D326: "place the order" while Genie still reads the bill: it is ordered, without a tap and once', async ({ page }) => {
+  const live = await liveWorld(page, [bill(), ['What would you like?']]);
+  await begin(page);
+  live.voice.holds = true;
+  live.hears({ understood: 'Kadai paneer.' });
+  await expect(line(page)).toHaveText('Speaking');
+  live.tell({ serverContent: { interrupted: true } });
+  live.voice.holds = false;
+  live.hears({ understood: 'Place the order.', heard: 'order kar do' });
+  await expect(page.locator('.word')).toHaveAttribute('aria-label', 'Placed');
+  await expect.poll(() => live.said.at(-1)).toContain('Your order is placed');
+  live.hears({ understood: 'Place the order.', heard: 'order kar do' });
+  await expect.poll(() => live.sent.length).toBe(3);
+  await expect.poll(() => live.said.length).toBe(3);
+  expect(await live.orders()).toHaveLength(1);
+});
+
+test('D326: above the budget the second question is read aloud, a bare yes repeats it, the phrase orders', async ({ page }) => {
+  const live = await liveWorld(page, [bill()], { budget: 200 });
+  await begin(page);
+  live.hears({ understood: 'Kadai paneer.' });
+  await expect.poll(() => live.reads.length).toBe(1);
+  live.hears({ understood: 'Place the order.' });
+  await expect.poll(() => live.said.at(-1)).toMatch(/Order it anyway\?.*“place the order”/);
+  await expect(page.locator('.it')).toContainText('“place the order”');
+  live.hears({ understood: 'Yes.' });
+  await expect.poll(() => live.said.length).toBe(3);
+  expect(live.said.at(-1)).toMatch(/Order it anyway\?.*“place the order”/);
+  expect(await live.orders()).toEqual([]);
+  live.hears({ understood: 'Place the order.' });
+  await expect(page.locator('.word')).toHaveAttribute('aria-label', 'Placed');
+  expect(await live.orders()).toHaveLength(1);
+});
+
 test('the voice says another number than the bill: nothing is ordered on a yes', async ({ page }) => {
   const live = await liveWorld(page, [bill()]);
   live.voice.says = (text) => text.replace('₹272', '₹372');
@@ -230,6 +264,32 @@ test('without the live voice: the microphone of the browser, one cleaned sentenc
   expect(live.sent[0]).toMatchObject({ message: 'No peanut, onion is fine.', heard: 'no onion actually onion is fine but no peanut', spoken: true });
   expect(live.sent[0]).not.toHaveProperty('live');
   await expect(page.getByText('What I heard')).toBeVisible();
+});
+
+test('D326: the microphone of the browser: a bare yes is told the words, and the phrase orders without a tap', async ({ page }) => {
+  const live = await liveWorld(page, [bill()]);
+  await browserMic(page);
+  await page.unroute('**/api/voice/session');
+  await page.route('**/api/voice/session', (route) => route.fulfill({ json: { ok: true, live: false } }));
+  await page.route('**/api/voice/clean', (route) => route.abort());
+  await page.goto('/order');
+  await page.getByRole('button', { name: /^Bengaluru / }).click();
+  const says = async (words: string) => {
+    await page.getByRole('button', { name: 'Speak' }).click();
+    await hear(page, words);
+    await expect(page.locator('textarea')).toHaveValue(words);
+    await page.locator('.say form button[type=submit]').click();
+  };
+  await says('kadai paneer');
+  await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toBeEnabled();
+  await says('haan');
+  await expect(page.locator('.it')).toContainText('“');
+  expect(await live.orders()).toEqual([]);
+  await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toBeEnabled();
+  await says('place the order');
+  await expect(page.locator('.word')).toHaveAttribute('aria-label', 'Placed');
+  expect(live.sent.at(-1)).toMatchObject({ message: 'place the order', spoken: true });
+  expect(await live.orders()).toHaveLength(1);
 });
 
 test('without the cleaning step too: the words stand in the field, and he sends them', async ({ page }) => {

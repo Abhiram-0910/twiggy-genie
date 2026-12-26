@@ -67,7 +67,7 @@ describe('condition 1: the newest bill, unchanged, and no other question open', 
 describe('condition 2: read aloud, right and to its end', () => {
   it('never reported, because he interrupted it: asks once more, and orders on the next yes when that was read', async () => {
     const { say, read, orders } = await atTheQuestion();
-    expect(await say('Yes')).toMatchObject({ outcome: 'receipt', say: { text: expect.stringMatching(/^Let me ask once more.+₹272\. Shall I place the order\?$/) } });
+    expect(await say('Yes')).toMatchObject({ outcome: 'receipt', say: { text: expect.stringMatching(/^Let me ask once more, to be sure\. Shall I place the order for 1 Kadai Paneer \(Regular\), ₹272\?$/) } });
     expect(await orders()).toBe(0);
     expect(await read()).toBe(true);
     expect(await say('Yes')).toMatchObject({ outcome: 'ordered' });
@@ -95,13 +95,13 @@ describe('condition 2: read aloud, right and to its end', () => {
   });
 });
 
-describe('condition 3: a total within the budget and 2,000 rupees', () => {
-  it.each([['above the budget', { budget: 200 }, 1], ['above 2,000 rupees', {}, 8]])('%s: only a tap', async (_, over, quantity) => {
+describe('condition 3: a total within the budget and 2,000 rupees. D326: above it the second question comes aloud, and no bare yes answers it', () => {
+  it.each([['above the budget', { budget: 200 }, 1], ['above 2,000 rupees', {}, 8]])('%s: the second question', async (_, over, quantity) => {
     const { say, read, orders, stateOf } = await speak(over);
     await say('kadai paneer', { script: bill(DISH, quantity) });
     expect(await read()).toBe(true);
     const turn = await say('Yes');
-    expect(turn).toMatchObject({ outcome: 'receipt', say: { text: expect.stringContaining('tap the button') } });
+    expect(turn).toMatchObject({ outcome: 'second_question', say: { text: expect.stringContaining(spokenIn('English').say_order) } });
     expect(turn.say!.receipt_id).toBeUndefined();
     expect((await stateOf()).receipt).not.toBeNull();
     await say('Yes');
@@ -110,16 +110,15 @@ describe('condition 3: a total within the budget and 2,000 rupees', () => {
 });
 
 describe('condition 4: all of what was heard is a clear yes, in time', () => {
-  it.each(['yes whatever you know', 'Yeah, he said so on the phone', '', 'mm hmm', 'yes?'])('unclear, "%s": once more, then only a tap', async (heard) => {
+  it.each(['yes whatever you know', 'Yeah, he said so on the phone', '', 'mm hmm', 'yes?'])('unclear, "%s": the question again each time (D326), and it never orders', async (heard) => {
     const { say, read, orders } = await atTheQuestion();
     await read();
     expect((await say('Yes.', { heard })).say!.text).toContain('once more');
     await read();
-    const tap = await say('Yes.', { heard });
-    expect(tap.say).toEqual({ text: expect.stringContaining('tap the yes button') });
-    expect(await read()).toBe(false);
-    expect(await say('Yes')).toMatchObject({ outcome: 'receipt' });
+    expect((await say('Yes.', { heard })).say!.text).toContain('once more');
     expect(await orders()).toBe(0);
+    expect(await read()).toBe(true);
+    expect(await say('Yes')).toMatchObject({ outcome: 'ordered' });
   });
   it('"yes, but make it two" is a change', async () => {
     const { say, read, orders } = await atTheQuestion();
@@ -162,10 +161,10 @@ it('a bill from a typed message was never read aloud, so a spoken yes to it asks
   expect(await orders()).toBe(1);
 });
 
-it('the way without the live voice: the rules of both texts hold, and a yes orders nothing', async () => {
+it('the way without the live voice: the rules of both texts hold, and a bare yes to a bill that nobody read orders nothing', async () => {
   const { say, read, orders } = await speak();
-  await say('kadai paneer', { script: bill() });
-  await read();
+  await say('kadai paneer', { live: undefined, script: bill() });
+  expect(await read()).toBe(false);
   const turn = await say('Yes', { live: undefined });
   expect(turn).toMatchObject({ outcome: 'receipt', text: expect.stringContaining('tap') });
   expect(turn.say).toBeUndefined();

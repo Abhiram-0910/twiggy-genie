@@ -874,3 +874,43 @@ The lead’s `111de06` handoff includes the language series through `81b3d28` an
 **Language display for Claude Code.** `src/voice/shown.ts:12–24` compares sets of recognized foods, dishes and numbers. Three cases kept an incorrect line on screen. A Hindi line allowed peanuts the user meant to avoid. A Telugu line switched the quantities of naan and dosa. A Hindi line substituted a dish outside the comparison vocabulary. `tests/review/round56-language-display.test.ts` preserves each assertion. The display string stays in the browser. The real checkout in this check enforced the dairy rule and hard spending cap under all four answer-language choices. The existing 16 language/yes combinations used their chosen-language bill and exact total before consent, and the four mismatched totals did not order. Spoken playback still has the separate B finding.
 
 **Password recovery.** `tests/server/reset.test.ts` ran with a local mail fixture. Known, unknown and demo addresses gave the same valid-request status and text before mail delivery. The handler launches lookup and delivery in background work and returns independently of their outcome. This checks the local control flow. Production latency and mailbox delivery were not measured. Tests verified the configured origin and stored recipient, ignored external redirect fields, blocked an expired or already used link, and blocked an alternate outstanding link after a successful reset. They exercised the address, visitor and site caps and verified that the old password, old sessions and old keys stopped working for the reset user. A different user retained access. Real SMTP, Vercel ingress provenance and multiple hosted database connections remain unmeasured.
+
+### F. Checklist totals and handoff
+
+Counts come from the private checklist, which has one entry per numbered item. Parentheses show the change since `4455538`, including work from the merged handoffs.
+
+| Area | PASS | GAP | NOT US | OWNER |
+| --- | ---: | ---: | ---: | ---: |
+| Auth and data model | 70 (+11) | 1 (−11) | 0 | 0 |
+| Commerce API | 128 (+8) | 5 (−8) | 5 | 0 |
+| MCP server | 135 (+6) | 1 (−6) | 1 | 3 |
+| Agent quality | 145 (+61) | 6 (−61) | 1 | 0 |
+| Guardrails | 115 (+30) | 2 (−30) | 1 | 0 |
+| Evals | 116 (+11) | 9 (−11) | 0 | 0 |
+| Engineering | 129 (+7) | 9 (−8) | 0 | 25 (+1) |
+| Extra features | 101 (+42) | 5 (−43) | 1 | 3 (+1) |
+| Proposed test cases | 80 (+7) | 1 (−7) | 1 | 0 |
+| **Total** | **1,019 (+183)** | **39 (−185)** | **10** | **31 (+2)** |
+
+- Order and food-rule risks. The Hinglish dairy warning, insufficient spoken-bill verification, unintended cancellation and incorrect displayed instructions have failing assertions. An ETA cap named in Genie is scoped to its chat and preview. Manual checkout in a separate tab does not inherit it.
+- Visible gaps. The order page does not use the status timestamps. The site has the mismatches listed at the top of this log. The independent study asked an unnecessary safety question in 18 of 20 benign cases. The checklist also retains unproved dessert selection, some preference-memory behaviors and the unsupported popularity claim in the older archive.
+- Missing proof. Persistent database restart, interrupted MCP ownership, exact model grounding for the sampled claims, provider timing and billing details, real Gmail delivery, phonetic and native-language review, production ingress, hosted CI and final publication require evidence outside this local run. Menu ETA, persisted current status and hours-based availability also have contract gaps recorded in the private checklist.
+
+The production artifact is build `V_lQGzkWYwT7E6aUsUV-Z` from `365047b`. Runtime source, public assets, dataset, migrations, dependencies and raw eval inputs compare unchanged after the docs, eval-runner and test commits. All HTTP and browser checks used that artifact on port 3001. Each local server was stopped after its check.
+
+| Fresh check | Result |
+| --- | --- |
+| Default `npm run build` | Exit 0, 98 static pages. The sandbox blocked the three font downloads on the first attempt. The approved build fetched them and emitted the artifact with a nested-workspace root warning. |
+| `npm run typecheck` and `npm run lint` | Both exit 0 in the source archive with the final TypeScript tests and eval changes copied in. |
+| `npm test -- --maxWorkers=2` | 1,872 passed and 28 expected failures in 96 files. The initial sandboxed run had a timed-fetch bind failure and a shell-spawn failure in the language parity test. Both suites passed on the approved rerun. |
+| `npm run blackbox -- --maxWorkers=2` | 60 of 60 in 606.78 seconds, including actual confirmation expiry. There is no diff in the old black-box suite from `4455538`. |
+| Independent hidden checks | 27 of 27 in 26.68 seconds with the documented stepped clock. |
+| MCP Inspector 2.20.0 | Both modes listed nine tools, placed and tracked a ₹343 order and reported zero schema errors and 13 portability warnings. The legacy trace includes `initialize`. The modern trace includes `server/discover`. |
+| Account smoke | Guarded reads rejected requests without a login. Signup, login, profile update and cart read worked. The session cookie was HttpOnly and SameSite=Lax. Invalid quantity returned 400 and the sign-in limiter returned 429. |
+| Chromium, one worker | Site 11 of 11, voice 16 of 16 and review 11 of 11. The combined checklist/language suite reported 22 passes and two failures. The runner counts the existing expected failure for missing transition times among the 22. The Hindi and Telugu Profile fixture at `tests/ui/language.spec.ts:126` only allows `http://localhost:3000/mcp` in its English-text assertion. The app correctly prints its actual origin from `src/components/profile/OtherAssistants.tsx:14`, so both checks fail on the required port. The test and application are unchanged. |
+| Offline evals | Recalculated seven archives using `evals/regrade.ts`. Raw reports compare unchanged against `e685444`. |
+| Security | Loopback scanner examined 274 code files and 41 routes, with zero failed categories and four flags. Gitleaks scanned 52 commits in `4455538..HEAD` and reported no leaks before the final documentation commit. |
+
+The security flags were reviewed. The two database URLs are fixture strings in `tests/review/freeze-database.test.ts`. The missing environment names are for tests, Next’s build phase and the local database switch. Authenticated writes use `userRoute`, group guest mutations use validated group credentials, and the public token and recovery routes use their own input and rate controls. The four dependency advisories are moderate. The installed tooling chain includes old esbuild through Drizzle Kit and Better Auth’s optional dependency, with no reference to it in the production file traces. The account smoke independently exercised the caller authentication and login limits that the static scanner cannot infer.
+
+No paid provider, free Gemini call, Neon database, deployed app, physical microphone, external mail or hosted CI was used. The wrong cancellation, dairy miss, voice approval verifier and display regressions belong to the lead. Antigravity has the source lines for the site corrections. The owner retains real-mail setup, native-language review and publication.

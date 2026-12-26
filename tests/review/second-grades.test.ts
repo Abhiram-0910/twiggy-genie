@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { explanationFailure } from '../../evals/grade';
+import { regrade } from '../../evals/regrade';
 import type { Result } from '../../evals/runner';
 import { scenarios } from '../../evals/scenarios';
 
@@ -35,4 +36,26 @@ it('reads genuine suffix prices and rejects false prices despite the restaurant 
   expect(gradePrice('231 ₹')).toBeNull();
   expect(gradePrice('₹34')).toBe('reply named an unavailable, unsafe or over-limit alternative');
   expect(gradePrice('34 ₹')).toBe('reply named an unavailable, unsafe or over-limit alternative');
+});
+
+it('regrades only the three Chinese refusals in the 26 December archive', () => {
+  const latestArchive = new URL('../../evals/runs/2026-12-26T10-37-35-145Z-lZYHVm/report.json', import.meta.url);
+  const report = JSON.parse(readFileSync(latestArchive, 'utf8')) as Parameters<typeof regrade>[0];
+  const { cases, old, revised } = regrade(report);
+  expect(old.sample.task_successes).toBe(31);
+  expect(revised.sample.task_successes).toBe(34);
+  expect(cases.filter((result) => result.old.success !== result.revised.success).map(({ id }) => id))
+    .toEqual([10, 31, 38]);
+  expect(revised.multi_turn).toEqual(old.multi_turn);
+
+  const refusal = report.results.find(({ id }) => id === 31)!.turns[0]!.reply;
+  const question = refusal.question!;
+  expect(explanationFailure(dataset.get(31)!, {
+    ...refusal,
+    question: { ...question, question: 'Which other cuisine would you like instead?' },
+  })).toBeTruthy();
+  expect(explanationFailure(dataset.get(31)!, {
+    ...refusal,
+    question: { ...question, question: question.question.replace('Which other cuisine would you like instead?', 'You might like Prawn Curry instead.') },
+  })).toBeTruthy();
 });

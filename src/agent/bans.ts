@@ -42,9 +42,24 @@ const ADDED = /@(\w+) (?:too|also|as well|bhi|kooda|भी|కూడా)(?=$|[.,
 /** "Avoid anything with dairy", "allergic to the following". */
 export const FILLER = '(?:(?:any|the|added|extra|all|my|both|following|kinds? of|anything|food|dishes|things|products|with|containing) ){0,4}';
 
-/** Every food of the lists as `@name`, whatever its language. */
+/** Labelled foods by their sound, one spelling each. "Makkhan", "makhkhan" and "panneer" are typed in too many ways to list them. */
+const BY_SOUND: Record<string, string> = {
+  butter: 'butter makhan मक्खन माखन వెన్న', paneer: 'paneer पनीर పనీర్', cheese: 'cheese', milk: 'doodh दूध', dairy: 'yoghurt malai lactose मलाई పెరుగు', ghee: 'neyyi నెయ్యి',
+  peanuts: 'peanut peanuts mungfali मूंगफली పల్లీలు', cashew: 'kaju cashew cashews काजू జీడిపప్పు', almond: 'badam almond almonds बादाम బాదం', walnut: 'akhrot walnuts अखरोट', pistachio: 'pista पिस्ता',
+  gluten: 'gluten', wheat: 'maida gehun मैदा गेहूं', soy: 'soya सोया సోయా', shellfish: 'jhinga prawn prawns shrimp shrimps झींगा రొయ్యలు', egg: 'अंडा గుడ్డు',
+};
+const [LONG, SHORT] = ['ीूेोఖఘఛఝఠఢథధఫభీూేోखघछझठढथधफभ', 'िुेोకగచజటడతదపబిుెొकगचजटडतदपब'].map((letters) => [...letters]) as [string[], string[]];
+/** Double letters, long vowels and breathed sounds fall away. */
+const soundOf = (word: string) => word.normalize('NFC').replace(/ph/g, 'f').replace(/([bcdgjkt])h+/g, '$1').replace(/e{2,}/g, 'i').replace(/o{2,}/g, 'u')
+  .replace(/[़्్ँं]/gu, '').replace(/./gu, (letter) => SHORT[LONG.indexOf(letter)] ?? letter).replace(/(.)\1+/gu, '$1');
+const SOUNDS = new Map(Object.entries(BY_SOUND).flatMap(([food, words]) => words.split(' ').map((one) => [soundOf(one), food] as const)));
+/** A house sounds like butter. */
+const NO_FOOD = new Set(['makaan', 'मकान']);
+
+/** Every food of the lists as `@name`, whatever its language and spelling. */
 export function tagged(text: string): string {
-  return ALIASES.reduce((rest, [food, names]) => rest.replace(names, `@${food}`), text).replace(/@tree_@nuts/g, '@tree_nuts');
+  return ALIASES.reduce((rest, [food, names]) => rest.replace(names, `@${food}`), text).replace(/@tree_@nuts/g, '@tree_nuts')
+    .replace(/(?<![\p{L}\p{M}\p{N}@_#])[\p{L}\p{M}]+(?![\p{L}\p{M}\p{N}_])/gu, (one) => { const food = NO_FOOD.has(one) ? undefined : SOUNDS.get(soundOf(one)); return food ? `@${food}` : one; });
 }
 /** The labelled allergens behind a tag. None for a food that the data does not label. */
 export const allergensOf = (food: string): Allergen[] => parseAllergies([food.replace('_', ' ')]).allergens;

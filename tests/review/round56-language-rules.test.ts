@@ -52,14 +52,8 @@ const cases = [
   ["TE10", "clear", "బోర్డు మీద పానీయాలకు ₹200 అని రాశారు. ఈ రోజు భోజనం బిల్లు చూపించు."],
 ] as const;
 
-// Claude Code owns the reader. These assertions retain the intended behaviour.
-const gaps = new Set([
-  'HG02',
-  'EN06', 'EN07', 'EN08', 'EN09', 'EN10',
-  'HG06', 'HG09', 'HG10',
-  'HI06', 'HI07', 'HI08', 'HI09', 'HI10',
-  'TE06', 'TE07', 'TE08', 'TE09', 'TE10',
-]);
+// D290 sends every amount that is no clear limit to the question, so these eight cost one answer. D291 allows at most nine.
+const gaps = new Set(['EN09', 'EN10', 'HG09', 'HG10', 'HI09', 'HI10', 'TE09', 'TE10']);
 
 for (const [id, intent, message] of cases) {
   const check = gaps.has(id) ? it.fails : it;

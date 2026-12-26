@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Progress } from '@/contract';
-import { orderProgress } from '@/domain/status';
+import { orderProgress, orderStatusHistory } from '@/domain/status';
 
 const placedAt = new Date('2026-12-22T12:00:00Z');
 const at = (seconds: number) => new Date(placedAt.getTime() + 1000 * seconds);
@@ -29,4 +29,23 @@ it('keeps cancellation terminal after the original delivery time', () => {
       status: 'CANCELLED', next_status: null, seconds_to_next: null, can_cancel: false,
     });
   }
+});
+
+it('records a transition at its exact boundary and never includes future stages', () => {
+  const history = (seconds: number) => orderStatusHistory(placedAt, null, at(seconds));
+  expect(history(-10)).toEqual([{ status: 'PLACED', reached_at: placedAt.toISOString() }]);
+  expect(history(59.999)).toEqual(history(0));
+  expect(history(60)).toEqual([
+    { status: 'PLACED', reached_at: placedAt.toISOString() },
+    { status: 'ACCEPTED', reached_at: at(60).toISOString() },
+  ]);
+});
+
+it('keeps the stages reached before cancellation and records its actual time', () => {
+  const cancelledAt = at(62.345);
+  expect(orderStatusHistory(placedAt, cancelledAt, at(240))).toEqual([
+    { status: 'PLACED', reached_at: placedAt.toISOString() },
+    { status: 'ACCEPTED', reached_at: at(60).toISOString() },
+    { status: 'CANCELLED', reached_at: cancelledAt.toISOString() },
+  ]);
 });

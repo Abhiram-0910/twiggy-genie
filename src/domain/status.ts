@@ -1,4 +1,4 @@
-import type { OrderStatus, Progress } from '@/contract';
+import type { OrderStatus, OrderStatusHistory, Progress } from '@/contract';
 import { STATUS_SECONDS } from '@/contract/policy';
 
 const STAGES: { status: OrderStatus; next: OrderStatus; until: number }[] = [
@@ -7,6 +7,19 @@ const STAGES: { status: OrderStatus; next: OrderStatus; until: number }[] = [
   { status: 'PREPARING', next: 'OUT_FOR_DELIVERY', until: STATUS_SECONDS.driving },
   { status: 'OUT_FOR_DELIVERY', next: 'DELIVERED', until: STATUS_SECONDS.delivered },
 ];
+
+export function orderStatusHistory(placedAt: Date, cancelledAt: Date | null, now: Date): OrderStatusHistory {
+  const placed = placedAt.getTime();
+  const end = (cancelledAt ?? now).getTime();
+  const history: OrderStatusHistory = [{ status: 'PLACED', reached_at: placedAt.toISOString() }];
+  for (const { next, until } of STAGES) {
+    const reached = placed + until * 1000;
+    if (reached > end) break;
+    history.push({ status: next, reached_at: new Date(reached).toISOString() });
+  }
+  if (cancelledAt) history.push({ status: 'CANCELLED', reached_at: cancelledAt.toISOString() });
+  return history;
+}
 
 export function orderProgress(placedAt: Date, cancelledAt: Date | null, now: Date): Progress {
   if (cancelledAt) {

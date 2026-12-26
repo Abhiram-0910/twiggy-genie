@@ -3,7 +3,7 @@ import { type Order, type PersonBill, refuse, type Result } from '@/contract';
 import { ORDER_HISTORY_LIMIT } from '@/contract/policy';
 import { type Db, db } from '@/db/client';
 import { order } from '@/db/schema';
-import { orderProgress } from '@/domain/status';
+import { orderProgress, orderStatusHistory } from '@/domain/status';
 
 type OrderRow = Pick<typeof order.$inferSelect, 'id' | 'receipt' | 'placed_at' | 'cancelled_at'>;
 
@@ -14,6 +14,7 @@ export function toOrder(row: OrderRow, now: Date): Order {
     order_id: row.id,
     placed_at: row.placed_at.toISOString(),
     ...orderProgress(row.placed_at, row.cancelled_at, now),
+    status_history: orderStatusHistory(row.placed_at, row.cancelled_at, now),
     restaurant: { restaurant_id: restaurant.restaurant_id, name: restaurant.name },
     items: items.map(({ dish_id, name, quantity, unit_price }) => ({ dish_id, name, quantity, unit_price })),
     total, eta_minutes: delivery.eta_minutes, address: delivery.address, simulated: true,

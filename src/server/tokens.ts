@@ -52,9 +52,12 @@ export async function listTokens(userId: string) {
 }
 export async function endToken(userId: string, id: string): Promise<Result<{ ended: string }>> {
   const found = (await ownTokens(userId)).find(({ hash }) => idOf(hash) === id);
-  if (!found) return refuse('NOT_FOUND', 'There is no such key. It may have ended already.');
-  await db.delete(apiToken).where(and(eq(apiToken.token_hash, found.hash), eq(apiToken.user_id, userId)));
-  return { ok: true, ended: id };
+  if (found) {
+    const [ended] = await db.delete(apiToken).where(and(eq(apiToken.token_hash, found.hash), eq(apiToken.user_id, userId)))
+      .returning({ userId: apiToken.user_id });
+    if (ended) return { ok: true, ended: id };
+  }
+  return refuse('NOT_FOUND', 'There is no such key. It may have ended already.');
 }
 
 export async function revokeTokens(userId: string): Promise<number> {

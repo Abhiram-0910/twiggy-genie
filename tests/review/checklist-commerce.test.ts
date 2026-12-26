@@ -155,7 +155,7 @@ it('refuses a million portions and keeps a supplied user_id from selecting anoth
 });
 
 
-it('reports the same status, placement time and countdown on MCP, HTTP and SSE', async () => {
+it('reports the same status, placement time, countdown and transition history on MCP, HTTP and SSE', async () => {
   const { id, token } = await newUser();
   await add(id);
   const placed = must(await placeOrder(id, (await preview(id)).confirmation_id));
@@ -163,11 +163,16 @@ it('reports the same status, placement time and countdown on MCP, HTTP and SSE',
   const path = `http://localhost/api/orders/${placed.order_id}`;
   const headers = { authorization: `Bearer ${token}` };
   const stages = [[0, 'PLACED'], [60, 'ACCEPTED'], [90, 'PREPARING'], [150, 'OUT_FOR_DELIVERY'], [240, 'DELIVERED']] as const;
+  const start = Date.parse(placed.placed_at);
   try {
     for (const [elapsed, status] of stages) {
-      vi.setSystemTime(Date.parse(placed.placed_at) + elapsed * 1_000 + 100);
+      vi.setSystemTime(start + elapsed * 1_000 + 100);
       const http = await (await httpTrack(new Request(path, { headers }), context)).json();
       expect(http).toMatchObject({ status, placed_at: placed.placed_at, order_id: placed.order_id });
+      expect(http.status_history).toEqual(stages.filter(([second]) => second <= elapsed).map(([second, stage]) => ({
+        status: stage,
+        reached_at: new Date(start + second * 1_000).toISOString(),
+      })));
       const mcpResponse = await mcp(mcpRequest(token, JSON.stringify({
         jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'track_order', arguments: { order_id: placed.order_id } },
       })));

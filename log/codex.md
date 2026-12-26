@@ -781,3 +781,15 @@ The security-check script examined a settings-free source archive and the produc
 | Password requirements | The checker found a minimum of eight characters in Better Auth. Common-password screening was not exercised. |
 
 This is an application-level local review. Hosted CI, production auth, the physical voice setup and the final combined submission were not exercised. Claude Code receives the eight failing chat assertions and the simulator documentation evidence. Antigravity receives the late status regression and trace display gaps. The owner retains production, licence and physical-device checks.
+
+## Round 56 independent review
+
+### A. Order transition times and individual assistant keys
+
+The review combines the lead handoff `111de06` (including rules commit `9e064d0`) and the site handoff `9a05694` at merge `e685444`.
+
+`status_history` lists reached statuses in order, with `reached_at` in UTC. Simulated events use the original placement time plus the transition offset. A cancellation records the stored cancellation time and ends the history. `track_order`, the order endpoint and SSE all use `toOrder`, so a reconnect includes the transitions that already happened. The field is additive and the server includes it on every order response. The order page still needs to render the field. Claude Code owns that change and its existing expected-failure test.
+
+The lead already supplied `GET /api/tokens` and `DELETE /api/tokens/{id}`. The listing returns `id`, `made_at` and `expires_at`, with an opaque ID. The database has no last-used time. Two concurrent requests to end the same key can now report success only once. The key endpoints need no migration. `0007` remains available.
+
+`npm test -- --maxWorkers=2 tests/domain/status.test.ts tests/review/checklist-commerce.test.ts tests/review/checklist-tools.test.ts tests/server/api.test.ts` ran with model keys cleared. All 55 assertions passed in four files. They include the transition boundaries, cancellation history, all five simulated stages across the three transports, advertised output schemas, and the existing key isolation and revocation tests.

@@ -81,6 +81,10 @@ export const progressSchema = z.object({
 export const orderSchema = progressSchema.extend({
   order_id: z.string(),
   placed_at: z.string(),
+  status_history: z.array(z.object({
+    status: progressSchema.shape.status,
+    reached_at: z.iso.datetime(),
+  })).optional().describe('Statuses already reached, in order, with their UTC transition times'),
   restaurant: z.object({ restaurant_id: z.string(), name: z.string() }),
   items: z.array(z.object({
     dish_id: z.string(), name: z.string(), quantity: z.number().int(), unit_price: z.number().int(),
@@ -102,3 +106,4 @@ export type Preview = z.infer<typeof previewSchema>;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export type Progress = z.infer<typeof progressSchema>;
 export type Order = z.infer<typeof orderSchema>;
+export type OrderStatusHistory = NonNullable<Order['status_history']>;

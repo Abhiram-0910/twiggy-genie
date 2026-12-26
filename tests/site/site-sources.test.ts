@@ -86,6 +86,13 @@ describe('site content vs live sources', () => {
       const sectionIds = doc.sections.map((s) => s.id);
       expect(sectionIds).toEqual(['what-and-when', 'sentences', 'input', 'output', 'example', 'errors', 'changes']);
 
+      const whatSection = doc.sections.find((s) => s.id === 'what-and-when')!;
+      const whatText = JSON.stringify(whatSection);
+      expect(whatText).toContain(`readOnlyHint: ${Boolean(live.annotations?.readOnlyHint)}`);
+      expect(whatText).toContain(`destructiveHint: ${Boolean(live.annotations?.destructiveHint)}`);
+      expect(whatText).toContain(`idempotentHint: ${Boolean(live.annotations?.idempotentHint)}`);
+      expect(whatText).toContain(`openWorldHint: ${Boolean(live.annotations?.openWorldHint)}`);
+
       const inputSection = doc.sections.find((s) => s.id === 'input')!;
       const liveInputProps = Object.keys((live.inputSchema as { properties?: object }).properties ?? {});
       if (liveInputProps.length === 0) {
@@ -101,6 +108,17 @@ describe('site content vs live sources', () => {
       const outTable = outputSection.blocks.find((b) => b.type === 'table') as { rows: string[][] };
       const topOutputNames = outTable.rows.map((r) => r[0]!).filter((name) => !name.includes('.'));
       expect(topOutputNames).toEqual(liveOutputProps);
+
+      if (live.name === 'search_restaurants') {
+        expect(liveInputProps).toContain('sort');
+      }
+      if (live.name === 'get_menu') {
+        expect(outTable.rows.map((r) => r[0])).toContain('dishes[].eta_minutes');
+      }
+      if (live.name === 'place_order' || live.name === 'track_order' || live.name === 'cancel_order') {
+        expect(topOutputNames).toContain('status_history');
+        expect(outTable.rows.map((r) => r[0])).toContain('status_history[].reached_at');
+      }
     }
   });
 
@@ -144,7 +162,7 @@ describe('site content vs live sources', () => {
   });
 
   it('markdown route and copy serializer match every doc page and llms.txt lists them', async () => {
-    const docs = getDocs();
+    const docs = getDocs('http://localhost');
     const llms = await llmsGet().text();
 
     for (const doc of docs) {
@@ -163,6 +181,13 @@ describe('site content vs live sources', () => {
         expect(expectedMd).toContain(`## ${s.heading}`);
       }
     }
+
+    const tokenRes = await rawDocGet(new Request('http://127.0.0.1:3003/raw/docs/get-a-token.md', {
+      headers: { host: '127.0.0.1:3003' },
+    }), {
+      params: Promise.resolve({ slug: ['get-a-token.md'] }),
+    });
+    expect(await tokenRes.text()).toContain('http://127.0.0.1:3003/api/eval/token');
   });
 
   it('markdown parser turns docs/voice.md format into a complete DocPage', () => {

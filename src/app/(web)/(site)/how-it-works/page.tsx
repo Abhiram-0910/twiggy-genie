@@ -72,8 +72,8 @@ export default function HowItWorksPage() {
             </p>
             <ul className="site-ul">
               <li><b>Edit or profile save:</b> increments <code>cart.version</code>. Even if you undo an edit back to the same dish, the old confirmation id fails with <code>CART_CHANGED</code>.</li>
-              <li><b>Concurrent clicks:</b> <code>place_order</code> locks the cart row in a database transaction and writes <code>order.confirmation_hash</code> with a unique index. A second call gets <code>CONFIRMATION_USED</code> with the existing order id, never a second order.</li>
-              <li><b>Voice confirmation rule:</b> in live voice, a spoken &ldquo;yes&rdquo; places an order only when the bill is unchanged, code&apos;s closing sentence was read aloud to the end, total is within budget and ₹2,000, and yes arrives within 20 seconds. In browser-mic fallback, spoken yes always asks for a tap on screen.</li>
+              <li><b>Concurrent clicks:</b> <code>place_order</code> locks the cart row in a database transaction and writes <code>order.confirmation_hash</code> with a unique index. Replaying the same successful <code>confirmation_id</code> returns <code>CONFIRMATION_USED</code> with the existing order id; a different id from the same old cart fails with <code>CART_CHANGED</code>, never a second order.</li>
+              <li><b>Voice confirmation rule:</b> in live voice, a spoken &ldquo;yes&rdquo; places an order only when the bill is unchanged, the transcript of code&apos;s sentence holds every dish with its quantity (plus total dish count from 3 dishes up), total, and closing question, total is within budget and ₹2,000, and yes arrives within 20 seconds. A misread bill or browser-mic fallback always asks for a tap on screen. The server verifies the browser&apos;s report and transcript, not loudspeaker audio or speaker identity.</li>
             </ul>
             <div className="site-actions">
               <Link className="btn firm" href="/order">Try it in /order</Link>

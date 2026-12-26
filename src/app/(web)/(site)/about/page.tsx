@@ -33,7 +33,7 @@ export default function AboutPage() {
         <div className="site-card">
           <h2>What is simulated</h2>
           <ul className="site-ul">
-            <li>Restaurant kitchens, prices, stock, and allergen flags come from static contest JSON.</li>
+            <li>Restaurant kitchens, prices, availability flags (<code>is_open</code>), opening hours, and the 7 allergen labels come from static contest JSON (there are no stock counts).</li>
             <li>Delivery ETA uses straight-line distance at 25 km/h with a 1.3x multiplier.</li>
             <li>Order status advances on a fast-forward 4-minute clock (Placed to Delivered).</li>
             <li>No delivery fees, taxes, payments, or courier dispatch exist in this build.</li>

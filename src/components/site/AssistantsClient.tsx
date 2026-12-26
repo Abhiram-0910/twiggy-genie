@@ -646,7 +646,7 @@ export function AssistantsClient({
               <summary>Expired or revoked token</summary>
               <div className="site-details-body">
                 <p>
-                  Guest and account tokens expire on <code>{TEST_TOKEN_LIFETIME_END}</code>, or immediately when you click <b>End all keys</b> on <Link href="/profile">Profile</Link> (<code>DELETE /api/tokens</code>).
+                  Guest and account tokens expire on <code>{TEST_TOKEN_LIFETIME_END}</code>, or immediately when you click <b>End this key</b> (<code>DELETE /api/tokens/&#123;id&#125;</code>) or, with two or more active keys, <b>End all keys</b> (<code>DELETE /api/tokens</code>) on <Link href="/profile">Profile</Link>.
                 </p>
                 <p>
                   Once expired or revoked, <code>findToken()</code> stops matching it and <code>/mcp</code> answers HTTP <code>401</code> (<code>Unknown, revoked or expired token</code>). Mint a fresh guest token above or generate a new key on <Link href="/profile">Profile</Link>.

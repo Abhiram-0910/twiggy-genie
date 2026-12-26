@@ -1,18 +1,26 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import type { DocBlock, DocNavEntry, DocPage } from '@/content/site/docs';
+import { DEFAULT_DOCS_ORIGIN, type DocBlock, type DocNavEntry, type DocPage } from '@/content/site/docs';
 import { docToMarkdown } from '@/content/site/docs-markdown';
-import { CopyButton } from './CopyButton';
 import { DocsNav } from './DocsNav';
+import { DocsMarkdownCopy, DocsOriginCode, DocsOriginText } from './DocsOrigin';
 
 function renderInlineCode(text: string): ReactNode {
+  const hasOrigin = text.includes(DEFAULT_DOCS_ORIGIN);
   const parts = text.split(/(`[^`]+`)/g);
-  if (parts.length === 1) return text;
+  if (parts.length === 1) {
+    return hasOrigin ? <DocsOriginText text={text} fallback={DEFAULT_DOCS_ORIGIN} /> : text;
+  }
   return parts.map((part, idx) => {
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-      return <code key={idx}>{part.slice(1, -1)}</code>;
+      const inner = part.slice(1, -1);
+      return (
+        <code key={idx}>
+          {inner.includes(DEFAULT_DOCS_ORIGIN) ? <DocsOriginText text={inner} fallback={DEFAULT_DOCS_ORIGIN} /> : inner}
+        </code>
+      );
     }
-    return part;
+    return part.includes(DEFAULT_DOCS_ORIGIN) ? <DocsOriginText key={idx} text={part} fallback={DEFAULT_DOCS_ORIGIN} /> : part;
   });
 }
 
@@ -33,15 +41,7 @@ function renderBlock(block: DocBlock, idx: number) {
         </ol>
       );
     case 'code':
-      return (
-        <div key={idx} className="docs-code">
-          <div className="docs-code-head">
-            <span className="soft">{block.label ?? 'Code'}</span>
-            <CopyButton text={block.code} what={block.label ?? 'code'} />
-          </div>
-          <pre className="site-pre"><code>{block.code}</code></pre>
-        </div>
-      );
+      return <DocsOriginCode key={idx} label={block.label} code={block.code} fallback={DEFAULT_DOCS_ORIGIN} />;
     case 'table':
       return (
         <div key={idx} className="docs-table-wrap">
@@ -114,7 +114,7 @@ export function DocsShell({
               )}
             </nav>
             <div className="site-actions">
-              <CopyButton text={markdown} label="Copy page as Markdown" what={`${doc.title} as Markdown`} />
+              <DocsMarkdownCopy markdown={markdown} title={doc.title} fallback={DEFAULT_DOCS_ORIGIN} />
               <a className="btn" href={mdHref}>Markdown (.md)</a>
             </div>
           </div>

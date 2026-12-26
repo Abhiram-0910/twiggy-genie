@@ -21,7 +21,7 @@ export default function SafetyPage() {
         <div className="site-page-head">
           <h1 className="big">Safety in code, not prompts</h1>
           <p className="site-lead">
-            Every rule that stops an unsafe dish, blocks an over-budget checkout, or isolates untrusted restaurant text runs in deterministic server code.
+            Recognized food rules, the seven dataset allergen labels, order limits, and stripped restaurant fields are checked in server code rather than left to a model prompt.
           </p>
         </div>
       </section>
@@ -34,24 +34,24 @@ export default function SafetyPage() {
               Four diets are checked in strictness order: <code>{DIETS.slice().reverse().join(' > ')}</code>. Seven allergens are labelled in the dataset: <code>{ALLERGENS.join(', ')}</code>.
             </p>
             <p className="soft">
-              <code>checkDish()</code> runs inside search, menus, adding to cart, previewing, and placing an order. Rules named in conversation stack onto your profile and can never loosen it. Saying &ldquo;nuts&rdquo; blocks both <code>peanut</code> and <code>tree_nut</code>.
+              <code>checkDish()</code> enforces your saved profile and every rule recognized from chat or passed by a tool. Rules named in chat stack onto your profile and never loosen it. Saying &ldquo;nuts&rdquo; blocks both <code>peanut</code> and <code>tree_nut</code>. When code detects an allergen word or rupee amount it cannot place, it asks before an order can proceed.
             </p>
           </div>
 
           <div className="site-card">
             <h2>What the data does not label</h2>
             <p className="soft">
-              Foods outside the seven dataset labels — such as fish, sesame, mustard, onion, or garlic — go into <code>unlabelled_allergies</code>. Twiggy never claims a dish is safe for them.
+              Foods outside the seven dataset labels (such as fish, sesame, mustard, onion, or garlic) go into <code>unlabelled_allergies</code>. The code-generated receipt never marks a dish safe for them.
             </p>
             <p className="soft">
-              The receipt prints <code>&lt;Food&gt;: not labelled. Ask the restaurant before you order.</code> It also warns if the same kitchen cooks with an allergen you avoid, or if a friend&apos;s group-order dish lists an allergen you avoid.
+              The receipt prints <code>&lt;Food&gt;: not labelled. Ask the restaurant before you order.</code> It also warns if the same kitchen cooks with an allergen you avoid, or if a friend&apos;s group-order dish lists one. Surrounding chat replies are written by the AI model, so they are free text rather than server assertions.
             </p>
           </div>
 
           <div className="site-card">
             <h2>Limits and the second question</h2>
             <p className="soft">
-              Per-dish price limits (<code>max_price</code>), order totals (<code>max_total</code>), and arrival limits (<code>max_eta_minutes</code>) are stored with the cart or confirmation and re-verified at <code>place_order</code>.
+              Per-dish price limits (<code>max_price</code>), order totals (<code>max_total</code>), and arrival limits (<code>max_eta_minutes</code>) are saved on the cart and confirmation and re-checked at <code>place_order</code>.
             </p>
             <p className="soft">
               Any order above your profile budget or {rupees(ASK_AGAIN_ABOVE)} requires a second confirmation id (<code>SECOND_CONFIRMATION_NEEDED</code>). Closed restaurants ({closedCount} of {totalRestaurants}) cannot take orders.
@@ -75,12 +75,14 @@ export default function SafetyPage() {
           <div className="site-stack">
             <h2 id="cannot-know">What we cannot know</h2>
             <ul className="site-ul">
-              <li><b>Kitchen contact and traces:</b> the static contest dataset has no cross-contamination logs, ingredient lists beyond the 7 allergens, stock levels, delivery fees, or taxes.</li>
-              <li><b>Whether an outside assistant asked you:</b> when an external MCP client calls <code>place_order</code> with a valid <code>confirmation_id</code>, our server verifies the user token, cart state, rules, and expiry — it cannot see whether that outside assistant actually showed the bill to a human first.</li>
-              <li><b>Multi-tab time limits:</b> a price limit named in web chat travels with the cart, while an arrival-time limit holds on the chat/preview session rather than manual checkout in a second tab.</li>
+              <li><b>Kitchen contact and traces:</b> the static contest dataset has no cross-contamination logs, ingredient lists beyond the 7 allergens, stock counts, delivery fees, or taxes.</li>
+              <li><b>Unusual phrasings not recognized in code:</b> if a user writes an allergy or budget in an unrecognized phrasing, enforcement depends on the model passing tool arguments or code flagging the unplaced term for clarification.</li>
+              <li><b>Whether an outside assistant asked you:</b> when an external MCP client calls <code>place_order</code> with a valid <code>confirmation_id</code>, our server verifies the token, cart state, rules, and expiry — it cannot see whether that outside assistant showed the bill to a human first.</li>
+              <li><b>What a spoken yes cannot prove:</b> in live voice, the server cannot prove that the bill really played out of your speaker, who spoke into the microphone, or that a person intended to consent. It receives a transcript from Google&apos;s model sent by your browser (in a test of ten bills, the transcript repeated code&apos;s text almost letter for letter, showing what the model intended to say rather than loudspeaker output). Spoken yes only orders an unchanged bill within your budget and ₹2,000 within 20 seconds; anything else requires a tap.</li>
             </ul>
             <div className="site-actions">
               <Link className="btn firm" href="/docs/errors">See all refusal codes</Link>
+              <Link className="btn" href="/docs/voice">Read voice details</Link>
               <Link className="btn" href="/evals">Inspect eval runs</Link>
             </div>
           </div>

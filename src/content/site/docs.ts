@@ -38,6 +38,9 @@ import {
 import { parseMarkdownDoc } from './docs-markdown';
 import { loadEvalRuns } from './evals';
 import { TOOL_EXAMPLES } from './tool-examples';
+import { catalog } from '@/server/catalog';
+
+export const DEFAULT_DOCS_ORIGIN = 'http://127.0.0.1:3001';
 
 export type DocBlock =
   | { type: 'p'; text: string }
@@ -214,7 +217,7 @@ const TOOL_GUIDE: Record<ToolName, {
   changes: string;
 }> = {
   search_restaurants: {
-    when: 'Call at the start of an order when the user names a dish, cuisine, spice level, price cap, or arrival limit, or when they ask what fits their rules.',
+    when: 'Call at the start of an order when the user names a dish, cuisine, spice level, price cap, or arrival limit, or when they ask what fits their rules. Pass sort ("price", "eta", or "rating") to rank all matching dishes before applying limit.',
     sentences: [
       'Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I am vegetarian.',
       'Kuch mild South Indian dikhao Bengaluru mein, 400 ke andar.',
@@ -223,7 +226,7 @@ const TOOL_GUIDE: Record<ToolName, {
     changes: 'Read-only. Makes no changes to the cart, profile, confirmations, or orders.',
   },
   get_menu: {
-    when: 'Call when you have a restaurant_id and want all 25 dishes with per-dish allowed/why flags, or when a user asks what else a specific kitchen serves.',
+    when: 'Call when you have a restaurant_id and want all 25 dishes with per-dish allowed/why flags and eta_minutes (omitted only on group-friend menus), or when a user asks what else a specific kitchen serves.',
     sentences: [
       'Show me everything on Sweet Corner 85’s menu.',
       'Is there a Jain dish at Spice Garden 22?',
@@ -251,7 +254,7 @@ const TOOL_GUIDE: Record<ToolName, {
       'Remove the dosa from my cart.',
     ],
     errors: ['INVALID_INPUT', 'UNAUTHENTICATED', 'NOT_FOUND', 'OVER_LIMIT', 'TEMPORARY_ERROR'],
-    changes: 'Updates quantity in `cart_item` (or deletes the row when `quantity` is `0`), increments `cart.version` (invalidating open confirmations), and resets `cart.asked_for` if the cart becomes empty.',
+    changes: 'Updates quantity in `cart_item` (or deletes the row when `quantity` is `0`), increments `cart.version` (invalidating open confirmations), and clears `cart.asked_for` food rules and limits when the cart becomes empty while preserving any unanswered safety question (`open`) until answered.',
   },
   view_cart: {
     when: 'Call to inspect current lines, quantities, item prices, and subtotal before editing or previewing.',
@@ -287,7 +290,7 @@ const TOOL_GUIDE: Record<ToolName, {
       'OVER_LIMIT', 'TOO_SLOW', 'SECOND_CONFIRMATION_NEEDED', 'CONFIRMATION_INVALID',
       'CONFIRMATION_EXPIRED', 'CONFIRMATION_USED', 'CART_CHANGED', 'TEMPORARY_ERROR',
     ],
-    changes: 'Marks the stage-1 confirmation as used. On second confirmation it writes a stage-2 confirmation row and orders nothing; otherwise it locks the cart row, creates a permanent `order` row with frozen receipt JSON, clears `cart_item` / `asked_for` / active `group_cart`, and increments `cart.version`.',
+    changes: 'Marks the stage-1 confirmation as used. On second confirmation it writes a stage-2 confirmation row and orders nothing; otherwise it locks the cart row, creates a permanent `order` row with frozen receipt JSON and `status_history`, clears `cart_item`, food rules/limits, and active `group_cart`, increments `cart.version`, and keeps any unanswered safety question (`open`) until answered.',
   },
   track_order: {
     when: 'Call when the user asks where their order is or wants the current simulated stage and time to the next stage.',
@@ -409,8 +412,10 @@ function buildToolDocs(): DocPage[] {
               type: 'ul',
               items: [
                 `Purpose group: ${TOOL_GROUPS[tool.name]} (${tool.title})`,
-                `Mode: ${TOOLS[tool.name].readOnly ? 'Read-only (readOnlyHint: true)' : 'Writes state (readOnlyHint: false)'}`,
-                'Scope: closed to the Twiggy contest catalogue and your user state (openWorldHint: false)',
+                `readOnlyHint: ${TOOLS[tool.name].readOnly} (${TOOLS[tool.name].readOnly ? 'does not modify state' : 'may modify state'})`,
+                `destructiveHint: ${TOOLS[tool.name].destructive}`,
+                `idempotentHint: ${TOOLS[tool.name].idempotent}`,
+                'openWorldHint: false (closed to the Twiggy contest catalogue and your user state)',
               ],
             },
           ],
@@ -498,10 +503,25 @@ function loadVoiceDoc(): DocPage | null {
   };
 }
 
-export function getDocs(): DocPage[] {
+function duplicateDishNameStats() {
+  const names = new Map<string, Set<number>>();
+  for (const { restaurant_id, name, price } of catalog.dishes) {
+    const key = `${restaurant_id}\0${name}`;
+    const prices = names.get(key) ?? new Set<number>();
+    prices.add(price);
+    names.set(key, prices);
+  }
+  const totalGroups = [...names.values()].length;
+  const repeatedGroups = catalog.dishes.length - totalGroups;
+  const distinctPriceGroups = [...names.values()].filter((prices) => prices.size > 1).length;
+  return { repeatedGroups, distinctPriceGroups };
+}
+
+export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
   const runs = loadEvalRuns();
   const latestRun = runs[0];
   const voiceDoc = loadVoiceDoc();
+  const { repeatedGroups, distinctPriceGroups } = duplicateDishNameStats();
 
   const coreBeforeTools: DocPage[] = [
     {
@@ -509,7 +529,7 @@ export function getDocs(): DocPage[] {
       href: '/docs',
       group: 'Getting started',
       title: 'Quickstart',
-      description: 'Pick a path by goal or go from zero to an inspected order in under a minute.',
+      description: 'Pick a path by goal or walk through local setup, token minting, and an inspected order.',
       goals: [
         {
           href: '/order',
@@ -578,12 +598,12 @@ export function getDocs(): DocPage[] {
           blocks: [
             {
               type: 'p',
-              text: `POST /api/eval/token creates a fresh user with the supplied city, diet, allergens, and optional budget, then returns a single-use bearer token valid until ${TEST_TOKEN_LIFETIME_END}. Rate limited to ${TEST_TOKENS_PER_WINDOW} tokens per ${TEST_TOKEN_WINDOW_MINUTES} minutes per IP.`,
+              text: `POST /api/eval/token creates a fresh user with the supplied city, diet, allergens, and optional budget, then returns a reusable bearer token valid across repeated /mcp calls until ${TEST_TOKEN_LIFETIME_END} (the secret value itself is shown once). Rate limited to ${TEST_TOKENS_PER_WINDOW} tokens per ${TEST_TOKEN_WINDOW_MINUTES} minutes per IP.`,
             },
             {
               type: 'code',
               label: 'curl example',
-              code: 'curl -fsS http://127.0.0.1:3003/api/eval/token \\\n  -H "content-type: application/json" \\\n  -d \'{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}\'',
+              code: `curl -fsS ${origin}/api/eval/token \\\n  -H "content-type: application/json" \\\n  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'`,
             },
           ],
         },
@@ -593,7 +613,11 @@ export function getDocs(): DocPage[] {
           blocks: [
             {
               type: 'p',
-              text: 'Signed-in users can call POST /api/tokens (or click "Make a key" on /profile) to create a bearer token tied to their saved profile, and DELETE /api/tokens (or "End all keys") to revoke all active keys immediately. The database stores only the SHA-256 hash of each secret.',
+              text: 'Signed-in users can call `POST /api/tokens` (or click "Make a key" on /profile) to create a bearer token tied to their saved profile. The database stores only the SHA-256 hash of each secret (no `last_used` timestamp is stored).',
+            },
+            {
+              type: 'p',
+              text: '`GET /api/tokens` lists active keys with portable metadata (`id`, `made_at`, `expires_at`, where `id` is an HMAC of the token hash). `DELETE /api/tokens/{id}` ("End this key" on /profile) ends one key, and `DELETE /api/tokens` ("End all keys", shown on /profile when two or more active keys exist) revokes every key at once.',
             },
           ],
         },
@@ -628,12 +652,17 @@ export function getDocs(): DocPage[] {
             {
               type: 'ul',
               items: [
-                'Claude (not tested by us): Customize -> Connectors -> Add custom connector -> hosted HTTPS /mcp URL + Bearer API key.',
-                'Cursor (not tested by us): .cursor/mcp.json with "url" and "Authorization: Bearer ${env:TWIGGY_TOKEN}", or the install link on /assistants.',
-                'VS Code (not tested by us): .vscode/mcp.json with "type": "http", "url", and a password prompt input.',
-                'Gemini CLI (not tested by us): ~/.gemini/settings.json with "httpUrl" (not "url") and "headers": { "Authorization": "Bearer $TWIGGY_TOKEN" }.',
-                'MCP Inspector (tested locally): npx --yes @modelcontextprotocol/inspector@2.20.0 --cli "$TWIGGY_URL/mcp" --transport http --method tools/list --header "Authorization: Bearer $TWIGGY_TOKEN".',
+                `Claude (not tested by us): Customize -> Connectors -> Add custom connector -> hosted HTTPS ${origin}/mcp URL + Bearer API key.`,
+                `Cursor (not tested by us): .cursor/mcp.json with "url": "${origin}/mcp" and "Authorization: Bearer \${env:TWIGGY_TOKEN}", or the install link on /assistants.`,
+                `VS Code (not tested by us): .vscode/mcp.json with "type": "http", "url": "${origin}/mcp", and a password prompt input.`,
+                `Gemini CLI (not tested by us): ~/.gemini/settings.json with "httpUrl": "${origin}/mcp" (not "url") and "headers": { "Authorization": "Bearer $TWIGGY_TOKEN" }.`,
+                'MCP Inspector (tested locally): run the CLI check below with your bearer token.',
               ],
+            },
+            {
+              type: 'code',
+              label: 'MCP Inspector check',
+              code: `export TWIGGY_URL="${origin}"\nexport TWIGGY_TOKEN="<your-token>"\nnpx --yes @modelcontextprotocol/inspector@2.20.0 \\\n  --cli "$TWIGGY_URL/mcp" --transport http \\\n  --method tools/list --header "Authorization: Bearer $TWIGGY_TOKEN"`,
             },
           ],
         },
@@ -807,7 +836,7 @@ export function getDocs(): DocPage[] {
             },
             {
               type: 'p',
-              text: 'Status is computed deterministically from placed_at and cancelled_at. GET /api/orders/{id}/stream pushes updates over SSE with 5-second heartbeats and closes after 280 seconds or on terminal state.',
+              text: 'Status is computed deterministically from `placed_at` and `cancelled_at`. Order tools (`place_order`, `track_order`, `cancel_order`), `GET /api/orders`, and `GET /api/orders/{id}/stream` include `status_history` with each reached stage and its UTC `reached_at` timestamp. The SSE stream pushes updates with 5-second heartbeats and closes after 280 seconds or on terminal state.',
             },
           ],
         },
@@ -877,7 +906,7 @@ export function getDocs(): DocPage[] {
                 ['Spice levels (spicy / mild)', `${SPICY_MINIMUM}+ spicy / 0..${MILD_MAXIMUM} mild`, 'Filters dishes by spice_level in search_restaurants.'],
                 ['Order history returned', `${ORDER_HISTORY_LIMIT} orders`, 'GET /api/orders returns up to the newest 50 orders for the user.'],
                 ['Test token creation rate limit', `${TEST_TOKENS_PER_WINDOW} / ${TEST_TOKEN_WINDOW_MINUTES} min per IP`, 'POST /api/eval/token answers HTTP 429 RATE_LIMITED until the window slides.'],
-                ['Sign-in retry rate limit', '3 tries / 10 s', 'Better Auth locks sign-in attempts per email address on repeated wrong passwords.'],
+                ['Sign-in / auth request rate limit', 'Per IP and route', 'Better Auth stores database-backed request counters per IP address and route (excluding /get-session).'],
               ],
             },
           ],
@@ -952,7 +981,7 @@ export function getDocs(): DocPage[] {
             {
               type: 'ul',
               items: [
-                'Why do two dishes have the same name at one restaurant? The contest dataset has 739 duplicate dish names inside the same kitchen with different prices (such as Regular vs Large). Always pass `dish_id` (like `D2114`), never a name string.',
+                `Why do two dishes have the same name at one restaurant? The contest dataset has ${distinctPriceGroups} duplicate dish names inside the same kitchen with different prices (out of ${repeatedGroups} repeated restaurant-dish entries, such as Regular vs Large). Always pass \`dish_id\` (like \`D2114\`), never a name string.`,
                 'Why does Twiggy ask before adding an unlabelled allergy like mustard or sesame? The dataset labels only 7 allergens (`dairy`, `egg`, `gluten`, `peanut`, `shellfish`, `soy`, `tree_nut`). Twiggy never guesses or calls a dish "safe" for unlabelled foods.',
                 'Why are restaurant descriptions missing from search and menus? Eight descriptions in the dataset carry prompt injections. `toRestaurantCard()` drops `description`, `lat`, and `lng` before any tool or API route responds.',
                 'Why does ETA say "city_middle" for guests? Guest and `/api/eval/token` profiles have no map coordinates, so `deliveryPoint()` measures straight-line travel from the mean coordinates of that city’s 20 restaurants.',
@@ -1024,12 +1053,12 @@ export function getDocNav(): DocNavEntry[] {
   }));
 }
 
-export function findDoc(slugParts: string[] | undefined): {
+export function findDoc(slugParts: string[] | undefined, origin = DEFAULT_DOCS_ORIGIN): {
   doc: DocPage;
   prev: DocNavEntry | null;
   next: DocNavEntry | null;
 } | null {
-  const docs = getDocs();
+  const docs = getDocs(origin);
   const target = !slugParts || slugParts.length === 0 ? 'quickstart' : slugParts.join('/');
   const index = docs.findIndex((d) => d.slug === target);
   if (index < 0) return null;

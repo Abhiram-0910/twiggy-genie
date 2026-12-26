@@ -51,6 +51,16 @@ describe('a limit on the arrival time from the chat lies on the cart (D293)', ()
     await send('The total can be at most ₹900.', ['Good.']);
     expect(await byHand(user.id)).toMatchObject(TOO_SLOW);
   });
+  it('named before anything is in the cart, it waits there for the first dish, also one from another tab', async () => {
+    const { user, send } = await talk();
+    await send('It must be here within 5 minutes, whatever I take.', ['I keep to that.']);
+    must(await addToCart(user.id, LINE));
+    expect(await byHand(user.id)).toMatchObject(TOO_SLOW);
+    const { user: rich, send: tell } = await talk();
+    await tell('The whole order must be at most ₹200.', ['I keep to that.']);
+    must(await addToCart(rich.id, LINE));
+    expect(await byHand(rich.id)).toMatchObject({ ok: false, refusal: { code: 'OVER_LIMIT' } });
+  });
   it('comes along with a cart that the chat fills', async () => {
     const { user, send } = await talk();
     await send('Kadai paneer within 200 minutes.', [[['add_to_cart', LINE]], 'It is in your cart.']);

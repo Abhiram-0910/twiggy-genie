@@ -4,7 +4,10 @@ import { LANGUAGES } from '@/agent/sentences';
 import type { Receipt } from '@/contract';
 import { billAloud, spokenIn } from '@/voice/sentences';
 import { readRight } from '@/voice/yes';
-import { bill, speak } from './helper';
+import { addToCart } from '@/server/cart';
+import { catalog } from '@/server/catalog';
+import { must } from '../server/helpers';
+import { bill, DISH, speak } from './helper';
 
 const receipt = (items: [number, string][], total: number, kitchen: string, eta_minutes: number) => (
   { items: items.map(([quantity, name]) => ({ quantity, name })), total, restaurant: { name: kitchen }, delivery: { eta_minutes } } as Receipt
@@ -76,6 +79,33 @@ describe.each<[Language, string, string]>([
     expect(told).toMatchObject({ outcome: 'receipt', say: { text: spokenIn(language).misread } });
     await read(text);
     await say(yes);
+    expect(await orders()).toBe(0);
+  });
+});
+
+describe('three dishes, and a question before the yes: the closing question names only how many there are', () => {
+  async function asked() {
+    const talk = await speak();
+    const { restaurant_id } = catalog.dishes.find(({ id }) => id === DISH)!;
+    const others = catalog.dishes.filter((dish) => dish.restaurant_id === restaurant_id && dish.id !== DISH).slice(0, 2);
+    for (const { id } of others) must(await addToCart(talk.user.id, { dish_id: id, quantity: 1, replace_cart: false }));
+    const first = await talk.say('I want kadai paneer', { script: bill() });
+    expect(first.say!.text).toContain('3 dishes: ');
+    expect(await talk.read()).toBe(true);
+    const { text } = (await talk.say('Is it far away?', { script: ['It is not far.'] })).say!;
+    expect(text).toMatch(/for 3 dishes, ₹\d+\?$/);
+    return { ...talk, text };
+  }
+  it('read right: the yes orders', async () => {
+    const { say, read, orders } = await asked();
+    expect(await read()).toBe(true);
+    expect(await say('Yes')).toMatchObject({ outcome: 'ordered' });
+    expect(await orders()).toBe(1);
+  });
+  it('another number of dishes was read: a tap', async () => {
+    const { say, read, orders, text } = await asked();
+    expect(await read(text.replace('3 dishes', '2 dishes'))).toBe(false);
+    expect((await say('Yes')).say!.text).toBe(spokenIn('English').misread);
     expect(await orders()).toBe(0);
   });
 });

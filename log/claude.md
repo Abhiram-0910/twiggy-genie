@@ -715,8 +715,15 @@ The direction changed: code acts at once only on what it knows completely, and a
 
 - The time of each status on the order page and on the page of the orders, from `status_history`. On a phone the list is hidden, so the times stand in the part that folds out too.
 - A limit on the arrival time lies on the cart beside the price limit, without a migration (`Cap` in `src/domain/guard.ts`). Price and time do not push each other away, also when two chats named them.
+- A limit on the time, or on the price of the whole order, that is named over an empty cart waits there for the first dish. Neither was kept before.
 - `get_menu` gives `eta_minutes`, from the function of the search (`wayTo`). A friend in a group gets none, because the minutes tell something about where the host lives.
 - README: "If something does not start". The texts of a taken port and of a missing build were produced for it, the one of the fonts was read in the code of Next.js.
 - **Dead code**, `npx knip@5` and a script for styles and sentences. Removed: `trackOrder` in `src/components/lib/api.ts`, the only thing that nothing uses. No unused package, style or file: the 17 files that knip names are test files, their settings and `public/voice-mic.js`, which the browser loads by its address. Left: 16 values and 24 types that are used only inside their own file and are exported without need, and `SAMPLE_WISHES` in `src/content/site/home.ts`, which is passed on there and is Antigravity's.
+
+### End of part 1
+
+`/code-review` (low), once, over 8d3e23c..7a355f7, found one fault, in my own letter C: with three or more dishes and a question in between, the closing question names only how many there are, so a right reading counted as wrong and the voice could not order. Repaired, with a test of the whole conversation in `tests/voice/read-right.test.ts`.
+
+One browser test (`ui/checklist`, the list of steps) measured a button while its arrow was turning and found it 2 px too wide. It waits for the arrow now. What it demands is the same.
 
 Question: why does the server compare the transcript when the page of the user sends it? The user can fake it only for his own order. The check is not against him. It is against a voice that read something wrong.

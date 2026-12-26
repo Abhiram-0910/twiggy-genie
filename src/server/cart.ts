@@ -133,10 +133,10 @@ export async function hearRules(userId: string, asked: AskedFor | null, limit?: 
     const capWith = (prices: Cap | null) => withEta(limit ? withEta(prices, before.cap?.max_eta_minutes) : before.cap, eta);
     if (!before.lines.length) {
       // The answer to an open question must hold here too, or a yes would let in what no answer keeps out.
-      // And a limit that stands there already can be raised or lifted.
+      // A limit on the time or on the whole order does not depend on the dishes, so it waits here for the first one, whoever adds it.
       const lifted = limit && limit.max_total === undefined && limit.max_price === undefined;
       const cap = capWith(limit?.whole_order ? toCap(limit, []) : lifted ? null : before.cap);
-      if (open !== undefined || (before.cap && !isDeepStrictEqual(cap, before.cap))) await raiseVersion(tx, userId, joinRules(mergeAsked(before.asked, asked), cap, still));
+      if (open !== undefined || !isDeepStrictEqual(cap, before.cap)) await raiseVersion(tx, userId, joinRules(mergeAsked(before.asked, asked), cap, still));
       return toCart(before);
     }
     await raiseVersion(tx, userId, joinRules(mergeAsked(before.asked, asked), capWith(limit ? toCap(limit, before.lines) : null), still));

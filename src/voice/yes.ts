@@ -14,14 +14,15 @@ const bare = (text: string) => inDigits(text).replace(/[^\p{L}\p{M}\p{N}]/gu, ''
 const holds = (said: string, part: string) => new RegExp(`(?<!\\p{N})${bare(part)}`, 'u').test(said);
 
 /**
- * The transcript holds every dish with its number, from three dishes on also how many there are, the total, and at its end the question of the
- * code. It holds no number that the code did not write. Anything else counts as not read (D292), and then no spoken yes orders.
+ * The transcript holds every dish with its number, from three dishes on how many there are, the total, and at its end the question of the
+ * code. After a question in between that question alone comes again, and from three dishes on it names only how many there are.
+ * The transcript holds no number that the code did not write. Anything else counts as not read (D292), and then no spoken yes orders.
  */
 export function readRight(said: string, { text }: Aloud, total: number, items: Pick<Receipt['items'][number], 'name' | 'quantity'>[] = []): boolean {
   const heard = bare(said);
   const count = items.reduce((sum, { quantity }) => sum + quantity, 0);
   return sumsIn(inDigits(said)).includes(total) && numbersIn(said).every((number) => numbersIn(text).includes(number))
-    && items.every(({ name, quantity }) => holds(heard, `${quantity} ${name}`))
+    && items.every(({ name, quantity }) => holds(heard, `${quantity} ${name}`) || (items.length > 2 && !holds(bare(text), `${quantity} ${name}`)))
     && (items.length < 3 || Object.values(DISHES).some((dishes) => holds(heard, `${count} ${dishes}`)))
     && heard.endsWith(bare(text.split(/[.।] /).at(-1)!));
 }

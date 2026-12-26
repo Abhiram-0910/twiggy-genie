@@ -31,7 +31,8 @@ All of this is checked on the server (`src/voice/yes.ts`, `src/voice/read.ts`):
 1. The bill is the newest of this chat, unchanged, and no other question is open.
 2. Code wrote the sentence with the dishes, the numbers and the total, and it was read to its end. The page sends the transcript of the
    voice to `/api/voice/read`. The server looks in it for every dish with its number, from three dishes on also for how many there are,
-   for the total, and for the closing question at the end. A number that the sentence does not have counts as wrong.
+   for the total, and for the closing question at the end. After a question in between only the closing question is read again; from three
+   dishes on it names how many there are, and then that is enough. A number that the sentence does not have counts as wrong.
 3. The total is within the budget and not above ₹2,000. Above that only a tap orders.
 4. All of what was heard is a clear yes, within 20 seconds after the question. "Yes, but make it two" is a change.
 

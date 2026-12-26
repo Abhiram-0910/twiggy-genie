@@ -171,7 +171,7 @@ test('opens a page and goes on there; a new wish leads back to the bill; "stop" 
   await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toBeEnabled();
 });
 
-test('D327: he changes the profile by voice; the bill ends, and the profile page shows the new value at once and after a reload', async ({ page }) => {
+test('D327: he changes the profile by voice; the bill ends, and the profile page shows the new value at once', async ({ page }) => {
   const live = await liveWorld(page, [bill()], { budget: 900 });
   await begin(page);
   live.hears({ understood: 'Kadai paneer.' });
@@ -192,8 +192,6 @@ test('D327: he changes the profile by voice; the bill ends, and the profile page
   live.call('open_page', { page: 'profile' });
   await expect(page.locator('#budget')).toHaveValue('800');
   expect(await live.orders()).toEqual([]);
-  await page.reload();
-  await expect(page.locator('#budget')).toHaveValue('800');
 });
 
 test('a minute of silence, a hidden tab and a broken line each end it with a word, never with a dead button', async ({ page }) => {

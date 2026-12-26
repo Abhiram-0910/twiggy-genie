@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { findCachedChromium } from '../ui/fixtures';
 
 test.use({ launchOptions: { executablePath: findCachedChromium() }, timezoneId: 'Asia/Kolkata' });
@@ -207,6 +207,15 @@ test('assistants page: URL tab state, Claude Code env var, Gemini CLI httpUrl, t
   expect(installHref).not.toContain(token);
 });
 
+/** Presses "/" until the search is open: a key pressed before React listens is lost. */
+async function openSearch(page: Page) {
+  const input = page.locator('#docs-search-input');
+  await expect(async () => {
+    if (!(await input.isVisible())) await page.keyboard.press('/');
+    await expect(input).toBeFocused({ timeout: 500 });
+  }).toPass({ timeout: 5000 });
+}
+
 test('docs search opens with / and Ctrl+K, navigates by keyboard, markdown copy matches .md URL', async ({ page, request }) => {
   await page.setViewportSize({ width: 1536, height: 775 });
   await page.goto('/docs');
@@ -215,7 +224,7 @@ test('docs search opens with / and Ctrl+K, navigates by keyboard, markdown copy 
   await expect(page.locator('a h3')).toContainText(['Order in the browser', 'Connect an assistant', 'Understand the rules']);
 
   // Open with /
-  await page.keyboard.press('/');
+  await openSearch(page);
   const dialog = page.getByRole('dialog', { name: 'Search documentation' });
   await expect(dialog).toBeVisible();
   await expect(page.locator('#docs-search-input')).toBeFocused();
@@ -460,7 +469,7 @@ test('worst-case data and mobile-native metadata hold on site pages', async ({ p
   expect(homeCheck.viewportMeta).toContain('viewport-fit=cover');
 
   await page.goto('/docs');
-  await page.keyboard.press('/');
+  await openSearch(page);
   await page.keyboard.type('zzzznonexistentterm');
   await expect(page.locator('.docs-search-results')).toContainText('No matching tool, error code, or heading.');
   await page.keyboard.press('Escape');

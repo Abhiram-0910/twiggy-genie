@@ -763,3 +763,7 @@ Lint, typecheck, licences clean. Unit 2,228 passed, 16 expected failures. Browse
 - "Kadai panner" and "briyani" are understood, "remove the dessert" takes out the dessert, `track_order` and `cancel_order` were called. **`view_cart` was not called:** Genie answered from what he knew, and right. So no recorded run shows a model that uses it.
 - "Popular" stands in no answer.
 - The README's command for the run has `--max-rupees 15` now, so that the next one does not stop early.
+
+### After H
+
+Two tests of the site search pressed "/" before React listened, so one failed in 3 of 11 runs. Measured: pressed at once the search opened in 1 of 15 tries, 0.7 s later in 15 of 15. Both press until it is open now, and demand the same. 40 of 40 afterwards.

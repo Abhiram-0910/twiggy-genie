@@ -1,6 +1,6 @@
 # What broke, and how it was fixed
 
-Facts from the lead session, night of 22 to 23 December 2026. Abhi adds his own words under each part.
+Facts from the first two days, 22 and 23 December 2026, written down by Claude Code while it worked. What later reviews found stands in [ai-usage.md](ai-usage.md) and in the [evals](evals.md).
 
 ## Found by Codex in its review of the lead's code
 
@@ -44,8 +44,8 @@ Codex wrote a failing test for each. All seven tests are in `tests/review/` and 
 23. **The bill slipped out of view from the second message on.** The page scrolled to the new message at the moment of sending, when nothing stood below it yet. So it could not scroll far enough, and the answer then grew downwards. The UI tests used one message only. A real browser with a real model showed it. Fix: it scrolls again when the bill comes and when the answer ends.
 24. **Genie said "the data lists no dairy or gluten" about a gulab jamun whose data lists both.** Nobody had asked. My own rule in the prompt told it to say "the data lists no peanut" and did not say when. Measured with Gemini: 1 false claim in 7 answers. Fix: it speaks of allergens only when the user avoids one or asks. After that 0 of 7. This is a request to the model and no lock; the bill was right all the time.
 25. **One lost request threw a friend out of the group for good.** The page deleted the friend's key at any error, and the server gives that key only once. The dishes stayed on the bill of the host. Fix: only "this group is over" deletes it.
-26. **A spoken yes could not answer a question.** The page stopped every spoken yes and pointed to a button that was not always there. Fix: it stops it only when a bill is on the page. The server still never orders on a spoken yes.
-27. **Eleven more findings of the review of the web branch**, all fixed: an old group link shown as if it worked, a bill that stayed after a friend left, a voice result that came back into the box after sending, and others. The list stands in log/claude.md.
+26. **A spoken yes could not answer a question.** The page stopped every spoken yes and pointed to a button that was not always there. Fix: it stops it only when a bill is on the page. (That was the rule of that day. Since 26 December spoken words can order: [which ones, and when](voice.md#when-a-spoken-answer-orders).)
+27. **Eleven more findings of the review of the web branch**, all fixed: an old group link shown as if it worked, a bill that stayed after a friend left, a voice result that came back into the box after sending, and others.
 
 ## Round "merge and connect", 23 December
 
@@ -58,6 +58,10 @@ Codex wrote a failing test for each. All seven tests are in `tests/review/` and 
 34. **Sign-up was refused at 127.0.0.1, the address in our own README.** Next.js calls that address localhost, and the login service refuses a foreign address. My change of the build command in the README brought it out, the last check found it. Fix: a local run trusts both names, the live server does not.
 35. **"I cannot reach the server" although it was there.** The login limiter counted the harmless question "who is logged in?", 100 in ten seconds for one address. Many people in one network would have met it. Fix: that question is not counted, guessing a password still is.
 
-## My words
+## In the owner's words
 
-(Abhi)
+**What broke that you remember best? How did you notice it, and how was it fixed?**
+
+During evaluations, Genie added an alternative dish without the user's consent. Improving the prompt initially worked, but the issue resurfaced with another model. We replaced prompt-dependent behaviour with deterministic code-level enforcement, making user approval mandatory regardless of the AI model used.
+
+[His four other answers](../README.md#how-ai-was-used) · [The records of this fault, intent 33](../ARCHITECTURE.md#an-eval-failure)

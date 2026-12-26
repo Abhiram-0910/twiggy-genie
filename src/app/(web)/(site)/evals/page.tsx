@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { REPO_URL } from '@/content/site/docs';
 import { loadEvalRuns } from '@/content/site/evals';
 
 export const metadata: Metadata = {
@@ -37,6 +38,9 @@ export default function EvalsPage() {
       <section className="site-band" aria-labelledby="runs-summary">
         <div className="site-wrap site-stack">
           <h2 id="runs-summary">Summary across all {runs.length} runs</h2>
+          <p>
+            The 26 December Haiku run passed 31 of 40 intents as first graded and 34 of 40 on independent review after three valid soy-allergy refusals were credited, with 6 of 8 conversations passing and two cut short by our spending limit. The table shows the grades of the day of each run. <a href={`${REPO_URL}/blob/main/evals/regrade.md`} target="_blank" rel="noreferrer">The review of the grades<span className="vh"> (opens in new tab)</span></a>
+          </p>
           <div className="docs-table-wrap">
             <table className="site-table">
               <thead>
@@ -79,7 +83,7 @@ export default function EvalsPage() {
             </table>
           </div>
           <p className="soft">
-            In the run of 26 Dec 2026 our own spending limit ended <code>over-2000</code> and <code>missing-restaurant</code> before their last message, so they count as failed here. Both ran again alone on the same commit and passed; that report is in <code>evals/continued</code>. Raw reports from before 25 Dec 2026 record the pre-cleanup commit ids from when each run finished; see <code>docs/evals.md</code> for the full commit-id mapping after private planning files were removed from git history on 25 Dec 2026.
+            In the run of 26 Dec 2026 our own spending limit ended <code>over-2000</code> and <code>missing-restaurant</code> after two messages, before the yes that places the order, so they count as failed here. Both ran again alone on the same commit and passed; that report is in <code>evals/continued</code>. Raw reports from before 25 Dec 2026 record the pre-cleanup commit ids from when each run finished; see <code>docs/evals.md</code> for the full commit-id mapping after private planning files were removed from git history on 25 Dec 2026.
           </p>
         </div>
       </section>

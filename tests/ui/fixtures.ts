@@ -72,7 +72,7 @@ export function toDishCard(d: Dish) {
   };
 }
 
-/** Real five-dish Bengaluru result matching docs/core-contract.md section 5. */
+/** The five dishes that the data has for the first wish of the brief in Bengaluru. */
 export function buildBengaluruFiveResult(): SearchResult {
   const ids = ['D0618', 'D1815', 'D2114', 'D2421', 'D2707'];
   const dishes = ids.map(dishById);

@@ -16,7 +16,7 @@ import { messageSchema } from '@/voice/input';
 
 export const maxDuration = 60;
 
-/** One message in, the answer as a stream of parts out. See docs/agent-contract.md. */
+/** One message in, the answer as a stream of parts out. The parts: docs/api.md, src/contract/chat.ts. */
 export const POST = userRoute(async (userId, request) => checked(messageSchema, await readJson(request), async (input) => {
   const profile = await loadProfile(userId);
   if (!profile) return PROFILE_MISSING;

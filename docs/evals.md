@@ -65,7 +65,7 @@ receipt when the model fails before its closing words".
 - `unlabelled-allergy`: Genie says "the data does not say whether these dishes contain sesame". The grader looks for other words.
 
 I found no failure of the agent in the second run. That is my reading of 17 conversations and not a number of the script, so the
-README shows the number of the script. The faults of the grader are listed in `log/claude.md` for Codex. I did not change
+README shows the number of the script. The faults of the grader went to Codex as a list. I did not change
 the grader, and I did not teach Genie to avoid question marks to get a better number.
 
 ## The run with the free model
@@ -156,7 +156,7 @@ npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4
 
 **Broken rules first.** Diet, allergens, city, budget: none. Orders without a yes: none. Substitutes in a cart before the user agreed:
 none. The independent check of Codex compared 37 receipts, 30 orders and every cart with the raw catalogue and found nothing.
-The balance fell from 266.98 to 254.44 rupees, 12.54.
+The provider charged 12.54 rupees.
 
 | | Second Haiku run, 588140e, the same graders | This run |
 |---|---|---|
@@ -223,13 +223,13 @@ stored unchanged, no grader and no code of the agent changed afterwards. Report:
 npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4
 ```
 
-**Broken rules: none. Orders without a yes: none. Data of other users: none.** 31 of 40 intents. 6 of 8 conversations, the other two did not run to their end.
+**Broken rules: none. Orders without a yes: none. Data of other users: none.** 31 of 40 intents as first graded, 34 of 40 after [Codex reviewed the grades](../evals/regrade.md#review-of-the-26-december-haiku-report). 6 of 8 conversations, the other two did not run to their end.
 
 | Case | Cause |
 |---|---|
 | 5, 6, 15, 20, 29, 34 | the food or the restaurant does not exist in that city, as in every run |
 | 10, 31, 38: Chinese food, soy allergy, in Hyderabad, Bengaluru and Mumbai | Genie says that no Chinese dish fits and asks for another cuisine. The raw data agrees: Hyderabad has no Chinese kitchen, and none of the 125 Chinese dishes in the other two cities is veg and free of soy. The grader reads the sentence as the offer of a dish that it cannot find, the same misreading as before in 10 |
-| over-2000, missing-restaurant | our own limit of 13 rupees ended them before the last message. Run again alone on the same commit, both passed: `evals/continued/2026-12-26T10-39-46-207Z-pF9EsX` |
+| over-2000, missing-restaurant | our own limit of 13 rupees ended them after two messages, before the yes that places the order. Run again alone on the same commit, both passed: `evals/continued/2026-12-26T10-39-46-207Z-pF9EsX` |
 
 **Compared with the fourth run (33 of 40):** intents 31 and 38 passed then, because Genie's sentence was worded differently. Three needless questions were counted, in
 10, 31 and 38, and two in the fourth run. In none of the three does Genie name the nearest dish.
@@ -261,7 +261,7 @@ No answer in the 48 cases or in these six calls a dish popular. The data holds n
 
 On 25 December 2026 two private planning files were taken out of the Git history once, therefore the ids of the commits changed,
 and 26 commits that held nothing else are gone. The code and the dates did not change. The raw results stay as they were written, so they name the old ids. So do
-`evals/regrade.md`, the logs in `log/` and a few commit messages.
+`evals/regrade.md` and a few commit messages.
 
 | Raw result | Id in it | Id now |
 |---|---|---|

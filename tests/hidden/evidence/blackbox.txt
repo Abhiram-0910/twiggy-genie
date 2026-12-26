@@ -3,7 +3,7 @@
 > vitest run --config vitest.blackbox.config.ts --maxWorkers=1
 
 
- RUN  v5.1.2 /home/abhi/NewProjects/.trees/twiggy-genie/extras-codex/build/twiggy-codex-built.wzCpYn
+ RUN  v5.1.2 ~/NewProjects/.trees/twiggy-genie/extras-codex/build/twiggy-codex-built.wzCpYn
 
 
  Test Files  9 passed (9)

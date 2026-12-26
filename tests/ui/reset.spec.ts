@@ -3,6 +3,10 @@ import { faults, inView, setup, shoot } from './helpers';
 
 // The server must run with MAIL_USER and MAIL_APP_PASSWORD, any words will do: no mail is sent, the answers come from here.
 test.use({ ...setup, viewport: { width: 1536, height: 775 } });
+// Without this the three journeys below only say that a link was not found.
+test.beforeEach(async ({ request }) => {
+  expect((await request.get('/forgot')).status(), 'the server under test runs without mail settings: start it with MAIL_USER=x MAIL_APP_PASSWORD=x, see "Tests" in README.md').toBe(200);
+});
 const SIZES = [[1536, 775], [390, 844], [844, 390], [320, 568]] as const;
 
 for (const language of ['en', 'hi', 'te'] as const) {

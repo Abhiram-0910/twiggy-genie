@@ -8,7 +8,8 @@ follow it. Git ignores that file. Never guess a missing fact: ask.
 
 ## Working together
 - One branch and one copy per agent. Never share a working tree.
-- Every agent but the lead writes what it did to `log/<agent>.md`.
+- Every agent but the lead writes what it did to `log/<agent>.md` on its own branch. The lead reads it at the merge and
+  takes it out: `main` holds no logs, only [docs/ai-usage.md](docs/ai-usage.md).
 
 ## Never
 - Commit `.env` or a key. Use `--no-verify`.

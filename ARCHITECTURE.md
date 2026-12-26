@@ -48,7 +48,7 @@ The demands M1 to M6 and G1 to G3 with their pages are in the [README](README.md
 | `/browse` | Kitchens with filters, and one full menu | `src/components/browse` |
 | `/group` | Host and friend of a group order | `src/components/group` |
 | `/orders`, `/profile` | Past orders, food rules and MCP keys | `src/components/orders`, `src/components/profile` |
-| `/login`, `/signup`, `/forgot`, `/reset` | Account. The last two exist only when the mail account is set. | `src/components/account` |
+| `/login`, `/signup`, `/forgot`, `/reset` | Account. `/forgot` exists only when the mail account is set, otherwise it is a 404. `/reset` always opens, and without the mail account the server refuses its new password. | `src/components/account` |
 | `/`, `/docs`, `/how-it-works`, `/assistants`, `/evals`, `/safety`, `/privacy`, `/terms` and more | The site about the app. It has its own layout. From the app it takes only small helpers, such as the way to write an amount. | `src/app/(web)/(site)`, `src/content/site` |
 
 `frame/Frame` holds the navigation, the stage, the message box and the sheet on every page. `frame/DeskProvider` holds what the pages share: user, cart, rules, chat, orders and group. The styles are plain CSS under `src/app/(web)/(app)/styles`, without a component library. `frame.css` arranges the page for each window shape, and the parts inside it adapt to their own container.
@@ -114,7 +114,7 @@ erDiagram
 The source is `src/db/schema.ts`. Three tables have no relation and are left out: `verification` and `rate_limit` of the login library, and `sent_mail`, which counts mails for a day under keyed hashes.
 
 - `cart.version` rises with each change and ties a confirmation to the state that was shown. Changes and orders of one user wait for each other at a lock on the cart row.
-- `cart.asked_for` holds the food rules and the price limits, for the order and for each dish, that were named in the chat. It also holds a question that code asked and nobody has answered. While an allergen is open, no dish with it can be ordered. While an amount is open, nothing can. That holds by hand and through an assistant too.
+- `cart.asked_for` holds what was named in the chat: the food rules, the price limits for the order and for each dish, and the limit on the arrival time. It also holds a question that code asked and nobody has answered. While one of the seven allergens is open, no dish with it can be ordered. While an amount is open, or sesame, mustard or fish, which the data does not label, nothing can. That holds by hand and through an assistant too.
 - Tokens, group links and confirmation ids are stored as hashes. The raw value is given out once.
 - `order.receipt` is the bill as it was shown. `order.bill` splits a group order by person. The status is calculated from `placed_at` and `cancelled_at`.
 - The history of a chat is kept on the server, because one sent by the browser could be forged.
@@ -139,7 +139,9 @@ When an answer breaks off, the page does not simply send the message again. It l
 
 The browser holds one WebSocket to Google's Live API, with a key that our server makes for one conversation of at most 15 minutes. The model there has three functions: pass a sentence to Genie, open a page from a fixed list, stop listening. So a spoken wish takes the same way as a typed one, through `/api/chat`. The transcript comes with it, and rules are read from both texts. The stricter one holds.
 
-"Place the order", in four languages, orders the newest unchanged bill on the screen when no other question is open. A bare yes is easier to hear by mistake, so it also needs a sentence of the code that was read right and to its end within the last 20 seconds; otherwise Genie asks once more. Above the budget or ₹2,000 a second question comes, and only "place the order" answers it by voice. After a bill that was read wrong only a tap orders. All of what was heard must be the yes, and the cleaned sentence of the voice model alone never orders. The server cannot prove that the sound was played, who spoke, or that the person meant it. The report comes from the user's own page, so somebody can fake it, for an order on the own account. The harm stays small: only the newest bill, said twice above the budget or ₹2,000, and an order can be cancelled for one minute. [How it works, what it costs in seconds, what leaves the browser](docs/voice.md)
+[Which words order, and when](README.md#voice) stands in the README. Two files decide it on the server. `src/voice/yes.ts` judges the words that were heard: all of them must be the yes, and the cleaned sentence of the voice model alone never orders. `src/voice/read.ts` compares the transcript of what the voice read with the bill that code wrote: each dish with its number, from three dishes on how many there are, the total and the closing question. When the question comes a second time, from three dishes on it names only their number, and that is enough.
+
+The server cannot prove that the sound was played, who spoke, or that the person meant it. The report comes from the user's own page, so somebody can fake it, for an order on the own account. The harm stays small: only the newest bill, said twice above the budget or ₹2,000, and an order can be cancelled for 90 seconds. [How it works, what it costs in seconds, what leaves the browser](docs/voice.md)
 
 ## Who can approve
 
@@ -172,7 +174,7 @@ So the second repair is a lock (`3ae1da0`). While the named dish is impossible, 
 | The bill is stored inside the order | History shows what the user saw, also after a price changed. | No report by dish without reading the bills. |
 | Status from the clock, pushed by SSE | No queue and no worker. A page that reconnects gets the right status. | It is a simulation. A real kitchen would have to send events. |
 | No descriptions in tool results | Text that is not there cannot instruct a model. | Genie cannot answer a question about them. |
-| Postgres on Neon, PGlite for tests | Tests need no account and no network. | PGlite runs one transaction at a time. Real races are tested on Neon with `npm run neon:check`. |
+| Postgres on Neon, PGlite for tests | Tests need no account and no network. | PGlite runs one transaction at a time. Real races are tested on Neon with `npm run neon:check`: 30 of 30 gave one order on the live commit `063a081`, [with the other live checks](docs/score-check.md). |
 | Own time limits around the Neon driver | A connection that never opens or died in a pause is replaced once, `src/db/pool.ts`. | Two tries of five seconds each: a bad moment can cost ten seconds. |
 
 [What is missing before real customers](docs/startup-gaps.md)

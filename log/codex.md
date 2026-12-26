@@ -801,3 +801,19 @@ The lead already supplied `GET /api/tokens` and `DELETE /api/tokens/{id}`. The l
 **Voice blocker for Claude Code.** `src/voice/yes.ts:12` verifies sums and accepts an incomplete transcript when it contains the correct total. The check does not establish that the order question, dish names or quantities were read. The failing validator assertion is in `tests/review/round56-voice.test.ts`. The server receives browser reports of playback and transcription. It cannot establish what played, what the customer heard, whether the words came from the customer or a speaker, or whether a human intended to consent. Acoustic echo and misattribution need a physical microphone test and were not run here. `docs/voice.md:27` and `:59` describe stronger guarantees than the server provides.
 
 The session tests exercised authenticated guests, missing authorization, the 12-user and 40-address caps, the restricted country list, and a missing country both locally and with the Vercel flag. The route returned only the scoped ephemeral token and model ID from the provider exchange, and a client instruction did not enter the provider request. Live upstream lock enforcement and regional header provenance were not measured in this run.
+
+### C. Four-language food and spending rules
+
+The 40 sentences were written before reading the lead’s tests. The corpus checksum is `a399f3b7a95f9025d2c374e1b3aee557c96d5d6f65b271634f3de16433a1fe40` in its original tab-separated form. Each sentence went through an isolated real cart, the Genie turn, and checkout with the seeded ₹272 Kadai Paneer. The provider only acknowledged the input. The dairy cases cover milk, butter and paneer. The spending cases contrast a hard spending limit with a past or unrelated price. These figures describe this corpus.
+
+| Language | Restrictions enforced | Silent misses | Needless questions on benign controls | Benign orders placed |
+| --- | ---: | ---: | ---: | ---: |
+| English | 5/5 | 0 | 5/5 | 0/5 |
+| Hinglish | 4/5 | 1 | 3/5 | 2/5 |
+| Hindi | 5/5 | 0 | 5/5 | 0/5 |
+| Telugu | 5/5 | 0 | 5/5 | 0/5 |
+| Total | 19/20 | 1 | 18/20 | 2/20 |
+
+**Food-rule blocker for Claude Code.** `HG02` reports breathing trouble after butter. The reader recognises `makhan` but misses the spelling in this case (`src/agent/bans.ts:13`), so no dairy rule or clarification reaches checkout. A dairy-labelled order was saved. All eight benign price references triggered spending questions and blocked checkout. Ten of twelve benign food wishes triggered dairy questions and blocked checkout. The food detector treats unfamiliar words near a food as a warning. The spending detector treats amounts it cannot associate with a known price or limit as open. Both reader faults are outside the server ownership of this review.
+
+`npm test -- --maxWorkers=2 tests/review/round56-language-rules.test.ts` initially returned 21 passes and 19 failures. The 19 new reproductions carry expected-failure markers for handoff. Their assertions are the intended checkout behaviour.

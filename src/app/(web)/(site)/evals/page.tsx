@@ -79,7 +79,7 @@ export default function EvalsPage() {
             </table>
           </div>
           <p className="soft">
-            Note: raw reports record the pre-cleanup commit ids from when each run finished; see <code>docs/evals.md</code> for the full commit-id mapping after private planning files were removed from git history on 25 Dec 2026.
+            In the run of 26 Dec 2026 our own spending limit ended <code>over-2000</code> and <code>missing-restaurant</code> before their last message, so they count as failed here. Both ran again alone on the same commit and passed; that report is in <code>evals/continued</code>. Raw reports from before 25 Dec 2026 record the pre-cleanup commit ids from when each run finished; see <code>docs/evals.md</code> for the full commit-id mapping after private planning files were removed from git history on 25 Dec 2026.
           </p>
         </div>
       </section>

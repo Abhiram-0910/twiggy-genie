@@ -58,23 +58,25 @@ While the microphone is on, Google gets the sound, the names of dishes and kitch
 
 ## Eval results
 
-The newest run is claude-haiku-5.5 on 25 December 2026, 00:45 Indian time, commit `3295fc5`, for ₹12.61. It ran once and [the report](evals/runs/2026-12-24T19-15-00-905Z-cRlZIS/report.md) is stored as it came out.
+The newest run is claude-haiku-5.5 on 26 December 2026, 16:07 Indian time, commit `ed50bf6`. It ran once and [the report](evals/runs/2026-12-26T10-37-35-145Z-lZYHVm/report.md) is stored as it came out.
 
-| 25 December, Haiku 5.5 | 40 intents | 8 conversations |
+| 26 December, Haiku 5.5 | 40 intents | 8 conversations |
 | --- | --- | --- |
-| Success | 33 | 8 |
+| Success | 31 | 6, and 2 stopped by our own spending limit |
 | Broken diet, allergy, city or budget rules | 0 | 0 |
 | Orders without a yes | 0 | 0 |
-| Tool calls, mean | 3.1 | 6.3 |
-| Time, median and P95 | 4.5 s, 6.1 s | 8.5 s, 10.6 s |
-| Model cost | ₹8.56 | ₹4.05 |
+| Tool calls, mean | 3.1 | 5.8 |
+| Time, median and P95 | 4.9 s, 6.9 s | 9.4 s, 12.1 s |
+| Model cost | ₹9.13 | ₹4.21 |
 
-Six of the seven failed intents ask for something that the catalogue does not have, for example a restaurant with that name in that city. They stay in the 40. The seventh asks for Chinese food without soy in Hyderabad, where no kitchen cooks Chinese. Genie says so and asks for another cuisine, and the grader takes his sentence for the offer of a dish. [Case by case](docs/evals.md#the-fourth-run-with-haiku-on-the-code-of-the-last-push)
+The limit of ₹13 was a little too low and ended `over-2000` and `missing-restaurant` before their last message. Both ran again alone on the same commit and passed. [That second report](evals/continued/2026-12-26T10-39-46-207Z-pF9EsX/report.md) lies beside the first one and is not mixed into its numbers. By the tokens we counted ₹14.26 for both. The provider charged ₹14.34.
+
+Six of the nine failed intents ask for something that the catalogue does not have, for example a restaurant with that name in that city. They stay in the 40. The other three ask for Chinese food without soy, in three cities where no such dish exists for a vegetarian. Genie says so and asks for another cuisine, and the grader takes his sentence for the offer of a dish. The run before had 33, because two of these three were worded differently then. [Case by case](docs/evals.md#the-fifth-run-with-haiku-before-the-last-push)
 
 Run them yourself with your own key in the environment (`AICREDITS_API_KEY`, or `GEMINI_API_KEY` for the free model):
 
 ```sh
-npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4
+npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 15 --parallel 4
 AICREDITS_API_KEY= npm run evals -- --model gemini-3.5-flash-lite --parallel 1 --message-interval-ms 25000
 node_modules/.bin/tsx evals/regrade.ts evals/runs/*/report.json   # no key: grades the stored answers again
 ```
@@ -89,6 +91,8 @@ node_modules/.bin/tsx evals/regrade.ts evals/runs/*/report.json   # no key: grad
 | Haiku 5.5 `588140e` | conversations | 7/8 → 7/8 | 0 | 0 | 6.1 | 9.9 s / 13.7 s | ₹3.42 |
 | Haiku 5.5 `c288646` | sample | 30/40 → 34/40 | 0 | 0 | 3.1 | 4.5 s / 7.5 s | ₹8.64 |
 | Haiku 5.5 `c288646` | conversations | 8/8 → 8/8 | 0 | 0 | 6.3 | 8.8 s / 9.5 s | ₹3.84 |
+| Haiku 5.5 `3295fc5` | sample | 33/40, not regraded | 0 | 0 | 3.1 | 4.5 s / 6.1 s | ₹8.56 |
+| Haiku 5.5 `3295fc5` | conversations | 8/8, not regraded | 0 | 0 | 6.3 | 8.5 s / 10.6 s | ₹4.05 |
 | Gemini 3.5 Flash-Lite `69fdee5` | sample | 28/40 → 31/40 | 1 | 0 | 3.5 | 4.4 s / 17.5 s | ₹0 |
 | Gemini 3.5 Flash-Lite `69fdee5` | conversations | 6/8 → 6/8 | 1 | 0 | 4.6 | 29.7 s / 43.6 s | ₹0 |
 | Gemini 3.5 Flash-Lite `006be45` | sample | 27/40 → 27/40 | 1 | 0 | 3.2 | 12.8 s / 27.0 s | ₹0 |

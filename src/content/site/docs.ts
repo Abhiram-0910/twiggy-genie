@@ -1047,7 +1047,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
             {
               type: 'code',
               label: 'Run commands',
-              code: 'npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4\nAICREDITS_API_KEY= npm run evals -- --model gemini-3.5-flash-lite --parallel 1 --message-interval-ms 25000\nnode_modules/.bin/tsx evals/regrade.ts evals/runs/*/report.json',
+              code: 'npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 15 --parallel 4\nAICREDITS_API_KEY= npm run evals -- --model gemini-3.5-flash-lite --parallel 1 --message-interval-ms 25000\nnode_modules/.bin/tsx evals/regrade.ts evals/runs/*/report.json',
             },
           ],
         },

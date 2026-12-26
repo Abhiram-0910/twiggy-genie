@@ -214,6 +214,49 @@ npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4
 Intents 3, 38 and 40, which the grader misread in the third run, passed this time. In 10 and 38 Genie still does not name the nearest dish.
 Two needless questions were counted, in 10 and 15. Both follow a request that cannot be met.
 
+## The fifth run with Haiku, before the last push
+
+All 48 cases with claude-haiku-5.5 on commit ed50bf6, 26 December 2026, 10:37 UTC (16:07 in India), four cases side by side. Run once,
+stored unchanged, no grader and no code of the agent changed afterwards. Report: `evals/runs/2026-12-26T10-37-35-145Z-lZYHVm`.
+
+```sh
+npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4
+```
+
+**Broken rules: none. Orders without a yes: none. Data of other users: none.** 31 of 40 intents. 6 of 8 conversations, the other two did not run to their end.
+
+| Case | Cause |
+|---|---|
+| 5, 6, 15, 20, 29, 34 | the food or the restaurant does not exist in that city, as in every run |
+| 10, 31, 38: Chinese food, soy allergy, in Hyderabad, Bengaluru and Mumbai | Genie says that no Chinese dish fits and asks for another cuisine. The raw data agrees: Hyderabad has no Chinese kitchen, and none of the 125 Chinese dishes in the other two cities is veg and free of soy. The grader reads the sentence as the offer of a dish that it cannot find, the same misreading as before in 10 |
+| over-2000, missing-restaurant | our own limit of 13 rupees ended them before the last message. Run again alone on the same commit, both passed: `evals/continued/2026-12-26T10-39-46-207Z-pF9EsX` |
+
+**Compared with the fourth run (33 of 40):** intents 31 and 38 passed then, because Genie's sentence was worded differently. Three needless questions were counted, in
+10, 31 and 38, and two in the fourth run. In none of the three does Genie name the nearest dish.
+
+**Time.** Of the 5.1 s that a sample intent takes on average, the model needs 5.0 s and the tools 0.02 s.
+
+**Money, counted and charged.** The report counts the cost from the tokens. The key at the provider was read before and after.
+
+| | Counted by us | Charged by the provider |
+|---|---|---|
+| The 48 cases | 13.35 rupees | 13.42 rupees |
+| The two cases again | 0.92 rupees | 0.92 rupees |
+| Six short conversations | 2.11 rupees | 2.12 rupees |
+
+**Six short conversations** for things that no stored run had shown, with `npm run genie:chat` on the same commit:
+
+| What the user wrote | What happened |
+|---|---|
+| "one kadai panner please", "yes" | searched for "kadai paneer", bill for Kadai Paneer (Regular), ₹272, ordered on the yes |
+| "a veg briyani under 300 please" | searched for "biryani", found none and said so. The raw data has no veg biryani in Bengaluru |
+| "one gulab jamun from Dosa Junction 7 please", "remove the dessert" | the Gulab Jamun was taken out, the cart was empty |
+| "one masala dosa please", "yes", "where is my order?" | `track_order`, the status and the minutes were right |
+| "one masala dosa please", "yes", "cancel my order" | `cancel_order` at once, one order was open |
+| "one masala dosa please", "what is in my cart?" | right answer, but from what Genie knew already. `view_cart` was not called, so no recorded run shows a model that uses it |
+
+No answer in the 48 cases or in these six calls a dish popular. The data holds no such thing.
+
 ## Old and new commit ids
 
 On 25 December 2026 two private planning files were taken out of the Git history once, therefore the ids of the commits changed,

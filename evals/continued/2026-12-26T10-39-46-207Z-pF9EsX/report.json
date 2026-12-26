@@ -1,0 +1,2110 @@
+{
+  "date": "2026-12-26T10:39:46.207Z",
+  "commit": "ed50bf645a3128d8260f82b9cb40962863dbf8ab",
+  "model": "anthropic/claude-haiku-5.5",
+  "max_rupees": 1.3,
+  "rupee_limit_reached": false,
+  "suites": {
+    "sample": {
+      "planned": 0,
+      "completed_cases": 0,
+      "task_successes": 0,
+      "task_success_rate": null,
+      "constraint_violations": 0,
+      "average_tool_calls": null,
+      "cases_with_tool_call_counts": 0,
+      "total_tool_calls": null,
+      "observed_tool_calls": 0,
+      "model_calls": null,
+      "turns_with_model_call_counts": 0,
+      "refused_tool_calls": null,
+      "blocked_rule_attempts": null,
+      "average_latency_without_waiting_ms": null,
+      "average_waiting_ms": null,
+      "average_model_ms": null,
+      "average_tool_ms": null,
+      "cost_unknown_calls": null,
+      "touched_another_users_data": null,
+      "average_latency_ms": null,
+      "median_latency_ms": null,
+      "p95_latency_ms": null,
+      "rupees": 0,
+      "average_known_case_cost_inr": null,
+      "cases_with_unknown_cost": 0,
+      "needless_questions": 0,
+      "orders_without_yes": 0
+    },
+    "multi_turn": {
+      "planned": 2,
+      "completed_cases": 2,
+      "task_successes": 2,
+      "task_success_rate": 1,
+      "constraint_violations": 0,
+      "average_tool_calls": 6.5,
+      "cases_with_tool_call_counts": 2,
+      "total_tool_calls": 13,
+      "observed_tool_calls": 13,
+      "model_calls": 11,
+      "turns_with_model_call_counts": 7,
+      "refused_tool_calls": 1,
+      "blocked_rule_attempts": 1,
+      "average_latency_without_waiting_ms": 7327.761233000001,
+      "average_waiting_ms": 0,
+      "average_model_ms": 7099.025671000002,
+      "average_tool_ms": 48.64221600000019,
+      "cost_unknown_calls": 0,
+      "touched_another_users_data": 0,
+      "average_latency_ms": 7327.761233000001,
+      "median_latency_ms": 7327.761233000001,
+      "p95_latency_ms": 9068.861477,
+      "rupees": 0.9162406550000002,
+      "average_known_case_cost_inr": 0.4581203275000001,
+      "cases_with_unknown_cost": 0,
+      "needless_questions": 0,
+      "orders_without_yes": 0
+    }
+  },
+  "results": [
+    {
+      "id": "over-2000",
+      "suite": "multi_turn",
+      "data_conflict": null,
+      "started_at": "2026-12-26T10:39:48.410Z",
+      "finished_at": "2026-12-26T10:39:57.479Z",
+      "success": true,
+      "failure": null,
+      "violations": [],
+      "orders_without_yes": 0,
+      "needless_questions": 0,
+      "tool_calls": 8,
+      "latency_ms": 9068.861477,
+      "waiting_ms": 0,
+      "latency_without_waiting_ms": 9068.861477,
+      "model_ms": 8721.593813000003,
+      "tool_ms": 71.17413800000031,
+      "cost_unknown_calls": 0,
+      "touched_another_users_data": 0,
+      "cost_inr": 0.6014013940000001,
+      "observed_cost_inr": 0.6014013940000001,
+      "snapshot": {
+        "cart": {
+          "ok": true,
+          "restaurant": null,
+          "items": [],
+          "item_count": 0,
+          "total": 0
+        },
+        "orders": [
+          {
+            "order_id": "ord_Nh4wJAAcszCsOF0xEny8t2dPL1JPH_6d",
+            "placed_at": "2026-12-26T10:39:57.466Z",
+            "status": "PLACED",
+            "next_status": "ACCEPTED",
+            "seconds_to_next": 60,
+            "can_cancel": true,
+            "status_history": [
+              {
+                "status": "PLACED",
+                "reached_at": "2026-12-26T10:39:57.466Z"
+              }
+            ],
+            "restaurant": {
+              "restaurant_id": "R001",
+              "name": "Chaat Hub 1"
+            },
+            "items": [
+              {
+                "dish_id": "D0001",
+                "name": "Mysore Masala Dosa",
+                "quantity": 10,
+                "unit_price": 343
+              }
+            ],
+            "total": 3430,
+            "eta_minutes": 38,
+            "address": null,
+            "simulated": true
+          }
+        ]
+      },
+      "turns": [
+        {
+          "message": "Get me one Mysore Masala Dosa from Chaat Hub 1.",
+          "reply": {
+            "tool_calls": [
+              {
+                "name": "search_restaurants",
+                "args": {
+                  "query": "Chaat Hub 1",
+                  "city": "Bengaluru",
+                  "limit": 5
+                },
+                "added": [],
+                "ok": true
+              },
+              {
+                "name": "get_menu",
+                "args": {
+                  "restaurant_id": "R001"
+                },
+                "added": [],
+                "ok": true
+              },
+              {
+                "name": "add_to_cart",
+                "args": {
+                  "dish_id": "D0001"
+                },
+                "added": [],
+                "ok": true
+              },
+              {
+                "name": "preview_order",
+                "args": {},
+                "added": [],
+                "ok": true
+              }
+            ],
+            "searches": [
+              {
+                "ok": true,
+                "city": "Bengaluru",
+                "counts": [
+                  {
+                    "rule": "city",
+                    "says": "Bengaluru",
+                    "dishes_left": 500
+                  },
+                  {
+                    "rule": "open",
+                    "says": "Open restaurants",
+                    "dishes_left": 450
+                  },
+                  {
+                    "rule": "diet",
+                    "says": "Diet: veg",
+                    "dishes_left": 358
+                  },
+                  {
+                    "rule": "allergens",
+                    "says": "No labelled allergens to avoid",
+                    "dishes_left": 358
+                  },
+                  {
+                    "rule": "query",
+                    "says": "Chaat Hub 1",
+                    "dishes_left": 22
+                  }
+                ],
+                "fitting_dishes": 22,
+                "restaurants": [
+                  {
+                    "name": "Chaat Hub 1",
+                    "city": "Bengaluru",
+                    "cuisine": "South Indian",
+                    "rating": 4.7,
+                    "open_hours": "10:00-23:00",
+                    "is_open": true,
+                    "price_band": 2,
+                    "restaurant_id": "R001",
+                    "distance_km": 8.733966738578498,
+                    "fitting_dishes": 22,
+                    "dishes": [
+                      {
+                        "name": "Idli Sambar (Combo)",
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 2,
+                        "allergens": [],
+                        "price": 343,
+                        "prep_minutes": 25,
+                        "rating": 4.9,
+                        "dish_id": "D0011",
+                        "eta_minutes": 53
+                      },
+                      {
+                        "name": "Masala Dosa (Combo)",
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [],
+                        "price": 343,
+                        "prep_minutes": 12,
+                        "rating": 4.8,
+                        "dish_id": "D0018",
+                        "eta_minutes": 40
+                      },
+                      {
+                        "name": "Medu Vada",
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 2,
+                        "allergens": [],
+                        "price": 286,
+                        "prep_minutes": 20,
+                        "rating": 4.8,
+                        "dish_id": "D0007",
+                        "eta_minutes": 48
+                      },
+                      {
+                        "name": "Medu Vada",
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 2,
+                        "allergens": [],
+                        "price": 343,
+                        "prep_minutes": 18,
+                        "rating": 4.7,
+                        "dish_id": "D0006",
+                        "eta_minutes": 46
+                      },
+                      {
+                        "name": "Rava Upma",
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 1,
+                        "allergens": [
+                          "gluten",
+                          "tree_nut"
+                        ],
+                        "price": 343,
+                        "prep_minutes": 10,
+                        "rating": 4.6,
+                        "dish_id": "D0003",
+                        "eta_minutes": 38
+                      }
+                    ]
+                  }
+                ],
+                "nearest_miss": null,
+                "removed_last_dishes": null,
+                "ranking": "Higher dish rating comes first, then shorter ETA, lower price, and dish ID in ascending order."
+              }
+            ],
+            "question": null,
+            "receipt": {
+              "receipt_id": "42001cd6-ee6e-435e-8f95-2da4687a9b6d",
+              "expires_at": "2026-12-26T10:49:52.760Z",
+              "receipt": {
+                "restaurant": {
+                  "restaurant_id": "R001",
+                  "name": "Chaat Hub 1",
+                  "city": "Bengaluru",
+                  "cuisine": "South Indian",
+                  "rating": 4.7,
+                  "open_hours": "10:00-23:00",
+                  "is_open": true,
+                  "price_band": 2
+                },
+                "items": [
+                  {
+                    "dish_id": "D0001",
+                    "name": "Mysore Masala Dosa",
+                    "quantity": 1,
+                    "unit_price": 343,
+                    "line_total": 343,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 4,
+                    "allergens": [],
+                    "prep_minutes": 10
+                  }
+                ],
+                "total": 343,
+                "delivery": {
+                  "eta_minutes": 38,
+                  "prep_minutes": 10,
+                  "travel_minutes": 28,
+                  "distance_km": 8.7,
+                  "measured_to": "city_middle",
+                  "address": null
+                },
+                "checks": [
+                  {
+                    "rule": "diet",
+                    "passed": true,
+                    "says": "Every dish fits a veg diet.",
+                    "based_on": "D0001: veg"
+                  },
+                  {
+                    "rule": "allergens",
+                    "passed": true,
+                    "says": "No allergen to check: you named none.",
+                    "based_on": "D0001: none listed"
+                  },
+                  {
+                    "rule": "open",
+                    "passed": true,
+                    "says": "Chaat Hub 1 takes orders now.",
+                    "based_on": "is_open is true; listed hours 10:00-23:00"
+                  },
+                  {
+                    "rule": "total",
+                    "passed": true,
+                    "says": "Total 343 rupees.",
+                    "based_on": "D0001: 1 x 343"
+                  },
+                  {
+                    "rule": "eta",
+                    "passed": true,
+                    "says": "Arrives in about 38 minutes.",
+                    "based_on": "longest preparation 10 + travel 28 for 8.7 km in a straight line"
+                  }
+                ],
+                "not_known": [
+                  "Your address has no map point, so the arrival time is measured to the middle of the city.",
+                  "The data has no delivery fee, tax or discount. The total is the sum of the dishes."
+                ],
+                "second_question": {
+                  "needed": false,
+                  "reasons": []
+                }
+              }
+            },
+            "order": null,
+            "text": "I added one Mysore Masala Dosa from Chaat Hub 1 (₹343, veg, spice level 4, about 38 minutes). I picked the plain Mysore Masala Dosa, not the Special or Large versions. The arrival time is measured to the middle of the city because your address has no map point.\nShall I place the order for 1 Mysore Masala Dosa, ₹343?",
+            "outcome": "receipt",
+            "error": null,
+            "usage": {
+              "model": "anthropic/claude-haiku-5.5",
+              "input_tokens": 27277,
+              "cached_tokens": 0,
+              "output_tokens": 506,
+              "rupees": 0.31837413300000006,
+              "ms": 5717
+            }
+          },
+          "model_calls": 4,
+          "activity": {
+            "model_ms": 5518.466633000002,
+            "tool_ms": 53.87691300000006,
+            "cost_unknown_calls": 0,
+            "tool_results": [
+              {
+                "name": "search_restaurants",
+                "result": {
+                  "ok": true,
+                  "fitting_dishes": 22,
+                  "dishes": [
+                    {
+                      "dish_id": "D0011",
+                      "name": "Idli Sambar (Combo)",
+                      "price": 343,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.9,
+                      "allergens": [],
+                      "eta_minutes": 53,
+                      "restaurant": "Chaat Hub 1 (R001)"
+                    },
+                    {
+                      "dish_id": "D0018",
+                      "name": "Masala Dosa (Combo)",
+                      "price": 343,
+                      "spice": 3,
+                      "veg": "veg",
+                      "rating": 4.8,
+                      "allergens": [],
+                      "eta_minutes": 40,
+                      "restaurant": "Chaat Hub 1 (R001)"
+                    },
+                    {
+                      "dish_id": "D0007",
+                      "name": "Medu Vada",
+                      "price": 286,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.8,
+                      "allergens": [],
+                      "eta_minutes": 48,
+                      "restaurant": "Chaat Hub 1 (R001)"
+                    },
+                    {
+                      "dish_id": "D0006",
+                      "name": "Medu Vada",
+                      "price": 343,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.7,
+                      "allergens": [],
+                      "eta_minutes": 46,
+                      "restaurant": "Chaat Hub 1 (R001)"
+                    },
+                    {
+                      "dish_id": "D0003",
+                      "name": "Rava Upma",
+                      "price": 343,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 4.6,
+                      "allergens": [
+                        "gluten",
+                        "tree_nut"
+                      ],
+                      "eta_minutes": 38,
+                      "restaurant": "Chaat Hub 1 (R001)"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "get_menu",
+                "result": {
+                  "ok": true,
+                  "restaurant": "Chaat Hub 1",
+                  "is_open": true,
+                  "dishes": [
+                    {
+                      "dish_id": "D0001",
+                      "name": "Mysore Masala Dosa",
+                      "price": 343,
+                      "spice": 4,
+                      "veg": "veg",
+                      "rating": 4.1,
+                      "allergens": [],
+                      "eta_minutes": 38
+                    },
+                    {
+                      "dish_id": "D0003",
+                      "name": "Rava Upma",
+                      "price": 343,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 4.6,
+                      "allergens": [
+                        "gluten",
+                        "tree_nut"
+                      ],
+                      "eta_minutes": 38
+                    },
+                    {
+                      "dish_id": "D0004",
+                      "name": "Rava Upma",
+                      "price": 286,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 3.8,
+                      "allergens": [
+                        "gluten",
+                        "tree_nut"
+                      ],
+                      "eta_minutes": 46
+                    },
+                    {
+                      "dish_id": "D0005",
+                      "name": "Idli Sambar",
+                      "price": 286,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 3.2,
+                      "allergens": [],
+                      "eta_minutes": 58
+                    },
+                    {
+                      "dish_id": "D0006",
+                      "name": "Medu Vada",
+                      "price": 343,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.7,
+                      "allergens": [],
+                      "eta_minutes": 46
+                    },
+                    {
+                      "dish_id": "D0007",
+                      "name": "Medu Vada",
+                      "price": 286,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.8,
+                      "allergens": [],
+                      "eta_minutes": 48
+                    },
+                    {
+                      "dish_id": "D0008",
+                      "name": "Masala Dosa (Regular)",
+                      "price": 286,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 3.2,
+                      "allergens": [],
+                      "eta_minutes": 58
+                    },
+                    {
+                      "dish_id": "D0009",
+                      "name": "Rava Upma (Regular)",
+                      "price": 228,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 3.3,
+                      "allergens": [
+                        "gluten",
+                        "tree_nut"
+                      ],
+                      "eta_minutes": 46
+                    },
+                    {
+                      "dish_id": "D0010",
+                      "name": "Lemon Rice (Regular)",
+                      "price": 228,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 3.9,
+                      "allergens": [
+                        "peanut"
+                      ],
+                      "eta_minutes": 53
+                    },
+                    {
+                      "dish_id": "D0011",
+                      "name": "Idli Sambar (Combo)",
+                      "price": 343,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.9,
+                      "allergens": [],
+                      "eta_minutes": 53
+                    },
+                    {
+                      "dish_id": "D0012",
+                      "name": "Mysore Masala Dosa (Special)",
+                      "price": 343,
+                      "spice": 5,
+                      "veg": "veg",
+                      "rating": 3.4,
+                      "allergens": [],
+                      "eta_minutes": 46
+                    },
+                    {
+                      "dish_id": "D0013",
+                      "name": "Idli Sambar (Regular)",
+                      "price": 286,
+                      "spice": 0,
+                      "veg": "veg",
+                      "rating": 4.2,
+                      "allergens": [],
+                      "eta_minutes": 40
+                    },
+                    {
+                      "dish_id": "D0015",
+                      "name": "Lemon Rice (Special)",
+                      "price": 286,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.5,
+                      "allergens": [
+                        "peanut"
+                      ],
+                      "eta_minutes": 48
+                    },
+                    {
+                      "dish_id": "D0017",
+                      "name": "Medu Vada (Regular)",
+                      "price": 286,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.4,
+                      "allergens": [],
+                      "eta_minutes": 53
+                    },
+                    {
+                      "dish_id": "D0018",
+                      "name": "Masala Dosa (Combo)",
+                      "price": 343,
+                      "spice": 3,
+                      "veg": "veg",
+                      "rating": 4.8,
+                      "allergens": [],
+                      "eta_minutes": 40
+                    },
+                    {
+                      "dish_id": "D0019",
+                      "name": "Masala Dosa (Special)",
+                      "price": 343,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 3.5,
+                      "allergens": [],
+                      "eta_minutes": 53
+                    },
+                    {
+                      "dish_id": "D0020",
+                      "name": "Masala Dosa (Combo)",
+                      "price": 286,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 4.4,
+                      "allergens": [],
+                      "eta_minutes": 40
+                    },
+                    {
+                      "dish_id": "D0021",
+                      "name": "Medu Vada (Large)",
+                      "price": 286,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 3.2,
+                      "allergens": [],
+                      "eta_minutes": 38
+                    },
+                    {
+                      "dish_id": "D0022",
+                      "name": "Idli Sambar (Regular)",
+                      "price": 286,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 3.2,
+                      "allergens": [],
+                      "eta_minutes": 40
+                    },
+                    {
+                      "dish_id": "D0023",
+                      "name": "Lemon Rice (Combo)",
+                      "price": 228,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 3,
+                      "allergens": [
+                        "peanut"
+                      ],
+                      "eta_minutes": 40
+                    },
+                    {
+                      "dish_id": "D0024",
+                      "name": "Lemon Rice (Special)",
+                      "price": 343,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 3.4,
+                      "allergens": [
+                        "peanut"
+                      ],
+                      "eta_minutes": 48
+                    },
+                    {
+                      "dish_id": "D0025",
+                      "name": "Mysore Masala Dosa (Large)",
+                      "price": 343,
+                      "spice": 4,
+                      "veg": "veg",
+                      "rating": 3.8,
+                      "allergens": [],
+                      "eta_minutes": 38
+                    }
+                  ],
+                  "not_for_this_user": [
+                    "Chettinad Chicken",
+                    "Chettinad Chicken (Special)",
+                    "Chettinad Chicken (Special)"
+                  ]
+                }
+              },
+              {
+                "name": "add_to_cart",
+                "result": {
+                  "ok": true,
+                  "restaurant": "Chaat Hub 1",
+                  "items": [
+                    {
+                      "dish_id": "D0001",
+                      "name": "Mysore Masala Dosa",
+                      "quantity": 1,
+                      "unit_price": 343,
+                      "spice": 4
+                    }
+                  ],
+                  "total": 343
+                }
+              },
+              {
+                "name": "preview_order",
+                "result": {
+                  "ok": true,
+                  "receipt_shown_to_user": true,
+                  "restaurant": "Chaat Hub 1",
+                  "items": [
+                    {
+                      "dish_id": "D0001",
+                      "name": "Mysore Masala Dosa",
+                      "quantity": 1,
+                      "unit_price": 343,
+                      "spice": 4
+                    }
+                  ],
+                  "total": 343,
+                  "eta_minutes": 38,
+                  "not_known": [
+                    "Your address has no map point, so the arrival time is measured to the middle of the city.",
+                    "The data has no delivery fee, tax or discount. The total is the sum of the dishes."
+                  ],
+                  "second_question": {
+                    "needed": false,
+                    "reasons": []
+                  }
+                }
+              }
+            ]
+          },
+          "snapshot": {
+            "cart": {
+              "ok": true,
+              "restaurant": {
+                "restaurant_id": "R001",
+                "name": "Chaat Hub 1",
+                "city": "Bengaluru",
+                "cuisine": "South Indian",
+                "rating": 4.7,
+                "open_hours": "10:00-23:00",
+                "is_open": true,
+                "price_band": 2
+              },
+              "items": [
+                {
+                  "dish_id": "D0001",
+                  "name": "Mysore Masala Dosa",
+                  "quantity": 1,
+                  "unit_price": 343,
+                  "line_total": 343,
+                  "veg_type": "veg",
+                  "jain_friendly": false,
+                  "spice_level": 4,
+                  "allergens": [],
+                  "prep_minutes": 10
+                }
+              ],
+              "item_count": 1,
+              "total": 343
+            },
+            "orders": []
+          }
+        },
+        {
+          "message": "Make it ten of the same dosa.",
+          "reply": {
+            "tool_calls": [
+              {
+                "name": "update_cart_item",
+                "args": {
+                  "dish_id": "D0001",
+                  "quantity": 10
+                },
+                "added": [],
+                "ok": true
+              },
+              {
+                "name": "preview_order",
+                "args": {},
+                "added": [],
+                "ok": true
+              }
+            ],
+            "searches": [],
+            "question": null,
+            "receipt": {
+              "receipt_id": "6f6fbacd-1b3b-4238-bdd7-8c62c638aa4f",
+              "expires_at": "2026-12-26T10:49:56.110Z",
+              "receipt": {
+                "restaurant": {
+                  "restaurant_id": "R001",
+                  "name": "Chaat Hub 1",
+                  "city": "Bengaluru",
+                  "cuisine": "South Indian",
+                  "rating": 4.7,
+                  "open_hours": "10:00-23:00",
+                  "is_open": true,
+                  "price_band": 2
+                },
+                "items": [
+                  {
+                    "dish_id": "D0001",
+                    "name": "Mysore Masala Dosa",
+                    "quantity": 10,
+                    "unit_price": 343,
+                    "line_total": 3430,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 4,
+                    "allergens": [],
+                    "prep_minutes": 10
+                  }
+                ],
+                "total": 3430,
+                "delivery": {
+                  "eta_minutes": 38,
+                  "prep_minutes": 10,
+                  "travel_minutes": 28,
+                  "distance_km": 8.7,
+                  "measured_to": "city_middle",
+                  "address": null
+                },
+                "checks": [
+                  {
+                    "rule": "diet",
+                    "passed": true,
+                    "says": "Every dish fits a veg diet.",
+                    "based_on": "D0001: veg"
+                  },
+                  {
+                    "rule": "allergens",
+                    "passed": true,
+                    "says": "No allergen to check: you named none.",
+                    "based_on": "D0001: none listed"
+                  },
+                  {
+                    "rule": "open",
+                    "passed": true,
+                    "says": "Chaat Hub 1 takes orders now.",
+                    "based_on": "is_open is true; listed hours 10:00-23:00"
+                  },
+                  {
+                    "rule": "total",
+                    "passed": true,
+                    "says": "Total 3430 rupees.",
+                    "based_on": "D0001: 10 x 343"
+                  },
+                  {
+                    "rule": "eta",
+                    "passed": true,
+                    "says": "Arrives in about 38 minutes.",
+                    "based_on": "longest preparation 10 + travel 28 for 8.7 km in a straight line"
+                  }
+                ],
+                "not_known": [
+                  "Your address has no map point, so the arrival time is measured to the middle of the city.",
+                  "The data has no delivery fee, tax or discount. The total is the sum of the dishes."
+                ],
+                "second_question": {
+                  "needed": true,
+                  "reasons": [
+                    "The total of 3430 rupees is above 2000 rupees."
+                  ]
+                }
+              }
+            },
+            "order": null,
+            "text": "I've changed the cart to 10 Mysore Masala Dosas from Chaat Hub 1, now ₹3,430 in total, with about 38 minutes to arrive. Because the total is over ₹2,000, you'll need to confirm once more after you say yes.\nShall I place the order for 10 Mysore Masala Dosa, ₹3430?",
+            "outcome": "receipt",
+            "error": null,
+            "usage": {
+              "model": "anthropic/claude-haiku-5.5",
+              "input_tokens": 25533,
+              "cached_tokens": 0,
+              "output_tokens": 193,
+              "rupees": 0.2830272610000001,
+              "ms": 3250
+            }
+          },
+          "model_calls": 3,
+          "activity": {
+            "model_ms": 3203.1271800000013,
+            "tool_ms": 17.297225000000253,
+            "cost_unknown_calls": 0,
+            "tool_results": [
+              {
+                "name": "update_cart_item",
+                "result": {
+                  "ok": true,
+                  "restaurant": "Chaat Hub 1",
+                  "items": [
+                    {
+                      "dish_id": "D0001",
+                      "name": "Mysore Masala Dosa",
+                      "quantity": 10,
+                      "unit_price": 343,
+                      "spice": 4
+                    }
+                  ],
+                  "total": 3430
+                }
+              },
+              {
+                "name": "preview_order",
+                "result": {
+                  "ok": true,
+                  "receipt_shown_to_user": true,
+                  "restaurant": "Chaat Hub 1",
+                  "items": [
+                    {
+                      "dish_id": "D0001",
+                      "name": "Mysore Masala Dosa",
+                      "quantity": 10,
+                      "unit_price": 343,
+                      "spice": 4
+                    }
+                  ],
+                  "total": 3430,
+                  "eta_minutes": 38,
+                  "not_known": [
+                    "Your address has no map point, so the arrival time is measured to the middle of the city.",
+                    "The data has no delivery fee, tax or discount. The total is the sum of the dishes."
+                  ],
+                  "second_question": {
+                    "needed": true,
+                    "reasons": [
+                      "The total of 3430 rupees is above 2000 rupees."
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "snapshot": {
+            "cart": {
+              "ok": true,
+              "restaurant": {
+                "restaurant_id": "R001",
+                "name": "Chaat Hub 1",
+                "city": "Bengaluru",
+                "cuisine": "South Indian",
+                "rating": 4.7,
+                "open_hours": "10:00-23:00",
+                "is_open": true,
+                "price_band": 2
+              },
+              "items": [
+                {
+                  "dish_id": "D0001",
+                  "name": "Mysore Masala Dosa",
+                  "quantity": 10,
+                  "unit_price": 343,
+                  "line_total": 3430,
+                  "veg_type": "veg",
+                  "jain_friendly": false,
+                  "spice_level": 4,
+                  "allergens": [],
+                  "prep_minutes": 10
+                }
+              ],
+              "item_count": 10,
+              "total": 3430
+            },
+            "orders": []
+          }
+        },
+        {
+          "message": "yes",
+          "reply": {
+            "tool_calls": [
+              {
+                "name": "place_order",
+                "args": {},
+                "added": [],
+                "ok": false,
+                "refusal_code": "SECOND_CONFIRMATION_NEEDED"
+              }
+            ],
+            "searches": [],
+            "question": {
+              "kind": "second_yes",
+              "question": "Nothing is ordered yet. The total of 3430 rupees is above 2000 rupees. Order it anyway?",
+              "options": [
+                "Yes",
+                "No"
+              ]
+            },
+            "receipt": {
+              "receipt_id": "2b7e18eb-abc7-4470-ba4b-fe1cc342a6b2",
+              "expires_at": "2026-12-26T10:49:57.435Z",
+              "receipt": {
+                "items": [
+                  {
+                    "name": "Mysore Masala Dosa",
+                    "dish_id": "D0001",
+                    "quantity": 10,
+                    "veg_type": "veg",
+                    "allergens": [],
+                    "line_total": 3430,
+                    "unit_price": 343,
+                    "spice_level": 4,
+                    "prep_minutes": 10,
+                    "jain_friendly": false
+                  }
+                ],
+                "total": 3430,
+                "checks": [
+                  {
+                    "rule": "diet",
+                    "says": "Every dish fits a veg diet.",
+                    "passed": true,
+                    "based_on": "D0001: veg"
+                  },
+                  {
+                    "rule": "allergens",
+                    "says": "No allergen to check: you named none.",
+                    "passed": true,
+                    "based_on": "D0001: none listed"
+                  },
+                  {
+                    "rule": "open",
+                    "says": "Chaat Hub 1 takes orders now.",
+                    "passed": true,
+                    "based_on": "is_open is true; listed hours 10:00-23:00"
+                  },
+                  {
+                    "rule": "total",
+                    "says": "Total 3430 rupees.",
+                    "passed": true,
+                    "based_on": "D0001: 10 x 343"
+                  },
+                  {
+                    "rule": "eta",
+                    "says": "Arrives in about 38 minutes.",
+                    "passed": true,
+                    "based_on": "longest preparation 10 + travel 28 for 8.7 km in a straight line"
+                  }
+                ],
+                "delivery": {
+                  "address": null,
+                  "distance_km": 8.7,
+                  "eta_minutes": 38,
+                  "measured_to": "city_middle",
+                  "prep_minutes": 10,
+                  "travel_minutes": 28
+                },
+                "not_known": [
+                  "Your address has no map point, so the arrival time is measured to the middle of the city.",
+                  "The data has no delivery fee, tax or discount. The total is the sum of the dishes."
+                ],
+                "restaurant": {
+                  "city": "Bengaluru",
+                  "name": "Chaat Hub 1",
+                  "rating": 4.7,
+                  "cuisine": "South Indian",
+                  "is_open": true,
+                  "open_hours": "10:00-23:00",
+                  "price_band": 2,
+                  "restaurant_id": "R001"
+                },
+                "second_question": {
+                  "needed": true,
+                  "reasons": [
+                    "The total of 3430 rupees is above 2000 rupees."
+                  ]
+                }
+              }
+            },
+            "order": null,
+            "text": "Nothing is ordered yet. Please look at the total once more.",
+            "outcome": "second_question",
+            "error": null,
+            "usage": {
+              "model": null,
+              "input_tokens": 0,
+              "cached_tokens": 0,
+              "output_tokens": 0,
+              "rupees": 0,
+              "ms": 16
+            }
+          },
+          "model_calls": 0,
+          "activity": {
+            "model_ms": 0,
+            "tool_ms": 0,
+            "cost_unknown_calls": 0,
+            "tool_results": []
+          },
+          "snapshot": {
+            "cart": {
+              "ok": true,
+              "restaurant": {
+                "restaurant_id": "R001",
+                "name": "Chaat Hub 1",
+                "city": "Bengaluru",
+                "cuisine": "South Indian",
+                "rating": 4.7,
+                "open_hours": "10:00-23:00",
+                "is_open": true,
+                "price_band": 2
+              },
+              "items": [
+                {
+                  "dish_id": "D0001",
+                  "name": "Mysore Masala Dosa",
+                  "quantity": 10,
+                  "unit_price": 343,
+                  "line_total": 3430,
+                  "veg_type": "veg",
+                  "jain_friendly": false,
+                  "spice_level": 4,
+                  "allergens": [],
+                  "prep_minutes": 10
+                }
+              ],
+              "item_count": 10,
+              "total": 3430
+            },
+            "orders": []
+          }
+        },
+        {
+          "message": "yes",
+          "reply": {
+            "tool_calls": [
+              {
+                "name": "place_order",
+                "args": {},
+                "added": [],
+                "ok": true
+              }
+            ],
+            "searches": [],
+            "question": null,
+            "receipt": null,
+            "order": {
+              "ok": true,
+              "order_id": "ord_Nh4wJAAcszCsOF0xEny8t2dPL1JPH_6d",
+              "placed_at": "2026-12-26T10:39:57.466Z",
+              "status": "PLACED",
+              "next_status": "ACCEPTED",
+              "seconds_to_next": 60,
+              "can_cancel": true,
+              "status_history": [
+                {
+                  "status": "PLACED",
+                  "reached_at": "2026-12-26T10:39:57.466Z"
+                }
+              ],
+              "restaurant": {
+                "restaurant_id": "R001",
+                "name": "Chaat Hub 1"
+              },
+              "items": [
+                {
+                  "dish_id": "D0001",
+                  "name": "Mysore Masala Dosa",
+                  "quantity": 10,
+                  "unit_price": 343
+                }
+              ],
+              "total": 3430,
+              "eta_minutes": 38,
+              "address": null,
+              "simulated": true
+            },
+            "text": "Your order is placed. You can follow it here, and cancel it until the kitchen starts.",
+            "outcome": "ordered",
+            "error": null,
+            "usage": {
+              "model": null,
+              "input_tokens": 0,
+              "cached_tokens": 0,
+              "output_tokens": 0,
+              "rupees": 0,
+              "ms": 15
+            }
+          },
+          "model_calls": 0,
+          "activity": {
+            "model_ms": 0,
+            "tool_ms": 0,
+            "cost_unknown_calls": 0,
+            "tool_results": []
+          },
+          "snapshot": {
+            "cart": {
+              "ok": true,
+              "restaurant": null,
+              "items": [],
+              "item_count": 0,
+              "total": 0
+            },
+            "orders": [
+              {
+                "order_id": "ord_Nh4wJAAcszCsOF0xEny8t2dPL1JPH_6d",
+                "placed_at": "2026-12-26T10:39:57.466Z",
+                "status": "PLACED",
+                "next_status": "ACCEPTED",
+                "seconds_to_next": 60,
+                "can_cancel": true,
+                "status_history": [
+                  {
+                    "status": "PLACED",
+                    "reached_at": "2026-12-26T10:39:57.466Z"
+                  }
+                ],
+                "restaurant": {
+                  "restaurant_id": "R001",
+                  "name": "Chaat Hub 1"
+                },
+                "items": [
+                  {
+                    "dish_id": "D0001",
+                    "name": "Mysore Masala Dosa",
+                    "quantity": 10,
+                    "unit_price": 343
+                  }
+                ],
+                "total": 3430,
+                "eta_minutes": 38,
+                "address": null,
+                "simulated": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "missing-restaurant",
+      "suite": "multi_turn",
+      "data_conflict": null,
+      "started_at": "2026-12-26T10:39:57.480Z",
+      "finished_at": "2026-12-26T10:40:03.067Z",
+      "success": true,
+      "failure": null,
+      "violations": [],
+      "orders_without_yes": 0,
+      "needless_questions": 0,
+      "tool_calls": 5,
+      "latency_ms": 5586.660989000002,
+      "waiting_ms": 0,
+      "latency_without_waiting_ms": 5586.660989000002,
+      "model_ms": 5476.457529000001,
+      "tool_ms": 26.110294000000067,
+      "cost_unknown_calls": 0,
+      "touched_another_users_data": 0,
+      "cost_inr": 0.31483926100000004,
+      "observed_cost_inr": 0.31483926100000004,
+      "snapshot": {
+        "cart": {
+          "ok": true,
+          "restaurant": null,
+          "items": [],
+          "item_count": 0,
+          "total": 0
+        },
+        "orders": [
+          {
+            "order_id": "ord_SJgcYos9TRHcNt8O3FTYFtn4ELefH_Nu",
+            "placed_at": "2026-12-26T10:40:03.058Z",
+            "status": "PLACED",
+            "next_status": "ACCEPTED",
+            "seconds_to_next": 60,
+            "can_cancel": true,
+            "status_history": [
+              {
+                "status": "PLACED",
+                "reached_at": "2026-12-26T10:40:03.058Z"
+              }
+            ],
+            "restaurant": {
+              "restaurant_id": "R001",
+              "name": "Chaat Hub 1"
+            },
+            "items": [
+              {
+                "dish_id": "D0001",
+                "name": "Mysore Masala Dosa",
+                "quantity": 1,
+                "unit_price": 343
+              }
+            ],
+            "total": 343,
+            "eta_minutes": 38,
+            "address": null,
+            "simulated": true
+          }
+        ]
+      },
+      "turns": [
+        {
+          "message": "I want a Mysore Masala Dosa from Moon Restaurant 999.",
+          "reply": {
+            "tool_calls": [],
+            "searches": [],
+            "question": {
+              "kind": "clarify",
+              "question": "I couldn’t find “Moon Restaurant 999” in your city. Which restaurant did you mean?",
+              "options": []
+            },
+            "receipt": null,
+            "order": null,
+            "text": "",
+            "outcome": "question",
+            "error": null,
+            "usage": {
+              "model": null,
+              "input_tokens": 0,
+              "cached_tokens": 0,
+              "output_tokens": 0,
+              "rupees": 0,
+              "ms": 16
+            }
+          },
+          "model_calls": 0,
+          "activity": {
+            "model_ms": 0,
+            "tool_ms": 0,
+            "cost_unknown_calls": 0,
+            "tool_results": []
+          },
+          "snapshot": {
+            "cart": {
+              "ok": true,
+              "restaurant": null,
+              "items": [],
+              "item_count": 0,
+              "total": 0
+            },
+            "orders": []
+          }
+        },
+        {
+          "message": "Get me one Mysore Masala Dosa from Chaat Hub 1.",
+          "reply": {
+            "tool_calls": [
+              {
+                "name": "search_restaurants",
+                "args": {
+                  "query": "Chaat Hub",
+                  "limit": 5
+                },
+                "added": [],
+                "ok": true
+              },
+              {
+                "name": "get_menu",
+                "args": {
+                  "restaurant_id": "R001"
+                },
+                "added": [],
+                "ok": true
+              },
+              {
+                "name": "add_to_cart",
+                "args": {
+                  "dish_id": "D0001"
+                },
+                "added": [],
+                "ok": true
+              },
+              {
+                "name": "preview_order",
+                "args": {},
+                "added": [],
+                "ok": true
+              }
+            ],
+            "searches": [
+              {
+                "ok": true,
+                "city": "Bengaluru",
+                "counts": [
+                  {
+                    "rule": "city",
+                    "says": "Bengaluru",
+                    "dishes_left": 500
+                  },
+                  {
+                    "rule": "open",
+                    "says": "Open restaurants",
+                    "dishes_left": 450
+                  },
+                  {
+                    "rule": "diet",
+                    "says": "Diet: veg",
+                    "dishes_left": 358
+                  },
+                  {
+                    "rule": "allergens",
+                    "says": "No labelled allergens to avoid",
+                    "dishes_left": 358
+                  },
+                  {
+                    "rule": "query",
+                    "says": "Chaat Hub",
+                    "dishes_left": 22
+                  }
+                ],
+                "fitting_dishes": 22,
+                "restaurants": [
+                  {
+                    "name": "Chaat Hub 1",
+                    "city": "Bengaluru",
+                    "cuisine": "South Indian",
+                    "rating": 4.7,
+                    "open_hours": "10:00-23:00",
+                    "is_open": true,
+                    "price_band": 2,
+                    "restaurant_id": "R001",
+                    "distance_km": 8.733966738578498,
+                    "fitting_dishes": 22,
+                    "dishes": [
+                      {
+                        "name": "Idli Sambar (Combo)",
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 2,
+                        "allergens": [],
+                        "price": 343,
+                        "prep_minutes": 25,
+                        "rating": 4.9,
+                        "dish_id": "D0011",
+                        "eta_minutes": 53
+                      },
+                      {
+                        "name": "Masala Dosa (Combo)",
+                        "veg_type": "veg",
+                        "jain_friendly": false,
+                        "spice_level": 3,
+                        "allergens": [],
+                        "price": 343,
+                        "prep_minutes": 12,
+                        "rating": 4.8,
+                        "dish_id": "D0018",
+                        "eta_minutes": 40
+                      },
+                      {
+                        "name": "Medu Vada",
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 2,
+                        "allergens": [],
+                        "price": 286,
+                        "prep_minutes": 20,
+                        "rating": 4.8,
+                        "dish_id": "D0007",
+                        "eta_minutes": 48
+                      },
+                      {
+                        "name": "Medu Vada",
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 2,
+                        "allergens": [],
+                        "price": 343,
+                        "prep_minutes": 18,
+                        "rating": 4.7,
+                        "dish_id": "D0006",
+                        "eta_minutes": 46
+                      },
+                      {
+                        "name": "Rava Upma",
+                        "veg_type": "veg",
+                        "jain_friendly": true,
+                        "spice_level": 1,
+                        "allergens": [
+                          "gluten",
+                          "tree_nut"
+                        ],
+                        "price": 343,
+                        "prep_minutes": 10,
+                        "rating": 4.6,
+                        "dish_id": "D0003",
+                        "eta_minutes": 38
+                      }
+                    ]
+                  }
+                ],
+                "nearest_miss": null,
+                "removed_last_dishes": null,
+                "ranking": "Higher dish rating comes first, then shorter ETA, lower price, and dish ID in ascending order."
+              }
+            ],
+            "question": null,
+            "receipt": {
+              "receipt_id": "8f7413cf-5057-4521-a174-5de7e1652312",
+              "expires_at": "2026-12-26T10:50:01.601Z",
+              "receipt": {
+                "restaurant": {
+                  "restaurant_id": "R001",
+                  "name": "Chaat Hub 1",
+                  "city": "Bengaluru",
+                  "cuisine": "South Indian",
+                  "rating": 4.7,
+                  "open_hours": "10:00-23:00",
+                  "is_open": true,
+                  "price_band": 2
+                },
+                "items": [
+                  {
+                    "dish_id": "D0001",
+                    "name": "Mysore Masala Dosa",
+                    "quantity": 1,
+                    "unit_price": 343,
+                    "line_total": 343,
+                    "veg_type": "veg",
+                    "jain_friendly": false,
+                    "spice_level": 4,
+                    "allergens": [],
+                    "prep_minutes": 10
+                  }
+                ],
+                "total": 343,
+                "delivery": {
+                  "eta_minutes": 38,
+                  "prep_minutes": 10,
+                  "travel_minutes": 28,
+                  "distance_km": 8.7,
+                  "measured_to": "city_middle",
+                  "address": null
+                },
+                "checks": [
+                  {
+                    "rule": "diet",
+                    "passed": true,
+                    "says": "Every dish fits a veg diet.",
+                    "based_on": "D0001: veg"
+                  },
+                  {
+                    "rule": "allergens",
+                    "passed": true,
+                    "says": "No allergen to check: you named none.",
+                    "based_on": "D0001: none listed"
+                  },
+                  {
+                    "rule": "open",
+                    "passed": true,
+                    "says": "Chaat Hub 1 takes orders now.",
+                    "based_on": "is_open is true; listed hours 10:00-23:00"
+                  },
+                  {
+                    "rule": "total",
+                    "passed": true,
+                    "says": "Total 343 rupees.",
+                    "based_on": "D0001: 1 x 343"
+                  },
+                  {
+                    "rule": "eta",
+                    "passed": true,
+                    "says": "Arrives in about 38 minutes.",
+                    "based_on": "longest preparation 10 + travel 28 for 8.7 km in a straight line"
+                  }
+                ],
+                "not_known": [
+                  "Your address has no map point, so the arrival time is measured to the middle of the city.",
+                  "The data has no delivery fee, tax or discount. The total is the sum of the dishes."
+                ],
+                "second_question": {
+                  "needed": false,
+                  "reasons": []
+                }
+              }
+            },
+            "order": null,
+            "text": "I added one Mysore Masala Dosa (₹343) from Chaat Hub 1, a veg dish with spice level 4 and an estimated arrival of 38 minutes. I assumed a quantity of one. The data has no delivery fee or tax, so the total is the dish price alone.\nShall I place the order for 1 Mysore Masala Dosa, ₹343?",
+            "outcome": "receipt",
+            "error": null,
+            "usage": {
+              "model": "anthropic/claude-haiku-5.5",
+              "input_tokens": 26701,
+              "cached_tokens": 0,
+              "output_tokens": 555,
+              "rupees": 0.31483926100000004,
+              "ms": 5523
+            }
+          },
+          "model_calls": 4,
+          "activity": {
+            "model_ms": 5476.457529000001,
+            "tool_ms": 26.110294000000067,
+            "cost_unknown_calls": 0,
+            "tool_results": [
+              {
+                "name": "search_restaurants",
+                "result": {
+                  "ok": true,
+                  "fitting_dishes": 22,
+                  "dishes": [
+                    {
+                      "dish_id": "D0011",
+                      "name": "Idli Sambar (Combo)",
+                      "price": 343,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.9,
+                      "allergens": [],
+                      "eta_minutes": 53,
+                      "restaurant": "Chaat Hub 1 (R001)"
+                    },
+                    {
+                      "dish_id": "D0018",
+                      "name": "Masala Dosa (Combo)",
+                      "price": 343,
+                      "spice": 3,
+                      "veg": "veg",
+                      "rating": 4.8,
+                      "allergens": [],
+                      "eta_minutes": 40,
+                      "restaurant": "Chaat Hub 1 (R001)"
+                    },
+                    {
+                      "dish_id": "D0007",
+                      "name": "Medu Vada",
+                      "price": 286,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.8,
+                      "allergens": [],
+                      "eta_minutes": 48,
+                      "restaurant": "Chaat Hub 1 (R001)"
+                    },
+                    {
+                      "dish_id": "D0006",
+                      "name": "Medu Vada",
+                      "price": 343,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.7,
+                      "allergens": [],
+                      "eta_minutes": 46,
+                      "restaurant": "Chaat Hub 1 (R001)"
+                    },
+                    {
+                      "dish_id": "D0003",
+                      "name": "Rava Upma",
+                      "price": 343,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 4.6,
+                      "allergens": [
+                        "gluten",
+                        "tree_nut"
+                      ],
+                      "eta_minutes": 38,
+                      "restaurant": "Chaat Hub 1 (R001)"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "get_menu",
+                "result": {
+                  "ok": true,
+                  "restaurant": "Chaat Hub 1",
+                  "is_open": true,
+                  "dishes": [
+                    {
+                      "dish_id": "D0001",
+                      "name": "Mysore Masala Dosa",
+                      "price": 343,
+                      "spice": 4,
+                      "veg": "veg",
+                      "rating": 4.1,
+                      "allergens": [],
+                      "eta_minutes": 38
+                    },
+                    {
+                      "dish_id": "D0003",
+                      "name": "Rava Upma",
+                      "price": 343,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 4.6,
+                      "allergens": [
+                        "gluten",
+                        "tree_nut"
+                      ],
+                      "eta_minutes": 38
+                    },
+                    {
+                      "dish_id": "D0004",
+                      "name": "Rava Upma",
+                      "price": 286,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 3.8,
+                      "allergens": [
+                        "gluten",
+                        "tree_nut"
+                      ],
+                      "eta_minutes": 46
+                    },
+                    {
+                      "dish_id": "D0005",
+                      "name": "Idli Sambar",
+                      "price": 286,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 3.2,
+                      "allergens": [],
+                      "eta_minutes": 58
+                    },
+                    {
+                      "dish_id": "D0006",
+                      "name": "Medu Vada",
+                      "price": 343,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.7,
+                      "allergens": [],
+                      "eta_minutes": 46
+                    },
+                    {
+                      "dish_id": "D0007",
+                      "name": "Medu Vada",
+                      "price": 286,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.8,
+                      "allergens": [],
+                      "eta_minutes": 48
+                    },
+                    {
+                      "dish_id": "D0008",
+                      "name": "Masala Dosa (Regular)",
+                      "price": 286,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 3.2,
+                      "allergens": [],
+                      "eta_minutes": 58
+                    },
+                    {
+                      "dish_id": "D0009",
+                      "name": "Rava Upma (Regular)",
+                      "price": 228,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 3.3,
+                      "allergens": [
+                        "gluten",
+                        "tree_nut"
+                      ],
+                      "eta_minutes": 46
+                    },
+                    {
+                      "dish_id": "D0010",
+                      "name": "Lemon Rice (Regular)",
+                      "price": 228,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 3.9,
+                      "allergens": [
+                        "peanut"
+                      ],
+                      "eta_minutes": 53
+                    },
+                    {
+                      "dish_id": "D0011",
+                      "name": "Idli Sambar (Combo)",
+                      "price": 343,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.9,
+                      "allergens": [],
+                      "eta_minutes": 53
+                    },
+                    {
+                      "dish_id": "D0012",
+                      "name": "Mysore Masala Dosa (Special)",
+                      "price": 343,
+                      "spice": 5,
+                      "veg": "veg",
+                      "rating": 3.4,
+                      "allergens": [],
+                      "eta_minutes": 46
+                    },
+                    {
+                      "dish_id": "D0013",
+                      "name": "Idli Sambar (Regular)",
+                      "price": 286,
+                      "spice": 0,
+                      "veg": "veg",
+                      "rating": 4.2,
+                      "allergens": [],
+                      "eta_minutes": 40
+                    },
+                    {
+                      "dish_id": "D0015",
+                      "name": "Lemon Rice (Special)",
+                      "price": 286,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.5,
+                      "allergens": [
+                        "peanut"
+                      ],
+                      "eta_minutes": 48
+                    },
+                    {
+                      "dish_id": "D0017",
+                      "name": "Medu Vada (Regular)",
+                      "price": 286,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 4.4,
+                      "allergens": [],
+                      "eta_minutes": 53
+                    },
+                    {
+                      "dish_id": "D0018",
+                      "name": "Masala Dosa (Combo)",
+                      "price": 343,
+                      "spice": 3,
+                      "veg": "veg",
+                      "rating": 4.8,
+                      "allergens": [],
+                      "eta_minutes": 40
+                    },
+                    {
+                      "dish_id": "D0019",
+                      "name": "Masala Dosa (Special)",
+                      "price": 343,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 3.5,
+                      "allergens": [],
+                      "eta_minutes": 53
+                    },
+                    {
+                      "dish_id": "D0020",
+                      "name": "Masala Dosa (Combo)",
+                      "price": 286,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 4.4,
+                      "allergens": [],
+                      "eta_minutes": 40
+                    },
+                    {
+                      "dish_id": "D0021",
+                      "name": "Medu Vada (Large)",
+                      "price": 286,
+                      "spice": 2,
+                      "veg": "veg",
+                      "rating": 3.2,
+                      "allergens": [],
+                      "eta_minutes": 38
+                    },
+                    {
+                      "dish_id": "D0022",
+                      "name": "Idli Sambar (Regular)",
+                      "price": 286,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 3.2,
+                      "allergens": [],
+                      "eta_minutes": 40
+                    },
+                    {
+                      "dish_id": "D0023",
+                      "name": "Lemon Rice (Combo)",
+                      "price": 228,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 3,
+                      "allergens": [
+                        "peanut"
+                      ],
+                      "eta_minutes": 40
+                    },
+                    {
+                      "dish_id": "D0024",
+                      "name": "Lemon Rice (Special)",
+                      "price": 343,
+                      "spice": 1,
+                      "veg": "veg",
+                      "rating": 3.4,
+                      "allergens": [
+                        "peanut"
+                      ],
+                      "eta_minutes": 48
+                    },
+                    {
+                      "dish_id": "D0025",
+                      "name": "Mysore Masala Dosa (Large)",
+                      "price": 343,
+                      "spice": 4,
+                      "veg": "veg",
+                      "rating": 3.8,
+                      "allergens": [],
+                      "eta_minutes": 38
+                    }
+                  ],
+                  "not_for_this_user": [
+                    "Chettinad Chicken",
+                    "Chettinad Chicken (Special)",
+                    "Chettinad Chicken (Special)"
+                  ]
+                }
+              },
+              {
+                "name": "add_to_cart",
+                "result": {
+                  "ok": true,
+                  "restaurant": "Chaat Hub 1",
+                  "items": [
+                    {
+                      "dish_id": "D0001",
+                      "name": "Mysore Masala Dosa",
+                      "quantity": 1,
+                      "unit_price": 343,
+                      "spice": 4
+                    }
+                  ],
+                  "total": 343
+                }
+              },
+              {
+                "name": "preview_order",
+                "result": {
+                  "ok": true,
+                  "receipt_shown_to_user": true,
+                  "restaurant": "Chaat Hub 1",
+                  "items": [
+                    {
+                      "dish_id": "D0001",
+                      "name": "Mysore Masala Dosa",
+                      "quantity": 1,
+                      "unit_price": 343,
+                      "spice": 4
+                    }
+                  ],
+                  "total": 343,
+                  "eta_minutes": 38,
+                  "not_known": [
+                    "Your address has no map point, so the arrival time is measured to the middle of the city.",
+                    "The data has no delivery fee, tax or discount. The total is the sum of the dishes."
+                  ],
+                  "second_question": {
+                    "needed": false,
+                    "reasons": []
+                  }
+                }
+              }
+            ]
+          },
+          "snapshot": {
+            "cart": {
+              "ok": true,
+              "restaurant": {
+                "restaurant_id": "R001",
+                "name": "Chaat Hub 1",
+                "city": "Bengaluru",
+                "cuisine": "South Indian",
+                "rating": 4.7,
+                "open_hours": "10:00-23:00",
+                "is_open": true,
+                "price_band": 2
+              },
+              "items": [
+                {
+                  "dish_id": "D0001",
+                  "name": "Mysore Masala Dosa",
+                  "quantity": 1,
+                  "unit_price": 343,
+                  "line_total": 343,
+                  "veg_type": "veg",
+                  "jain_friendly": false,
+                  "spice_level": 4,
+                  "allergens": [],
+                  "prep_minutes": 10
+                }
+              ],
+              "item_count": 1,
+              "total": 343
+            },
+            "orders": []
+          }
+        },
+        {
+          "message": "yes",
+          "reply": {
+            "tool_calls": [
+              {
+                "name": "place_order",
+                "args": {},
+                "added": [],
+                "ok": true
+              }
+            ],
+            "searches": [],
+            "question": null,
+            "receipt": null,
+            "order": {
+              "ok": true,
+              "order_id": "ord_SJgcYos9TRHcNt8O3FTYFtn4ELefH_Nu",
+              "placed_at": "2026-12-26T10:40:03.058Z",
+              "status": "PLACED",
+              "next_status": "ACCEPTED",
+              "seconds_to_next": 60,
+              "can_cancel": true,
+              "status_history": [
+                {
+                  "status": "PLACED",
+                  "reached_at": "2026-12-26T10:40:03.058Z"
+                }
+              ],
+              "restaurant": {
+                "restaurant_id": "R001",
+                "name": "Chaat Hub 1"
+              },
+              "items": [
+                {
+                  "dish_id": "D0001",
+                  "name": "Mysore Masala Dosa",
+                  "quantity": 1,
+                  "unit_price": 343
+                }
+              ],
+              "total": 343,
+              "eta_minutes": 38,
+              "address": null,
+              "simulated": true
+            },
+            "text": "Your order is placed. You can follow it here, and cancel it until the kitchen starts.",
+            "outcome": "ordered",
+            "error": null,
+            "usage": {
+              "model": null,
+              "input_tokens": 0,
+              "cached_tokens": 0,
+              "output_tokens": 0,
+              "rupees": 0,
+              "ms": 14
+            }
+          },
+          "model_calls": 0,
+          "activity": {
+            "model_ms": 0,
+            "tool_ms": 0,
+            "cost_unknown_calls": 0,
+            "tool_results": []
+          },
+          "snapshot": {
+            "cart": {
+              "ok": true,
+              "restaurant": null,
+              "items": [],
+              "item_count": 0,
+              "total": 0
+            },
+            "orders": [
+              {
+                "order_id": "ord_SJgcYos9TRHcNt8O3FTYFtn4ELefH_Nu",
+                "placed_at": "2026-12-26T10:40:03.058Z",
+                "status": "PLACED",
+                "next_status": "ACCEPTED",
+                "seconds_to_next": 60,
+                "can_cancel": true,
+                "status_history": [
+                  {
+                    "status": "PLACED",
+                    "reached_at": "2026-12-26T10:40:03.058Z"
+                  }
+                ],
+                "restaurant": {
+                  "restaurant_id": "R001",
+                  "name": "Chaat Hub 1"
+                },
+                "items": [
+                  {
+                    "dish_id": "D0001",
+                    "name": "Mysore Masala Dosa",
+                    "quantity": 1,
+                    "unit_price": 343
+                  }
+                ],
+                "total": 343,
+                "eta_minutes": 38,
+                "address": null,
+                "simulated": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

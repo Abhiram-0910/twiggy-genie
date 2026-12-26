@@ -750,3 +750,16 @@ Of Codex' six findings on the site this closes one. The owner gave the other fiv
 - `src/app/(web)/(site)/privacy/page.tsx`, two places: the hashes of reset mails go only when the next reset request for an existing account comes in, and then only those older than 24 hours. Without one they stay.
 - `src/app/(web)/(site)/how-it-works/page.tsx`: the shorter closing question after another question.
 - `src/content/site/docs.ts` and `src/components/site/AssistantsClient.tsx`, Claude Code: `read -rs TWIGGY_TOKEN && export TWIGGY_TOKEN`. Typed into a real bash with Claude Code 2.1.358 against the local build: no token on the screen, none in the history, "Connected". Claude Code writes the real token into `~/.claude.json`, so both pages say that now. Before, one said the opposite. Not tried in zsh.
+
+### G. All checks on one build, `ed50bf6`
+
+Lint, typecheck, licences clean. Unit 2,228 passed, 16 expected failures. Browser: ui 145 passed and 3 skipped, voice 16, review 11, site 15. Hidden tests 27 of 27. Inspector and account smoke exit 0. Full black box with real expiry 60 of 60. `voice:check` 38 of 40 with the live voice, 39 of 40 in the cleaning step. Security script with requests: 0 FAIL, 4 LOOK, all known. gitleaks over all commits: nothing. No AI trailer in any commit message.
+
+### H. The Haiku run
+
+- 31 of 40 intents, 6 of 8 conversations, 0 broken rules, 0 orders without a yes. Nine intents failed: six conflicts with the data, three times the known misreading of "no Chinese dish fits".
+- The two failed conversations were ended by our own limit of ₹13, not by Genie. Run again alone, both passed. That report lies in `evals/continued`, because `/evals` lists everything in `evals/runs` as a whole run.
+- Counted ₹14.26 for both, charged ₹14.34. The six short conversations: counted ₹2.11, charged ₹2.12.
+- "Kadai panner" and "briyani" are understood, "remove the dessert" takes out the dessert, `track_order` and `cancel_order` were called. **`view_cart` was not called:** Genie answered from what he knew, and right. So no recorded run shows a model that uses it.
+- "Popular" stands in no answer.
+- The README's command for the run has `--max-rupees 15` now, so that the next one does not stop early.

@@ -282,6 +282,14 @@ describe('site content vs live sources', () => {
     }
   });
 
+  it('no command on the site puts a pasted token into the shell history', () => {
+    const pages = [
+      ...getDocs().flatMap((doc) => doc.sections.flatMap((s) => s.blocks.flatMap((b) => (b.type === 'code' ? [b.code] : [])))),
+      fs.readFileSync('src/components/site/AssistantsClient.tsx', 'utf8'),
+    ];
+    for (const text of pages) expect(text).not.toMatch(/export TWIGGY_TOKEN=|Bearer <your|<your-token>/);
+  });
+
   it('sitemap, robots, and llms.txt cover all site routes and tools', async () => {
     const map = sitemap();
     const urls = map.map((item) => new URL(item.url).pathname);

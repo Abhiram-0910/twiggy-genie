@@ -5,7 +5,6 @@ import {
   CHAT_ERROR_CODES,
   CITIES,
   CUISINES,
-  DIETS,
   MAX_MESSAGE_CHARS,
   publishedTools,
   REFUSAL_CODES,
@@ -668,13 +667,13 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
                 `Cursor (${clientStatus.cursor}): .cursor/mcp.json with "url": "${origin}/mcp" and "Authorization: Bearer \${env:TWIGGY_TOKEN}", or the install link on /assistants.`,
                 `VS Code (${clientStatus.vscode}): .vscode/mcp.json with "type": "http", "url": "${origin}/mcp", and a password prompt input.`,
                 `Gemini CLI (${clientStatus['gemini-cli']}): ~/.gemini/settings.json with "httpUrl": "${origin}/mcp" (not "url") and "headers": { "Authorization": "Bearer $TWIGGY_TOKEN" }.`,
-                `MCP Inspector (${clientStatus.inspector}): run the CLI check below with your bearer token.`,
+                `MCP Inspector (${clientStatus.inspector}): run the CLI check below. Its first line waits for your token and shows nothing while you paste it, so the token stays out of your shell history.`,
               ],
             },
             {
               type: 'code',
-              label: 'MCP Inspector check',
-              code: `export TWIGGY_URL="${origin}"\nexport TWIGGY_TOKEN="<your-token>"\nnpx --yes @modelcontextprotocol/inspector@2.20.0 \\\n  --cli "$TWIGGY_URL/mcp" --transport http \\\n  --method tools/list --header "Authorization: Bearer $TWIGGY_TOKEN"`,
+              label: 'MCP Inspector check (bash or zsh)',
+              code: `read -rs TWIGGY_TOKEN && export TWIGGY_TOKEN\nexport TWIGGY_URL="${origin}"\nnpx --yes @modelcontextprotocol/inspector@2.20.0 \\\n  --cli "$TWIGGY_URL/mcp" --transport http \\\n  --method tools/list --header "Authorization: Bearer $TWIGGY_TOKEN"`,
             },
           ],
         },
@@ -811,7 +810,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
           blocks: [
             {
               type: 'p',
-              text: `Four diets are supported in order of strictness: ${DIETS.slice().reverse().join(' > ')}. When a user names a diet in chat or a tool call, only a stricter rule applies. Nothing can loosen a profile diet.`,
+              text: `Four diets, from loose to strict: \`nonveg\` allows every dish. \`eggetarian\` allows vegetarian dishes and dishes with egg. \`veg\` allows vegetarian dishes only. \`jain\` allows only vegetarian dishes that the dataset marks as Jain-friendly. A diet named in chat or in a tool call counts only when it is stricter than the one in the profile. Nothing can loosen a profile diet.`,
             },
           ],
         },
@@ -1084,7 +1083,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
           blocks: [
             {
               type: 'p',
-              text: `No private email address is published on the site. If you hit a server error ending in (Request <id>), note that request id and open an issue at ${ISSUES_URL} (available once the repository is public at submission).`,
+              text: `No private email address is published on the site. If you hit a server error ending in (Request <id>), note that request id and open an issue at ${ISSUES_URL}. The repository is public.`,
             },
             {
               type: 'links',

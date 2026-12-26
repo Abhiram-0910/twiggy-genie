@@ -180,8 +180,6 @@ html:has(> .site), body.site { overflow-x: clip; }
 .site-control select option { background: var(--night-2); color: var(--chalk); }
 .site-fieldset { display: grid; gap: .5rem; min-width: 0; }
 .site-fieldset legend { font-size: .9375rem; font-weight: 600; color: var(--ash); margin-bottom: .35rem; }
-.site-check-row { display: inline-flex; align-items: center; gap: .55rem; min-height: 2.75rem; font-size: .9375rem; color: var(--ash); cursor: pointer; }
-.site-check-row input { width: 1.15rem; height: 1.15rem; accent-color: var(--saffron); }
 .code { display: flex; align-items: center; gap: .5rem; background: var(--night-2); border: 1px solid var(--edge); border-radius: 1rem; padding: .35rem .35rem .35rem 1rem; min-width: 0; }
 .code code { font: 600 .9375rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: none; padding: .4rem 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .code .btn { background: var(--night-3); flex: none; }

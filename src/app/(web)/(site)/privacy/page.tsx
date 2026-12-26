@@ -40,7 +40,7 @@ export default function PrivacyPage() {
 
         <h2>Who runs this</h2>
         <p>
-          Twiggy Genie is built and run by one individual, Abhiram, as an India AI Open competition project. No private email address is published; once the repository is public, privacy questions or bug reports can be posted on <a href={ISSUES_URL} target="_blank" rel="noreferrer">GitHub issues<span className="vh"> (opens in new tab)</span></a>.
+          Twiggy Genie is built and run by one individual, Abhiram, as an India AI Open competition project. No private email address is published. Post privacy questions and bug reports on <a href={ISSUES_URL} target="_blank" rel="noreferrer">GitHub issues<span className="vh"> (opens in new tab)</span></a>.
         </p>
 
         <h2>What we store and why</h2>

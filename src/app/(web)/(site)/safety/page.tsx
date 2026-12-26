@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ALLERGENS, DIETS } from '@/contract';
+import { ALLERGENS } from '@/contract';
 import { ASK_AGAIN_ABOVE } from '@/contract/policy';
 import { rupees } from '@/components/lib/words';
 import { catalog } from '@/server/catalog';
@@ -31,7 +31,7 @@ export default function SafetyPage() {
           <div className="site-card">
             <h2 id="food-rules">Food rules</h2>
             <p className="soft">
-              Four diets are checked in strictness order: <code>{DIETS.slice().reverse().join(' > ')}</code>. Seven allergens are labelled in the dataset: <code>{ALLERGENS.join(', ')}</code>.
+              There are four diets. Non-veg allows every dish. Eggetarian allows vegetarian dishes and dishes with egg, no meat or fish. Veg allows vegetarian dishes only. Jain is the strictest: only vegetarian dishes that the dataset marks as Jain-friendly. When two diets are named, the stricter one counts. Seven allergens are labelled in the dataset: <code>{ALLERGENS.join(', ')}</code>.
             </p>
             <p className="soft">
               <code>checkDish()</code> enforces your saved profile and every rule recognized from chat or passed by a tool. Rules named in chat stack onto your profile and never loosen it. Saying &ldquo;nuts&rdquo; blocks both <code>peanut</code> and <code>tree_nut</code>. When code detects an allergen word or rupee amount it cannot place, it asks before an order can proceed.

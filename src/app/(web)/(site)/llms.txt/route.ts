@@ -1,4 +1,4 @@
-import { ALLERGENS, CITIES, DIETS, publishedTools } from '@/contract';
+import { ALLERGENS, CITIES, publishedTools } from '@/contract';
 import { ASK_AGAIN_ABOVE, CONFIRMATION_MINUTES, GROUP_HOURS, MAX_FRIENDS } from '@/contract/policy';
 import { getDocs } from '@/content/site/docs';
 
@@ -26,7 +26,7 @@ export function GET() {
     '',
     '## Rules summary',
     `- Cities: ${CITIES.join(', ')}`,
-    `- Diets (strictest wins): ${DIETS.join(', ')}`,
+    '- Diets, from strictest to loosest (the strictest one named wins): jain (vegetarian dishes marked Jain-friendly), veg (vegetarian dishes), eggetarian (vegetarian and egg), nonveg (every dish)',
     `- Labelled allergens: ${ALLERGENS.join(', ')} (unlabelled foods are flagged, never called safe)`,
     `- Second confirmation above profile budget or ₹${ASK_AGAIN_ABOVE.toLocaleString('en-IN')}; confirmation_id valid ${CONFIRMATION_MINUTES} min`,
     `- Group orders: up to ${MAX_FRIENDS} friends via /group#<token> for ${GROUP_HOURS} hours`,

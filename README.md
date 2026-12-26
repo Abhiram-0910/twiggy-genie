@@ -130,6 +130,8 @@ export TWIGGY_TOKEN="$(curl -fsS "$TWIGGY_URL/api/eval/token" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' | jq -er '.token')"
 ```
 
+For a key from **Profile**, run `read -rs TWIGGY_TOKEN && export TWIGGY_TOKEN` (bash or zsh), paste it and press Enter. It is not shown and does not enter the shell history.
+
 The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item`, `view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order`. The assistant shows the bill of `preview_order`, waits for your yes and calls `place_order` with its id. Above your budget or ₹2,000 the server asks for a second yes and gives a new id.
 
 ### Claude Desktop

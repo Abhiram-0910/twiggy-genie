@@ -89,7 +89,6 @@ export function AssistantsClient({
   const [busy, setBusy] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [useMintedInCmd, setUseMintedInCmd] = useState(false);
 
   const mcpUrl = `${origin}/mcp`;
 
@@ -187,8 +186,9 @@ export function AssistantsClient({
     },
   }, null, 2);
 
-  const cmdToken = useMintedInCmd && token ? token : '<your-token>';
-  const claudeCodeCmd = `read -rs TWIGGY_TOKEN && export TWIGGY_TOKEN\nclaude mcp add --transport http twiggy "${mcpUrl}" \\\n  --header "Authorization: Bearer $TWIGGY_TOKEN"`;
+  // Reads the token without showing it, so that it never stands in the shell history.
+  const readToken = 'read -rs TWIGGY_TOKEN && export TWIGGY_TOKEN';
+  const claudeCodeCmd = `${readToken}\nclaude mcp add --transport http twiggy "${mcpUrl}" \\\n  --header "Authorization: Bearer $TWIGGY_TOKEN"`;
   const claudeCodeJson = JSON.stringify({
     mcpServers: {
       twiggy: {
@@ -201,8 +201,8 @@ export function AssistantsClient({
     },
   }, null, 2);
 
-  const geminiAddCmd = `gemini mcp add --transport http --header "Authorization: Bearer ${cmdToken}" twiggy "${mcpUrl}"`;
-  const inspectorCmd = `export TWIGGY_URL="${origin}"\nexport TWIGGY_TOKEN="${cmdToken}"\nnpx --yes @modelcontextprotocol/inspector@2.20.0 \\\n  --cli "$TWIGGY_URL/mcp" --transport http \\\n  --method tools/list --header "Authorization: Bearer $TWIGGY_TOKEN"`;
+  const geminiAddCmd = `${readToken}\ngemini mcp add --transport http \\\n  --header "Authorization: Bearer $TWIGGY_TOKEN" twiggy "${mcpUrl}"`;
+  const inspectorCmd = `${readToken}\nexport TWIGGY_URL="${origin}"\nnpx --yes @modelcontextprotocol/inspector@2.20.0 \\\n  --cli "$TWIGGY_URL/mcp" --transport http \\\n  --method tools/list --header "Authorization: Bearer $TWIGGY_TOKEN"`;
 
   const expiresFormatted = new Date(TEST_TOKEN_LIFETIME_END).toLocaleDateString('en-IN', {
     day: 'numeric',
@@ -304,14 +304,7 @@ export function AssistantsClient({
                   <code>{token}</code>
                   <CopyButton text={token} what="guest bearer token" />
                 </div>
-                <label className="site-check-row">
-                  <input
-                    type="checkbox"
-                    checked={useMintedInCmd}
-                    onChange={(e) => setUseMintedInCmd(e.target.checked)}
-                  />
-                  <span>Fill this token into the Gemini CLI and Inspector commands below</span>
-                </label>
+                <p className="soft">Copy it now. The commands below ask for it, so it does not end up in your shell history.</p>
               </div>
             ) : (
               <p className="soft">Press &ldquo;Get a guest token&rdquo; to mint a bearer token for these food rules. A new token appears here once.</p>
@@ -421,7 +414,7 @@ export function AssistantsClient({
                 <span className={`site-badge ${clientStatus.cursor !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus.cursor}</span>
               </div>
               <p className="soft">
-                Source: <a href="https://cursor.com/docs/mcp/install-links" target="_blank" rel="noreferrer">Cursor MCP install links<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Export <code>TWIGGY_TOKEN</code> in your shell before opening Cursor; the install link keeps your secret out of the URL.
+                Source: <a href="https://cursor.com/docs/mcp/install-links" target="_blank" rel="noreferrer">Cursor MCP install links<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Run <code>{readToken}</code>, paste your token, press Enter, and open Cursor from that same shell. The install link holds only the name of the variable, never the token.
               </p>
               <div className="site-actions">
                 <a className="btn firm" href={cursorInstallUrl}>Add Twiggy to Cursor</a>

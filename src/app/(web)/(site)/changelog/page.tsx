@@ -8,15 +8,27 @@ export const metadata: Metadata = {
 
 const RELEASES = [
   {
-    date: '25 December 2026',
-    title: 'Company site, docs, and production split',
+    date: '26 December 2026',
+    title: 'Stricter voice/language guards, status history, and site accuracy',
     items: [
-      { commit: '6988170', text: 'Deployed production build to Vercel (region sin1) with Neon Postgres and cleaned repository commit history.' },
-      { commit: 'a455224', text: 'Moved the ordering workspace to /order with #wish= handoff so / can host the company landing page.' },
-      { commit: 'ad870f3', text: 'Exported publishedTools() from src/contract/published-tools.ts and verified byte-level parity against MCP tools/list.' },
-      { commit: '614e623', text: 'Added GitHub Actions CI running lint, typecheck, unit tests, and build on every push and pull request.' },
-      { commit: '582d772', text: 'Updated /assistants (6 tabs, Gemini CLI httpUrl, status table, troubleshooting), docs search & Markdown routes, /privacy, /terms, and /licence.' },
-      { commit: '51668f7', text: 'Added public site pages (/how-it-works, /safety, /assistants, /docs, /evals, /status, /changelog, /about, /privacy, /terms), 404, sitemap, robots, llms.txt, and OG image.' },
+      { commit: 'f09fe89', text: 'Added Claude Code terminal tab on /assistants and /docs/claude-code, reading client status from docs/client-status.md.' },
+      { commit: 'fe82706', text: 'Fixed single-row phone header with Escape-closable menu, optical pill centering, Genie figure headroom, natural wishes, and developer-first tool docs.' },
+      { commit: 'd576e63', text: 'Aligned privacy, safety, about, how-it-works, terms, and docs claims with server code and open-origin URLs.' },
+      { commit: '866778c', text: 'Added reached status timestamps on order views, cart-stored arrival limits, and eta_minutes in get_menu.' },
+      { commit: '6806380', text: 'Required full dish, quantity, total, and closing-question transcript match for spoken yes, plus stricter amount, food, and cancellation checks (bd67885, d50f387, 53afd34).' },
+      { commit: '6309fdb', text: 'Included status_history timestamps in track_order, place_order, cancel_order, and order streams.' },
+    ],
+  },
+  {
+    date: '25 December 2026',
+    title: 'Languages, password reset, live voice, and company site',
+    items: [
+      { commit: '111de06', text: 'Resolved review findings on cancellation selection, unplaced allergens/amounts, and wait-question ordering.' },
+      { commit: '3467a9c', text: 'Added full tool-step inspection, monotonic order status updates, and individual key management (GET/DELETE /api/tokens/{id}).' },
+      { commit: 'e40cb34', text: 'Added Gmail SMTP password recovery (/forgot, /reset) with 24-hour keyed rate hashes (sent_mail) and full key/session revocation.' },
+      { commit: '7c23123', text: 'Added Hindi and Telugu page dictionaries and user answer-language preference (migration 0005).' },
+      { commit: '1ec9f3c', text: 'Shipped Gemini Live real-time voice ordering with ephemeral session tokens and 20-second spoken confirmation checks.' },
+      { commit: '6988170', text: 'Deployed production build to Vercel (region sin1) with Neon Postgres and split /order from the company site (a455224, 582d772, 51668f7).' },
     ],
   },
   {

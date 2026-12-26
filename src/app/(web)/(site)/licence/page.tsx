@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ISSUES_URL, REPO_URL } from '@/content/site/docs';
@@ -12,27 +14,25 @@ export const metadata: Metadata = {
 
 export default function LicencePage() {
   const { packages, fonts } = readInstalledLicences();
+  const repoLicence = fs.readFileSync(path.join(process.cwd(), 'LICENSE'), 'utf8')
+    .trim()
+    .split(/\n\s*\n/);
 
   return (
     <section className="site-wrap site-page">
       <div className="site-page-head">
         <h1 className="big">Licence</h1>
         <p className="site-lead">
-          Source code terms, dataset ownership, and third-party packages and fonts read from installed modules at build time.
+          Source code terms from <code>LICENSE</code>, dataset ownership, and third-party packages and fonts read from installed modules at build time.
         </p>
       </div>
 
       <div className="site-prose">
         <h2>Twiggy Genie source code</h2>
         <div className="site-card">
-          <p>Copyright (c) 2026 Abhiram. All rights reserved.</p>
-          <p>
-            The source code of Twiggy Genie is public so that it can be read, reviewed and run for evaluation, including by the organisers and partner companies of India AI Open. You may clone it and run it for that purpose. Any other use, such as copying it into another product, publishing it again or offering it as a service, needs written permission from the author.
-          </p>
-          <p>
-            Not covered: the dataset in the <code>data</code> folder, which belongs to its provider, AccioJob, and was given out for India AI Open; and third-party packages and fonts, which keep their own licences.
-          </p>
-          <p>The software is provided as it is, without any warranty.</p>
+          {repoLicence.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
         </div>
         <p className="soft">
           This is a plain statement, not legal advice. Repository: <a href={REPO_URL} target="_blank" rel="noreferrer">{REPO_URL}<span className="vh"> (opens in new tab)</span></a> (public for submission; questions via <a href={ISSUES_URL} target="_blank" rel="noreferrer">GitHub issues<span className="vh"> (opens in new tab)</span></a>).

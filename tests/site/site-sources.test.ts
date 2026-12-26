@@ -228,7 +228,11 @@ describe('site content vs live sources', () => {
     expect(hasVoiceDoc).toBe(voiceFileExists);
   });
 
-  it('installed licences match package.json dependencies and devDependencies', () => {
+  it('installed licences match package.json dependencies and devDependencies, and LICENSE file exists', () => {
+    const licenseText = fs.readFileSync(path.join(process.cwd(), 'LICENSE'), 'utf8');
+    expect(licenseText).toContain('Copyright (c) 2026 Abhiram. All rights reserved.');
+    expect(licenseText).toContain('evaluation');
+
     const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>;
       devDependencies: Record<string, string>;

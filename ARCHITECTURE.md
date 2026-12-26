@@ -36,7 +36,7 @@ Haiku answers when `AICREDITS_API_KEY` is set. When both keys are set, Gemini st
 | Closed restaurants | `src/server/cart.ts`, again in `checkout.ts` | `tests/review/checkout.test.ts` |
 | One question when a wish is unclear | `src/agent/clarify.ts`, before a model is called | `tests/agent/genie.test.ts` |
 | An allergen or an amount that code cannot place | `src/agent/unplaced.ts` asks, `src/agent/open-question.ts` holds the order back | `tests/agent/unplaced.test.ts` |
-| A spoken yes | `src/voice/yes.ts`, `src/voice/read.ts`, on the server | `tests/voice` |
+| A spoken yes, and "place the order" | `src/voice/yes.ts`, `src/voice/read.ts`, on the server | `tests/voice` |
 
 The demands M1 to M6 and G1 to G3 with their pages are in the [README](README.md#what-the-brief-asks-for).
 
@@ -138,7 +138,7 @@ When an answer breaks off, the page does not simply send the message again. It l
 
 The browser holds one WebSocket to Google's Live API, with a key that our server makes for one conversation of at most 15 minutes. The model there has three functions: pass a sentence to Genie, open a page from a fixed list, stop listening. So a spoken wish takes the same way as a typed one, through `/api/chat`. The transcript comes with it, and rules are read from both texts. The stricter one holds.
 
-An order by voice needs four things: the newest bill with no other question open, a sentence written by code that was read to its end with every dish, its number and the right total, a total within the budget and not above ₹2,000, and a clear yes within 20 seconds. If one is missing, a tap orders. The server cannot prove that the sound was played, who spoke, or that the person meant it. The report comes from the user's own page, so somebody can fake it, for an order on the own account. The harm stays small: only the newest bill, only within 20 seconds, only below the budget and ₹2,000, and a tap in every other case. [How it works, what it costs in seconds, what leaves the browser](docs/voice.md)
+"Place the order", in four languages, orders the newest unchanged bill on the screen when no other question is open. A bare yes is easier to hear by mistake, so it also needs a sentence of the code that was read right and to its end within the last 20 seconds; otherwise Genie asks once more. Above the budget or ₹2,000 a second question comes, and only "place the order" answers it by voice. After a bill that was read wrong only a tap orders. All of what was heard must be the yes, and the cleaned sentence of the voice model alone never orders. The server cannot prove that the sound was played, who spoke, or that the person meant it. The report comes from the user's own page, so somebody can fake it, for an order on the own account. The harm stays small: only the newest bill, said twice above the budget or ₹2,000, and an order can be cancelled for one minute. [How it works, what it costs in seconds, what leaves the browser](docs/voice.md)
 
 ## Who can approve
 

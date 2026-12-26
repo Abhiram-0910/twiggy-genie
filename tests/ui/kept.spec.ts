@@ -54,7 +54,7 @@ async function ears(page: Page) {
   };
 }
 
-test('voice: three languages, marked as spoken, read aloud, and a Telugu yes does not order', async ({ page }) => {
+test('voice: three languages, marked as spoken, read aloud, and a Telugu yes goes to the server as spoken (D326)', async ({ page }) => {
   const { hear, language, read } = await ears(page);
   await replay(page);
   const says = 'ఇదిగో మీ బిల్లు.';
@@ -76,8 +76,8 @@ test('voice: three languages, marked as spoken, read aloud, and a Telugu yes doe
   await page.getByRole('button', { name: 'Speak' }).click();
   await hear('అవును');
   await send(page);
-  await expect(page.getByText('An order needs your tap')).toBeVisible();
-  expect(sent).toHaveLength(1);
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toMatchObject({ message: 'అవును', spoken: true });
 });
 
 test('voice: a browser that cannot listen shows no microphone, and typing works', async ({ page }) => {

@@ -24,21 +24,24 @@ For the eyes there is a third text, the clean sentence in the language that was 
 `message` (`src/voice/shown.ts`): the same dishes, each with the same number, the same other numbers, the same foods to avoid. If they
 differ, or a word stands there that code does not know, the page shows `heard`.
 
-## When a spoken yes orders
+## When a spoken answer orders
 
-All of this is checked on the server (`src/voice/yes.ts`, `src/voice/read.ts`):
+All of this is checked on the server (`src/voice/yes.ts`, `src/voice/read.ts`). Only words that he was heard to say count, never the clean
+sentence of the voice model alone. Any other word in them makes it no yes: "place the order for two" is a change.
 
-1. The bill is the newest of this chat, unchanged, and no other question is open.
-2. Code wrote the sentence with the dishes, the numbers and the total, and it was read to its end. The page sends the transcript of the
-   voice to `/api/voice/read`. The server looks in it for every dish with its number, from three dishes on also for how many there are,
-   for the total, and for the closing question at the end. After a question in between only the closing question is read again; from three
-   dishes on it names how many there are, and then that is enough. A number that the sentence does not have counts as wrong.
-3. The total is within the budget and not above ₹2,000. Above that only a tap orders.
-4. All of what was heard is a clear yes, within 20 seconds after the question. "Yes, but make it two" is a change.
+| He says | It orders when | Otherwise |
+|---|---|---|
+| "Place the order", "order it", "confirm the order", "order kar do", "ऑर्डर कर दो", "ఆర్డర్ చేయండి" | The newest bill of this chat stands unchanged on his screen and no other question is open. He may interrupt the reading, and there is no time limit | Without a bill on the screen Genie shows it and asks |
+| "Yes", "haan", "हाँ", "అవును" | The same, and Genie has read the bill to its end, right, in the last 20 seconds | Genie reads the question once more, with the dishes, the numbers and the total, and takes the next yes |
+| Either, above the budget or ₹2,000 | Never at once. Genie asks a second question aloud and names the words. Only "place the order" answers it | A bare yes brings the second question again |
+| Either, after Genie has read the bill wrong | Never. Genie says so, and only a tap orders | |
 
-If the transcript lacks one of these parts, Genie says that he read the bill wrong, and only a tap orders. If another condition fails, he
-asks once more, and after that only a tap orders. The confirmation id is still used once, and every other check of
-an order still runs.
+How the server knows that a bill was read right: the page sends the transcript of the voice to `/api/voice/read`. The server looks in it for
+every dish with its number, from three dishes on also for how many there are, for the total, and for the closing question at the end. After a
+question in between only the closing question is read again; from three dishes on it names how many there are, and then that is enough. A
+number that the sentence does not have counts as wrong.
+
+The confirmation id is still used once, and every other check of an order still runs.
 
 ## What leaves the browser
 
@@ -58,15 +61,17 @@ an order still runs.
 | The cleaning step fails as well | The words stay in the field as they were heard |
 | The browser has no microphone for the page at all | The button is not there, or one line says so |
 
-In all of these a spoken yes brings a tap.
+In all of these nobody reads the bill aloud. So a bare yes orders nothing, and Genie names the words that do: "place the order" orders the bill
+on the screen, as with the live voice.
 
 ## What it cannot do
 
 - The server cannot know three things: that the sound was played, who spoke, and that the person meant it. It has a transcript, which
   Google's model writes and the page of the user sends. In a test on 26 Dec with ten bills in four languages this transcript repeated the
   sentence of the code almost letter by letter, so it shows what the model meant to say, not what came out of the loudspeaker.
-- What limits the harm: a spoken yes orders only within the budget and up to ₹2,000, only within 20 seconds, and only the newest bill.
-  Every other case needs a tap.
+- So somebody else in the room can order by saying "place the order" while a bill is open. What limits the harm: it must be the whole
+  message, it orders only the newest bill, above the budget or ₹2,000 it must be said a second time, and an order can be cancelled for one
+  minute. The browser is asked to take the sound of its own loudspeaker out of the microphone.
 - The report comes from the page of the logged-in user. Somebody who changes his own page can send a false one, and orders with his own
   account, as he could by tapping.
 - The first sound of an answer comes after about six seconds, nearly all of it Genie's own thinking. Two soft notes say at once that he was
@@ -82,7 +87,7 @@ In all of these a spoken yes brings a tap.
 
 | Command | What it does |
 |---|---|
-| `npx vitest run tests/voice` | Rules from both texts, the four conditions one by one, the countries, the routes |
+| `npx vitest run tests/voice` | Rules from both texts, each row of the table above in four languages, the countries, the routes |
 | `TWIGGY_DB=pglite NODE_OPTIONS=--import=tsx UI_URL=<app> npx playwright test -c tests/voice/playwright.config.ts` | Whole orders in the browser with a Live server of our own |
 | `npm run voice:check` | 40 spoken messages in four languages through the free models. Takes four minutes |
 

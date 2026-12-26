@@ -20,7 +20,7 @@ const BILLS = [
 /** What the page would report after the voice read `text`, with one thing changed. */
 const judge = (one: Receipt, language: Language, change = (text: string) => text) => {
   const text = billAloud(one, language);
-  return readRight(change(text), { receipt_id: 'bill', text, read_at: null, missed: 0 }, one.total, one.items);
+  return readRight(change(text), { receipt_id: 'bill', text, read_at: null }, one.total, one.items);
 };
 
 describe.each(LANGUAGES)('%s: a bill counts as read only with every dish, its number, the total and the question', (language) => {

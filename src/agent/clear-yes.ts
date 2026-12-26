@@ -1,14 +1,24 @@
 import { plain } from './plain';
 
+const each = (first: string[], then: string[]) => first.flatMap((one) => then.map((two) => `${one} ${two}`));
+/** Words that ask for the order itself. A microphone seldom hears them by mistake, so a spoken one needs less than a bare yes (D326). */
+const ORDER = [
+  ...each(['place', 'confirm', 'book'], ['the order', 'order', 'my order', 'this order', 'that order']), 'place it', 'order it', 'order now', 'order this', 'order that',
+  ...each(['order', 'order place', 'order confirm', 'order book', 'place order'], ['kar do', 'kardo', 'kar dijiye', 'kar dena', 'karo', 'kariye', 'cheyyi', 'cheyi', 'cheyyandi', 'cheyandi', 'chesey', 'cheseyi', 'cheseyandi', 'pettu', 'pettandi']),
+  'mangwa do', 'मंगवा दो',
+  ...each(['ऑर्डर', 'आर्डर', 'ऑर्डर प्लेस', 'ऑर्डर कन्फर्म', 'ऑर्डर बुक', 'प्लेस ऑर्डर'], ['कर दो', 'कर दीजिए', 'कर दीजिये', 'कर देना', 'करो', 'कीजिए', 'करिए']),
+  ...each(['ఆర్డర్', 'ఆర్డర్ ప్లేస్', 'ఆర్డర్ కన్ఫర్మ్', 'ఆర్డర్ బుక్'], ['చేయి', 'చెయ్యి', 'చేయండి', 'చెయ్యండి', 'చేసేయ్', 'చేసేయండి', 'పెట్టు', 'పెట్టండి']),
+  // English words in the letters of the language that the recogniser is set to.
+  ...each(['प्लेस', 'कन्फर्म'], ['द ऑर्डर', 'दि ऑर्डर', 'ऑर्डर', 'माय ऑर्डर']), ...each(['ప్లేస్', 'కన్ఫర్మ్'], ['ద ఆర్డర్', 'ది ఆర్డర్', 'ఆర్డర్', 'మై ఆర్డర్']),
+];
 /** Words that say yes to a receipt. English, Hinglish, Hindi, Telugu. Longer ones first, so "ok" does not cut "okay". */
 const YES = [
-  'yes', 'yess', 'yeah', 'yep', 'yup', 'ya', 'ok', 'okay', 'okey', 'sure', 'confirm', 'confirmed', 'i confirm', 'go ahead', 'do it', 'place it',
-  'place the order', 'place order', 'place my order', 'order it', 'order now', 'book it', 'go for it', 'sounds good',
+  ...ORDER, 'yes', 'yess', 'yeah', 'yep', 'yup', 'ya', 'ok', 'okay', 'okey', 'sure', 'confirm', 'confirmed', 'i confirm', 'go ahead', 'do it', 'book it', 'go for it', 'sounds good',
   'haan', 'han', 'haa', 'ha', 'haan ji', 'ji haan', 'ji', 'theek hai', 'thik hai', 'theek he', 'thik he', 'kar do', 'kardo', 'kar dijiye', 'kar dena',
-  'order kar do', 'order kardo', 'mangwa do', 'mangao', 'bilkul', 'pakka',
-  'हाँ', 'हां', 'हा', 'जी', 'जी हाँ', 'जी हां', 'ठीक है', 'कर दो', 'कर दीजिए', 'ऑर्डर कर दो', 'मंगवा दो', 'बिल्कुल', 'पक्का',
-  'avunu', 'avnu', 'sare', 'sari', 'saree', 'cheyyi', 'cheyi', 'cheyyandi', 'cheyandi', 'chesey', 'cheseyi', 'cheseyandi', 'order cheyyi', 'order cheyandi',
-  'అవును', 'సరే', 'చేయి', 'చెయ్యి', 'చేయండి', 'చెయ్యండి', 'చేసేయ్', 'చేసేయండి', 'ఆర్డర్ చేయి', 'ఆర్డర్ చేయండి', 'ఆర్డర్ చెయ్యండి',
+  'mangao', 'bilkul', 'pakka',
+  'हाँ', 'हां', 'हा', 'जी', 'जी हाँ', 'जी हां', 'ठीक है', 'कर दो', 'कर दीजिए', 'बिल्कुल', 'पक्का',
+  'avunu', 'avnu', 'sare', 'sari', 'saree', 'cheyyi', 'cheyi', 'cheyyandi', 'cheyandi', 'chesey', 'cheseyi', 'cheseyandi',
+  'అవును', 'సరే', 'చేయి', 'చెయ్యి', 'చేయండి', 'చెయ్యండి', 'చేసేయ్', 'చేసేయండి',
 ];
 /** Words that may stand next to a yes without changing it. No number and no "but" is in here, on purpose. */
 const POLITE = [
@@ -19,7 +29,8 @@ const POLITE = [
 
 const longestFirst = (words: string[]) => [...words].sort((a, b) => b.length - a.length).join('|');
 const KNOWN = new Set([...YES, ...POLITE]);
-const HAS_YES = new RegExp(`(?:^| )(?:${longestFirst(YES)})(?= |$)`, 'u');
+const hasOne = (words: string[]) => new RegExp(`(?:^| )(?:${longestFirst(words)})(?= |$)`, 'u');
+const [HAS_YES, HAS_ORDER] = [hasOne(YES), hasOne(ORDER)];
 
 /** Known phrases from the first word to the last. Not one pattern: "haan ji" is one phrase or two, and a pattern would try every mix of them. */
 export function onlyKnown(text: string, known: Set<string> = KNOWN): boolean {
@@ -50,6 +61,8 @@ export function isClearYes(message: string): boolean {
   const text = wordsOf(message);
   return HAS_YES.test(text) && onlyKnown(text);
 }
+/** "Place the order", "haan, order kar do": a clear yes that names what it wants. "Place the order for two" holds an unknown word, so it is none. */
+export const isOrderPhrase = (message: string): boolean => isClearYes(message) && HAS_ORDER.test(wordsOf(message));
 /** "Ji" and "ya" are too small to be a yes inside a sentence. */
 const SOME_YES = new RegExp(`(?:^| )(?:${longestFirst(YES.filter((word) => !['ji', 'जी', 'ya', 'ha', 'हा', 'han'].includes(word)))})(?= |$)`, 'u');
 const HARMLESS = /(?<!\p{L})(?:no (?:problem|worries|issues?)|not (?:a problem|too|very|so) ?\p{L}*|koi baat nahi+n?|कोई बात नहीं)(?!\p{L})/gu;

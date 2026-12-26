@@ -6,7 +6,7 @@ import { needsCity, useEnter } from '@/components/frame/use-enter';
 import { useWords } from '@/components/lib/use-language';
 import type { Sentence } from '@/components/words';
 import { hasAccount } from '@/components/lib/identity';
-import { isSpokenYes, type useVoice, VOICE_LANGUAGES, type VoiceLang } from '@/components/lib/use-voice';
+import { type useVoice, VOICE_LANGUAGES, type VoiceLang } from '@/components/lib/use-voice';
 import { LiveButton } from '@/components/parts/Button';
 import { Icon } from '@/components/parts/Icon';
 import { LanguagePick } from '@/components/parts/LanguagePick';
@@ -16,14 +16,14 @@ import { CityChips, WishChips } from './Chips';
 import { MicButton, VoiceLine, VoiceNote } from './VoiceParts';
 
 type SayProps = {
-  menu: ReactNode; small: boolean; voice: ReturnType<typeof useVoice>; hasBill: boolean;
+  menu: ReactNode; small: boolean; voice: ReturnType<typeof useVoice>;
   /** The cleaned sentence in the field, and what the browser heard. */
   cleaned: { understood: string; heard: string } | null;
 };
 const cityIn = (text: string) => CITIES.find((city) => new RegExp(`\\b${city}\\b`, 'i').test(text));
 
 /** The one field of the app. The same in every state, so the hand always finds it. */
-export function Say({ menu, small, voice, hasBill, cleaned }: SayProps) {
+export function Say({ menu, small, voice, cleaned }: SayProps) {
   const { identity, draft, chat, account, answers, send, stop, voice: live } = useTheDesk();
   const t = useWords();
   const mic = useRef<HTMLButtonElement>(null);
@@ -43,12 +43,6 @@ export function Say({ menu, small, voice, hasBill, cleaned }: SayProps) {
     event.preventDefault();
     if (!text || chat.isBusy || draft.queued) return;
     voice.cancelListening();
-    // Rooms are loud: a spoken yes never orders.
-    if (draft.spoken && hasBill && isSpokenYes(text)) {
-      setHint('I heard a yes. An order needs your tap, so please press the button on the bill.');
-      draft.set('');
-      return;
-    }
     if (nobody) {
       if (entering) {
         draft.queue(true);

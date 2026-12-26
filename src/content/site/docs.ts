@@ -1072,7 +1072,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
                 'Why are restaurant descriptions missing from search and menus? Eight descriptions in the dataset carry prompt injections. `toRestaurantCard()` drops `description`, `lat`, and `lng` before any tool or API route responds.',
                 'Why does ETA say "city_middle" for guests? Guest and `/api/eval/token` profiles have no map coordinates, so `deliveryPoint()` measures straight-line travel from the mean coordinates of that city’s 20 restaurants.',
                 'Why did my confirmation_id fail with CART_CHANGED? Any cart edit, profile save, group update, or refused preview increments `cart.version`, invalidating earlier ids even if you undo the edit.',
-                'Why does a spoken "yes" still ask me to tap on screen in fallback mode? Only the live voice path verifies that the bill was read aloud to the end within 20 seconds. In browser-microphone mode, a spoken yes highlights the Yes button instead of placing an order.',
+                'Why does my spoken "yes" not order when the browser microphone is used? A bare yes counts only after Genie has read the bill aloud, and only the live voice does that. Say "place the order" instead: it orders the bill on your screen in both ways.',
               ],
             },
           ],

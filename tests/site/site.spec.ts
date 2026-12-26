@@ -207,11 +207,11 @@ test('assistants page: URL tab state, Claude Code env var, Gemini CLI httpUrl, t
   expect(installHref).not.toContain(token);
 });
 
-/** Presses "/" until the search is open: a key pressed before React listens is lost. */
-async function openSearch(page: Page) {
+/** Presses the key until the search is open: a key pressed before React listens is lost, also right after a change of page. */
+async function openSearch(page: Page, key = '/') {
   const input = page.locator('#docs-search-input');
   await expect(async () => {
-    if (!(await input.isVisible())) await page.keyboard.press('/');
+    if (!(await input.isVisible())) await page.keyboard.press(key);
     await expect(input).toBeFocused({ timeout: 500 });
   }).toPass({ timeout: 5000 });
 }
@@ -235,7 +235,7 @@ test('docs search opens with / and Ctrl+K, navigates by keyboard, markdown copy 
   await expect(page).toHaveURL(/\/docs\/(budget-and-second-question|errors|tools\/place_order)/);
 
   // Open with Ctrl+K and test Escape + ArrowDown
-  await page.keyboard.press('Control+k');
+  await openSearch(page, 'Control+k');
   await expect(dialog).toBeVisible();
   await page.keyboard.type('ETA formula');
   await page.keyboard.press('Enter');

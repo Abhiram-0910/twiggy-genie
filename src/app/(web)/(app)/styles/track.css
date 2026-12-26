@@ -107,8 +107,9 @@
 }
 
 @media (max-height: 340px) {
-  .track-card { flex: none; min-height: 12rem; }
-  .track-stage { min-height: 7rem; }
+  /* The page scrolls here, so the map keeps a height at which no label covers another. */
+  .track-card { flex: none; min-height: 0; }
+  .track-stage { flex: none; height: 13rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

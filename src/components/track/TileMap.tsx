@@ -136,7 +136,7 @@ export default function TileMap({ track, destinationLabel, onFallback }: TileMap
           center: mid,
           zoom: 12,
           attributionControl: false,
-          interactive: true,
+          interactive: false, // a finger or a wheel on the map scrolls the page
         });
       } catch {
         clearTimeout(timeout);

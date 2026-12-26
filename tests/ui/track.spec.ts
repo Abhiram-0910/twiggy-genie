@@ -375,3 +375,25 @@ test('worst-case long kitchen name and Telugu labels hold without overflow or ov
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
 });
+
+// The map is a picture of the order. A finger that lands on it wants to scroll the page.
+for (const [width, height] of [[390, 844], [880, 255]] as const) {
+  test(`a swipe that begins on the map scrolls the page at ${width}x${height}, and the kitchen is not covered`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height });
+    await stubTiles(page);
+    await openPlacedOrder(page, 195);
+    await page.goto('/orders');
+    const stage = page.locator('.track-stage');
+    await expect(stage.locator('.maplibregl-canvas')).toBeVisible();
+    await page.waitForTimeout(500);
+    const kitchen = (await stage.getByText(BASE_TRACKED.kitchen_name).boundingBox())!;
+    const note = (await stage.locator('.track-line-note').boundingBox())!;
+    expect(kitchen.y, 'the label of the kitchen begins below the note').toBeGreaterThanOrEqual(note.y + note.height - 1);
+    await stage.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+    const at = (await stage.boundingBox())!;
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Input.synthesizeScrollGesture', { x: at.x + at.width / 2, y: Math.min(at.y + at.height, height) - 45, yDistance: -40, gestureSourceType: 'touch', speed: 200 });
+    await page.waitForTimeout(400);
+    expect((await stage.boundingBox())!.y).toBeLessThan(at.y - 15);
+  });
+}

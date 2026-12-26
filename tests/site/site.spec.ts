@@ -115,8 +115,14 @@ test('home first view has <= 80 words, header <= 5 links + 1 button, footer has 
   await page.goto('/');
 
   const counts = await page.evaluate(() => {
-    const headerLinks = document.querySelectorAll('header a:not(.btn)').length;
-    const headerButtons = document.querySelectorAll('header .btn, header button').length;
+    const isVisible = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+    const headerLinks = [...document.querySelectorAll('header a:not(.btn)')].filter(isVisible).length;
+    const headerButtons = [...document.querySelectorAll('header .btn, header button')].filter(isVisible).length;
+    const orderBox = document.querySelector('header a[href="/order"]')?.getBoundingClientRect();
+    const loginBox = document.querySelector('header a[href="/login"]')?.getBoundingClientRect();
     const footerGroups = [...document.querySelectorAll('footer nav h2')].map((h) => h.textContent?.trim());
 
     const heroWords = [
@@ -129,13 +135,21 @@ test('home first view has <= 80 words, header <= 5 links + 1 button, footer has 
       .split(/\s+/)
       .filter(Boolean).length;
 
-    return { headerLinks, headerButtons, footerGroups, heroWords };
+    return {
+      headerLinks,
+      headerButtons,
+      orderRightOfLogin: Boolean(orderBox && loginBox && orderBox.left > loginBox.right),
+      footerGroups,
+      heroWords,
+    };
   });
 
   expect(counts.headerLinks).toBeLessThanOrEqual(5);
   expect(counts.headerButtons).toBe(1);
+  expect(counts.orderRightOfLogin).toBe(true);
   expect(counts.footerGroups).toEqual(['Product', 'Docs', 'Company', 'Legal']);
   expect(counts.heroWords).toBeLessThanOrEqual(80);
+  await expect(page.locator('.site-hero')).toContainText('no real food is delivered');
 
   await page.locator('#home-wish').fill('spicy dosa under 300');
   await page.getByRole('button', { name: 'Ask Genie' }).click();

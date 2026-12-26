@@ -44,6 +44,7 @@ export const DEFAULT_DOCS_ORIGIN = 'http://127.0.0.1:3001';
 
 export type DocBlock =
   | { type: 'p'; text: string }
+  | { type: 'quote'; label: string; text: string }
   | { type: 'ul'; items: string[] }
   | { type: 'ol'; items: string[] }
   | { type: 'code'; label?: string; code: string }
@@ -211,12 +212,14 @@ const TOOL_GROUPS: Record<ToolName, ToolPurpose> = {
 };
 
 const TOOL_GUIDE: Record<ToolName, {
+  devSummary: string;
   when: string;
   sentences: [string, string];
   errors: RefusalCode[];
   changes: string;
 }> = {
   search_restaurants: {
+    devSummary: 'Searches open or closed kitchens in a city against the user’s profile rules, conversation rules, and optional filters, returning per-rule dish counts and a safe nearest miss when nothing matches.',
     when: 'Call at the start of an order when the user names a dish, cuisine, spice level, price cap, or arrival limit, or when they ask what fits their rules. Pass sort ("price", "eta", or "rating") to rank all matching dishes before applying limit.',
     sentences: [
       'Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I am vegetarian.',
@@ -226,6 +229,7 @@ const TOOL_GUIDE: Record<ToolName, {
     changes: 'Read-only. Makes no changes to the cart, profile, confirmations, or orders.',
   },
   get_menu: {
+    devSummary: 'Returns all 25 dishes of a restaurant with per-dish eligibility flags, block reasons, and estimated arrival minutes for the current user.',
     when: 'Call when you have a restaurant_id and want all 25 dishes with per-dish allowed/why flags and eta_minutes (omitted only on group-friend menus), or when a user asks what else a specific kitchen serves.',
     sentences: [
       'Show me everything on Sweet Corner 85’s menu.',
@@ -235,6 +239,7 @@ const TOOL_GUIDE: Record<ToolName, {
     changes: 'Read-only. Makes no changes to the cart, profile, confirmations, or orders.',
   },
   add_to_cart: {
+    devSummary: 'Adds a dish by dish_id to the user’s single-restaurant cart after enforcing diet, allergen, area, open-status, and cart limits.',
     when: 'Call after choosing an exact dish_id from search_restaurants or get_menu. Never pass a dish name alone because names repeat with different prices.',
     sentences: [
       'Add one Mysore Masala Dosa from Sweet Corner 85.',
@@ -248,6 +253,7 @@ const TOOL_GUIDE: Record<ToolName, {
     changes: 'Creates or increments the dish row in `cart_item`, persists any stricter `diet`, `exclude_allergens`, or `max_price` in `cart.asked_for`, increments `cart.version` (invalidating older confirmations), and clears prior items first if `replace_cart` is true.',
   },
   update_cart_item: {
+    devSummary: 'Updates the quantity of a dish already in the cart (or removes the row when quantity is 0) and bumps the cart version.',
     when: 'Call when the user changes quantity ("make it two", "remove the dosa") or swaps a dish in an existing cart.',
     sentences: [
       'Make it two portions.',
@@ -257,6 +263,7 @@ const TOOL_GUIDE: Record<ToolName, {
     changes: 'Updates quantity in `cart_item` (or deletes the row when `quantity` is `0`), increments `cart.version` (invalidating open confirmations), and clears `cart.asked_for` food rules and limits when the cart becomes empty while preserving any unanswered safety question (`open`) until answered.',
   },
   view_cart: {
+    devSummary: 'Returns the user’s current cart, restaurant card, line items, total in rupees, and active conversation rules.',
     when: 'Call to inspect current lines, quantities, item prices, and subtotal before editing or previewing.',
     sentences: [
       'What is in my cart right now?',
@@ -266,6 +273,7 @@ const TOOL_GUIDE: Record<ToolName, {
     changes: 'Read-only. Makes no changes to the cart, confirmations, or orders.',
   },
   preview_order: {
+    devSummary: 'Validates the cart against all five server checks and optional limits, returning a deterministic receipt and a 10-minute confirmation_id bound to that exact cart.',
     when: 'Call before asking the user to confirm. Always show the returned 5 checks, total, ETA, and not_known warnings before calling place_order.',
     sentences: [
       'Check the bill and make sure it reaches within 30 minutes and under ₹300.',
@@ -279,6 +287,7 @@ const TOOL_GUIDE: Record<ToolName, {
     changes: `Stores a stage-1 \`confirmation\` row (SHA-256 id hash, cart fingerprint, optional \`max_total\` / \`max_eta_minutes\`, ${CONFIRMATION_MINUTES}-minute expiry) and persists any stricter rules passed here. If preview fails on a non-empty cart, increments \`cart.version\` to invalidate stale confirmations. Places no order.`,
   },
   place_order: {
+    devSummary: 'Executes checkout inside a cart-locked transaction using an unexpired, unused confirmation_id from preview_order, enforcing the two-step threshold above profile budget or ₹2,000.',
     when: 'Call only after showing the preview receipt and receiving an explicit yes from the user. Pass the stage-1 id first; if it returns SECOND_CONFIRMATION_NEEDED, ask again and call once more with the new stage-2 id.',
     sentences: [
       'Yes, place the order.',
@@ -293,6 +302,7 @@ const TOOL_GUIDE: Record<ToolName, {
     changes: 'Marks the stage-1 confirmation as used. On second confirmation it writes a stage-2 confirmation row and orders nothing; otherwise it locks the cart row, creates a permanent `order` row with frozen receipt JSON and `status_history`, clears `cart_item`, food rules/limits, and active `group_cart`, increments `cart.version`, and keeps any unanswered safety question (`open`) until answered.',
   },
   track_order: {
+    devSummary: 'Computes the simulated order status, transition history, countdown to the next stage, and cancellation eligibility from placed_at.',
     when: 'Call when the user asks where their order is or wants the current simulated stage and time to the next stage.',
     sentences: [
       'Where is my order now?',
@@ -302,6 +312,7 @@ const TOOL_GUIDE: Record<ToolName, {
     changes: 'Read-only. Derives the current simulator stage from `placed_at` and `cancelled_at` without mutating any row.',
   },
   cancel_order: {
+    devSummary: 'Cancels an order while its simulated stage is PLACED or ACCEPTED, recording cancelled_at and returning the updated status history.',
     when: 'Call when the user asks to cancel an active order. Succeeds only while status is PLACED or ACCEPTED.',
     sentences: [
       'Cancel my last order.',
@@ -378,7 +389,7 @@ function buildToolDocs(): DocPage[] {
               items: groupTools.map((t) => ({
                 href: `/docs/tools/${t.name}`,
                 label: t.name,
-                note: `${TOOLS[t.name].readOnly ? 'Read-only' : 'Mutates state'} — ${t.description}`,
+                note: `${TOOLS[t.name].readOnly ? 'Read-only' : 'Mutates state'}: ${TOOL_GUIDE[t.name].devSummary}`,
               })),
             },
           ],
@@ -400,7 +411,7 @@ function buildToolDocs(): DocPage[] {
       subgroup: TOOL_GROUPS[tool.name],
       codeTitle: true,
       title: tool.name,
-      description: tool.description,
+      description: guide.devSummary,
       searchTerms: [...inputFieldNames, ...outputFieldNames, ...guide.errors, guide.changes],
       sections: [
         {
@@ -408,6 +419,7 @@ function buildToolDocs(): DocPage[] {
           heading: 'What it does and when to use it',
           blocks: [
             { type: 'p', text: guide.when },
+            { type: 'quote', label: 'What the assistant reads', text: tool.description },
             {
               type: 'ul',
               items: [

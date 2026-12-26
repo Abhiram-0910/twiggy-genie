@@ -8,6 +8,8 @@ function blockToMarkdown(block: DocBlock): string {
   switch (block.type) {
     case 'p':
       return block.text;
+    case 'quote':
+      return `**${block.label}**\n\n> ${block.text}`;
     case 'ul':
       return block.items.map((item) => `- ${item}`).join('\n');
     case 'ol':

@@ -16,7 +16,7 @@ export default function HomePage() {
         <div className="site-hero-copy">
           <h1 className="big">Order food by saying it.</h1>
           <p className="site-lead">
-            In web chat or your own assistant, Twiggy checks diet, allergies, and budget in code before asking for your yes.
+            Twiggy checks diet, allergies, and budget in code before asking for your yes. Demo only: no real food is delivered.
           </p>
         </div>
         <HomeWishBox />
@@ -82,7 +82,7 @@ export default function HomePage() {
           <div className="site-stack">
             <h2 id="voice-section">Speak, change your mind, then confirm</h2>
             <p className="soft">
-              Press Speak in web chat and talk naturally. Voice only listens and reads aloud — Genie still runs every food rule in code across both what you meant and what you actually said.
+              Press Speak in web chat and talk naturally. Voice only listens and reads aloud; Genie still runs every food rule in code across both what you meant and what you actually said.
             </p>
             <div className="site-actions">
               <Link className="btn firm" href="/order">Try voice in web chat</Link>

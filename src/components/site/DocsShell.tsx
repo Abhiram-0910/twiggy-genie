@@ -28,6 +28,13 @@ function renderBlock(block: DocBlock, idx: number) {
   switch (block.type) {
     case 'p':
       return <p key={idx}>{renderInlineCode(block.text)}</p>;
+    case 'quote':
+      return (
+        <div key={idx} className="site-card docs-assistant-quote">
+          <span className="site-role-tag">{block.label}</span>
+          <p>{block.text}</p>
+        </div>
+      );
     case 'ul':
       return (
         <ul key={idx} className="site-ul">
@@ -113,13 +120,13 @@ export function DocsShell({
                 </>
               )}
             </nav>
-            <div className="site-actions">
-              <DocsMarkdownCopy markdown={markdown} title={doc.title} fallback={DEFAULT_DOCS_ORIGIN} />
-              <a className="btn" href={mdHref}>Markdown (.md)</a>
-            </div>
           </div>
           <h1 className={doc.codeTitle ? 'doc-code' : 'big'}>{doc.title}</h1>
           <p className="site-lead">{doc.description}</p>
+          <div className="docs-md-actions">
+            <DocsMarkdownCopy markdown={markdown} title={doc.title} fallback={DEFAULT_DOCS_ORIGIN} />
+            <a className="btn" href={mdHref}>Markdown (.md)</a>
+          </div>
         </header>
 
         {doc.goals && doc.goals.length > 0 && (

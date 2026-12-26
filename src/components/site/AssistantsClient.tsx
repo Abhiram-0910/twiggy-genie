@@ -282,7 +282,7 @@ export function AssistantsClient({
             <h3>Your token</h3>
             {token ? (
               <div className="site-stack" role="status">
-                <p className="soft">Shown once — valid until {expiresFormatted} (never saved in the browser):</p>
+                <p className="soft">Shown once, valid until {expiresFormatted} (never saved in the browser):</p>
                 <div className="code">
                   <code>{token}</code>
                   <CopyButton text={token} what="guest bearer token" />

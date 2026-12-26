@@ -73,7 +73,7 @@ export function HomeWishBox() {
             onKeyDown={onKeyDown}
           />
           <div className="site-say-bar">
-            <span className="soft">Opens web chat with this.</span>
+            <span className="soft">Sends your wish to Genie in web chat.</span>
             {text.length > 400 && (
               <span className="site-char-count" aria-live="polite">{text.length} / 500</span>
             )}
@@ -94,6 +94,7 @@ export function HomeWishBox() {
             key={sample.label}
             type="button"
             className="chip"
+            lang={sample.lang}
             aria-pressed={text === sample.wish}
             onClick={() => {
               setText(sample.wish);

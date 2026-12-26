@@ -80,13 +80,17 @@ describe('site content vs live sources', () => {
     for (const live of liveTools) {
       const doc = toolDocPages.find((d) => d.title === live.name)!;
       const contract = contractTools.find((t) => t.name === live.name)!;
-      expect(doc.description).toBe(live.description);
-      expect(doc.description).toBe(contract.description);
+      expect(doc.description).not.toBe(live.description);
+      expect(doc.description.length).toBeGreaterThan(20);
 
       const sectionIds = doc.sections.map((s) => s.id);
       expect(sectionIds).toEqual(['what-and-when', 'sentences', 'input', 'output', 'example', 'errors', 'changes']);
 
       const whatSection = doc.sections.find((s) => s.id === 'what-and-when')!;
+      const quoteBlock = whatSection.blocks.find((b) => b.type === 'quote') as { label: string; text: string } | undefined;
+      expect(quoteBlock?.label).toBe('What the assistant reads');
+      expect(quoteBlock?.text).toBe(live.description);
+      expect(quoteBlock?.text).toBe(contract.description);
       const whatText = JSON.stringify(whatSection);
       expect(whatText).toContain(`readOnlyHint: ${Boolean(live.annotations?.readOnlyHint)}`);
       expect(whatText).toContain(`destructiveHint: ${Boolean(live.annotations?.destructiveHint)}`);

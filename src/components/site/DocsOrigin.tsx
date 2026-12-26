@@ -43,12 +43,14 @@ export function DocsMarkdownCopy({
   markdown,
   title,
   fallback,
+  label = 'Copy Markdown',
 }: {
   markdown: string;
   title: string;
   fallback: string;
+  label?: string;
 }) {
   const origin = useLiveOrigin(fallback);
   const resolved = markdown.replaceAll(fallback, origin);
-  return <CopyButton text={resolved} label="Copy page as Markdown" what={`${title} as Markdown`} />;
+  return <CopyButton text={resolved} label={label} what={`${title} as Markdown`} />;
 }

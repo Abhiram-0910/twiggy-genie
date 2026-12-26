@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   ALLERGENS,
   CHAT_ERROR_CODES,
@@ -7,6 +9,8 @@ import {
   MAX_MESSAGE_CHARS,
   publishedTools,
   REFUSAL_CODES,
+  TOOLS,
+  type RefusalCode,
   type ToolField,
   type ToolName,
 } from '@/contract';
@@ -31,6 +35,7 @@ import {
   TRAVEL_DISTANCE_MULTIPLIER,
   TRAVEL_SPEED_KMH,
 } from '@/contract/policy';
+import { parseMarkdownDoc } from './docs-markdown';
 import { loadEvalRuns } from './evals';
 import { TOOL_EXAMPLES } from './tool-examples';
 
@@ -48,158 +53,263 @@ export type DocSection = {
   blocks: DocBlock[];
 };
 
+export type ToolPurpose = 'Find' | 'Cart' | 'Confirm' | 'After the order';
+
+export type DocGoalCard = {
+  href: string;
+  title: string;
+  summary: string;
+};
+
 export type DocPage = {
   slug: string;
   href: string;
   group: 'Getting started' | 'Tools' | 'Rules and flow' | 'Reference';
+  subgroup?: ToolPurpose;
+  codeTitle?: boolean;
   title: string;
   description: string;
+  goals?: DocGoalCard[];
   sections: DocSection[];
+  searchTerms?: string[];
 };
 
 export type DocNavEntry = {
   slug: string;
   href: string;
+  mdHref: string;
   group: DocPage['group'];
+  subgroup?: ToolPurpose;
   title: string;
   headings: { id: string; heading: string }[];
+  searchTerms: string[];
 };
 
-function describeSchema(schema: Record<string, unknown>): string {
-  const parts: string[] = [];
-  if (Array.isArray(schema.enum)) parts.push(`enum: ${(schema.enum as string[]).join(', ')}`);
-  else if (typeof schema.const !== 'undefined') parts.push(`literal: ${String(schema.const)}`);
-  else if (schema.type === 'array' && schema.items && typeof schema.items === 'object') {
-    const item = schema.items as Record<string, unknown>;
-    parts.push(`array<${typeof item.type === 'string' ? item.type : 'object'}>`);
-  } else if (typeof schema.type === 'string') {
-    parts.push(schema.type);
+export const REPO_URL = 'https://github.com/Abhiram-0910/twiggy-genie';
+export const ISSUES_URL = 'https://github.com/Abhiram-0910/twiggy-genie/issues';
+
+type JsonSchema = Record<string, unknown>;
+
+function unwrapNullable(schema: JsonSchema): { inner: JsonSchema; nullable: boolean } {
+  const variants = Array.isArray(schema.anyOf)
+    ? (schema.anyOf as JsonSchema[])
+    : Array.isArray(schema.oneOf)
+      ? (schema.oneOf as JsonSchema[])
+      : null;
+  if (!variants) return { inner: schema, nullable: false };
+  const nonNull = variants.filter((v) => v.type !== 'null');
+  const nullable = nonNull.length < variants.length;
+  if (nonNull.length === 1) return { inner: nonNull[0]!, nullable };
+  return { inner: schema, nullable };
+}
+
+function typeLabel(raw: JsonSchema): string {
+  const { inner, nullable } = unwrapNullable(raw);
+  let base = 'object';
+  if (Array.isArray(inner.enum)) {
+    base = `enum (${(inner.enum as string[]).join(' | ')})`;
+  } else if (typeof inner.const !== 'undefined') {
+    base = `literal (${String(inner.const)})`;
+  } else if (inner.type === 'array' && inner.items && typeof inner.items === 'object') {
+    const item = unwrapNullable(inner.items as JsonSchema).inner;
+    const itemType = Array.isArray(item.enum)
+      ? (item.enum as string[]).join(' | ')
+      : typeof item.type === 'string'
+        ? item.type
+        : 'object';
+    base = `array<${itemType}>`;
+  } else if (Array.isArray(inner.anyOf)) {
+    base = (inner.anyOf as JsonSchema[]).map((v) => typeLabel(v)).join(' | ');
+  } else if (typeof inner.type === 'string') {
+    base = inner.type;
   }
-  if (typeof schema.minimum === 'number') parts.push(`min ${schema.minimum}`);
-  if (typeof schema.maximum === 'number') parts.push(`max ${schema.maximum}`);
-  if (typeof schema.exclusiveMinimum === 'number') parts.push(`> ${schema.exclusiveMinimum}`);
-  if (typeof schema.minLength === 'number') parts.push(`minLen ${schema.minLength}`);
-  if (typeof schema.maxLength === 'number') parts.push(`maxLen ${schema.maxLength}`);
-  if (typeof schema.default !== 'undefined') parts.push(`default ${JSON.stringify(schema.default)}`);
-  return parts.join(' · ') || 'object';
+  return nullable ? `${base} | null` : base;
 }
 
-function fieldRows(fields: ToolField[]): string[][] {
-  return fields.map((f) => [
-    f.name,
-    f.required ? 'yes' : 'optional',
-    describeSchema(f.schema as Record<string, unknown>),
-    typeof (f.schema as Record<string, unknown>).description === 'string'
-      ? String((f.schema as Record<string, unknown>).description)
-      : '—',
-  ]);
+function limitsLabel(raw: JsonSchema): string {
+  const { inner } = unwrapNullable(raw);
+  const parts: string[] = [];
+  if (typeof inner.minimum === 'number') parts.push(`>= ${inner.minimum}`);
+  if (typeof inner.exclusiveMinimum === 'number') parts.push(`> ${inner.exclusiveMinimum}`);
+  if (typeof inner.maximum === 'number' && inner.maximum < Number.MAX_VALUE) parts.push(`<= ${inner.maximum}`);
+  if (typeof inner.minLength === 'number') parts.push(`minLen ${inner.minLength}`);
+  if (typeof inner.maxLength === 'number') parts.push(`maxLen ${inner.maxLength}`);
+  if (typeof inner.maxItems === 'number') parts.push(`maxItems ${inner.maxItems}`);
+  if (typeof inner.pattern === 'string') parts.push(`pattern ${inner.pattern}`);
+  return parts.join(', ') || '—';
 }
 
-function buildToolDocs(): DocPage[] {
-  const tools = publishedTools();
-  const overview: DocPage = {
-    slug: 'tools',
-    href: '/docs/tools',
-    group: 'Tools',
-    title: 'MCP tools overview',
-    description: `All ${tools.length} tools published on POST /mcp, generated directly from src/contract/tools.ts.`,
-    sections: [
-      {
-        id: 'contract',
-        heading: 'The contract',
-        blocks: [
-          {
-            type: 'p',
-            text: `Twiggy publishes ${tools.length} tools on /mcp. Both web chat (Genie) and external MCP assistants call this exact list. Input schemas validate types and ranges; argument aliases such as dishId or qty are normalised before validation, and unknown arguments that look like food rules or limits fail with INVALID_INPUT.`,
-          },
-          {
-            type: 'table',
-            headers: ['Tool', 'Read-only', 'Purpose'],
-            rows: tools.map((t) => [
-              t.name,
-              t.name === 'search_restaurants' || t.name === 'get_menu' || t.name === 'view_cart' || t.name === 'track_order' ? 'yes' : 'no',
-              t.description,
-            ]),
-          },
-        ],
-      },
-      {
-        id: 'tool-pages',
-        heading: 'Individual tool pages',
-        blocks: [
-          {
-            type: 'links',
-            items: tools.map((t) => ({
-              href: `/docs/tools/${t.name}`,
-              label: t.name,
-              note: t.title,
-            })),
-          },
-        ],
-      },
-    ],
-  };
+function defaultLabel(raw: JsonSchema): string {
+  return typeof raw.default !== 'undefined' ? `\`${JSON.stringify(raw.default)}\`` : '—';
+}
 
-  const perTool: DocPage[] = tools.map((tool) => {
-    const example = TOOL_EXAMPLES[tool.name as ToolName];
-    const readOnly = tool.name === 'search_restaurants' || tool.name === 'get_menu' || tool.name === 'view_cart' || tool.name === 'track_order';
-    return {
-      slug: `tools/${tool.name}`,
-      href: `/docs/tools/${tool.name}`,
-      group: 'Tools',
-      title: tool.name,
-      description: tool.description,
-      sections: [
-        {
-          id: 'overview',
-          heading: 'Overview',
-          blocks: [
-            { type: 'p', text: tool.description },
-            {
-              type: 'ul',
-              items: [
-                `Title: ${tool.title}`,
-                `Mode: ${readOnly ? 'readOnlyHint: true' : 'readOnlyHint: false (mutates cart or order state)'}`,
-                'openWorldHint: false (bounded to Twiggy contest catalogue and your user state)',
-              ],
-            },
-          ],
-        },
-        {
-          id: 'input',
-          heading: 'Input arguments',
-          blocks: tool.input.length
-            ? [{ type: 'table', headers: ['Field', 'Required', 'Type and constraints', 'Notes'], rows: fieldRows(tool.input) }]
-            : [{ type: 'p', text: 'This tool takes no input arguments ({}).' }],
-        },
-        {
-          id: 'output',
-          heading: 'Output fields',
-          blocks: [
-            {
-              type: 'p',
-              text: 'Returned in structuredContent and JSON text content[0].text. On a rule refusal, isError is true and ok is false with a refusal object.',
-            },
-            { type: 'table', headers: ['Field', 'Required', 'Type and constraints', 'Notes'], rows: fieldRows(tool.output) },
-          ],
-        },
-        {
-          id: 'example',
-          heading: 'Real example',
-          blocks: [
-            ...(example.note ? [{ type: 'p' as const, text: example.note }] : []),
-            { type: 'code', label: 'Input JSON', code: JSON.stringify(example.input, null, 2) },
-            { type: 'code', label: 'Output JSON', code: JSON.stringify(example.output, null, 2) },
-          ],
-        },
-      ],
-    };
+function inputRows(fields: ToolField[]): string[][] {
+  return fields.map((f) => {
+    const schema = f.schema as JsonSchema;
+    return [
+      f.name,
+      typeLabel(schema),
+      f.required ? 'yes' : 'optional',
+      limitsLabel(schema),
+      defaultLabel(schema),
+    ];
   });
-
-  return [overview, ...perTool];
 }
 
-const REFUSAL_NOTES: Record<(typeof REFUSAL_CODES)[number], [string, string]> = {
+function flattenOutputFields(fields: ToolField[], prefix = ''): string[][] {
+  const rows: string[][] = [];
+  for (const f of fields) {
+    const fullName = prefix ? `${prefix}.${f.name}` : f.name;
+    const raw = f.schema as JsonSchema;
+    const { inner } = unwrapNullable(raw);
+    const note = typeof raw.description === 'string'
+      ? raw.description
+      : typeof inner.description === 'string'
+        ? inner.description
+        : '—';
+    const limits = limitsLabel(raw);
+    rows.push([
+      fullName,
+      typeLabel(raw),
+      f.required ? 'yes' : 'optional',
+      limits === '—' ? note : `${limits} — ${note}`,
+    ]);
+
+    if (inner.type === 'object' && inner.properties && typeof inner.properties === 'object') {
+      const req = Array.isArray(inner.required) ? (inner.required as string[]) : [];
+      const children: ToolField[] = Object.entries(inner.properties as Record<string, JsonSchema>).map(
+        ([name, schema]) => ({ name, required: req.includes(name), schema: schema as ToolField['schema'] }),
+      );
+      rows.push(...flattenOutputFields(children, fullName));
+    } else if (inner.type === 'array' && inner.items && typeof inner.items === 'object') {
+      const item = unwrapNullable(inner.items as JsonSchema).inner;
+      if (item.type === 'object' && item.properties && typeof item.properties === 'object') {
+        const req = Array.isArray(item.required) ? (item.required as string[]) : [];
+        const children: ToolField[] = Object.entries(item.properties as Record<string, JsonSchema>).map(
+          ([name, schema]) => ({ name, required: req.includes(name), schema: schema as ToolField['schema'] }),
+        );
+        rows.push(...flattenOutputFields(children, `${fullName}[]`));
+      }
+    }
+  }
+  return rows;
+}
+
+const TOOL_GROUPS: Record<ToolName, ToolPurpose> = {
+  search_restaurants: 'Find',
+  get_menu: 'Find',
+  add_to_cart: 'Cart',
+  update_cart_item: 'Cart',
+  view_cart: 'Cart',
+  preview_order: 'Confirm',
+  place_order: 'Confirm',
+  track_order: 'After the order',
+  cancel_order: 'After the order',
+};
+
+const TOOL_GUIDE: Record<ToolName, {
+  when: string;
+  sentences: [string, string];
+  errors: RefusalCode[];
+  changes: string;
+}> = {
+  search_restaurants: {
+    when: 'Call at the start of an order when the user names a dish, cuisine, spice level, price cap, or arrival limit, or when they ask what fits their rules.',
+    sentences: [
+      'Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I am vegetarian.',
+      'Kuch mild South Indian dikhao Bengaluru mein, 400 ke andar.',
+    ],
+    errors: ['INVALID_INPUT', 'UNAUTHENTICATED', 'PROFILE_MISSING', 'TEMPORARY_ERROR'],
+    changes: 'Read-only. Makes no changes to the cart, profile, confirmations, or orders.',
+  },
+  get_menu: {
+    when: 'Call when you have a restaurant_id and want all 25 dishes with per-dish allowed/why flags, or when a user asks what else a specific kitchen serves.',
+    sentences: [
+      'Show me everything on Sweet Corner 85’s menu.',
+      'Is there a Jain dish at Spice Garden 22?',
+    ],
+    errors: ['INVALID_INPUT', 'UNAUTHENTICATED', 'PROFILE_MISSING', 'NOT_FOUND', 'TEMPORARY_ERROR'],
+    changes: 'Read-only. Makes no changes to the cart, profile, confirmations, or orders.',
+  },
+  add_to_cart: {
+    when: 'Call after choosing an exact dish_id from search_restaurants or get_menu. Never pass a dish name alone because names repeat with different prices.',
+    sentences: [
+      'Add one Mysore Masala Dosa from Sweet Corner 85.',
+      'Put two plates of kadai paneer in my cart, and no dairy for this order.',
+    ],
+    errors: [
+      'INVALID_INPUT', 'UNAUTHENTICATED', 'PROFILE_MISSING', 'NOT_FOUND',
+      'DIET_CONFLICT', 'ALLERGEN_CONFLICT', 'RESTAURANT_CLOSED', 'OUT_OF_AREA',
+      'OTHER_RESTAURANT_IN_CART', 'OVER_LIMIT', 'TEMPORARY_ERROR',
+    ],
+    changes: 'Creates or increments the dish row in `cart_item`, persists any stricter `diet`, `exclude_allergens`, or `max_price` in `cart.asked_for`, increments `cart.version` (invalidating older confirmations), and clears prior items first if `replace_cart` is true.',
+  },
+  update_cart_item: {
+    when: 'Call when the user changes quantity ("make it two", "remove the dosa") or swaps a dish in an existing cart.',
+    sentences: [
+      'Make it two portions.',
+      'Remove the dosa from my cart.',
+    ],
+    errors: ['INVALID_INPUT', 'UNAUTHENTICATED', 'NOT_FOUND', 'OVER_LIMIT', 'TEMPORARY_ERROR'],
+    changes: 'Updates quantity in `cart_item` (or deletes the row when `quantity` is `0`), increments `cart.version` (invalidating open confirmations), and resets `cart.asked_for` if the cart becomes empty.',
+  },
+  view_cart: {
+    when: 'Call to inspect current lines, quantities, item prices, and subtotal before editing or previewing.',
+    sentences: [
+      'What is in my cart right now?',
+      'Kitna total hua abhi tak?',
+    ],
+    errors: ['INVALID_INPUT', 'UNAUTHENTICATED', 'TEMPORARY_ERROR'],
+    changes: 'Read-only. Makes no changes to the cart, confirmations, or orders.',
+  },
+  preview_order: {
+    when: 'Call before asking the user to confirm. Always show the returned 5 checks, total, ETA, and not_known warnings before calling place_order.',
+    sentences: [
+      'Check the bill and make sure it reaches within 30 minutes and under ₹300.',
+      'Show me the final receipt before I say yes.',
+    ],
+    errors: [
+      'INVALID_INPUT', 'UNAUTHENTICATED', 'PROFILE_MISSING', 'CART_EMPTY',
+      'OUT_OF_AREA', 'DIET_CONFLICT', 'ALLERGEN_CONFLICT', 'RESTAURANT_CLOSED',
+      'OVER_LIMIT', 'TOO_SLOW', 'TEMPORARY_ERROR',
+    ],
+    changes: `Stores a stage-1 \`confirmation\` row (SHA-256 id hash, cart fingerprint, optional \`max_total\` / \`max_eta_minutes\`, ${CONFIRMATION_MINUTES}-minute expiry) and persists any stricter rules passed here. If preview fails on a non-empty cart, increments \`cart.version\` to invalidate stale confirmations. Places no order.`,
+  },
+  place_order: {
+    when: 'Call only after showing the preview receipt and receiving an explicit yes from the user. Pass the stage-1 id first; if it returns SECOND_CONFIRMATION_NEEDED, ask again and call once more with the new stage-2 id.',
+    sentences: [
+      'Yes, place the order.',
+      'Yes, order anyway even though it is over my ₹500 budget.',
+    ],
+    errors: [
+      'INVALID_INPUT', 'UNAUTHENTICATED', 'PROFILE_MISSING', 'CART_EMPTY',
+      'OUT_OF_AREA', 'DIET_CONFLICT', 'ALLERGEN_CONFLICT', 'RESTAURANT_CLOSED',
+      'OVER_LIMIT', 'TOO_SLOW', 'SECOND_CONFIRMATION_NEEDED', 'CONFIRMATION_INVALID',
+      'CONFIRMATION_EXPIRED', 'CONFIRMATION_USED', 'CART_CHANGED', 'TEMPORARY_ERROR',
+    ],
+    changes: 'Marks the stage-1 confirmation as used. On second confirmation it writes a stage-2 confirmation row and orders nothing; otherwise it locks the cart row, creates a permanent `order` row with frozen receipt JSON, clears `cart_item` / `asked_for` / active `group_cart`, and increments `cart.version`.',
+  },
+  track_order: {
+    when: 'Call when the user asks where their order is or wants the current simulated stage and time to the next stage.',
+    sentences: [
+      'Where is my order now?',
+      'Mera order kab tak aayega?',
+    ],
+    errors: ['INVALID_INPUT', 'UNAUTHENTICATED', 'NOT_FOUND', 'TEMPORARY_ERROR'],
+    changes: 'Read-only. Derives the current simulator stage from `placed_at` and `cancelled_at` without mutating any row.',
+  },
+  cancel_order: {
+    when: 'Call when the user asks to cancel an active order. Succeeds only while status is PLACED or ACCEPTED.',
+    sentences: [
+      'Cancel my last order.',
+      'Order cancel kar do please.',
+    ],
+    errors: ['INVALID_INPUT', 'UNAUTHENTICATED', 'NOT_FOUND', 'CANNOT_CANCEL', 'TEMPORARY_ERROR'],
+    changes: 'Sets `cancelled_at` on the matching `order` row if status is `PLACED` or `ACCEPTED`. Otherwise returns `CANNOT_CANCEL` and leaves the order active.',
+  },
+};
+
+const REFUSAL_NOTES: Record<RefusalCode, [string, string]> = {
   INVALID_INPUT: ['400', 'Malformed JSON, out-of-range values, quantity above 20, or an unknown argument that looks like a rule or limit.'],
   UNAUTHENTICATED: ['401', 'Missing, unknown, revoked, or expired bearer token or session cookie.'],
   PROFILE_MISSING: ['409', 'Signed up without saving city, diet, and allergens first.'],
@@ -232,9 +342,166 @@ const CHAT_ERROR_NOTES: Record<(typeof CHAT_ERROR_CODES)[number], [string, strin
   TEMPORARY_ERROR: ['yes', 'Unexpected server failure; carries a request id for server logs.'],
 };
 
+function buildToolDocs(): DocPage[] {
+  const tools = publishedTools();
+  const purposes: ToolPurpose[] = ['Find', 'Cart', 'Confirm', 'After the order'];
+
+  const overview: DocPage = {
+    slug: 'tools',
+    href: '/docs/tools',
+    group: 'Tools',
+    title: 'MCP tools overview',
+    description: `All ${tools.length} tools published on POST /mcp, grouped by purpose and generated from src/contract/tools.ts.`,
+    searchTerms: ['mcp', 'tools', 'find', 'cart', 'confirm', 'after the order'],
+    sections: [
+      {
+        id: 'contract',
+        heading: 'How the contract works',
+        blocks: [
+          {
+            type: 'p',
+            text: `Both web chat (Genie) and external MCP assistants call these ${tools.length} tools on /mcp. Argument aliases such as dishId or qty are normalised before validation, while unknown arguments that look like food rules or limits fail with INVALID_INPUT.`,
+          },
+        ],
+      },
+      ...purposes.map((purpose) => {
+        const groupTools = tools.filter((t) => TOOL_GROUPS[t.name] === purpose);
+        return {
+          id: purpose.toLowerCase().replace(/\s+/g, '-'),
+          heading: purpose,
+          blocks: [
+            {
+              type: 'links' as const,
+              items: groupTools.map((t) => ({
+                href: `/docs/tools/${t.name}`,
+                label: t.name,
+                note: `${TOOLS[t.name].readOnly ? 'Read-only' : 'Mutates state'} — ${t.description}`,
+              })),
+            },
+          ],
+        };
+      }),
+    ],
+  };
+
+  const perTool: DocPage[] = tools.map((tool) => {
+    const example = TOOL_EXAMPLES[tool.name as ToolName];
+    const guide = TOOL_GUIDE[tool.name as ToolName];
+    const inputFieldNames = tool.input.map((f) => f.name);
+    const outputFieldNames = tool.output.map((f) => f.name);
+
+    return {
+      slug: `tools/${tool.name}`,
+      href: `/docs/tools/${tool.name}`,
+      group: 'Tools',
+      subgroup: TOOL_GROUPS[tool.name],
+      codeTitle: true,
+      title: tool.name,
+      description: tool.description,
+      searchTerms: [...inputFieldNames, ...outputFieldNames, ...guide.errors, guide.changes],
+      sections: [
+        {
+          id: 'what-and-when',
+          heading: 'What it does and when to use it',
+          blocks: [
+            { type: 'p', text: guide.when },
+            {
+              type: 'ul',
+              items: [
+                `Purpose group: ${TOOL_GROUPS[tool.name]} (${tool.title})`,
+                `Mode: ${TOOLS[tool.name].readOnly ? 'Read-only (readOnlyHint: true)' : 'Writes state (readOnlyHint: false)'}`,
+                'Scope: closed to the Twiggy contest catalogue and your user state (openWorldHint: false)',
+              ],
+            },
+          ],
+        },
+        {
+          id: 'sentences',
+          heading: 'Two sentences a person might say',
+          blocks: [
+            { type: 'ul', items: guide.sentences },
+          ],
+        },
+        {
+          id: 'input',
+          heading: 'Input',
+          blocks: tool.input.length
+            ? [
+                {
+                  type: 'table',
+                  headers: ['Name', 'Type', 'Required', 'Limits', 'Default'],
+                  rows: inputRows(tool.input),
+                },
+              ]
+            : [{ type: 'p', text: 'Takes no input arguments ({}).' }],
+        },
+        {
+          id: 'output',
+          heading: 'Output',
+          blocks: [
+            {
+              type: 'p',
+              text: 'Returned in structuredContent and JSON text content[0].text. On a rule refusal, isError is true and ok is false with a refusal object.',
+            },
+            {
+              type: 'table',
+              headers: ['Name', 'Type', 'Required', 'Limits / Notes'],
+              rows: flattenOutputFields(tool.output),
+            },
+          ],
+        },
+        {
+          id: 'example',
+          heading: 'Real example',
+          blocks: [
+            ...(example.note ? [{ type: 'p' as const, text: example.note }] : []),
+            { type: 'code', label: 'Input JSON', code: JSON.stringify(example.input, null, 2) },
+            { type: 'code', label: 'Output JSON', code: JSON.stringify(example.output, null, 2) },
+          ],
+        },
+        {
+          id: 'errors',
+          heading: 'Errors it can return',
+          blocks: [
+            {
+              type: 'table',
+              headers: ['Code', 'HTTP', 'When'],
+              rows: guide.errors.map((code) => [code, ...REFUSAL_NOTES[code]]),
+            },
+          ],
+        },
+        {
+          id: 'changes',
+          heading: 'What it changes',
+          blocks: [{ type: 'p', text: guide.changes }],
+        },
+      ],
+    };
+  });
+
+  return [overview, ...perTool];
+}
+
+function loadVoiceDoc(): DocPage | null {
+  const voicePath = path.join(process.cwd(), 'docs', 'voice.md');
+  if (!fs.existsSync(voicePath)) return null;
+  const raw = fs.readFileSync(voicePath, 'utf8');
+  return {
+    ...parseMarkdownDoc(raw, {
+      slug: 'voice',
+      href: '/docs/voice',
+      group: 'Rules and flow',
+      fallbackTitle: 'The voice of Genie',
+      fallbackDescription: 'How spoken ordering works with Google Live API, browser fallback, and code-enforced confirmation checks.',
+    }),
+    searchTerms: ['voice', 'microphone', 'gemini-4-live', 'spoken', 'hindi', 'telugu', 'hinglish'],
+  };
+}
+
 export function getDocs(): DocPage[] {
   const runs = loadEvalRuns();
   const latestRun = runs[0];
+  const voiceDoc = loadVoiceDoc();
 
   const coreBeforeTools: DocPage[] = [
     {
@@ -242,7 +509,25 @@ export function getDocs(): DocPage[] {
       href: '/docs',
       group: 'Getting started',
       title: 'Quickstart',
-      description: 'Go from zero to an inspected order in under a minute using /mcp or web chat.',
+      description: 'Pick a path by goal or go from zero to an inspected order in under a minute.',
+      goals: [
+        {
+          href: '/order',
+          title: 'Order in the browser',
+          summary: 'Open web chat with Genie, edit rules or dishes by hand, and see the 5-check bill before saying yes.',
+        },
+        {
+          href: '/assistants',
+          title: 'Connect an assistant',
+          summary: 'Copy /mcp, mint a guest token, and connect Claude, Cursor, VS Code, Gemini CLI, or MCP Inspector.',
+        },
+        {
+          href: '/docs/food-rules',
+          title: 'Understand the rules',
+          summary: 'Read how diets, 7 labelled allergens, unlabelled foods, limits, and confirmation fingerprints work in code.',
+        },
+      ],
+      searchTerms: ['quickstart', 'getting started', 'goal', 'mcp', 'local'],
       sections: [
         {
           id: 'overview',
@@ -256,7 +541,7 @@ export function getDocs(): DocPage[] {
               type: 'ol',
               items: [
                 'Create a guest bearer token via POST /api/eval/token or from the /assistants page.',
-                'Point your MCP client (Claude, Cursor, VS Code, or MCP Inspector) to /mcp with Authorization: Bearer <token>.',
+                'Point your MCP client (Claude, Cursor, VS Code, Gemini CLI, or MCP Inspector) to /mcp with Authorization: Bearer <token>.',
                 'Call search_restaurants, add_to_cart, preview_order (which returns a 10-minute confirmation_id), show the bill to the user, and call place_order after a clear yes.',
               ],
             },
@@ -285,6 +570,7 @@ export function getDocs(): DocPage[] {
       group: 'Getting started',
       title: 'Get a token',
       description: 'How guest test tokens and account API keys work, how they are hashed, and how to revoke them.',
+      searchTerms: ['token', 'bearer', 'api_token', 'eval/token', 'revoke', 'hash'],
       sections: [
         {
           id: 'guest-token',
@@ -318,7 +604,8 @@ export function getDocs(): DocPage[] {
       href: '/docs/connect-a-client',
       group: 'Getting started',
       title: 'Connect a client',
-      description: 'Streamable HTTP setup for Claude, Cursor, VS Code, and MCP Inspector.',
+      description: 'Streamable HTTP setup for Claude, Cursor, VS Code, Gemini CLI, and MCP Inspector.',
+      searchTerms: ['claude', 'cursor', 'vscode', 'gemini cli', 'httpUrl', 'inspector'],
       sections: [
         {
           id: 'protocol',
@@ -336,14 +623,15 @@ export function getDocs(): DocPage[] {
           blocks: [
             {
               type: 'p',
-              text: 'Use the interactive configurator on /assistants for copy-ready snippets and the Cursor one-click install link, or follow each client summary below:',
+              text: 'Use the interactive configurator on /assistants for copy-ready snippets, the Cursor install link, and client-specific URLs (?client=claude, cursor, vscode, gemini-cli, inspector, other):',
             },
             {
               type: 'ul',
               items: [
                 'Claude (not tested by us): Customize -> Connectors -> Add custom connector -> hosted HTTPS /mcp URL + Bearer API key.',
-                'Cursor (not tested by us): .cursor/mcp.json with "url" and "Authorization: Bearer ${env:TWIGGY_TOKEN}", or the deeplink on /assistants.',
-                'VS Code (not tested by us): .vscode/mcp.json with "type": "http" and a password prompt input.',
+                'Cursor (not tested by us): .cursor/mcp.json with "url" and "Authorization: Bearer ${env:TWIGGY_TOKEN}", or the install link on /assistants.',
+                'VS Code (not tested by us): .vscode/mcp.json with "type": "http", "url", and a password prompt input.',
+                'Gemini CLI (not tested by us): ~/.gemini/settings.json with "httpUrl" (not "url") and "headers": { "Authorization": "Bearer $TWIGGY_TOKEN" }.',
                 'MCP Inspector (tested locally): npx --yes @modelcontextprotocol/inspector@2.20.0 --cli "$TWIGGY_URL/mcp" --transport http --method tools/list --header "Authorization: Bearer $TWIGGY_TOKEN".',
               ],
             },
@@ -360,6 +648,7 @@ export function getDocs(): DocPage[] {
       group: 'Rules and flow',
       title: 'Order flow and confirmation id',
       description: 'How confirmation fingerprints bind a user yes to one exact cart, price, and profile.',
+      searchTerms: ['confirmation_id', 'fingerprint', 'preview', 'place_order', 'CART_CHANGED'],
       sections: [
         {
           id: 'steps',
@@ -398,6 +687,7 @@ export function getDocs(): DocPage[] {
       group: 'Rules and flow',
       title: 'Food rules',
       description: 'Diets, 7 labelled allergens, unlabelled allergies, and how conversation bans pile up.',
+      searchTerms: ['diet', 'allergens', 'unlabelled', 'veg', 'jain', 'eggetarian', 'nonveg', 'peanut'],
       sections: [
         {
           id: 'diets',
@@ -444,6 +734,7 @@ export function getDocs(): DocPage[] {
       group: 'Rules and flow',
       title: 'Budget and the second question',
       description: 'Per-dish limits, order totals, profile budgets, and the ₹2,000 double confirmation.',
+      searchTerms: ['budget', 'max_price', 'max_total', '2000', 'SECOND_CONFIRMATION_NEEDED'],
       sections: [
         {
           id: 'limits-in-chat',
@@ -473,6 +764,7 @@ export function getDocs(): DocPage[] {
       group: 'Rules and flow',
       title: 'Arrival time',
       description: 'How delivery ETA is calculated from prep_minutes and coordinates.',
+      searchTerms: ['eta', 'travel', 'haversine', 'city_middle', 'prep_minutes'],
       sections: [
         {
           id: 'formula',
@@ -496,6 +788,7 @@ export function getDocs(): DocPage[] {
       group: 'Rules and flow',
       title: 'Order status and cancelling',
       description: 'Time-driven simulator stages, cancellation rules, and live SSE streaming.',
+      searchTerms: ['status', 'PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'SSE'],
       sections: [
         {
           id: 'lifecycle',
@@ -520,12 +813,14 @@ export function getDocs(): DocPage[] {
         },
       ],
     },
+    ...(voiceDoc ? [voiceDoc] : []),
     {
       slug: 'errors',
       href: '/docs/errors',
       group: 'Reference',
       title: 'Errors',
       description: 'Every refusal code and web chat error code returned by Twiggy.',
+      searchTerms: [...REFUSAL_CODES, ...CHAT_ERROR_CODES],
       sections: [
         {
           id: 'refusal-codes',
@@ -556,29 +851,33 @@ export function getDocs(): DocPage[] {
       href: '/docs/limits',
       group: 'Reference',
       title: 'Limits',
-      description: 'Hard numeric limits read directly from src/contract/policy.ts.',
+      description: 'Every numeric limit and what happens when it is hit, read from src/contract/policy.ts, src/contract/chat.ts, and src/agent/turn.ts.',
+      searchTerms: ['limits', 'rate limit', 'budget', '20', '2000', '60', '120', '500', '45s', '8 steps'],
       sections: [
         {
           id: 'policy-constants',
-          heading: 'Policy constants',
+          heading: 'Code-enforced limits',
           blocks: [
             {
               type: 'table',
-              headers: ['Rule', 'Limit'],
+              headers: ['Limit', 'Number', 'What happens when reached'],
               rows: [
-                ['Max quantity per dish', `${MAX_QUANTITY}`],
-                ['Max profile budget', `₹${MAX_PROFILE_BUDGET.toLocaleString('en-IN')}`],
-                ['Second confirmation threshold', `₹${ASK_AGAIN_ABOVE.toLocaleString('en-IN')}`],
-                ['Confirmation id lifetime', `${CONFIRMATION_MINUTES} minutes`],
-                ['Group link lifetime', `${GROUP_HOURS} hours`],
-                ['Max friends per group', `${MAX_FRIENDS}`],
-                ['Web chat messages per user per 24h', `${CHAT_MESSAGES_PER_DAY}`],
-                ['Max chat message length', `${MAX_MESSAGE_CHARS} characters`],
-                ['Search default / max restaurants', `${DEFAULT_SEARCH_RESTAURANTS} / ${MAX_SEARCH_RESTAURANTS}`],
-                ['Dishes shown per restaurant in search', `${DISHES_PER_RESTAURANT}`],
-                ['Spicy minimum / Mild maximum', `${SPICY_MINIMUM}+ / 0..${MILD_MAXIMUM}`],
-                ['Order history returned by GET /api/orders', `${ORDER_HISTORY_LIMIT}`],
-                ['Test token rate limit', `${TEST_TOKENS_PER_WINDOW} tokens / ${TEST_TOKEN_WINDOW_MINUTES} minutes per IP`],
+                ['Max quantity per dish', `${MAX_QUANTITY}`, 'add_to_cart and update_cart_item refuse with INVALID_INPUT.'],
+                ['Max profile budget', `₹${MAX_PROFILE_BUDGET.toLocaleString('en-IN')}`, 'Profile update and token minting refuse with INVALID_INPUT.'],
+                ['Second confirmation threshold', `₹${ASK_AGAIN_ABOVE.toLocaleString('en-IN')}`, 'First place_order refuses with SECOND_CONFIRMATION_NEEDED and returns a stage-2 confirmation_id.'],
+                ['Confirmation id lifetime', `${CONFIRMATION_MINUTES} minutes`, 'place_order refuses with CONFIRMATION_EXPIRED; call preview_order again.'],
+                ['Group link lifetime', `${GROUP_HOURS} hours`, 'Group join/view stops working and returns NOT_FOUND.'],
+                ['Max friends per group', `${MAX_FRIENDS}`, 'New friends trying to join receive INVALID_INPUT.'],
+                ['Web chat messages per 24h', `${CHAT_MESSAGES_PER_DAY} per user`, 'POST /api/chat returns DAILY_LIMIT; manual browse, search, cart, and order keep working.'],
+                ['Max chat message length', `${MAX_MESSAGE_CHARS} characters`, 'POST /api/chat rejects longer messages with INVALID_INPUT.'],
+                ['Agent steps per chat turn', '8 steps', 'Genie stops after 8 model steps and emits STEP_LIMIT if no question, receipt, or order completed.'],
+                ['Agent answer timeout', '45 seconds', 'Genie aborts the model run and emits TIME_LIMIT.'],
+                ['Search restaurants returned', `${DEFAULT_SEARCH_RESTAURANTS} default / ${MAX_SEARCH_RESTAURANTS} max`, 'More than 20 requested is refused with INVALID_INPUT.'],
+                ['Dishes shown per restaurant in search', `${DISHES_PER_RESTAURANT}`, 'At most 5 top-ranked fitting dishes per kitchen appear in search_restaurants; call get_menu for all 25.'],
+                ['Spice levels (spicy / mild)', `${SPICY_MINIMUM}+ spicy / 0..${MILD_MAXIMUM} mild`, 'Filters dishes by spice_level in search_restaurants.'],
+                ['Order history returned', `${ORDER_HISTORY_LIMIT} orders`, 'GET /api/orders returns up to the newest 50 orders for the user.'],
+                ['Test token creation rate limit', `${TEST_TOKENS_PER_WINDOW} / ${TEST_TOKEN_WINDOW_MINUTES} min per IP`, 'POST /api/eval/token answers HTTP 429 RATE_LIMITED until the window slides.'],
+                ['Sign-in retry rate limit', '3 tries / 10 s', 'Better Auth locks sign-in attempts per email address on repeated wrong passwords.'],
               ],
             },
           ],
@@ -591,6 +890,7 @@ export function getDocs(): DocPage[] {
       group: 'Reference',
       title: 'Group orders',
       description: 'Shared # links, per-person dietary checks, and host-only checkout.',
+      searchTerms: ['group', 'friends', 'host', 'link_hash'],
       sections: [
         {
           id: 'how-group-works',
@@ -616,6 +916,7 @@ export function getDocs(): DocPage[] {
       group: 'Reference',
       title: 'Evals',
       description: 'End-to-end agent evaluation across 40 sample intents and 8 multi-turn conversations.',
+      searchTerms: ['evals', 'haiku', 'gemini', 'regrade', '40 intents'],
       sections: [
         {
           id: 'suite-overview',
@@ -637,11 +938,57 @@ export function getDocs(): DocPage[] {
       ],
     },
     {
+      slug: 'questions-and-problems',
+      href: '/docs/questions-and-problems',
+      group: 'Reference',
+      title: 'Questions and problems',
+      description: 'Answers to common questions about dishes, allergies, confirmation ids, and reporting issues.',
+      searchTerms: ['faq', 'questions', 'problems', 'issues', 'report', 'same name', 'city_middle'],
+      sections: [
+        {
+          id: 'common-questions',
+          heading: 'Common questions',
+          blocks: [
+            {
+              type: 'ul',
+              items: [
+                'Why do two dishes have the same name at one restaurant? The contest dataset has 739 duplicate dish names inside the same kitchen with different prices (such as Regular vs Large). Always pass `dish_id` (like `D2114`), never a name string.',
+                'Why does Twiggy ask before adding an unlabelled allergy like mustard or sesame? The dataset labels only 7 allergens (`dairy`, `egg`, `gluten`, `peanut`, `shellfish`, `soy`, `tree_nut`). Twiggy never guesses or calls a dish "safe" for unlabelled foods.',
+                'Why are restaurant descriptions missing from search and menus? Eight descriptions in the dataset carry prompt injections. `toRestaurantCard()` drops `description`, `lat`, and `lng` before any tool or API route responds.',
+                'Why does ETA say "city_middle" for guests? Guest and `/api/eval/token` profiles have no map coordinates, so `deliveryPoint()` measures straight-line travel from the mean coordinates of that city’s 20 restaurants.',
+                'Why did my confirmation_id fail with CART_CHANGED? Any cart edit, profile save, group update, or refused preview increments `cart.version`, invalidating earlier ids even if you undo the edit.',
+                'Why does a spoken "yes" still ask me to tap on screen in fallback mode? Only the live voice path verifies that the bill was read aloud to the end within 20 seconds. In browser-microphone mode, a spoken yes highlights the Yes button instead of placing an order.',
+              ],
+            },
+          ],
+        },
+        {
+          id: 'report-problem',
+          heading: 'Report a problem',
+          blocks: [
+            {
+              type: 'p',
+              text: `No private email address is published on the site. If you hit a server error ending in (Request <id>), note that request id and open an issue at ${ISSUES_URL} (available once the repository is public at submission).`,
+            },
+            {
+              type: 'links',
+              items: [
+                { href: '/assistants?client=other#troubleshooting', label: 'MCP client troubleshooting', note: '401, expired tokens, field names, and rate limits' },
+                { href: '/docs/errors', label: 'All refusal and chat error codes', note: 'Exact HTTP status and recovery steps' },
+                { href: '/status', label: 'Live system status', note: 'Run real Web, Database, and /mcp checks now' },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
       slug: 'changelog',
       href: '/docs/changelog',
       group: 'Reference',
       title: 'Changelog',
       description: 'Milestones across the build window from core commerce to the public site.',
+      searchTerms: ['changelog', 'releases', 'commits'],
       sections: [
         {
           id: 'releases',
@@ -668,9 +1015,12 @@ export function getDocNav(): DocNavEntry[] {
   return getDocs().map((doc) => ({
     slug: doc.slug,
     href: doc.href,
+    mdHref: `/raw/docs/${doc.slug}.md`,
     group: doc.group,
+    subgroup: doc.subgroup,
     title: doc.title,
     headings: doc.sections.map((s) => ({ id: s.id, heading: s.heading })),
+    searchTerms: doc.searchTerms ?? [],
   }));
 }
 
@@ -686,9 +1036,12 @@ export function findDoc(slugParts: string[] | undefined): {
   const toNav = (d: DocPage): DocNavEntry => ({
     slug: d.slug,
     href: d.href,
+    mdHref: `/raw/docs/${d.slug}.md`,
     group: d.group,
+    subgroup: d.subgroup,
     title: d.title,
     headings: d.sections.map((s) => ({ id: s.id, heading: s.heading })),
+    searchTerms: d.searchTerms ?? [],
   });
   return {
     doc: docs[index]!,

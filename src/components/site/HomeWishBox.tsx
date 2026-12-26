@@ -73,7 +73,10 @@ export function HomeWishBox() {
             onKeyDown={onKeyDown}
           />
           <div className="site-say-bar">
-            <span className="soft">Opens /order with your wish filled in.</span>
+            <span className="soft">Opens web chat with this.</span>
+            {text.length > 400 && (
+              <span className="site-char-count" aria-live="polite">{text.length} / 500</span>
+            )}
             <button
               type="submit"
               className={`btn live ${ready ? 'ready' : ''}`}

@@ -1,21 +1,41 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
 import { createGuestToken } from '@/components/lib/api';
 import { ALLERGENS, CITIES, DIETS, type Allergen, type City, type Diet } from '@/contract';
+import {
+  CHAT_MESSAGES_PER_DAY,
+  TEST_TOKEN_LIFETIME_END,
+  TEST_TOKEN_WINDOW_MINUTES,
+  TEST_TOKENS_PER_WINDOW,
+} from '@/contract/policy';
 import { CopyButton } from './CopyButton';
 
-type ClientId = 'claude' | 'cursor' | 'vscode' | 'inspector';
+type ClientId = 'claude' | 'cursor' | 'vscode' | 'gemini-cli' | 'inspector' | 'other';
 
-const TABS: { id: ClientId; label: string; tested: boolean }[] = [
-  { id: 'claude', label: 'Claude', tested: false },
-  { id: 'cursor', label: 'Cursor', tested: false },
-  { id: 'vscode', label: 'VS Code', tested: false },
-  { id: 'inspector', label: 'MCP Inspector', tested: true },
+const TABS: { id: ClientId; label: string }[] = [
+  { id: 'claude', label: 'Claude' },
+  { id: 'cursor', label: 'Cursor' },
+  { id: 'vscode', label: 'VS Code' },
+  { id: 'gemini-cli', label: 'Gemini CLI' },
+  { id: 'inspector', label: 'MCP Inspector' },
+  { id: 'other', label: 'Other clients' },
 ];
 
+const DIET_LABELS: Record<Diet, string> = {
+  veg: 'Vegetarian',
+  jain: 'Jain',
+  eggetarian: 'Eggetarian',
+  nonveg: 'Non-veg',
+};
+
 const DOCS_DATE = '25 December 2026';
+
+function isClientId(value: string | null): value is ClientId {
+  return TABS.some((t) => t.id === value);
+}
 
 function toBase64(text: string): string {
   const bytes = new TextEncoder().encode(text);
@@ -26,32 +46,81 @@ function toBase64(text: string): string {
 
 const noopSubscribe = () => () => {};
 
-export function AssistantsClient({ defaultOrigin }: { defaultOrigin: string }) {
+type FirstTry = {
+  city: string;
+  cityDishes: number;
+  fittingDishes: number;
+  restaurantId: string;
+  restaurantName: string;
+  dishId: string;
+  dishName: string;
+  total: number;
+  etaMinutes: number;
+};
+
+export function AssistantsClient({
+  defaultOrigin,
+  toolCount,
+  firstTry,
+}: {
+  defaultOrigin: string;
+  toolCount: number;
+  firstTry: FirstTry;
+}) {
+  const searchParams = useSearchParams();
   const origin = useSyncExternalStore(noopSubscribe, () => window.location.origin, () => defaultOrigin);
-  const [tab, setTab] = useState<ClientId>('claude');
+
+  const paramClient = searchParams.get('client');
+  const [localTab, setLocalTab] = useState<ClientId>('claude');
+  const tab: ClientId = isClientId(paramClient) ? paramClient : localTab;
+
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const [city, setCity] = useState<City>(CITIES[0]);
   const [diet, setDiet] = useState<Diet>('veg');
   const [allergens, setAllergens] = useState<Allergen[]>(['peanut']);
   const [budgetText, setBudgetText] = useState('500');
+  const [budgetNote, setBudgetNote] = useState<string | null>(null);
 
   const [busy, setBusy] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [useMintedInCmd, setUseMintedInCmd] = useState(false);
 
   const mcpUrl = `${origin}/mcp`;
+
+  function selectTab(nextId: ClientId) {
+    setLocalTab(nextId);
+    const url = new URL(window.location.href);
+    url.searchParams.set('client', nextId);
+    window.history.replaceState(null, '', url.toString());
+  }
+
+  function onTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = TABS.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    selectTab(TABS[nextIndex]!.id);
+    tabRefs.current[nextIndex]?.focus();
+  }
 
   function toggleAllergen(item: Allergen) {
     setAllergens((prev) => (prev.includes(item) ? prev.filter((a) => a !== item) : [...prev, item]));
   }
 
-  async function makeToken() {
+  async function makeToken(event?: FormEvent) {
+    event?.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError(null);
     const parsedBudget = budgetText.trim() ? Number(budgetText.trim()) : null;
     if (parsedBudget !== null && (!Number.isInteger(parsedBudget) || parsedBudget <= 0 || parsedBudget > 100_000)) {
       setBusy(false);
-      setError('Budget must be a whole number between 1 and 100000, or left blank.');
+      setError('Budget must be a whole number between 1 and 100,000, or left blank for no profile budget.');
       return;
     }
     const res = await createGuestToken({
@@ -66,22 +135,6 @@ export function AssistantsClient({ defaultOrigin }: { defaultOrigin: string }) {
       return;
     }
     setToken(res.token);
-  }
-
-  function onTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      setTab(TABS[(index + 1) % TABS.length]!.id);
-    } else if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      setTab(TABS[(index - 1 + TABS.length) % TABS.length]!.id);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      setTab(TABS[0]!.id);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      setTab(TABS[TABS.length - 1]!.id);
-    }
   }
 
   // Never put a real token inside the Cursor deep link; it reads TWIGGY_TOKEN from Cursor's process environment.
@@ -118,16 +171,52 @@ export function AssistantsClient({ defaultOrigin }: { defaultOrigin: string }) {
     },
   }, null, 2);
 
-  const inspectorCmd = `export TWIGGY_URL="${origin}"\nexport TWIGGY_TOKEN="<your-token>"\nnpx --yes @modelcontextprotocol/inspector@2.20.0 \\\n  --cli "$TWIGGY_URL/mcp" --transport http \\\n  --method tools/list --header "Authorization: Bearer $TWIGGY_TOKEN"`;
+  const geminiJson = JSON.stringify({
+    mcpServers: {
+      twiggy: {
+        httpUrl: mcpUrl,
+        headers: {
+          Authorization: 'Bearer $TWIGGY_TOKEN',
+        },
+        timeout: 10000,
+      },
+    },
+  }, null, 2);
+
+  const cmdToken = useMintedInCmd && token ? token : '<your-token>';
+  const geminiAddCmd = `gemini mcp add --transport http --header "Authorization: Bearer ${cmdToken}" twiggy "${mcpUrl}"`;
+  const inspectorCmd = `export TWIGGY_URL="${origin}"\nexport TWIGGY_TOKEN="${cmdToken}"\nnpx --yes @modelcontextprotocol/inspector@2.20.0 \\\n  --cli "$TWIGGY_URL/mcp" --transport http \\\n  --method tools/list --header "Authorization: Bearer $TWIGGY_TOKEN"`;
+
+  const expiresFormatted = new Date(TEST_TOKEN_LIFETIME_END).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  });
 
   return (
     <>
+      <section className="site-band" aria-labelledby="server-address">
+        <div className="site-wrap site-stack">
+          <div className="site-band-head">
+            <h2 id="server-address">1. Server address</h2>
+            <p className="soft">
+              Streamable HTTP endpoint supporting both initialized sessions and stateless tool calls. Send your token in <code>Authorization: Bearer &lt;token&gt;</code>.
+            </p>
+          </div>
+          <div className="code">
+            <code>{mcpUrl}</code>
+            <CopyButton text={mcpUrl} what="MCP server URL" />
+          </div>
+        </div>
+      </section>
+
       <section className="site-band" aria-labelledby="token-step">
         <div className="site-wrap site-two">
-          <div className="site-stack">
-            <h2 id="token-step">1. Get a guest token</h2>
+          <form className="site-stack" onSubmit={(e) => void makeToken(e)} aria-label="Generate guest MCP token">
+            <h2 id="token-step">2. Get a token</h2>
             <p className="soft">
-              Choose the rules for a fresh guest session and generate a bearer token through <code>POST /api/eval/token</code>. Each token is shown once and stored as a SHA-256 hash on the server. Signed-in accounts can also create and revoke keys from <Link href="/profile">Profile</Link>.
+              Create a fresh guest profile and bearer token via <code>POST /api/eval/token</code>. Each token is shown once and stored as a SHA-256 hash. Signed-in accounts can create and revoke keys one session at a time on <Link href="/profile">Profile</Link>.
             </p>
             <div className="site-form-grid">
               <div className="site-control">
@@ -139,20 +228,25 @@ export function AssistantsClient({ defaultOrigin }: { defaultOrigin: string }) {
               <div className="site-control">
                 <label htmlFor="guest-diet">Diet</label>
                 <select id="guest-diet" value={diet} onChange={(e) => setDiet(e.target.value as Diet)}>
-                  {DIETS.map((d) => <option key={d} value={d}>{d}</option>)}
+                  {DIETS.map((d) => <option key={d} value={d}>{DIET_LABELS[d]}</option>)}
                 </select>
               </div>
               <div className="site-control">
-                <label htmlFor="guest-budget">Budget (rupees)</label>
+                <label htmlFor="guest-budget">Budget in ₹ (optional)</label>
                 <input
                   id="guest-budget"
                   inputMode="numeric"
                   value={budgetText}
-                  onChange={(e) => setBudgetText(e.target.value.replace(/\D/g, ''))}
-                  placeholder="500"
+                  onChange={(e) => {
+                    const cleaned = e.target.value.replace(/\D/g, '');
+                    setBudgetNote(cleaned !== e.target.value ? 'Whole rupees only (leave blank for no profile budget).' : null);
+                    setBudgetText(cleaned);
+                  }}
+                  placeholder="Blank = ₹2,000 cap only"
                 />
               </div>
             </div>
+            {budgetNote && <p className="soft">{budgetNote}</p>}
             <fieldset className="site-fieldset">
               <legend>Labelled allergens to block</legend>
               <div className="chips wrap">
@@ -171,35 +265,39 @@ export function AssistantsClient({ defaultOrigin }: { defaultOrigin: string }) {
             </fieldset>
             <div className="site-actions">
               <button
-                type="button"
+                type="submit"
                 className="btn live ready"
                 aria-busy={busy || undefined}
-                onClick={() => void makeToken()}
+                aria-disabled={busy || undefined}
               >
-                <span className="lbl">Get a guest token</span>
+                <span className="lbl">{token ? 'Mint a new guest token' : 'Get a guest token'}</span>
                 <i className="spin" aria-hidden="true" />
               </button>
             </div>
+            {token && <p className="soft">Minting again creates a separate user and replaces the token shown beside this form.</p>}
             {error && <p className="site-hint" role="alert">{error}</p>}
-          </div>
+          </form>
 
           <div className="site-card">
-            <h3>Endpoint and token</h3>
-            <p className="soft">MCP Streamable HTTP address</p>
-            <div className="code">
-              <code>{mcpUrl}</code>
-              <CopyButton text={mcpUrl} what="MCP endpoint URL" />
-            </div>
+            <h3>Your token</h3>
             {token ? (
               <div className="site-stack" role="status">
-                <p className="soft">Your guest token (shown once — works until 7 Feb 2027)</p>
+                <p className="soft">Shown once — valid until {expiresFormatted} (never saved in the browser):</p>
                 <div className="code">
                   <code>{token}</code>
                   <CopyButton text={token} what="guest bearer token" />
                 </div>
+                <label className="site-check-row">
+                  <input
+                    type="checkbox"
+                    checked={useMintedInCmd}
+                    onChange={(e) => setUseMintedInCmd(e.target.checked)}
+                  />
+                  <span>Fill this token into the Gemini CLI and Inspector commands below</span>
+                </label>
               </div>
             ) : (
-              <p className="soft">Press &ldquo;Get a guest token&rdquo; to mint a bearer token for these rules. It appears here once and is never saved in the browser.</p>
+              <p className="soft">Press &ldquo;Get a guest token&rdquo; to mint a bearer token for these food rules. A new token appears here once.</p>
             )}
           </div>
         </div>
@@ -208,9 +306,9 @@ export function AssistantsClient({ defaultOrigin }: { defaultOrigin: string }) {
       <section className="site-band" aria-labelledby="client-step">
         <div className="site-wrap site-stack">
           <div className="site-band-head">
-            <h2 id="client-step">2. Connect your client</h2>
+            <h2 id="client-step">3. Connect your client</h2>
             <p className="soft">
-              Each setup below follows the client&apos;s official documentation as read on {DOCS_DATE}. Clients we could not connect directly from this environment are marked &ldquo;Not tested by us&rdquo;.
+              Setup matches each client&apos;s official docs checked on {DOCS_DATE}. The selected tab stays in the page address (<code>?client=…</code>) so you can link directly to any setup.
             </p>
           </div>
 
@@ -218,6 +316,7 @@ export function AssistantsClient({ defaultOrigin }: { defaultOrigin: string }) {
             {TABS.map((item, idx) => (
               <button
                 key={item.id}
+                ref={(el) => { tabRefs.current[idx] = el; }}
                 type="button"
                 role="tab"
                 id={`tab-${item.id}`}
@@ -225,11 +324,10 @@ export function AssistantsClient({ defaultOrigin }: { defaultOrigin: string }) {
                 aria-controls={`panel-${item.id}`}
                 tabIndex={tab === item.id ? 0 : -1}
                 className="chip"
-                onClick={() => setTab(item.id)}
+                onClick={() => selectTab(item.id)}
                 onKeyDown={(e) => onTabKey(e, idx)}
               >
-                <span>{item.label}</span>
-                <small>{item.tested ? 'Tested locally' : 'Not tested by us'}</small>
+                {item.label}
               </button>
             ))}
           </div>
@@ -239,20 +337,20 @@ export function AssistantsClient({ defaultOrigin }: { defaultOrigin: string }) {
             role="tabpanel"
             aria-labelledby="tab-claude"
             hidden={tab !== 'claude'}
-            className="site-card site-panel"
+            className="site-card"
           >
             <div className="site-panel-head">
               <h3>Claude (Desktop &amp; Web Custom Connectors)</h3>
               <span className="site-badge">Not tested by us</span>
             </div>
             <p className="soft">
-              Source: <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" target="_blank" rel="noreferrer">Claude Help — Custom connectors using remote MCP</a> (checked {DOCS_DATE}). Claude connects from Anthropic&apos;s cloud, so use the hosted HTTPS endpoint rather than <code>127.0.0.1</code>.
+              Source: <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" target="_blank" rel="noreferrer">Claude Help — Custom connectors<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Claude connects from Anthropic&apos;s cloud, so use the hosted HTTPS URL rather than <code>127.0.0.1</code>.
             </p>
             <ol className="site-ol">
-              <li>Open Claude, go to <b>Customize</b> &rarr; <b>Connectors</b>, and click <b>Add custom connector</b> (Team/Enterprise owners add it under Organization settings first).</li>
-              <li>Paste <code>{mcpUrl}</code> as the remote MCP server URL and continue.</li>
-              <li>Choose <b>API key</b> (or Bearer authentication) and paste your token. Send as <code>Authorization: Bearer</code> (Claude adds the <code>Bearer</code> prefix itself when using the Bearer option).</li>
-              <li>In a chat, open <b>+</b> &rarr; <b>Connectors</b>, enable Twiggy, and ask for a dish.</li>
+              <li>Open Claude, go to <b>Customize</b> &rarr; <b>Connectors</b>, and select <b>Add custom connector</b> (Team/Enterprise admins add it in Organization settings first).</li>
+              <li>Paste <code>{mcpUrl}</code> as the remote MCP server URL.</li>
+              <li>Choose <b>API key</b> (Bearer authentication) and paste your token as <code>Authorization: Bearer</code>.</li>
+              <li>In a chat, open <b>+</b> &rarr; <b>Connectors</b>, turn on Twiggy, and send the first test sentence below.</li>
             </ol>
           </div>
 
@@ -269,18 +367,20 @@ export function AssistantsClient({ defaultOrigin }: { defaultOrigin: string }) {
                 <span className="site-badge">Not tested by us</span>
               </div>
               <p className="soft">
-                Source: <a href="https://cursor.com/docs/mcp/install-links" target="_blank" rel="noreferrer">Cursor MCP install links</a> &amp; <a href="https://cursor.com/guides/coding-agent-mcp" target="_blank" rel="noreferrer">MCP guide</a> (checked {DOCS_DATE}). Set <code>TWIGGY_TOKEN</code> in your shell before opening Cursor; the install link never contains a token.
+                Source: <a href="https://cursor.com/docs/mcp/install-links" target="_blank" rel="noreferrer">Cursor MCP install links<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Export <code>TWIGGY_TOKEN</code> in your shell before opening Cursor; the install link keeps your secret out of the URL.
               </p>
               <div className="site-actions">
                 <a className="btn firm" href={cursorInstallUrl}>Add Twiggy to Cursor</a>
               </div>
-              <p className="soft">Check <b>Cursor Settings &rarr; Tools &amp; MCP</b> to confirm all 9 tools appear before ordering.</p>
+              <p className="soft">Open <b>Cursor Settings &rarr; Tools &amp; MCP</b> and confirm all {toolCount} tools appear.</p>
             </div>
             <div className="site-card">
-              <h3>Or add to <code>.cursor/mcp.json</code></h3>
-              <pre className="site-pre"><code>{cursorJson}</code></pre>
-              <div className="site-actions">
-                <CopyButton text={cursorJson} label="Copy config" what="Cursor mcp.json configuration" />
+              <div className="docs-code">
+                <div className="docs-code-head">
+                  <h3><code>.cursor/mcp.json</code></h3>
+                  <CopyButton text={cursorJson} label="Copy config" what="Cursor mcp.json" />
+                </div>
+                <pre className="site-pre"><code>{cursorJson}</code></pre>
               </div>
             </div>
           </div>
@@ -298,18 +398,54 @@ export function AssistantsClient({ defaultOrigin }: { defaultOrigin: string }) {
                 <span className="site-badge">Not tested by us</span>
               </div>
               <p className="soft">
-                Source: <a href="https://code.visualstudio.com/docs/copilot/customization/mcp-servers" target="_blank" rel="noreferrer">VS Code MCP Servers documentation</a> (checked {DOCS_DATE}). Uses <code>&quot;type&quot;: &quot;http&quot;</code> and an encrypted prompt input so your token is never stored in workspace JSON.
+                Source: <a href="https://code.visualstudio.com/docs/copilot/customization/mcp-servers" target="_blank" rel="noreferrer">VS Code MCP Servers<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Uses <code>&quot;type&quot;: &quot;http&quot;</code> and a password prompt input so your token stays out of workspace files.
               </p>
               <ol className="site-ol">
-                <li>Save the JSON beside this panel into <code>.vscode/mcp.json</code> (or run <b>Chat: Open Customizations</b> &rarr; <b>MCP Servers</b> &rarr; <b>Add Server</b>).</li>
+                <li>Save the JSON beside this panel to <code>.vscode/mcp.json</code> (or run <b>MCP: Add Server</b> from the Command Palette).</li>
                 <li>When VS Code prompts for <code>twiggy-token</code>, paste your guest or profile token.</li>
               </ol>
             </div>
             <div className="site-card">
-              <h3><code>.vscode/mcp.json</code></h3>
-              <pre className="site-pre"><code>{vscodeJson}</code></pre>
-              <div className="site-actions">
-                <CopyButton text={vscodeJson} label="Copy config" what="VS Code mcp.json configuration" />
+              <div className="docs-code">
+                <div className="docs-code-head">
+                  <h3><code>.vscode/mcp.json</code></h3>
+                  <CopyButton text={vscodeJson} label="Copy config" what="VS Code mcp.json" />
+                </div>
+                <pre className="site-pre"><code>{vscodeJson}</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div
+            id="panel-gemini-cli"
+            role="tabpanel"
+            aria-labelledby="tab-gemini-cli"
+            hidden={tab !== 'gemini-cli'}
+            className="site-panel-grid"
+          >
+            <div className="site-card">
+              <div className="site-panel-head">
+                <h3>Gemini CLI</h3>
+                <span className="site-badge">Not tested by us</span>
+              </div>
+              <p className="soft">
+                Source: <a href="https://geminicli.com/docs/tools/mcp-server.md" target="_blank" rel="noreferrer">Gemini CLI MCP docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Gemini CLI uses <code>httpUrl</code> for Streamable HTTP (not <code>url</code>, which it reserves for SSE) and sends custom <code>headers</code>. Keep the server name without underscores (<code>twiggy</code>).
+              </p>
+              <div className="docs-code">
+                <div className="docs-code-head">
+                  <span className="soft">Or add via CLI</span>
+                  <CopyButton text={geminiAddCmd} label="Copy command" what="Gemini CLI add command" />
+                </div>
+                <pre className="site-pre"><code>{geminiAddCmd}</code></pre>
+              </div>
+            </div>
+            <div className="site-card">
+              <div className="docs-code">
+                <div className="docs-code-head">
+                  <h3><code>~/.gemini/settings.json</code></h3>
+                  <CopyButton text={geminiJson} label="Copy config" what="Gemini CLI settings.json" />
+                </div>
+                <pre className="site-pre"><code>{geminiJson}</code></pre>
               </div>
             </div>
           </div>
@@ -324,20 +460,241 @@ export function AssistantsClient({ defaultOrigin }: { defaultOrigin: string }) {
             <div className="site-card">
               <div className="site-panel-head">
                 <h3>MCP Inspector</h3>
-                <span className="site-badge site-badge-ok">Tested locally</span>
+                <span className="site-badge site-badge-ok">Tested locally (25 Dec 2026)</span>
               </div>
               <p className="soft">
-                Source: <a href="https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector" target="_blank" rel="noreferrer">MCP Inspector documentation</a> (checked {DOCS_DATE}). We ran <code>@modelcontextprotocol/inspector@2.20.0</code> against the local built server: both modern Streamable HTTP and legacy handshake modes list all 9 tools with zero schema errors and complete a full <code>preview_order</code> &rarr; <code>place_order</code> &rarr; <code>track_order</code> flow.
+                Source: <a href="https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector" target="_blank" rel="noreferrer">MCP Inspector docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Tested locally with <code>@modelcontextprotocol/inspector@2.20.0</code> against <code>/mcp</code>: both handshake and stateless calls listed all {toolCount} tools (0 schema errors) and placed a simulated order.
               </p>
-              <p className="soft">Run <code>npx @modelcontextprotocol/inspector</code> without <code>--cli</code> to open the browser UI and connect over Streamable HTTP with an <code>Authorization: Bearer &lt;token&gt;</code> header.</p>
+              <p className="soft">Omit <code>--cli</code> to open the browser Inspector, pick Streamable HTTP, and add an <code>Authorization: Bearer &lt;token&gt;</code> header.</p>
             </div>
             <div className="site-card">
-              <h3>CLI command</h3>
-              <pre className="site-pre"><code>{inspectorCmd}</code></pre>
-              <div className="site-actions">
-                <CopyButton text={inspectorCmd} label="Copy command" what="MCP Inspector CLI command" />
+              <div className="docs-code">
+                <div className="docs-code-head">
+                  <h3>CLI check</h3>
+                  <CopyButton text={inspectorCmd} label="Copy command" what="MCP Inspector command" />
+                </div>
+                <pre className="site-pre"><code>{inspectorCmd}</code></pre>
               </div>
             </div>
+          </div>
+
+          <div
+            id="panel-other"
+            role="tabpanel"
+            aria-labelledby="tab-other"
+            hidden={tab !== 'other'}
+            className="site-card"
+          >
+            <h3>Other clients and field differences</h3>
+            <p className="soft">
+              Each client names the HTTP address field differently and keeps its config in a different place:
+            </p>
+            <div className="docs-table-wrap">
+              <table className="site-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Client</th>
+                    <th scope="col">Where its config lives</th>
+                    <th scope="col">Address field</th>
+                    <th scope="col">Auth header</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Claude (Desktop / Web)</td>
+                    <td>Customize &rarr; Connectors UI</td>
+                    <td><code>Remote MCP server URL</code></td>
+                    <td>API key (<code>Authorization: Bearer</code>)</td>
+                  </tr>
+                  <tr>
+                    <td>Cursor</td>
+                    <td><code>.cursor/mcp.json</code> or <code>~/.cursor/mcp.json</code></td>
+                    <td><code>url</code></td>
+                    <td><code>headers.Authorization</code></td>
+                  </tr>
+                  <tr>
+                    <td>VS Code</td>
+                    <td><code>.vscode/mcp.json</code></td>
+                    <td><code>url</code> (with <code>&quot;type&quot;: &quot;http&quot;</code>)</td>
+                    <td><code>headers.Authorization</code></td>
+                  </tr>
+                  <tr>
+                    <td>Gemini CLI</td>
+                    <td><code>~/.gemini/settings.json</code> or <code>.gemini/settings.json</code></td>
+                    <td><code>httpUrl</code> (<code>url</code> is SSE only)</td>
+                    <td><code>headers.Authorization</code></td>
+                  </tr>
+                  <tr>
+                    <td>MCP Inspector</td>
+                    <td>Browser UI or CLI flags</td>
+                    <td><code>--cli &quot;&lt;url&gt;&quot; --transport http</code></td>
+                    <td><code>--header &quot;Authorization: Bearer …&quot;</code></td>
+                  </tr>
+                  <tr>
+                    <td>Generic HTTP client</td>
+                    <td><code>POST /mcp</code> JSON-RPC 2.0</td>
+                    <td>Endpoint URL</td>
+                    <td><code>Authorization: Bearer &lt;token&gt;</code></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="site-stack">
+            <h3>Client status</h3>
+            <div className="docs-table-wrap">
+              <table className="site-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Client</th>
+                    <th scope="col">Connected &amp; tried by us</th>
+                    <th scope="col">Needs</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>MCP Inspector (<code>@modelcontextprotocol/inspector@2.20.0</code>)</td>
+                    <td>Yes (25 Dec 2026)</td>
+                    <td>Node.js / <code>npx</code>, server URL, bearer token</td>
+                  </tr>
+                  <tr>
+                    <td>Twiggy web chat (<code>/order</code>)</td>
+                    <td>Yes (25 Dec 2026)</td>
+                    <td>Browser only; calls <code>/mcp</code> internally</td>
+                  </tr>
+                  <tr>
+                    <td>Claude (Desktop &amp; Web)</td>
+                    <td>No (not tested by us)</td>
+                    <td>Hosted HTTPS <code>/mcp</code> URL, Custom Connector + Bearer key</td>
+                  </tr>
+                  <tr>
+                    <td>Cursor</td>
+                    <td>No (not tested by us)</td>
+                    <td>Cursor, <code>TWIGGY_TOKEN</code> env var or <code>.cursor/mcp.json</code></td>
+                  </tr>
+                  <tr>
+                    <td>VS Code</td>
+                    <td>No (not tested by us)</td>
+                    <td>VS Code with MCP support, <code>.vscode/mcp.json</code></td>
+                  </tr>
+                  <tr>
+                    <td>Gemini CLI</td>
+                    <td>No (not tested by us; not installed here)</td>
+                    <td>Gemini CLI, <code>~/.gemini/settings.json</code> with <code>httpUrl</code> &amp; <code>headers</code></td>
+                  </tr>
+                  <tr>
+                    <td>Gemini app (web &amp; mobile)</td>
+                    <td>No (not possible from India)</td>
+                    <td>Per <a href="https://support.google.com/gemini/answer/17209137" target="_blank" rel="noreferrer">Google Gemini Apps Help<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}): 18+ and in the US only, personal Google Account, History on, English</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="site-band" aria-labelledby="first-try">
+        <div className="site-wrap site-two">
+          <div className="site-stack">
+            <h2 id="first-try">4. First sentence to try</h2>
+            <p className="soft">
+              With a guest token for {firstTry.city}, vegetarian, peanut blocked, and a ₹500 budget, send this right after connecting:
+            </p>
+            <div className="code">
+              <code>Order something spicy under ₹300 that arrives in 30 minutes, no peanuts.</code>
+              <CopyButton text="Order something spicy under ₹300 that arrives in 30 minutes, no peanuts." label="Copy prompt" what="first test prompt" />
+            </div>
+            <p className="soft">
+              Or try a direct tool call in MCP Inspector: <code>search_restaurants</code> with <code>&#123;&quot;min_spice&quot;:3,&quot;max_price&quot;:300,&quot;max_eta_minutes&quot;:30&#125;</code>.
+            </p>
+          </div>
+          <div className="site-card">
+            <h3>Result to expect</h3>
+            <ul className="site-ul">
+              <li><code>search_restaurants</code> narrows {firstTry.cityDishes} {firstTry.city} dishes step by step down to {firstTry.fittingDishes} fitting dishes, ranking <code>{firstTry.restaurantName}</code> (<code>{firstTry.restaurantId}</code>) and <code>{firstTry.dishName}</code> (<code>{firstTry.dishId}</code>, ₹{firstTry.total}, {firstTry.etaMinutes} min ETA) first.</li>
+              <li><code>add_to_cart</code> adds <code>{firstTry.dishId}</code> (total ₹{firstTry.total}).</li>
+              <li><code>preview_order</code> returns the 5-check receipt, notes that the same kitchen cooks with peanut and ETA uses city middle, and issues a 10-minute <code>confirmation_id</code> without ordering yet.</li>
+              <li>Only after you reply yes does <code>place_order</code> place the simulated order with status <code>PLACED</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section className="site-band" aria-labelledby="troubleshooting">
+        <div className="site-wrap site-stack">
+          <div className="site-band-head">
+            <h2 id="troubleshooting">5. Troubleshooting</h2>
+            <p className="soft">Real answers returned by our <code>/mcp</code> and auth routes.</p>
+          </div>
+
+          <div className="site-details-list">
+            <details className="site-details">
+              <summary>401 Unauthorized (<code>Unknown, revoked or expired token</code>)</summary>
+              <div className="site-details-body">
+                <p>
+                  <code>/mcp</code> returns HTTP <code>401</code> with header <code>WWW-Authenticate: Bearer</code> when the <code>Authorization: Bearer &lt;token&gt;</code> header is missing or does not match an active row in <code>api_token</code>.
+                </p>
+                <p>
+                  Check that your client actually expands environment variables (for example <code>$TWIGGY_TOKEN</code> in Gemini CLI or <code>$&#123;env:TWIGGY_TOKEN&#125;</code> in Cursor) and includes the <code>Bearer </code> prefix. A refused token never falls back to a guest user.
+                </p>
+              </div>
+            </details>
+
+            <details className="site-details">
+              <summary>Expired or revoked token</summary>
+              <div className="site-details-body">
+                <p>
+                  Guest and account tokens expire on <code>{TEST_TOKEN_LIFETIME_END}</code>, or immediately when you click <b>End all keys</b> on <Link href="/profile">Profile</Link> (<code>DELETE /api/tokens</code>).
+                </p>
+                <p>
+                  Once expired or revoked, <code>findToken()</code> stops matching it and <code>/mcp</code> answers HTTP <code>401</code> (<code>Unknown, revoked or expired token</code>). Mint a fresh guest token above or generate a new key on <Link href="/profile">Profile</Link>.
+                </p>
+              </div>
+            </details>
+
+            <details className="site-details">
+              <summary>Tools do not show up in the client</summary>
+              <div className="site-details-body">
+                <p>
+                  Verify the transport and endpoint: Twiggy uses Streamable HTTP at <code>/mcp</code>, not stdio or SSE. In Gemini CLI, make sure you used <code>httpUrl</code> rather than <code>url</code>; in VS Code, include <code>&quot;type&quot;: &quot;http&quot;</code>; in Claude Web/Desktop, use the hosted HTTPS URL rather than <code>http://127.0.0.1</code>.
+                </p>
+                <p>
+                  Our server starts a fresh <code>McpServer</code> on every request, so both clients that send an <code>initialize</code> handshake and stateless clients get all {toolCount} tools.
+                </p>
+              </div>
+            </details>
+
+            <details className="site-details">
+              <summary>Wrong field name (<code>INVALID_INPUT</code> or <code>ignored_arguments</code>)</summary>
+              <div className="site-details-body">
+                <p>
+                  <code>renameArguments()</code> automatically maps common aliases such as <code>dishId</code> &rarr; <code>dish_id</code>, <code>qty</code> &rarr; <code>quantity</code>, <code>budget</code> &rarr; <code>max_total</code>, <code>eta</code> &rarr; <code>max_eta_minutes</code>, and <code>allergens</code> &rarr; <code>exclude_allergens</code>.
+                </p>
+                <p>
+                  If an unknown field looks like a diet, allergen, or limit (for example <code>gluten_free</code> or <code>max_calories</code>), the server refuses the call with <code>INVALID_INPUT</code> (<code>&ldquo;This tool has no argument &hellip;, so nothing was done.&rdquo;</code>) so a safety rule is never silently dropped. Harmless extra fields run normally and are listed under <code>ignored_arguments</code>.
+                </p>
+              </div>
+            </details>
+
+            <details className="site-details">
+              <summary>Too many requests (<code>429 RATE_LIMITED</code> or <code>DAILY_LIMIT</code>)</summary>
+              <div className="site-details-body">
+                <p>
+                  <code>POST /api/eval/token</code> limits each IP address to {TEST_TOKENS_PER_WINDOW} guest tokens per {TEST_TOKEN_WINDOW_MINUTES} minutes, returning HTTP <code>429</code> with <code>RATE_LIMITED</code> (<code>&ldquo;At most {TEST_TOKENS_PER_WINDOW} test tokens in {TEST_TOKEN_WINDOW_MINUTES} minutes. Try again later.&rdquo;</code>).
+                </p>
+                <p>
+                  Reuse one bearer token across a whole session instead of minting per tool call. Web chat (<code>POST /api/chat</code>) is separately capped at {CHAT_MESSAGES_PER_DAY} messages per user per 24 hours (<code>DAILY_LIMIT</code>), while direct <code>/mcp</code> tool calls have no per-minute cap.
+                </p>
+              </div>
+            </details>
+          </div>
+
+          <div className="site-actions">
+            <Link className="btn firm" href="/docs/tools">Browse the {toolCount} tool contracts</Link>
+            <Link className="btn" href="/docs/errors">All refusal &amp; error codes</Link>
+            <Link className="btn" href="/docs/questions-and-problems">Questions &amp; problems</Link>
           </div>
         </div>
       </section>

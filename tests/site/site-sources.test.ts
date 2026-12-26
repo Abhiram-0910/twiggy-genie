@@ -4,6 +4,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { describe, expect, it } from 'vitest';
 import { POST as mcpPost } from '@/app/mcp/route';
 import { GET as llmsGet } from '@/app/(web)/(site)/llms.txt/route';
+import { GET as rawDocGet } from '@/app/(web)/(site)/raw/docs/[...slug]/route';
 import { GET as robotsGet } from '@/app/(web)/(site)/robots.txt/route';
 import sitemap from '@/app/(web)/(site)/sitemap';
 import { CHAT_ERROR_CODES, publishedTools, REFUSAL_CODES, TOOLS, type ToolName } from '@/contract';
@@ -11,14 +12,23 @@ import {
   ASK_AGAIN_ABOVE,
   CHAT_MESSAGES_PER_DAY,
   CONFIRMATION_MINUTES,
+  DEFAULT_SEARCH_RESTAURANTS,
+  DISHES_PER_RESTAURANT,
   GROUP_HOURS,
   MAX_FRIENDS,
   MAX_PROFILE_BUDGET,
   MAX_QUANTITY,
+  MAX_SEARCH_RESTAURANTS,
+  MILD_MAXIMUM,
+  ORDER_HISTORY_LIMIT,
+  SPICY_MINIMUM,
+  TEST_TOKENS_PER_WINDOW,
 } from '@/contract/policy';
 import { getDocs } from '@/content/site/docs';
+import { docToMarkdown, parseMarkdownDoc } from '@/content/site/docs-markdown';
 import { loadEvalRuns } from '@/content/site/evals';
 import { getHomeData } from '@/content/site/home';
+import { readInstalledLicences } from '@/content/site/licences';
 import { TOOL_EXAMPLES } from '@/content/site/tool-examples';
 import { catalog } from '@/server/catalog';
 import { createTestUser } from '@/server/tokens';
@@ -46,7 +56,7 @@ describe('site content vs live sources', () => {
     expect(home.languages).toHaveLength(4);
   });
 
-  it('tool doc pages match live MCP tools/list exactly', async () => {
+  it('tool doc pages match live MCP tools/list and required doc sections', async () => {
     const made = await createTestUser({ city: 'Bengaluru', diet: 'veg', allergens: [], budget: 500, address: null }, '127.0.0.1');
     if (!made.ok) throw new Error(made.refusal.message);
 
@@ -73,19 +83,24 @@ describe('site content vs live sources', () => {
       expect(doc.description).toBe(live.description);
       expect(doc.description).toBe(contract.description);
 
+      const sectionIds = doc.sections.map((s) => s.id);
+      expect(sectionIds).toEqual(['what-and-when', 'sentences', 'input', 'output', 'example', 'errors', 'changes']);
+
       const inputSection = doc.sections.find((s) => s.id === 'input')!;
       const liveInputProps = Object.keys((live.inputSchema as { properties?: object }).properties ?? {});
       if (liveInputProps.length === 0) {
         expect(inputSection.blocks[0]!.type).toBe('p');
       } else {
-        const table = inputSection.blocks.find((b) => b.type === 'table') as { rows: string[][] };
+        const table = inputSection.blocks.find((b) => b.type === 'table') as { headers: string[]; rows: string[][] };
+        expect(table.headers).toEqual(['Name', 'Type', 'Required', 'Limits', 'Default']);
         expect(table.rows.map((r) => r[0])).toEqual(liveInputProps);
       }
 
       const outputSection = doc.sections.find((s) => s.id === 'output')!;
       const liveOutputProps = Object.keys((live.outputSchema as { properties?: object }).properties ?? {});
       const outTable = outputSection.blocks.find((b) => b.type === 'table') as { rows: string[][] };
-      expect(outTable.rows.map((r) => r[0])).toEqual(liveOutputProps);
+      const topOutputNames = outTable.rows.map((r) => r[0]!).filter((name) => !name.includes('.'));
+      expect(topOutputNames).toEqual(liveOutputProps);
     }
   });
 
@@ -116,9 +131,83 @@ describe('site content vs live sources', () => {
       GROUP_HOURS,
       MAX_FRIENDS,
       CHAT_MESSAGES_PER_DAY,
+      DEFAULT_SEARCH_RESTAURANTS,
+      MAX_SEARCH_RESTAURANTS,
+      DISHES_PER_RESTAURANT,
+      SPICY_MINIMUM,
+      MILD_MAXIMUM,
+      ORDER_HISTORY_LIMIT,
+      TEST_TOKENS_PER_WINDOW,
     ]) {
       expect(limitsText).toContain(String(value));
     }
+  });
+
+  it('markdown route and copy serializer match every doc page and llms.txt lists them', async () => {
+    const docs = getDocs();
+    const llms = await llmsGet().text();
+
+    for (const doc of docs) {
+      const expectedMd = docToMarkdown(doc);
+      const parts = doc.slug.split('/');
+      parts[parts.length - 1] = `${parts[parts.length - 1]}.md`;
+      const res = await rawDocGet(new Request(`http://localhost/raw/docs/${parts.join('/')}`), {
+        params: Promise.resolve({ slug: parts }),
+      });
+      expect(res.status, doc.slug).toBe(200);
+      expect(res.headers.get('content-type')).toContain('text/markdown');
+      expect(await res.text()).toBe(expectedMd);
+      expect(llms).toContain(`/raw/docs/${doc.slug}.md`);
+      expect(expectedMd).toContain(`# ${doc.title}`);
+      for (const s of doc.sections) {
+        expect(expectedMd).toContain(`## ${s.heading}`);
+      }
+    }
+  });
+
+  it('markdown parser turns docs/voice.md format into a complete DocPage', () => {
+    const sampleVoice = [
+      '# The voice of Genie',
+      '',
+      'A visitor presses one button and talks.',
+      '',
+      '## How a spoken message travels',
+      '',
+      '1. The page asks `POST /api/voice/session` for a key.',
+      '2. Audio goes to Google.',
+      '',
+      '| Text | What it is |',
+      '|---|---|',
+      '| `message` | Clean wish |',
+      '| `heard` | Full transcript |',
+    ].join('\n');
+    const parsed = parseMarkdownDoc(sampleVoice, {
+      slug: 'voice',
+      href: '/docs/voice',
+      group: 'Rules and flow',
+      fallbackTitle: 'Voice',
+      fallbackDescription: 'Voice docs',
+    });
+    expect(parsed.title).toBe('The voice of Genie');
+    expect(parsed.description).toBe('A visitor presses one button and talks.');
+    expect(parsed.sections).toHaveLength(1);
+    expect(parsed.sections[0]!.blocks.map((b) => b.type)).toEqual(['ol', 'table']);
+
+    const voiceFileExists = fs.existsSync(path.join(process.cwd(), 'docs', 'voice.md'));
+    const hasVoiceDoc = getDocs().some((d) => d.slug === 'voice');
+    expect(hasVoiceDoc).toBe(voiceFileExists);
+  });
+
+  it('installed licences match package.json dependencies and devDependencies', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    const { packages, fonts } = readInstalledLicences();
+    const expectedCount = Object.keys(pkg.dependencies).length + Object.keys(pkg.devDependencies).length;
+    expect(packages).toHaveLength(expectedCount);
+    expect(packages.every((p) => p.license && p.license !== 'not installed locally')).toBe(true);
+    expect(fonts.map((f) => f.family)).toEqual(['Archivo', 'Noto Sans Devanagari', 'Noto Sans Telugu']);
   });
 
   it('eval runs loader matches every report.json on disk', () => {
@@ -141,7 +230,11 @@ describe('site content vs live sources', () => {
   it('sitemap, robots, and llms.txt cover all site routes and tools', async () => {
     const map = sitemap();
     const urls = map.map((item) => new URL(item.url).pathname);
-    for (const required of ['/', '/how-it-works', '/safety', '/assistants', '/docs', '/evals', '/status', '/changelog', '/about', '/privacy', '/terms']) {
+    for (const required of [
+      '/', '/how-it-works', '/safety', '/assistants', '/docs', '/docs/limits',
+      '/docs/questions-and-problems', '/evals', '/status', '/changelog',
+      '/about', '/privacy', '/terms', '/licence',
+    ]) {
       expect(urls).toContain(required);
     }
     for (const name of Object.keys(TOOLS)) {

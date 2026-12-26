@@ -73,7 +73,7 @@ export default function HowItWorksPage() {
             <ul className="site-ul">
               <li><b>Edit or profile save:</b> increments <code>cart.version</code>. Even if you undo an edit back to the same dish, the old confirmation id fails with <code>CART_CHANGED</code>.</li>
               <li><b>Concurrent clicks:</b> <code>place_order</code> locks the cart row in a database transaction and writes <code>order.confirmation_hash</code> with a unique index. A second call gets <code>CONFIRMATION_USED</code> with the existing order id, never a second order.</li>
-              <li><b>Voice tap rule:</b> a spoken &ldquo;yes&rdquo; sets <code>spoken: true</code> and never places an order; the server asks you to tap the button on screen.</li>
+              <li><b>Voice confirmation rule:</b> in live voice, a spoken &ldquo;yes&rdquo; places an order only when the bill is unchanged, code&apos;s closing sentence was read aloud to the end, total is within budget and ₹2,000, and yes arrives within 20 seconds. In browser-mic fallback, spoken yes always asks for a tap on screen.</li>
             </ul>
             <div className="site-actions">
               <Link className="btn firm" href="/order">Try it in /order</Link>

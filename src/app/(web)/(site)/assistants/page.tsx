@@ -1,30 +1,30 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { Suspense } from 'react';
 import { AssistantsClient } from '@/components/site/AssistantsClient';
 import { publishedTools } from '@/contract';
+import { getHomeData } from '@/content/site/home';
 
 export const metadata: Metadata = {
   title: 'Connect an assistant',
-  description: 'Get a Twiggy MCP bearer token in one click and connect Claude, Cursor, VS Code, or MCP Inspector over Streamable HTTP.',
+  description: 'Copy Twiggy’s MCP server address, mint a bearer token, and connect Claude, Cursor, VS Code, Gemini CLI, or MCP Inspector.',
 };
 
 export default function AssistantsPage() {
   const toolCount = publishedTools().length;
+  const { firstTry } = getHomeData();
   return (
     <>
       <section className="site-wrap site-page-tight">
         <div className="site-page-head">
-          <h1 className="big">Connect in one minute</h1>
+          <h1 className="big">Connect an assistant</h1>
           <p className="site-lead">
-            Twiggy exposes {toolCount} typed MCP tools over Streamable HTTP at <code>/mcp</code>. Mint a guest token below, pick your client, and every call enforces your diet, allergies, budget, and confirmation checks on the server.
+            Twiggy exposes {toolCount} MCP tools over Streamable HTTP at <code>/mcp</code>. Copy the server address, generate a bearer token, and connect your client.
           </p>
-          <div className="site-actions">
-            <Link className="btn" href="/docs/tools">Browse the {toolCount} tool schemas</Link>
-            <Link className="btn" href="/docs/errors">Error codes</Link>
-          </div>
         </div>
       </section>
-      <AssistantsClient defaultOrigin="https://twiggy-genie-abhiram.vercel.app" />
+      <Suspense fallback={<div className="site-wrap site-page"><p className="soft">Loading assistant setup…</p></div>}>
+        <AssistantsClient defaultOrigin="https://twiggy-genie-abhiram.vercel.app" toolCount={toolCount} firstTry={firstTry} />
+      </Suspense>
     </>
   );
 }

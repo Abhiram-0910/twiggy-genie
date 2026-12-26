@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CITIES } from '@/contract';
+import { ISSUES_URL, REPO_URL } from '@/content/site/docs';
 import { catalog } from '@/server/catalog';
 
 export const metadata: Metadata = {
@@ -40,10 +41,17 @@ export default function AboutPage() {
         </div>
       </div>
 
+      <div className="site-prose">
+        <p>
+          Source code: <a href={REPO_URL} target="_blank" rel="noreferrer">{REPO_URL}<span className="vh"> (opens in new tab)</span></a>. Questions and bug reports: <a href={ISSUES_URL} target="_blank" rel="noreferrer">GitHub issues<span className="vh"> (opens in new tab)</span></a> (live once the repository is public for submission).
+        </p>
+      </div>
+
       <div className="site-actions">
         <Link className="btn firm" href="/order">Try ordering in /order</Link>
         <Link className="btn" href="/assistants">Connect an MCP client</Link>
-        <Link className="btn" href="/evals">Inspect eval runs</Link>
+        <Link className="btn" href="/licence">Licence</Link>
+        <Link className="btn" href="/privacy">Privacy</Link>
       </div>
     </section>
   );

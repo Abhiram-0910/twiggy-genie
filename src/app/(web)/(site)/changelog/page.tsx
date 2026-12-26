@@ -15,7 +15,8 @@ const RELEASES = [
       { commit: 'a455224', text: 'Moved the ordering workspace to /order with #wish= handoff so / can host the company landing page.' },
       { commit: 'ad870f3', text: 'Exported publishedTools() from src/contract/published-tools.ts and verified byte-level parity against MCP tools/list.' },
       { commit: '614e623', text: 'Added GitHub Actions CI running lint, typecheck, unit tests, and build on every push and pull request.' },
-      { commit: 'current', text: 'Built public site pages (/how-it-works, /safety, /assistants, /docs, /evals, /status, /changelog, /about, /privacy, /terms), 404, sitemap, robots, llms.txt, and OG image.' },
+      { commit: '582d772', text: 'Updated /assistants (6 tabs, Gemini CLI httpUrl, status table, troubleshooting), docs search & Markdown routes, /privacy, /terms, and /licence.' },
+      { commit: '51668f7', text: 'Added public site pages (/how-it-works, /safety, /assistants, /docs, /evals, /status, /changelog, /about, /privacy, /terms), 404, sitemap, robots, llms.txt, and OG image.' },
     ],
   },
   {

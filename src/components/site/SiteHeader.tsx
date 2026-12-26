@@ -6,7 +6,6 @@ import { GenieMark } from '@/components/parts/Genie';
 
 const PAGES = [
   { href: '/how-it-works', name: 'How it works' },
-  { href: '/safety', name: 'Safety' },
   { href: '/assistants', name: 'For assistants' },
   { href: '/docs', name: 'Docs' },
   { href: '/login', name: 'Log in' },

@@ -177,6 +177,19 @@ PORT=3001 npm run start -- --hostname 127.0.0.1
 
 Open http://127.0.0.1:3001. Without a model key you can browse, order by hand, open a group and use MCP. For Genie's chat set `GEMINI_API_KEY` (free) or `AICREDITS_API_KEY` (Haiku). With both, Gemini steps in when Haiku fails. A hosted copy also needs `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`, and `npm run db:setup` once, and again after each new migration, before the new code goes live. The mail for a forgotten password needs `MAIL_USER` and `MAIL_APP_PASSWORD` of a Gmail account. Without them that page does not exist. The names are in [.env.example](.env.example).
 
+### If something does not start
+
+| What you see | Reason | What helps |
+| --- | --- | --- |
+| The build stops with `Failed to fetch ... from Google Fonts` | The build loads three fonts and could not reach `fonts.googleapis.com` or `fonts.gstatic.com` | Check the network or the proxy and run `npm run build` again. After that the fonts lie in the build, and the start needs no network |
+| `EADDRINUSE: address already in use` | Another program uses the port | Take another one: `PORT=3005 npm run start -- --hostname 127.0.0.1`, and use it in `BASE_URL` and `UI_URL` too |
+| `Could not find a production build` | `npm run build` did not run, or stopped | Run it and read its last lines |
+| Genie answers "Genie cannot answer right now" | No model key, or the service behind it refuses the call | Set `GEMINI_API_KEY` or `AICREDITS_API_KEY` and start again. All the rest works without one |
+| `BETTER_AUTH_SECRET is not set` or `DATABASE_URL is not set` | Only a hosted copy and `npm run db:setup` need them. `npm run start` works without | Set the names from [.env.example](.env.example) |
+| "Forgot your password?" is not there | `MAIL_USER` or `MAIL_APP_PASSWORD` is missing | Set both, or do without |
+
+A request that breaks a rule is refused with a code, such as `OVER_LIMIT` or `CART_CHANGED`. [All codes, when they come and their HTTP status](docs/core-contract.md#refusal-codes)
+
 Three accounts with different food rules for a local server:
 
 ```sh

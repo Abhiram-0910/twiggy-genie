@@ -96,8 +96,8 @@ export const refuseAtLimit = (total: number, limit: number | undefined, below: n
 /** The cap with another limit on the time. Undefined leaves the one that is there, null takes it away. */
 export function withEta(cap: Cap | null, minutes: number | null | undefined): Cap | null {
   if (minutes === undefined) return cap;
-  const { max_eta_minutes: _, ...prices } = cap ?? {};
-  const next: Cap = { ...prices, ...(minutes !== null && { max_eta_minutes: minutes }) };
+  const next: Cap = { ...cap, max_eta_minutes: minutes ?? undefined };
+  if (minutes === null) delete next.max_eta_minutes;
   return Object.keys(next).length ? next : null;
 }
 export const capFor = (cap: Cap | null, dishes: number): number | undefined => (

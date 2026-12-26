@@ -80,6 +80,7 @@ test('[48.10, 48.11, 48.12, 48.13, 48.14, 48.15, 48.20, 48.23, 48.24, L12] the f
   await expect(rows.nth(2)).toContainText('₹544');
   await expect(page.locator('.stage .after')).toHaveCount(0); // the figure would lie on the list
   await expect(page.locator('ol.steps')).not.toContainText(/conf_|confirmation|twg_|Bearer/);
+  await expect(trace.locator('.icon')).toHaveCSS('rotate', '180deg'); // while it turns it is 2 px wider
   await shoot(page, 'order-20-steps');
   expect(await faults(page)).toEqual([]);
 });

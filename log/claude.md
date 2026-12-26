@@ -694,3 +694,29 @@ The expected failures of `tests/review` and `tests/ui` after the merge, 28 in vi
 | `ui/checklist` · the time of each status | 1 | to repair, D1 |
 
 The two language tests in the browser failed on port 3001 because the fixture knew only port 3000. It takes the address from `UI_URL` now.
+
+### B. The three order faults
+
+The direction changed: code acts at once only on what it knows completely, and asks about everything else.
+
+- **Cancelling** (`src/agent/which-order.ts`, D289). An order is cancelled at once only on a tap, on a yes to the one that was asked about, on known words with one open order, or on known words with the kitchen or dish of exactly one order. **This changed what 24 of our own tests demand:** "cancel my last order", "cancel the ₹272 one" and "cancel both" were acted on at once and now cost one tap.
+- **Amounts in words** (`src/agent/quantity.ts`, D290). Read only when the whole phrase is known and money, a word of a limit or the end of the sentence follows. "Under two hundred fifty near me" was read as 250 and is asked about now. Eleven sentences in `tests/agent/second-look.test.ts` changed from "read" to "asked about", never to silence.
+- **Food** (`src/agent/bans.ts`, `src/agent/unplaced.ts`, D291). A labelled food is known by its sound, so "makkhan", "panneer" and "मख्खन" need no list. Words of taste and liking are ordinary words now. The whole message has to be known and not only the clause, because "I love paneer. It makes me sick." has two.
+- Measured on Codex' 40 sentences: 8 needless questions, all about an amount (18 before), and 0 silent misses (1 before). 31 warnings of my own in four languages, written before the words were added, give 0 silent misses too. They stand in `tests/agent/wish-or-warning.test.ts`.
+- **For Codex, your files:** in `tests/review` I took away the markers of the expected failures that pass now and left what they demand as it was.
+
+### C. Voice
+
+- A bill counts as read aloud only with every dish, its number, the total and the closing question in the transcript, from three dishes on also with how many there are (`src/voice/yes.ts`, D292). If a part is missing, Genie says that he read the bill wrong and only a tap orders. **Stricter than before:** he used to ask once more.
+- The real `gemini-4-live` read bills of the code in four languages, ten in all. Its transcript was the sentence itself, apart from three lost spaces. So the check can be strict. It also shows the limit: the transcript is what the model meant to say and no proof of a sound. `docs/voice.md` says so.
+- The line on the page is compared dish by dish with its number, and by the rules that code reads in both texts (`src/voice/shown.ts`). An unknown word decides for `heard`.
+
+### D. Gaps
+
+- The time of each status on the order page and on the page of the orders, from `status_history`. On a phone the list is hidden, so the times stand in the part that folds out too.
+- A limit on the arrival time lies on the cart beside the price limit, without a migration (`Cap` in `src/domain/guard.ts`). Price and time do not push each other away, also when two chats named them.
+- `get_menu` gives `eta_minutes`, from the function of the search (`wayTo`). A friend in a group gets none, because the minutes tell something about where the host lives.
+- README: "If something does not start". The texts of a taken port and of a missing build were produced for it, the one of the fonts was read in the code of Next.js.
+- **Dead code**, `npx knip@5` and a script for styles and sentences. Removed: `trackOrder` in `src/components/lib/api.ts`, the only thing that nothing uses. No unused package, style or file: the 17 files that knip names are test files, their settings and `public/voice-mic.js`, which the browser loads by its address. Left: 16 values and 24 types that are used only inside their own file and are exported without need, and `SAMPLE_WISHES` in `src/content/site/home.ts`, which is passed on there and is Antigravity's.
+
+Question: why does the server compare the transcript when the page of the user sends it? The user can fake it only for his own order. The check is not against him. It is against a voice that read something wrong.

@@ -165,9 +165,6 @@ export async function placeOrder(confirmationId: string): Promise<Result<Order>>
 
 export const fetchOrders = () => apiFetch<{ orders: Order[] }>('/api/orders');
 
-export const trackOrder = (orderId: string) =>
-  apiFetch<Order>(`/api/orders/${encodeURIComponent(orderId)}`);
-
 export const cancelOrder = (orderId: string) =>
   apiFetch<Order>(`/api/orders/${encodeURIComponent(orderId)}/cancel`, { method: 'POST' });
 

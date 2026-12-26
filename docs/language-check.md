@@ -390,6 +390,7 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | Time it needed | लगा समय | పట్టిన సమయం |
 | About {minutes} min | लगभग {minutes} मिनट | సుమారు {minutes} నిమిషాలు |
 | Brought to | कहाँ पहुँचाया | ఎక్కడికి |
+| So far | अब तक | ఇప్పటివరకు |
 | Order number | ऑर्डर नंबर | ఆర్డర్ నంబర్ |
 | What was checked | क्या-क्या जाँचा | ఏమేం తనిఖీ చేశాం |
 | I cannot see what is in your cart right now. Please try again. | मैं अभी आपका कार्ट नहीं देख पा रहा। फिर से कोशिश कीजिए। | ఇప్పుడు మీ కార్ట్ చూడలేకపోతున్నాను. మళ్లీ ప్రయత్నించండి. |

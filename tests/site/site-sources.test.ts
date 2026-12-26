@@ -25,6 +25,7 @@ import {
   TEST_TOKENS_PER_WINDOW,
 } from '@/contract/policy';
 import { getDocs } from '@/content/site/docs';
+import { parseClientStatuses, readClientStatuses } from '@/content/site/client-status';
 import { docToMarkdown, parseMarkdownDoc } from '@/content/site/docs-markdown';
 import { loadEvalRuns } from '@/content/site/evals';
 import { getHomeData } from '@/content/site/home';
@@ -256,11 +257,32 @@ describe('site content vs live sources', () => {
     }
   });
 
+  it('client status defaults to not tried yet when docs/client-status.md is absent', () => {
+    const empty = parseClientStatuses(null);
+    expect(Object.values(empty).every((v) => v === 'not tried yet')).toBe(true);
+
+    const sample = [
+      '| Client | Tried by us |',
+      '| --- | --- |',
+      '| Claude Code | Yes (26 Dec 2026) |',
+      '| MCP Inspector | Yes (25 Dec 2026) |',
+    ].join('\n');
+    const parsed = parseClientStatuses(sample);
+    expect(parsed['claude-code']).toBe('Yes (26 Dec 2026)');
+    expect(parsed.inspector).toBe('Yes (25 Dec 2026)');
+    expect(parsed.cursor).toBe('not tried yet');
+
+    const hasFile = fs.existsSync(path.join(process.cwd(), 'docs', 'client-status.md'));
+    if (!hasFile) {
+      expect(Object.values(readClientStatuses()).every((v) => v === 'not tried yet')).toBe(true);
+    }
+  });
+
   it('sitemap, robots, and llms.txt cover all site routes and tools', async () => {
     const map = sitemap();
     const urls = map.map((item) => new URL(item.url).pathname);
     for (const required of [
-      '/', '/how-it-works', '/safety', '/assistants', '/docs', '/docs/limits',
+      '/', '/how-it-works', '/safety', '/assistants', '/docs', '/docs/claude-code', '/docs/limits',
       '/docs/questions-and-problems', '/evals', '/status', '/changelog',
       '/about', '/privacy', '/terms', '/licence',
     ]) {

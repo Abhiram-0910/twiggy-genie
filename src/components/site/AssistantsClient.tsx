@@ -11,12 +11,14 @@ import {
   TEST_TOKEN_WINDOW_MINUTES,
   TEST_TOKENS_PER_WINDOW,
 } from '@/contract/policy';
+import type { ClientStatusMap } from '@/content/site/client-status';
 import { CopyButton } from './CopyButton';
 
-type ClientId = 'claude' | 'cursor' | 'vscode' | 'gemini-cli' | 'inspector' | 'other';
+type ClientId = 'claude' | 'claude-code' | 'cursor' | 'vscode' | 'gemini-cli' | 'inspector' | 'other';
 
 const TABS: { id: ClientId; label: string }[] = [
   { id: 'claude', label: 'Claude' },
+  { id: 'claude-code', label: 'Claude Code' },
   { id: 'cursor', label: 'Cursor' },
   { id: 'vscode', label: 'VS Code' },
   { id: 'gemini-cli', label: 'Gemini CLI' },
@@ -31,7 +33,7 @@ const DIET_LABELS: Record<Diet, string> = {
   nonveg: 'Non-veg',
 };
 
-const DOCS_DATE = '25 December 2026';
+const DOCS_DATE = '26 December 2026';
 
 function isClientId(value: string | null): value is ClientId {
   return TABS.some((t) => t.id === value);
@@ -62,10 +64,12 @@ export function AssistantsClient({
   defaultOrigin,
   toolCount,
   firstTry,
+  clientStatus,
 }: {
   defaultOrigin: string;
   toolCount: number;
   firstTry: FirstTry;
+  clientStatus: ClientStatusMap;
 }) {
   const searchParams = useSearchParams();
   const origin = useSyncExternalStore(noopSubscribe, () => window.location.origin, () => defaultOrigin);
@@ -184,6 +188,19 @@ export function AssistantsClient({
   }, null, 2);
 
   const cmdToken = useMintedInCmd && token ? token : '<your-token>';
+  const claudeCodeCmd = `export TWIGGY_TOKEN="<your-token>"\nclaude mcp add --transport http twiggy "${mcpUrl}" \\\n  --header "Authorization: Bearer $TWIGGY_TOKEN"`;
+  const claudeCodeJson = JSON.stringify({
+    mcpServers: {
+      twiggy: {
+        type: 'http',
+        url: mcpUrl,
+        headers: {
+          Authorization: 'Bearer ${TWIGGY_TOKEN}',
+        },
+      },
+    },
+  }, null, 2);
+
   const geminiAddCmd = `gemini mcp add --transport http --header "Authorization: Bearer ${cmdToken}" twiggy "${mcpUrl}"`;
   const inspectorCmd = `export TWIGGY_URL="${origin}"\nexport TWIGGY_TOKEN="${cmdToken}"\nnpx --yes @modelcontextprotocol/inspector@2.20.0 \\\n  --cli "$TWIGGY_URL/mcp" --transport http \\\n  --method tools/list --header "Authorization: Bearer $TWIGGY_TOKEN"`;
 
@@ -341,7 +358,7 @@ export function AssistantsClient({
           >
             <div className="site-panel-head">
               <h3>Claude (Desktop &amp; Web Custom Connectors)</h3>
-              <span className="site-badge">Not tested by us</span>
+              <span className={`site-badge ${clientStatus.claude !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus.claude}</span>
             </div>
             <p className="soft">
               Source: <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" target="_blank" rel="noreferrer">Claude Help — Custom connectors<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Claude connects from Anthropic&apos;s cloud, so use the hosted HTTPS URL rather than <code>127.0.0.1</code>.
@@ -355,6 +372,43 @@ export function AssistantsClient({
           </div>
 
           <div
+            id="panel-claude-code"
+            role="tabpanel"
+            aria-labelledby="tab-claude-code"
+            hidden={tab !== 'claude-code'}
+            className="site-panel-grid"
+          >
+            <div className="site-card">
+              <div className="site-panel-head">
+                <h3>Claude Code (terminal)</h3>
+                <span className={`site-badge ${clientStatus['claude-code'] !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus['claude-code']}</span>
+              </div>
+              <p className="soft">
+                Source: <a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noreferrer">Claude Code MCP docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Export <code>TWIGGY_TOKEN</code> in your shell so your secret never sits inside the command or config file.
+              </p>
+              <div className="docs-code">
+                <div className="docs-code-head">
+                  <span className="soft">Add via terminal</span>
+                  <CopyButton text={claudeCodeCmd} label="Copy command" what="Claude Code add command" />
+                </div>
+                <pre className="site-pre"><code>{claudeCodeCmd}</code></pre>
+              </div>
+              <p className="soft">
+                Run <code>claude mcp list</code> to verify Twiggy connects (add <code>--scope user</code> to share across projects), or read the <Link href="/docs/claude-code">Claude Code docs page</Link>.
+              </p>
+            </div>
+            <div className="site-card">
+              <div className="docs-code">
+                <div className="docs-code-head">
+                  <h3><code>.mcp.json</code> (optional project config)</h3>
+                  <CopyButton text={claudeCodeJson} label="Copy config" what="Claude Code .mcp.json" />
+                </div>
+                <pre className="site-pre"><code>{claudeCodeJson}</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div
             id="panel-cursor"
             role="tabpanel"
             aria-labelledby="tab-cursor"
@@ -364,7 +418,7 @@ export function AssistantsClient({
             <div className="site-card">
               <div className="site-panel-head">
                 <h3>Cursor</h3>
-                <span className="site-badge">Not tested by us</span>
+                <span className={`site-badge ${clientStatus.cursor !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus.cursor}</span>
               </div>
               <p className="soft">
                 Source: <a href="https://cursor.com/docs/mcp/install-links" target="_blank" rel="noreferrer">Cursor MCP install links<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Export <code>TWIGGY_TOKEN</code> in your shell before opening Cursor; the install link keeps your secret out of the URL.
@@ -395,7 +449,7 @@ export function AssistantsClient({
             <div className="site-card">
               <div className="site-panel-head">
                 <h3>VS Code</h3>
-                <span className="site-badge">Not tested by us</span>
+                <span className={`site-badge ${clientStatus.vscode !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus.vscode}</span>
               </div>
               <p className="soft">
                 Source: <a href="https://code.visualstudio.com/docs/copilot/customization/mcp-servers" target="_blank" rel="noreferrer">VS Code MCP Servers<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Uses <code>&quot;type&quot;: &quot;http&quot;</code> and a password prompt input so your token stays out of workspace files.
@@ -426,7 +480,7 @@ export function AssistantsClient({
             <div className="site-card">
               <div className="site-panel-head">
                 <h3>Gemini CLI</h3>
-                <span className="site-badge">Not tested by us</span>
+                <span className={`site-badge ${clientStatus['gemini-cli'] !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus['gemini-cli']}</span>
               </div>
               <p className="soft">
                 Source: <a href="https://geminicli.com/docs/tools/mcp-server.md" target="_blank" rel="noreferrer">Gemini CLI MCP docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Gemini CLI uses <code>httpUrl</code> for Streamable HTTP (not <code>url</code>, which it reserves for SSE) and sends custom <code>headers</code>. Keep the server name without underscores (<code>twiggy</code>).
@@ -460,7 +514,7 @@ export function AssistantsClient({
             <div className="site-card">
               <div className="site-panel-head">
                 <h3>MCP Inspector</h3>
-                <span className="site-badge site-badge-ok">Tested locally (25 Dec 2026)</span>
+                <span className={`site-badge ${clientStatus.inspector !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus.inspector}</span>
               </div>
               <p className="soft">
                 Source: <a href="https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector" target="_blank" rel="noreferrer">MCP Inspector docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Tested locally with <code>@modelcontextprotocol/inspector@2.20.0</code> against <code>/mcp</code>: both handshake and stateless calls listed all {toolCount} tools (0 schema errors) and placed a simulated order.
@@ -505,6 +559,12 @@ export function AssistantsClient({
                     <td>Customize &rarr; Connectors UI</td>
                     <td><code>Remote MCP server URL</code></td>
                     <td>API key (<code>Authorization: Bearer</code>)</td>
+                  </tr>
+                  <tr>
+                    <td>Claude Code</td>
+                    <td><code>claude mcp add</code> or <code>.mcp.json</code></td>
+                    <td><code>url</code> (with <code>&quot;type&quot;: &quot;http&quot;</code>)</td>
+                    <td><code>--header</code> or <code>headers.Authorization</code> (<code>$&#123;TWIGGY_TOKEN&#125;</code>)</td>
                   </tr>
                   <tr>
                     <td>Cursor</td>
@@ -555,37 +615,42 @@ export function AssistantsClient({
                 <tbody>
                   <tr>
                     <td>MCP Inspector (<code>@modelcontextprotocol/inspector@2.20.0</code>)</td>
-                    <td>Yes (25 Dec 2026)</td>
+                    <td>{clientStatus.inspector}</td>
                     <td>Node.js / <code>npx</code>, server URL, bearer token</td>
                   </tr>
                   <tr>
                     <td>Twiggy web chat (<code>/order</code>)</td>
-                    <td>Yes (25 Dec 2026)</td>
+                    <td>{clientStatus['web-chat']}</td>
                     <td>Browser only; calls <code>/mcp</code> internally</td>
                   </tr>
                   <tr>
                     <td>Claude (Desktop &amp; Web)</td>
-                    <td>No (not tested by us)</td>
+                    <td>{clientStatus.claude}</td>
                     <td>Hosted HTTPS <code>/mcp</code> URL, Custom Connector + Bearer key</td>
                   </tr>
                   <tr>
+                    <td>Claude Code (terminal)</td>
+                    <td>{clientStatus['claude-code']}</td>
+                    <td><code>claude</code> CLI, <code>TWIGGY_TOKEN</code> env var, <code>/mcp</code> URL</td>
+                  </tr>
+                  <tr>
                     <td>Cursor</td>
-                    <td>No (not tested by us)</td>
+                    <td>{clientStatus.cursor}</td>
                     <td>Cursor, <code>TWIGGY_TOKEN</code> env var or <code>.cursor/mcp.json</code></td>
                   </tr>
                   <tr>
                     <td>VS Code</td>
-                    <td>No (not tested by us)</td>
+                    <td>{clientStatus.vscode}</td>
                     <td>VS Code with MCP support, <code>.vscode/mcp.json</code></td>
                   </tr>
                   <tr>
                     <td>Gemini CLI</td>
-                    <td>No (not tested by us; not installed here)</td>
+                    <td>{clientStatus['gemini-cli']}</td>
                     <td>Gemini CLI, <code>~/.gemini/settings.json</code> with <code>httpUrl</code> &amp; <code>headers</code></td>
                   </tr>
                   <tr>
                     <td>Gemini app (web &amp; mobile)</td>
-                    <td>No (not possible from India)</td>
+                    <td>{clientStatus['gemini-app']}</td>
                     <td>Per <a href="https://support.google.com/gemini/answer/17209137" target="_blank" rel="noreferrer">Google Gemini Apps Help<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}): 18+ and in the US only, personal Google Account, History on, English</td>
                   </tr>
                 </tbody>
@@ -637,7 +702,7 @@ export function AssistantsClient({
                   <code>/mcp</code> returns HTTP <code>401</code> with header <code>WWW-Authenticate: Bearer</code> when the <code>Authorization: Bearer &lt;token&gt;</code> header is missing or does not match an active row in <code>api_token</code>.
                 </p>
                 <p>
-                  Check that your client actually expands environment variables (for example <code>$TWIGGY_TOKEN</code> in Gemini CLI or <code>$&#123;env:TWIGGY_TOKEN&#125;</code> in Cursor) and includes the <code>Bearer </code> prefix. A refused token never falls back to a guest user.
+                  Check that your client actually expands environment variables (for example <code>$TWIGGY_TOKEN</code> in Claude Code or Gemini CLI, or <code>$&#123;env:TWIGGY_TOKEN&#125;</code> in Cursor) and includes the <code>Bearer </code> prefix. A refused token never falls back to a guest user.
                 </p>
               </div>
             </details>

@@ -36,6 +36,7 @@ import {
   TRAVEL_SPEED_KMH,
 } from '@/contract/policy';
 import { parseMarkdownDoc } from './docs-markdown';
+import { readClientStatuses } from './client-status';
 import { loadEvalRuns } from './evals';
 import { TOOL_EXAMPLES } from './tool-examples';
 import { catalog } from '@/server/catalog';
@@ -534,6 +535,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
   const latestRun = runs[0];
   const voiceDoc = loadVoiceDoc();
   const { repeatedGroups, distinctPriceGroups } = duplicateDishNameStats();
+  const clientStatus = readClientStatuses();
 
   const coreBeforeTools: DocPage[] = [
     {
@@ -573,7 +575,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
               type: 'ol',
               items: [
                 'Create a guest bearer token via POST /api/eval/token or from the /assistants page.',
-                'Point your MCP client (Claude, Cursor, VS Code, Gemini CLI, or MCP Inspector) to /mcp with Authorization: Bearer <token>.',
+                'Point your MCP client (Claude, Claude Code, Cursor, VS Code, Gemini CLI, or MCP Inspector) to /mcp with Authorization: Bearer <token>.',
                 'Call search_restaurants, add_to_cart, preview_order (which returns a 10-minute confirmation_id), show the bill to the user, and call place_order after a clear yes.',
               ],
             },
@@ -640,8 +642,8 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
       href: '/docs/connect-a-client',
       group: 'Getting started',
       title: 'Connect a client',
-      description: 'Streamable HTTP setup for Claude, Cursor, VS Code, Gemini CLI, and MCP Inspector.',
-      searchTerms: ['claude', 'cursor', 'vscode', 'gemini cli', 'httpUrl', 'inspector'],
+      description: 'Streamable HTTP setup for Claude, Claude Code, Cursor, VS Code, Gemini CLI, and MCP Inspector.',
+      searchTerms: ['claude', 'claude code', 'cursor', 'vscode', 'gemini cli', 'httpUrl', 'inspector'],
       sections: [
         {
           id: 'protocol',
@@ -659,22 +661,98 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
           blocks: [
             {
               type: 'p',
-              text: 'Use the interactive configurator on /assistants for copy-ready snippets, the Cursor install link, and client-specific URLs (?client=claude, cursor, vscode, gemini-cli, inspector, other):',
+              text: 'Use the interactive configurator on /assistants for copy-ready snippets, the Cursor install link, and client-specific URLs (?client=claude, claude-code, cursor, vscode, gemini-cli, inspector, other):',
             },
             {
               type: 'ul',
               items: [
-                `Claude (not tested by us): Customize -> Connectors -> Add custom connector -> hosted HTTPS ${origin}/mcp URL + Bearer API key.`,
-                `Cursor (not tested by us): .cursor/mcp.json with "url": "${origin}/mcp" and "Authorization: Bearer \${env:TWIGGY_TOKEN}", or the install link on /assistants.`,
-                `VS Code (not tested by us): .vscode/mcp.json with "type": "http", "url": "${origin}/mcp", and a password prompt input.`,
-                `Gemini CLI (not tested by us): ~/.gemini/settings.json with "httpUrl": "${origin}/mcp" (not "url") and "headers": { "Authorization": "Bearer $TWIGGY_TOKEN" }.`,
-                'MCP Inspector (tested locally): run the CLI check below with your bearer token.',
+                `Claude (${clientStatus.claude}): Customize -> Connectors -> Add custom connector -> hosted HTTPS ${origin}/mcp URL + Bearer API key.`,
+                `Claude Code (${clientStatus['claude-code']}): run claude mcp add --transport http twiggy "${origin}/mcp" --header "Authorization: Bearer $TWIGGY_TOKEN" (see /docs/claude-code).`,
+                `Cursor (${clientStatus.cursor}): .cursor/mcp.json with "url": "${origin}/mcp" and "Authorization: Bearer \${env:TWIGGY_TOKEN}", or the install link on /assistants.`,
+                `VS Code (${clientStatus.vscode}): .vscode/mcp.json with "type": "http", "url": "${origin}/mcp", and a password prompt input.`,
+                `Gemini CLI (${clientStatus['gemini-cli']}): ~/.gemini/settings.json with "httpUrl": "${origin}/mcp" (not "url") and "headers": { "Authorization": "Bearer $TWIGGY_TOKEN" }.`,
+                `MCP Inspector (${clientStatus.inspector}): run the CLI check below with your bearer token.`,
               ],
             },
             {
               type: 'code',
               label: 'MCP Inspector check',
               code: `export TWIGGY_URL="${origin}"\nexport TWIGGY_TOKEN="<your-token>"\nnpx --yes @modelcontextprotocol/inspector@2.20.0 \\\n  --cli "$TWIGGY_URL/mcp" --transport http \\\n  --method tools/list --header "Authorization: Bearer $TWIGGY_TOKEN"`,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      slug: 'claude-code',
+      href: '/docs/claude-code',
+      group: 'Getting started',
+      title: 'Claude Code',
+      description: 'Connect Twiggy’s /mcp endpoint to Claude Code in the terminal using Streamable HTTP and an environment variable for your bearer token.',
+      searchTerms: ['claude code', 'terminal', 'cli', 'mcp.json', 'TWIGGY_TOKEN', 'claude mcp add'],
+      sections: [
+        {
+          id: 'set-token',
+          heading: 'Set your token in the shell',
+          blocks: [
+            {
+              type: 'p',
+              text: 'Keep your bearer token in an environment variable (`TWIGGY_TOKEN`) instead of pasting it into a command history or committing it in project files. Mint a guest token from /docs/get-a-token or create an account key on /profile.',
+            },
+            {
+              type: 'code',
+              label: 'Export token in shell',
+              code: 'export TWIGGY_TOKEN="<your-token>"',
+            },
+          ],
+        },
+        {
+          id: 'terminal-command',
+          heading: 'Add Twiggy from the terminal',
+          blocks: [
+            {
+              type: 'p',
+              text: `Register the Streamable HTTP endpoint (${origin}/mcp) with \`claude mcp add --transport http\` (status: ${clientStatus['claude-code']}). Pass \`--scope user\` if you want Twiggy available across every project instead of only the current folder.`,
+            },
+            {
+              type: 'code',
+              label: 'Claude Code CLI',
+              code: `claude mcp add --transport http twiggy "${origin}/mcp" \\\n  --header "Authorization: Bearer $TWIGGY_TOKEN"\nclaude mcp list`,
+            },
+          ],
+        },
+        {
+          id: 'project-config',
+          heading: 'Or commit .mcp.json without secrets',
+          blocks: [
+            {
+              type: 'p',
+              text: 'Claude Code expands `${VAR}` placeholders inside `.mcp.json` at runtime, so the checked-in file never contains a real bearer token.',
+            },
+            {
+              type: 'code',
+              label: '.mcp.json',
+              code: JSON.stringify({
+                mcpServers: {
+                  twiggy: {
+                    type: 'http',
+                    url: `${origin}/mcp`,
+                    headers: {
+                      Authorization: 'Bearer ${TWIGGY_TOKEN}',
+                    },
+                  },
+                },
+              }, null, 2),
+            },
+          ],
+        },
+        {
+          id: 'verify',
+          heading: 'First check',
+          blocks: [
+            {
+              type: 'p',
+              text: 'Start a Claude Code session in the folder, confirm Twiggy appears with all 9 tools, and ask: "Order something spicy under ₹300 that arrives in 30 minutes, no peanuts." See /assistants?client=claude-code for troubleshooting.',
             },
           ],
         },

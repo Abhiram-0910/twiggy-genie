@@ -19,6 +19,9 @@ const SITE_PAGES = [
   '/safety',
   '/assistants',
   '/docs',
+  '/docs/get-a-token',
+  '/docs/connect-a-client',
+  '/docs/claude-code',
   '/docs/tools',
   '/docs/tools/search_restaurants',
   '/docs/errors',
@@ -157,7 +160,7 @@ test('home first view has <= 80 words, header <= 5 links + 1 button, footer has 
   await expect(page.locator('textarea')).toHaveValue('spicy dosa under 300');
 });
 
-test('assistants page: URL tab state, Gemini CLI httpUrl, token minting, troubleshooting', async ({ page }) => {
+test('assistants page: URL tab state, Claude Code env var, Gemini CLI httpUrl, token minting, troubleshooting', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/assistants?client=gemini-cli');
   await expect(page.getByRole('tab', { name: 'Gemini CLI' })).toHaveAttribute('aria-selected', 'true');
@@ -170,8 +173,18 @@ test('assistants page: URL tab state, Gemini CLI httpUrl, token minting, trouble
   const token = (await tokenEl.textContent()) ?? '';
   expect(token).toMatch(/^twg_/);
 
-  const claudeTab = page.getByRole('tab', { name: 'Claude' });
+  const claudeTab = page.getByRole('tab', { name: 'Claude', exact: true });
   await claudeTab.focus();
+  await page.keyboard.press('ArrowRight');
+  const claudeCodeTab = page.getByRole('tab', { name: 'Claude Code', exact: true });
+  await expect(claudeCodeTab).toBeFocused();
+  await expect(claudeCodeTab).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/\?client=claude-code/);
+  await expect(page.locator('#panel-claude-code')).toContainText('claude mcp add --transport http');
+  await expect(page.locator('#panel-claude-code')).toContainText('$TWIGGY_TOKEN');
+  await expect(page.locator('#panel-claude-code')).toContainText('${TWIGGY_TOKEN}');
+  await expect(page.locator('#panel-claude-code')).not.toContainText(token);
+
   await page.keyboard.press('ArrowRight');
   const cursorTab = page.getByRole('tab', { name: 'Cursor' });
   await expect(cursorTab).toBeFocused();

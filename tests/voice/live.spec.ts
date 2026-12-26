@@ -194,6 +194,23 @@ for (const [language, wish, change, order, says] of [
   });
 }
 
+test('the old bill still sounds when the new one is there: its reading is not taken for the new bill, and the words order', async ({ page }) => {
+  const live = await liveWorld(page, [bill(), [[['update_cart_item', { dish_id: DISH, quantity: 3 }]], [['preview_order']], 'Three it is.']]);
+  await begin(page);
+  live.voice.long = true; // 4 seconds of sound, and Google is done with it at once
+  live.hears({ understood: 'Kadai paneer.' });
+  await expect(line(page)).toHaveText('Speaking');
+  live.voice.long = false;
+  live.hears({ understood: 'Make it three.' });
+  await expect(page.getByRole('button', { name: 'Yes, order for ₹816' })).toBeEnabled();
+  await expect.poll(() => live.said.at(-1)).toContain('816');
+  await expect(line(page)).toHaveText('Listening', { timeout: 10_000 });
+  await expect.poll(() => live.reads).toEqual([{ ok: true, read: true }]);
+  live.hears({ understood: 'Place the order.' });
+  await expect(page.locator('.word')).toBeVisible();
+  expect(await live.orders()).toMatchObject([{ total: 816 }]);
+});
+
 test('D327: he changes the profile by voice; the bill ends, and the profile page shows the new value at once', async ({ page }) => {
   const live = await liveWorld(page, [bill()], { budget: 900 });
   await begin(page);

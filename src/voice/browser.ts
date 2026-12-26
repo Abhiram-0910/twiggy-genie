@@ -197,6 +197,9 @@ export async function openLive({ token, model, context, microphone, hooks }: Sta
     if (say !== null && wanted()) {
       toRead = true;
       given = message;
+      // The answer before it may still sound. Its words must not be reported as a reading of this one.
+      said = '';
+      turnOver = false;
       respond({ say });
     }
     showPhase();

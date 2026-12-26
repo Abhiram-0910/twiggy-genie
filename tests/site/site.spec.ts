@@ -474,3 +474,53 @@ test('worst-case data and mobile-native metadata hold on site pages', async ({ p
   await expect(page.locator('.docs-search-results')).toContainText('No matching tool, error code, or heading.');
   await page.keyboard.press('Escape');
 });
+
+test('phone: every column of the order status table stands inside the screen at 390 and 320', async ({ page }) => {
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/how-it-works');
+    const table = page.locator('.docs-table-wrap', { hasText: 'OUT_FOR_DELIVERY' });
+    const seen = await table.evaluate((wrap) => ({
+      sideways: wrap.scrollWidth - wrap.clientWidth,
+      right: Math.max(...[...wrap.querySelectorAll('th, td')].map((cell) => cell.getBoundingClientRect().right)),
+      edge: wrap.getBoundingClientRect().right,
+      font: parseFloat(getComputedStyle(wrap.querySelector('td')!).fontSize),
+    }));
+    expect(seen.sideways, `${width}: no scrolling sideways`).toBeLessThanOrEqual(0);
+    expect(seen.right, `${width}: last column inside`).toBeLessThanOrEqual(seen.edge);
+    expect(seen.font).toBeGreaterThanOrEqual(14);
+    await expect(table.getByRole('columnheader')).toHaveText(['Stage', 'When', 'Cancel?']);
+  }
+});
+
+test('phone: each client is a block with name, status and needs, and no name breaks in the middle', async ({ page }) => {
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/assistants');
+    const table = page.getByRole('table').filter({ hasText: 'Twiggy web chat' });
+    await expect(table.getByRole('row')).toHaveCount(9);
+    const seen = await table.evaluate((el) => {
+      const row = el.querySelector('tbody tr')!;
+      const tops = [...row.querySelectorAll('td')].map((cell) => cell.getBoundingClientRect().top);
+      // A run of letters that takes two lines was broken in the middle.
+      const broken: string[] = [];
+      const walk = document.createTreeWalker(el.querySelector('tbody')!, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) {
+        const node = walk.currentNode as Text;
+        if (node.parentElement!.closest('.vh')) continue;
+        for (const word of node.data.matchAll(/[A-Za-z0-9_]+/g)) {
+          const range = document.createRange();
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) broken.push(word[0]);
+        }
+      }
+      return { stacked: tops[0]! < tops[1]! && tops[1]! < tops[2]!, broken, sideways: document.documentElement.scrollWidth - window.innerWidth };
+    });
+    expect(seen, `${width}`).toEqual({ stacked: true, broken: [], sideways: 0 });
+  }
+  // On a desktop it stays one row for each client, and the browser's own parts are dark.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole('table').filter({ hasText: 'Twiggy web chat' }).locator('td').first()).toHaveCSS('display', 'table-cell');
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+});

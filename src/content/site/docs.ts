@@ -666,7 +666,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
                 `Claude Code (${clientStatus['claude-code']}): run claude mcp add --transport http twiggy "${origin}/mcp" --header "Authorization: Bearer $TWIGGY_TOKEN" (see /docs/claude-code).`,
                 `Cursor (${clientStatus.cursor}): .cursor/mcp.json with "url": "${origin}/mcp" and "Authorization: Bearer \${env:TWIGGY_TOKEN}", or the install link on /assistants.`,
                 `VS Code (${clientStatus.vscode}): .vscode/mcp.json with "type": "http", "url": "${origin}/mcp", and a password prompt input.`,
-                `Gemini CLI (${clientStatus['gemini-cli']}): ~/.gemini/settings.json with "httpUrl": "${origin}/mcp" (not "url") and "headers": { "Authorization": "Bearer $TWIGGY_TOKEN" }.`,
+                `Gemini CLI (${clientStatus['gemini-cli']}): ~/.gemini/settings.json with "httpUrl": "${origin}/mcp" and "headers": { "Authorization": "Bearer $TWIGGY_TOKEN" }.`,
                 `MCP Inspector (${clientStatus.inspector}): run the CLI check below. Its first line waits for your token and shows nothing while you paste it, so the token stays out of your shell history.`,
               ],
             },

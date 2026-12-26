@@ -93,7 +93,7 @@ export default function HowItWorksPage() {
                   <tr><td><code>PLACED</code></td><td>0 to {STATUS_SECONDS.accepted - 1}s</td><td>yes</td></tr>
                   <tr><td><code>ACCEPTED</code></td><td>{STATUS_SECONDS.accepted} to {STATUS_SECONDS.preparing - 1}s</td><td>yes</td></tr>
                   <tr><td><code>PREPARING</code></td><td>{STATUS_SECONDS.preparing} to {STATUS_SECONDS.driving - 1}s</td><td>no</td></tr>
-                  <tr><td><code>OUT_FOR_DELIVERY</code></td><td>{STATUS_SECONDS.driving} to {STATUS_SECONDS.delivered - 1}s</td><td>no</td></tr>
+                  <tr><td><code>OUT_FOR_<wbr />DELIVERY</code></td><td>{STATUS_SECONDS.driving} to {STATUS_SECONDS.delivered - 1}s</td><td>no</td></tr>
                   <tr><td><code>DELIVERED</code></td><td>{STATUS_SECONDS.delivered}s+</td><td>no</td></tr>
                 </tbody>
               </table>

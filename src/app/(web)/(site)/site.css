@@ -209,8 +209,22 @@ html:has(> .site), body.site { overflow-x: clip; }
 .site-table th { color: var(--ash); font-weight: 700; }
 .site-table tr:last-child td { border-bottom: 0; }
 .site-table td code { font-variant-numeric: tabular-nums; }
-.docs-main .docs-table-wrap td:first-child code,
-.site-two .docs-table-wrap td:first-child code { overflow-wrap: normal; white-space: nowrap; }
+.docs-main .docs-table-wrap td:first-child code { overflow-wrap: normal; white-space: nowrap; }
+/* Beside a card there is little room: a name breaks only where the page says so (<wbr>). */
+.site-two .docs-table-wrap td:first-child code { overflow-wrap: normal; }
+@media (max-width: 39.99rem) {
+  .site-two .site-table th, .site-two .site-table td { padding-inline: .5rem; }
+  .site-two .site-table td:not(:first-child) { white-space: nowrap; }
+  /* Each row becomes a block. The roles in the markup keep it a table for screen readers. */
+  .site-table-blocks, .site-table-blocks tbody, .site-table-blocks tr, .site-table-blocks td { display: block; }
+  .site-table-blocks thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .site-table-blocks tr { padding: .9rem 1rem; border-bottom: 1px solid var(--edge); }
+  .site-table-blocks tr:last-child { border-bottom: 0; }
+  .site-table-blocks td { padding: 0; border: 0; }
+  .site-table-blocks td:first-child { font-weight: 700; }
+  .site-table-blocks td[data-label] { margin-top: .4rem; }
+  .site-table-blocks td[data-label]::before { content: attr(data-label) ": "; color: var(--ash); }
+}
 
 /* Docs 3-column layout */
 .docs-layout {

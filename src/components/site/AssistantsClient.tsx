@@ -201,7 +201,7 @@ export function AssistantsClient({
     },
   }, null, 2);
 
-  const geminiAddCmd = `${readToken}\ngemini mcp add --transport http \\\n  --header "Authorization: Bearer $TWIGGY_TOKEN" twiggy "${mcpUrl}"`;
+  const geminiAddCmd = `${readToken}\ngemini mcp add --scope user --transport http \\\n  --header "Authorization: Bearer $TWIGGY_TOKEN" twiggy "${mcpUrl}"`;
   const inspectorCmd = `${readToken}\nexport TWIGGY_URL="${origin}"\nnpx --yes @modelcontextprotocol/inspector@2.20.0 \\\n  --cli "$TWIGGY_URL/mcp" --transport http \\\n  --method tools/list --header "Authorization: Bearer $TWIGGY_TOKEN"`;
 
   const expiresFormatted = new Date(TEST_TOKEN_LIFETIME_END).toLocaleDateString('en-IN', {
@@ -210,6 +210,17 @@ export function AssistantsClient({
     year: 'numeric',
     timeZone: 'Asia/Kolkata',
   });
+
+  const clients = [
+    { name: <>MCP Inspector (<code>@modelcontextprotocol/<wbr />inspector@2.20.0</code>)</>, status: clientStatus.inspector, needs: <>Node.js / <code>npx</code>, server URL, bearer token</> },
+    { name: <>Twiggy web chat (<code>/order</code>)</>, status: clientStatus['web-chat'], needs: <>Browser only; calls <code>/mcp</code> internally</> },
+    { name: <>Claude (Desktop &amp; Web)</>, status: clientStatus.claude, needs: <>Hosted HTTPS <code>/mcp</code> URL, Custom Connector + Bearer key</> },
+    { name: <>Claude Code (terminal)</>, status: clientStatus['claude-code'], needs: <><code>claude</code> CLI, <code>TWIGGY_TOKEN</code> env var, <code>/mcp</code> URL</> },
+    { name: <>Cursor</>, status: clientStatus.cursor, needs: <>Cursor, <code>TWIGGY_TOKEN</code> env var or <code>.cursor/mcp.json</code></> },
+    { name: <>VS Code</>, status: clientStatus.vscode, needs: <>VS Code with MCP support, <code>.vscode/mcp.json</code></> },
+    { name: <>Gemini CLI</>, status: clientStatus['gemini-cli'], needs: <>Gemini CLI, <code>~/.gemini/settings.json</code> with <code>httpUrl</code> &amp; <code>headers</code></> },
+    { name: <>Gemini app (web &amp; mobile)</>, status: clientStatus['gemini-app'], needs: <>Per <a href="https://support.google.com/gemini/answer/17209137" target="_blank" rel="noreferrer">Google Gemini Apps Help<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}): 18+ and in the US only, personal Google Account, History on, English</> },
+  ];
 
   return (
     <>
@@ -476,7 +487,7 @@ export function AssistantsClient({
                 <span className={`site-badge ${clientStatus['gemini-cli'] !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus['gemini-cli']}</span>
               </div>
               <p className="soft">
-                Source: <a href="https://geminicli.com/docs/tools/mcp-server.md" target="_blank" rel="noreferrer">Gemini CLI MCP docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Gemini CLI uses <code>httpUrl</code> for Streamable HTTP (not <code>url</code>, which it reserves for SSE) and sends custom <code>headers</code>. Keep the server name without underscores (<code>twiggy</code>).
+                Source: <a href="https://geminicli.com/docs/tools/mcp-server.md" target="_blank" rel="noreferrer">Gemini CLI MCP docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). <code>httpUrl</code> is its field for Streamable HTTP, and it sends custom <code>headers</code>. It starts MCP servers only in a folder that you trust. Keep the server name without underscores (<code>twiggy</code>). The command saves your token in <code>~/.gemini/settings.json</code>; with the JSON beside it, that file holds only the name of the variable.
               </p>
               <div className="docs-code">
                 <div className="docs-code-head">
@@ -574,7 +585,7 @@ export function AssistantsClient({
                   <tr>
                     <td>Gemini CLI</td>
                     <td><code>~/.gemini/settings.json</code> or <code>.gemini/settings.json</code></td>
-                    <td><code>httpUrl</code> (<code>url</code> is SSE only)</td>
+                    <td><code>httpUrl</code></td>
                     <td><code>headers.Authorization</code></td>
                   </tr>
                   <tr>
@@ -597,55 +608,22 @@ export function AssistantsClient({
           <div className="site-stack">
             <h3>Client status</h3>
             <div className="docs-table-wrap">
-              <table className="site-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Client</th>
-                    <th scope="col">Connected &amp; tried by us</th>
-                    <th scope="col">Needs</th>
+              <table className="site-table site-table-blocks" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">Client</th>
+                    <th scope="col" role="columnheader">Connected &amp; tried by us</th>
+                    <th scope="col" role="columnheader">Needs</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr>
-                    <td>MCP Inspector (<code>@modelcontextprotocol/inspector@2.20.0</code>)</td>
-                    <td>{clientStatus.inspector}</td>
-                    <td>Node.js / <code>npx</code>, server URL, bearer token</td>
-                  </tr>
-                  <tr>
-                    <td>Twiggy web chat (<code>/order</code>)</td>
-                    <td>{clientStatus['web-chat']}</td>
-                    <td>Browser only; calls <code>/mcp</code> internally</td>
-                  </tr>
-                  <tr>
-                    <td>Claude (Desktop &amp; Web)</td>
-                    <td>{clientStatus.claude}</td>
-                    <td>Hosted HTTPS <code>/mcp</code> URL, Custom Connector + Bearer key</td>
-                  </tr>
-                  <tr>
-                    <td>Claude Code (terminal)</td>
-                    <td>{clientStatus['claude-code']}</td>
-                    <td><code>claude</code> CLI, <code>TWIGGY_TOKEN</code> env var, <code>/mcp</code> URL</td>
-                  </tr>
-                  <tr>
-                    <td>Cursor</td>
-                    <td>{clientStatus.cursor}</td>
-                    <td>Cursor, <code>TWIGGY_TOKEN</code> env var or <code>.cursor/mcp.json</code></td>
-                  </tr>
-                  <tr>
-                    <td>VS Code</td>
-                    <td>{clientStatus.vscode}</td>
-                    <td>VS Code with MCP support, <code>.vscode/mcp.json</code></td>
-                  </tr>
-                  <tr>
-                    <td>Gemini CLI</td>
-                    <td>{clientStatus['gemini-cli']}</td>
-                    <td>Gemini CLI, <code>~/.gemini/settings.json</code> with <code>httpUrl</code> &amp; <code>headers</code></td>
-                  </tr>
-                  <tr>
-                    <td>Gemini app (web &amp; mobile)</td>
-                    <td>{clientStatus['gemini-app']}</td>
-                    <td>Per <a href="https://support.google.com/gemini/answer/17209137" target="_blank" rel="noreferrer">Google Gemini Apps Help<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}): 18+ and in the US only, personal Google Account, History on, English</td>
-                  </tr>
+                <tbody role="rowgroup">
+                  {clients.map(({ name, status, needs }, idx) => (
+                    <tr key={idx} role="row">
+                      <td role="cell">{name}</td>
+                      <td role="cell" data-label="Tried by us">{status}</td>
+                      <td role="cell" data-label="Needs">{needs}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -716,7 +694,7 @@ export function AssistantsClient({
               <summary><span>Tools do not show up in the client</span></summary>
               <div className="site-details-body">
                 <p>
-                  Verify the transport and endpoint: Twiggy uses Streamable HTTP at <code>/mcp</code>, not stdio or SSE. In Gemini CLI, make sure you used <code>httpUrl</code> rather than <code>url</code>; in VS Code, include <code>&quot;type&quot;: &quot;http&quot;</code>; in Claude Web/Desktop, use the hosted HTTPS URL rather than <code>http://127.0.0.1</code>.
+                  Verify the transport and endpoint: Twiggy uses Streamable HTTP at <code>/mcp</code>, not stdio or SSE. Gemini CLI keeps servers switched off in a folder that you have not trusted; in VS Code, include <code>&quot;type&quot;: &quot;http&quot;</code>; in Claude Web/Desktop, use the hosted HTTPS URL rather than <code>http://127.0.0.1</code>.
                 </p>
                 <p>
                   Our server starts a fresh <code>McpServer</code> on every request, so both clients that send an <code>initialize</code> handshake and stateless clients get all {toolCount} tools.

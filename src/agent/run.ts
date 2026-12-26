@@ -38,7 +38,9 @@ export async function runGenie(conversation: Conversation): Promise<{ token: str
   if (!userId || !profile) throw new Error('This token belongs to no user with a profile');
   const turns: GenieTurn[] = [];
   for (const message of messages) {
-    const taken = await answerIn({ userId, profile, input: { id: chat_id, message }, brain: single(model) });
+    // An answer can change it (D327).
+    const now = await loadProfile(userId) ?? profile;
+    const taken = await answerIn({ userId, profile: now, input: { id: chat_id, message }, brain: single(model) });
     if (!taken.ok) throw new Error('error' in taken ? chatError(taken.error).message : taken.refusal.message);
     turns.push(await taken.play(() => undefined));
   }

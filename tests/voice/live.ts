@@ -19,7 +19,6 @@ type Call = { understood: string; heard?: string; shown?: string; language?: str
  */
 export async function liveWorld(page: Page, scripts: Script[], over: Partial<ProfileInput> = {}) {
   const user = await newUser(over);
-  const profile = (await loadProfile(user.id))!;
   const sent: object[] = [];
   const reads: { read: boolean }[] = [];
   const said: string[] = [];
@@ -41,7 +40,7 @@ export async function liveWorld(page: Page, scripts: Script[], over: Partial<Pro
   await page.route('**/api/chat', async (route) => {
     const input = messageSchema.parse(route.request().postDataJSON());
     sent.push(input);
-    const taken = await answerIn({ userId: user.id, profile, input, brain: single(fakeModel(scripts.shift() ?? [])) });
+    const taken = await answerIn({ userId: user.id, profile: (await loadProfile(user.id))!, input, brain: single(fakeModel(scripts.shift() ?? [])) });
     if (!taken.ok) throw new Error(JSON.stringify(taken));
     const response = createUIMessageStreamResponse({
       stream: createUIMessageStream<GenieMessage>({

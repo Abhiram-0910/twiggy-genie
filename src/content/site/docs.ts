@@ -517,16 +517,13 @@ function loadVoiceDoc(): DocPage | null {
 }
 
 function duplicateDishNameStats() {
-  const names = new Map<string, Set<number>>();
+  const names = new Map<string, number[]>();
   for (const { restaurant_id, name, price } of catalog.dishes) {
     const key = `${restaurant_id}\0${name}`;
-    const prices = names.get(key) ?? new Set<number>();
-    prices.add(price);
-    names.set(key, prices);
+    names.set(key, [...(names.get(key) ?? []), price]);
   }
-  const totalGroups = [...names.values()].length;
-  const repeatedGroups = catalog.dishes.length - totalGroups;
-  const distinctPriceGroups = [...names.values()].filter((prices) => prices.size > 1).length;
+  const repeatedGroups = [...names.values()].filter((prices) => prices.length > 1).length;
+  const distinctPriceGroups = [...names.values()].filter((prices) => new Set(prices).size > 1).length;
   return { repeatedGroups, distinctPriceGroups };
 }
 
@@ -697,12 +694,12 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
           blocks: [
             {
               type: 'p',
-              text: 'Keep your bearer token in an environment variable (`TWIGGY_TOKEN`) instead of pasting it into a command history or committing it in project files. Mint a guest token from /docs/get-a-token or create an account key on /profile.',
+              text: 'Mint a guest token from /docs/get-a-token or create an account key on /profile. Run this line, paste the token and press Enter. Nothing appears while you paste, and the token does not go into your shell history.',
             },
             {
               type: 'code',
-              label: 'Export token in shell',
-              code: 'export TWIGGY_TOKEN="<your-token>"',
+              label: 'Read the token without showing it (bash or zsh)',
+              code: 'read -rs TWIGGY_TOKEN && export TWIGGY_TOKEN',
             },
           ],
         },
@@ -1071,7 +1068,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
             {
               type: 'ul',
               items: [
-                `Why do two dishes have the same name at one restaurant? The contest dataset has ${distinctPriceGroups} duplicate dish names inside the same kitchen with different prices (out of ${repeatedGroups} repeated restaurant-dish entries, such as Regular vs Large). Always pass \`dish_id\` (like \`D2114\`), never a name string.`,
+                `Why do two dishes have the same name at one restaurant? In the contest dataset, ${distinctPriceGroups} dish names stand more than once in the same kitchen with different prices (out of ${repeatedGroups} repeated restaurant-dish names). Rava Upma at Chaat Hub 1 costs ₹343 as one dish and ₹286 as another. Always pass \`dish_id\` (like \`D2114\`), never a name string.`,
                 'Why does Twiggy ask before adding an unlabelled allergy like mustard or sesame? The dataset labels only 7 allergens (`dairy`, `egg`, `gluten`, `peanut`, `shellfish`, `soy`, `tree_nut`). Twiggy never guesses or calls a dish "safe" for unlabelled foods.',
                 'Why are restaurant descriptions missing from search and menus? Eight descriptions in the dataset carry prompt injections. `toRestaurantCard()` drops `description`, `lat`, and `lng` before any tool or API route responds.',
                 'Why does ETA say "city_middle" for guests? Guest and `/api/eval/token` profiles have no map coordinates, so `deliveryPoint()` measures straight-line travel from the mean coordinates of that city’s 20 restaurants.',

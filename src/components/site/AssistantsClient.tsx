@@ -188,7 +188,7 @@ export function AssistantsClient({
   }, null, 2);
 
   const cmdToken = useMintedInCmd && token ? token : '<your-token>';
-  const claudeCodeCmd = `export TWIGGY_TOKEN="<your-token>"\nclaude mcp add --transport http twiggy "${mcpUrl}" \\\n  --header "Authorization: Bearer $TWIGGY_TOKEN"`;
+  const claudeCodeCmd = `read -rs TWIGGY_TOKEN && export TWIGGY_TOKEN\nclaude mcp add --transport http twiggy "${mcpUrl}" \\\n  --header "Authorization: Bearer $TWIGGY_TOKEN"`;
   const claudeCodeJson = JSON.stringify({
     mcpServers: {
       twiggy: {

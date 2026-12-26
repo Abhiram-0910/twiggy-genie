@@ -31,7 +31,7 @@ export default function PrivacyPage() {
           <li>Twiggy is a demonstration built and run by one person, Abhiram, for India AI Open. No real food is delivered and no money is taken.</li>
           <li>Do not enter private addresses, payment card details, or passwords you use elsewhere.</li>
           <li>Accounts store your name, email, password hash, language choice, food rules, optional coordinates, carts, chats, and simulated orders.</li>
-          <li>Bearer tokens and confirmation ids are stored only as SHA-256 hashes; test-token rate limits store an HMAC-SHA-256 hash of the caller IP. When password-reset mail is switched on, keyed HMAC-SHA-256 hashes of the email address and caller IP are kept for 24 hours.</li>
+          <li>Bearer tokens and confirmation ids are stored only as SHA-256 hashes; test-token rate limits store an HMAC-SHA-256 hash of the caller IP. When password-reset mail is switched on, keyed HMAC-SHA-256 hashes of the email address and caller IP are kept for at least 24 hours, and longer until another reset request clears them (see below).</li>
           <li>Restaurant descriptions never leave the server to an AI model, and group friends&apos; names are replaced with <code>Friend 1</code>, <code>Friend 2</code> before a model sees them.</li>
           <li>Web chat (both typed messages and spoken wishes forwarded by Genie) sends your message and active food rules to AICredits (<code>anthropic/claude-haiku-5.5</code>), with Google Gemini (<code>gemini-3.5-flash-lite</code>) as fallback outside the EEA, UK, and Switzerland.</li>
           <li>Live sound goes from your browser straight to Google (<code>gemini-4-live</code>); on Google&apos;s free tier, inputs may be used to improve Google products and read by people.</li>
@@ -122,7 +122,7 @@ export default function PrivacyPage() {
         <ul>
           <li><b>API bearer tokens:</b> expire on <code>{TEST_TOKEN_LIFETIME_END}</code>, or immediately when ended. Internal per-message tokens (<code>withShortToken</code>) expire after 2 minutes and are deleted as soon as the reply finishes.</li>
           <li><b>Confirmation ids:</b> expire after {CONFIRMATION_MINUTES} minutes.</li>
-          <li><b>Password-reset links &amp; mail hashes:</b> reset tokens expire after 30 minutes (or on password reset); keyed hashes of the mail address and caller IP in <code>sent_mail</code> stay for 24 hours before cleanup.</li>
+          <li><b>Password-reset links &amp; mail hashes:</b> reset tokens expire after 30 minutes (or on password reset); keyed hashes of the mail address and caller IP in <code>sent_mail</code> are not deleted by a clock. Cleanup runs only when the next password-reset request for an existing account comes in, and then removes every hash older than 24 hours. If no such request comes, they stay.</li>
           <li><b>Group invite links:</b> expire after {GROUP_HOURS} hours, or immediately when the host ends the group or places the order.</li>
           <li><b>Chat usage window:</b> <code>chat_usage</code> rows enforce a rolling 24-hour cap of {CHAT_MESSAGES_PER_DAY} messages per user.</li>
           <li><b>What is not purged automatically:</b> <code>user</code>, <code>profile</code>, <code>chat</code>, <code>chat_usage</code>, and <code>order</code> tables have no automatic purge job or retention timer in this codebase. Local PGlite runs clear when the process stops.</li>

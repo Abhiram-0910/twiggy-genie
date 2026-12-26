@@ -24,8 +24,8 @@ const RELEASES = [
     title: 'Languages, password reset, live voice, and company site',
     items: [
       { commit: '111de06', text: 'Resolved review findings on cancellation selection, unplaced allergens/amounts, and wait-question ordering.' },
-      { commit: '3467a9c', text: 'Added full tool-step inspection, monotonic order status updates, and individual key management (GET/DELETE /api/tokens/{id}).' },
-      { commit: 'e40cb34', text: 'Added Gmail SMTP password recovery (/forgot, /reset) with 24-hour keyed rate hashes (sent_mail) and full key/session revocation.' },
+      { commit: '3467a9c', text: 'Added full tool-step inspection, monotonic order status updates, and individual key management (GET /api/tokens, DELETE /api/tokens/{id}).' },
+      { commit: 'e40cb34', text: 'Added Gmail SMTP password recovery (/forgot, /reset) with keyed rate hashes (sent_mail) and full key/session revocation.' },
       { commit: '7c23123', text: 'Added Hindi and Telugu page dictionaries and user answer-language preference (migration 0005).' },
       { commit: '1ec9f3c', text: 'Shipped Gemini Live real-time voice ordering with ephemeral session tokens and 20-second spoken confirmation checks.' },
       { commit: '6988170', text: 'Deployed production build to Vercel (region sin1) with Neon Postgres and split /order from the company site (a455224, 582d772, 51668f7).' },

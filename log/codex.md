@@ -1,3 +1,19 @@
+# Round 56 site statements that need correction
+
+| Page and source | Finding |
+| --- | --- |
+| `/safety` `src/app/(web)/(site)/safety/page.tsx:24,37,44` | The broad food-safety guarantee exceeds the implemented checks. The server enforces recognized rules and labels. Case HG02 reached checkout with an unrecognized food restriction. The model can also write free text about unlabelled food. |
+| `/privacy` `src/app/(web)/(site)/privacy/page.tsx:39,59–106,119,139` | Password reset exists when mail is configured. The provider table omits Gmail and the retention section omits the keyed reset-mail rate counters. `src/server/auth.ts:30–39,70–76`, `src/server/mail.ts` and `src/server/reset.ts` define these paths. Account deletion and email-change remain closed. |
+| `/privacy` `src/app/(web)/(site)/privacy/page.tsx:36,88,95` | The chat providers can receive a spoken request sent through Genie as well as typed chat. The browser-mic cleaning call sends the transcript alone. `src/app/api/chat/route.ts:24` and `src/voice/clean.ts:17–22` distinguish those paths. |
+| `/privacy` `src/app/(web)/(site)/privacy/page.tsx:48` and `/docs/limits` `src/content/site/docs.ts:880` | The sign-in request limiter uses IP and route, rather than a failed-password count per email. Better Auth’s installed `api/rate-limiter/index.mjs:248,291–312` defines the counter. |
+| `/privacy` `src/app/(web)/(site)/privacy/page.tsx:54,125–126,131,133,138` | URL fragments stay out of the initial request, but a submitted home wish reaches chat and the selected provider. Browser storage also includes language and voice consent. Audio can include any private details the speaker says directly to Google. `use-voice.ts` uses the browser recognizer without requesting local processing. Profile offers individual revocation and hides the bulk action until multiple keys exist. |
+| `/about` `src/app/(web)/(site)/about/page.tsx:36` | The catalogue contains availability flags and hours. It has no stock quantities. `data/twiggy_genie_v1/README.md` lists its fields. |
+| `/how-it-works` `src/app/(web)/(site)/how-it-works/page.tsx:75–76`, `/docs/questions-and-problems` `src/content/site/docs.ts:960`, and `/docs/voice` `docs/voice.md:25–31,58` | The duplicate result with an existing order ID applies to replay of the same successful confirmation. A different confirmation for the old cart can get `CART_CHANGED`. The voice server verifies the browser’s report and sums. It cannot verify complete playback. |
+| `/docs/get-a-token` `src/content/site/docs.ts:581,586,596` | The bearer works across repeated calls. The example uses port 3003 while the quickstart starts 3001. Management docs omit the individual key endpoints and portable metadata. |
+| `/docs/tools` `src/content/site/docs.ts:254,290` | An unanswered safety question survives when the cart is emptied or an order is placed. `src/server/cart.ts:211` and `src/server/checkout.ts:132` preserve it. |
+| `/docs/questions-and-problems` `src/content/site/docs.ts:955` | The dataset has 739 duplicate restaurant/name groups, of which 510 have different prices. The FAQ attributes varying prices to all 739. |
+| `/docs/voice` `docs/voice.md:64–65` | The four older expected failures in `checklist-reading.test.ts` were converted to passing assertions by the lead. The new failing case has a different test. |
+
 # Codex core round
 
 Branch `core-codex` started from `6a6cdaf`, the save commit describing the lead's implementation through `6725431`. I used engineering-standards for the domain code and independent tests, and genai-project for the evaluation frame.
@@ -817,3 +833,19 @@ The 40 sentences were written before reading the lead’s tests. The corpus chec
 **Food-rule blocker for Claude Code.** `HG02` reports breathing trouble after butter. The reader recognises `makhan` but misses the spelling in this case (`src/agent/bans.ts:13`), so no dairy rule or clarification reaches checkout. A dairy-labelled order was saved. All eight benign price references triggered spending questions and blocked checkout. Ten of twelve benign food wishes triggered dairy questions and blocked checkout. The food detector treats unfamiliar words near a food as a warning. The spending detector treats amounts it cannot associate with a known price or limit as open. Both reader faults are outside the server ownership of this review.
 
 `npm test -- --maxWorkers=2 tests/review/round56-language-rules.test.ts` initially returned 21 passes and 19 failures. The 19 new reproductions carry expected-failure markers for handoff. Their assertions are the intended checkout behaviour.
+
+### D. Public site and developer walkthrough
+
+The claims that need changes are at the top of this log. Antigravity owns the site, Claude Code owns the voice document, and this review leaves their source pages for those owners.
+
+| Page | Supported by this source | Requires production or external evidence |
+| --- | --- | --- |
+| Safety | Four diet levels, seven allergen labels, stricter recognized cart rules, a second confirmation above the budget or threshold, catalogue-based closure, removed descriptions, warnings in the receipt, externally supplied confirmation IDs, and chat ETA scope. The catalogue and the isolation and race tests support the quantitative and transactional claims. | Cross-contamination and unlabelled ingredients are outside the dataset. |
+| Privacy | Auth and commerce records match the schema, credentials are hashed, Vercel and Neon are wired in code, structured model results omit coordinates and friend names, chat retention has no automatic purge, tokens and links expire, and live voice connects directly to Google. | Host settings, actual retention by providers, browser speech routing, operational authorship, and the earlier policy publication date. |
+| Terms | Simulated orders, no payment route, fixed catalogue and code limits. The age rule and sensitive-data instructions are published terms. | An age check, provider terms, date of prior publication, and future availability. |
+| Licence | The text matches `LICENSE`. The table reads installed direct-package manifests at build time. The three configured font families and subsets match `fonts.ts`. | Repository visibility, dataset rights beyond the supplied brief, and independent licence compliance. |
+| About | Catalogue counts and city list, auth, frozen receipt and simulator, SSE, and archived eval reports. ETA is based on distance, preparation and the displayed travel assumptions. | Public issue availability and who operates the deployed system. |
+| How it works | Tool calls, five receipt checks, hash and cart binding, second approval, status boundaries and allowed cancellation intervals. | How accurately actual browser audio follows the browser’s reports. |
+| Docs | Tools and error sections draw from code, and the local journey uses one bearer through discovery, search, add, preview, place and track. ETA formula, status chart, confirmation lifetime, group link scope and stored eval counts trace to implementation or archive. | Claude, Cursor, VS Code and Gemini CLI setup on their actual clients, exact voice-provider limits and fallback implementation on each browser, and the quickstart’s one-minute estimate on a new machine. |
+
+On the production build from source `365047b`, the Markdown versions of `/docs/get-a-token`, `/docs/connect-a-client`, and `/docs/order-flow` served over HTTP. The token example needed port 3001 in place of 3003. Its request body was used as written. One bearer listed nine tools, and search, add, five-check preview, explicit placement and tracking returned the same ₹272 order at PLACED, with the initial timestamp. All six reviewed site routes returned 200. The browser client guides and any hosted endpoint were outside this pass. The local server stopped after the walkthrough.

@@ -726,4 +726,6 @@ The direction changed: code acts at once only on what it knows completely, and a
 
 One browser test (`ui/checklist`, the list of steps) measured a button while its arrow was turning and found it 2 px too wide. It waits for the arrow now. What it demands is the same.
 
+The voice journey "the voice says another number than the bill" waited for a second reading. Genie asks for the tap at once now (D292), so it checks that.
+
 Question: why does the server compare the transcript when the page of the user sends it? The user can fake it only for his own order. The check is not against him. It is against a voice that read something wrong.

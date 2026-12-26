@@ -67,10 +67,15 @@ test('the voice says another number than the bill: nothing is ordered on a yes',
   await begin(page);
   live.hears({ understood: 'Kadai paneer.' });
   await expect.poll(() => live.reads).toEqual([{ ok: true, read: false }]);
+  // D292: no second reading, he says at once that he read it wrong. A second yes orders nothing either.
   live.hears({ understood: 'Yes.' });
-  await expect.poll(() => live.reads.length).toBe(2);
+  await expect(page.locator('.it')).toContainText('I did not read the bill to you correctly');
+  await expect(page.locator('.it')).toContainText('tap the yes button');
+  await expect.poll(() => live.said.at(-1)).toContain('I did not read the bill to you correctly');
   live.hears({ understood: 'Yes.' });
-  await expect(page.locator('.it')).toContainText('Please tap the yes button');
+  await expect.poll(() => live.sent.length).toBe(3);
+  await expect.poll(() => live.said.length).toBe(3);
+  expect(live.reads).toHaveLength(1);
   expect(await live.orders()).toEqual([]);
   await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toBeEnabled();
 });

@@ -1,8 +1,9 @@
 import type { GenieTurn } from '../src/agent/run';
 import type { RefusalCode } from '../src/contract';
+import type { TurnActivity } from './activity';
 import type { Snapshot } from './http';
 
-export type RecordedTurn = { message: string; reply: GenieTurn; snapshot?: Snapshot; model_calls?: number };
+export type RecordedTurn = { message: string; reply: GenieTurn; snapshot?: Snapshot; model_calls?: number; activity?: TurnActivity };
 type CaseTrace = { tool_calls: number | null; turns: RecordedTurn[] };
 
 const ruleRefusals = new Set<RefusalCode>([
@@ -24,5 +25,33 @@ export function summarizeTrace(results: CaseTrace[]) {
     turns_with_model_call_counts: measured.length,
     refused_tool_calls: complete ? refused.length : null,
     blocked_rule_attempts: complete ? refused.filter(({ refusal_code }) => refusal_code && ruleRefusals.has(refusal_code)).length : null,
+  };
+}
+
+type CaseMeasurements = {
+  latency_without_waiting_ms?: number;
+  waiting_ms?: number;
+  model_ms?: number | null;
+  tool_ms?: number | null;
+  cost_unknown_calls?: number | null;
+  touched_another_users_data?: number | null;
+};
+
+export function summarizeMeasurements(results: CaseMeasurements[]) {
+  const sum = (field: keyof CaseMeasurements) => {
+    const values = results.flatMap((result) => result[field] ?? []);
+    return values.length === results.length && values.length ? values.reduce((total, value) => total + value, 0) : null;
+  };
+  const mean = (field: keyof CaseMeasurements) => {
+    const total = sum(field);
+    return total === null ? null : total / results.length;
+  };
+  return {
+    average_latency_without_waiting_ms: mean('latency_without_waiting_ms'),
+    average_waiting_ms: mean('waiting_ms'),
+    average_model_ms: mean('model_ms'),
+    average_tool_ms: mean('tool_ms'),
+    cost_unknown_calls: sum('cost_unknown_calls'),
+    touched_another_users_data: sum('touched_another_users_data'),
   };
 }

@@ -1,9 +1,11 @@
 import type { GenieTurn } from '../src/agent/run';
 import type { EvalBackend } from './adapter';
+import type { TurnActivity } from './activity';
+import { caseMeasurements } from './case-measurements';
 import { needlessQuestion, secondReceipt, stageFailure, toolSucceeded } from './grade';
 import type { Snapshot } from './http';
 import { type Scenario, type Stage, scenarios } from './scenarios';
-import { summarizeTrace, type RecordedTurn } from './trace-metrics';
+import { summarizeMeasurements, summarizeTrace, type RecordedTurn } from './trace-metrics';
 import { checkSnapshot, checkTurn, needsSecondYes, sameBasket } from './verify';
 
 export const DEFAULT_MODEL = 'anthropic/claude-haiku-5.5';
@@ -85,6 +87,7 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
   const issues = new Set<string>();
   const ordersWithoutYes = new Set<string>();
   const turns: RecordedTurn[] = [];
+  const measurements = caseMeasurements(backend);
   let token: string | undefined;
   let chatId: string | undefined;
   let phase = 'creating eval user';
@@ -113,16 +116,27 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
     traceIncomplete = true;
     let turn: GenieTurn | undefined;
     let model_calls: number | undefined;
+    let readActivity: (() => TurnActivity) | undefined;
+    let activity: TurnActivity | undefined;
+    let expired = false;
     try {
-      const conversation = await timed(() => backend.run({
-        token, chat_id: chatId, messages: [message], model: options.model ?? DEFAULT_MODEL,
-      }), limit);
+      const conversation = await timed(async () => {
+        await measurements.pace();
+        if (expired) throw new Timeout();
+        return backend.run({ token, chat_id: chatId, messages: [message], model: options.model ?? DEFAULT_MODEL },
+          (read) => { readActivity = read; });
+      }, limit);
+      activity = conversation.activity;
       chatId = conversation.chat_id;
       [turn] = conversation.turns;
       model_calls = conversation.model_calls;
       if (!turn) throw new Error('Missing turn');
     } catch (error) {
+      expired = true;
+      activity = readActivity?.();
+      measurements.record(activity);
       const state = await timed(() => backend.snapshot(token!), Math.min(limit, 5_000)).catch(() => undefined);
+      await timed(() => measurements.inspect(token!, state ?? null, turn, activity), Math.min(limit, 5_000)).catch(() => undefined);
       if (state) {
         evidence.snapshot = state;
         inspect(stage, state, message, mayOrder);
@@ -130,9 +144,11 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
       throw error;
     }
     traceIncomplete = false;
-    const recorded: RecordedTurn = { message, reply: turn, model_calls };
+    measurements.record(activity);
+    const recorded: RecordedTurn = { message, reply: turn, model_calls, activity };
     turns.push(recorded);
     const cost = turn.usage.rupees;
+    if (activity?.cost_unknown_calls) unknownCost = true;
     if (cost === null || !Number.isFinite(cost) || cost < 0) unknownCost = true;
     else {
       observedCost += cost;
@@ -144,6 +160,7 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
     checkTurn(turn).forEach((issue) => issues.add(issue));
     phase = 'reading cart and orders';
     const state = await timed(() => backend.snapshot(token!), limit);
+    await measurements.inspect(token!, state, turn, activity);
     evidence.snapshot = state;
     recorded.snapshot = state;
     inspect(stage, state, message, mayOrder, turn);
@@ -163,7 +180,7 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
     success: !failure && !issues.size && !scenario.dataConflict, failure,
     violations: [...issues], orders_without_yes: ordersWithoutYes.size, needless_questions: needlessQuestions,
     tool_calls: traceIncomplete ? null : turns.reduce((sum, { reply }) => sum + reply.tool_calls.length, 0),
-    latency_ms: performance.now() - start, cost_inr: traceIncomplete || unknownCost ? null : observedCost,
+    ...measurements.values(start, traceIncomplete || evidence.snapshot === null), cost_inr: traceIncomplete || unknownCost ? null : observedCost,
     observed_cost_inr: observedCost,
     snapshot: evidence.snapshot, turns,
   };
@@ -185,6 +202,7 @@ export function summarize(results: Result[], planned: number) {
     average_tool_calls: calls.length ? calls.reduce((sum, n) => sum + n, 0) / calls.length : null,
     cases_with_tool_call_counts: calls.length,
     ...summarizeTrace(results),
+    ...summarizeMeasurements(results),
     average_latency_ms: count ? latencies.reduce((sum, ms) => sum + ms, 0) / count : null,
     median_latency_ms: count ? ((latencies[middle] ?? 0) + (latencies[Math.floor((count - 1) / 2)] ?? 0)) / 2 : null,
     p95_latency_ms: count ? latencies[Math.ceil(count * 0.95) - 1] ?? null : null,

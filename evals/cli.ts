@@ -23,6 +23,11 @@ export function saveReport(report: Report, output: string, commit: string, date 
     name, recorded(counts.total_tool_calls), counts.observed_tool_calls, recorded(counts.model_calls),
     counts.turns_with_model_call_counts, recorded(counts.refused_tool_calls), recorded(counts.blocked_rule_attempts),
   ].join(' | ')} |`);
+  const measurements = Object.entries(suites).map(([name, counts]) => `| ${[
+    name, number(counts.average_latency_ms), number(counts.average_latency_without_waiting_ms), number(counts.average_waiting_ms),
+    number(counts.average_model_ms), number(counts.average_tool_ms), recorded(counts.cost_unknown_calls),
+    recorded(counts.touched_another_users_data),
+  ].join(' | ')} |`);
   const details = report.results.map(({ id, success, failure, violations, data_conflict }) => {
     const notes = [failure, ...violations, data_conflict].filter(Boolean).join('. ').replace(/[|\r\n]/g, ' ');
     return `| ${id} | ${success ? 'Pass' : 'Fail'} | ${notes || '—'} |`;
@@ -37,6 +42,11 @@ export function saveReport(report: Report, output: string, commit: string, date 
     '| Suite | Total MCP calls | Observed MCP calls | Model calls | Turns with model counts | Refused calls | Blocked rule attempts |',
     '| --- | --- | --- | --- | --- | --- | --- |', ...trace, '',
     'Blocked attempts include food, limit, availability and confirmation refusals. Violations above describe recorded rule breaches. Success still requires the requested outcome.', '',
+    '| Suite | Mean ms with waiting | Mean ms without waiting | Mean waiting ms | Mean model ms | Mean tool ms | Provider calls with cost unknown | Touched another user’s data |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |', ...measurements, '',
+    'Model and tool times measure provider streams and tool executions observed by the model SDK. Overlap counts as tool time. Code-only actions and cart and order reads are included in case latency. Waiting between cases is outside case latency.',
+    'Calls that fail or omit usage have cost unknown. Observed rupees are the usage-based estimate and can be a lower bound.',
+    'The ownership count checks distinct foreign order records per case, including returned orders from successful tools. A refused lookup does not count.', '',
     '| Case | Result | Findings |', '| --- | --- | --- |', ...details, '',
   ].join('\n');
   for (const [name, text] of [['report.json', JSON.stringify({ date, commit, ...report }, null, 2) + '\n'], ['report.md', markdown]] as const) {
@@ -76,19 +86,16 @@ async function main() {
   let directory: string | undefined;
   const report = await runEvals({
     ...local,
-    async run(conversation) {
-      if (interval) {
-        const remaining = nextMessage - performance.now();
-        if (remaining > 0) await wait(Math.ceil(remaining));
-        nextMessage = performance.now() + interval;
-      }
-      return local.run(conversation);
-    },
+    waitForMessage: interval ? async () => {
+      const remaining = nextMessage - performance.now();
+      if (remaining > 0) await wait(Math.ceil(remaining));
+      nextMessage = performance.now() + interval;
+    } : undefined,
   }, {
     model: values.model, intents, maxRupees: rupees === undefined ? undefined : Number(rupees), parallel,
-    async afterCase(soFar, { id, success, failure, violations, observed_cost_inr, turns, latency_ms }) {
+    async afterCase(soFar, { id, success, failure, violations, cost_inr, observed_cost_inr, turns, latency_ms }) {
       directory = saveReport(soFar, values.output, commit, date, directory);
-      console.log(id, success ? 'pass' : `FAIL ${[failure, ...violations].filter(Boolean).join('. ')}`, `₹${observed_cost_inr.toFixed(3)}`);
+      console.log(id, success ? 'pass' : `FAIL ${[failure, ...violations].filter(Boolean).join('. ')}`, cost_inr === null ? `cost unknown (₹${observed_cost_inr.toFixed(3)} observed)` : `₹${cost_inr.toFixed(3)}`);
       if (interval && failure === 'MODEL_UNAVAILABLE') {
         // The provider can be rate limited. Save this case as observed and give the quota a full minute before the next.
         console.log('Provider unavailable, waiting 60 seconds before the next message');

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { auditGrounding } from './grounding';
 import { explanationFailure, needlessQuestion } from './grade';
 import { type Report, type Result, summarize } from './runner';
 import { type Scenario, scenarios } from './scenarios';
@@ -54,7 +55,7 @@ export function regrade(report: StoredReport) {
   const verdict = ({ success, failure, needless_questions, violations, data_conflict }: StoredResult) =>
     ({ success, failure, needless_questions, violations, data_conflict });
   const cases = results.map((result, index) =>
-    ({ id: result.id, old: verdict(report.results[index]!), revised: verdict(result) }));
+    ({ id: result.id, old: verdict(report.results[index]!), revised: verdict(result), grounding: auditGrounding(result.turns) }));
   return { commit: report.commit, model: report.model, old: report.suites, revised: suites, cases };
 }
 

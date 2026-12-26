@@ -914,3 +914,15 @@ The production artifact is build `V_lQGzkWYwT7E6aUsUV-Z` from `365047b`. Runtime
 The security flags were reviewed. The two database URLs are fixture strings in `tests/review/freeze-database.test.ts`. The missing environment names are for tests, Next’s build phase and the local database switch. Authenticated writes use `userRoute`, group guest mutations use validated group credentials, and the public token and recovery routes use their own input and rate controls. The four dependency advisories are moderate. The installed tooling chain includes old esbuild through Drizzle Kit and Better Auth’s optional dependency, with no reference to it in the production file traces. The account smoke independently exercised the caller authentication and login limits that the static scanner cannot infer.
 
 No paid provider, free Gemini call, Neon database, deployed app, physical microphone, external mail or hosted CI was used. The wrong cancellation, dairy miss, voice approval verifier and display regressions belong to the lead. Antigravity has the source lines for the site corrections. The owner retains real-mail setup, native-language review and publication.
+
+## Round 64, 26 December
+
+Fast-forwarded `launch-codex` from `41bd1a2` through REPAIR 3 READY (`c8b41c5`) to SITE 3 READY (`4051948`). Skills used in A were code-map and engineering-standards. The 40 new food and money sentences were written before reading the lead's order and food tests.
+
+### A. Eval runner
+
+Added per-case SDK model and tool wall time, measured message pacing and latency with the pacing taken out. Time in both an SDK model and tool span counts toward tools. The code-only checkout and state reads remain in wall time. The runner counts provider calls with failed or missing usage as cost unknown and reports saved foreign orders returned to the agent, deduplicated within a case. The scripted tests cover a successful checkout with pacing, provider failure, missing usage, a refused foreign order and a deliberately contaminated result.
+
+`node --import tsx evals/regrade.ts evals/runs/*/report.json` read 648 answers. Of 357 matched dish mentions and 315 rupee mentions, 68 and 49 respectively had no supporting tool result retained by that point in the conversation. Old reports omit outputs from several tools, including `get_menu`. These are gaps in the saved evidence. The regraded output keeps each original score beside the revised score and adds the strict audit separately. Archived files have no changes.
+
+The targeted eval and review command ran 37 tests across eight files. Typecheck and lint exited 0.

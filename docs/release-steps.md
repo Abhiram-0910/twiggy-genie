@@ -30,6 +30,34 @@
 
 Two checks are only for changes of the database code, and both write to the live database. The live link gives one address 120 test users in ten minutes, so run them one after the other: `BASE_URL=https://twiggy-genie-abhiram.vercel.app npm run blackbox -- --maxWorkers=1` (ten minutes), and `BASE_URL=https://twiggy-genie-abhiram.vercel.app BETTER_AUTH_SECRET=$(openssl rand -hex 32) npm run neon:check` (nine minutes, six of them without any other visit). It deletes its own users.
 
+## Make the repository public
+
+Only the owner does this, after the push and its live checks. The commands need `gh`, logged in as the owner of the repository.
+
+1. Description and topics. This changes nothing about who can see the repository:
+
+   ```sh
+   gh repo edit Abhiram-0910/twiggy-genie \
+     --description "Order food by chat from any AI assistant over MCP. Diet, allergy and budget rules are checked in code before every order. A demo: no real food is delivered." \
+     --homepage "https://twiggy-genie-abhiram.vercel.app" \
+     --add-topic mcp,mcp-server,ai-agent,food-ordering,nextjs,typescript,postgres,guardrails
+   ```
+
+2. The switch. From here on everybody can read the code, all commits with the mail address of their author, and the logs of GitHub Actions:
+
+   ```sh
+   gh repo edit Abhiram-0910/twiggy-genie --visibility public --accept-visibility-change-consequences
+   ```
+
+3. See that it worked. The first line must say `PUBLIC`, the second `200`, without any login:
+
+   ```sh
+   gh repo view Abhiram-0910/twiggy-genie --json visibility -q .visibility
+   curl -s -o /dev/null -w '%{http_code}\n' https://github.com/Abhiram-0910/twiggy-genie
+   ```
+
+To take it back: `gh repo edit Abhiram-0910/twiggy-genie --visibility private --accept-visibility-change-consequences`. Copies that somebody made in between stay public.
+
 ## If something is wrong
 
 Promote the last good deployment again: today that is the one of 6988170, before it d3eb800 (the old id of 0c8b070, [why the ids changed](evals.md#old-and-new-commit-ids)). The two migrations only added a column and a table, so the old code works with the same database.

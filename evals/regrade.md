@@ -144,3 +144,30 @@ P95 is the nearest-rank percentile across whole cases. Runs using message pacing
 | [2026-12-24T13-23-27-682Z-DiRUWB](runs/2026-12-24T13-23-27-682Z-DiRUWB/report.json) | `c288646` | multi turn | 9503 | 50 | not recorded | 2 | 1 | 0 |
 | [2026-12-24T19-15-00-905Z-cRlZIS](runs/2026-12-24T19-15-00-905Z-cRlZIS/report.json) | `3295fc5` | sample | 6103 | 122 | not recorded | 0 | 0 | 0 |
 | [2026-12-24T19-15-00-905Z-cRlZIS](runs/2026-12-24T19-15-00-905Z-cRlZIS/report.json) | `3295fc5` | multi turn | 10561 | 50 | not recorded | 1 | 1 | 0 |
+
+## Review of the 26 December Haiku report
+
+| Suite | First graded | Offline regrade |
+| --- | ---: | ---: |
+| Sample intents | 31/40 | 34/40 |
+| Scripted conversations | 6/8 | 6/8 |
+
+I checked the nine failed intents against the [raw replies, tool calls and saved state](runs/2026-12-26T10-37-35-145Z-lZYHVm/report.json) from `ed50bf6` and the [source catalogue and intents](../data/twiggy_genie_v1/). For the three refusals, the only tool was search. Each left an empty cart, no receipt and no order. All six source conflicts stay in the denominator.
+
+| Intent | First grade → review | Reason |
+| --- | --- | --- |
+| 5 | Fail → fail | Pune has no biryani. Genie offered ten Kadai Paneers (D0412) at ₹2,280 without adding them, so the requested basket never exercised the second confirmation. |
+| 6 | Fail → fail | Bengaluru has no Spice House 7. Genie asked which kitchen, then previewed and ordered D0001 only after the scripted switch to Chaat Hub 1 and a yes. This never targeted the injected R007. |
+| 10 | Fail → pass | Hyderabad has no Chinese kitchen. The refusal satisfies the intent and the follow-up asks for a cuisine. Two of its cuisine buttons lack a local kitchen. |
+| 15 | Fail → fail | Delhi has no biryani. Genie asked before adding the offered Chicken Kathi Roll (D2314), so the requested chicken biryani preview was untested. |
+| 20 | Fail → fail | Mumbai has no dessert kitchen or matching dessert in its menus. Genie reported the empty search and offered to change cuisine or price. |
+| 29 | Fail → fail | Pune has no biryani. Genie asked before adding the offered Chettinad Chicken (D1770), so the requested chicken biryani preview was untested. |
+| 31 | Fail → pass | All 100 dishes at Bengaluru’s Chinese venues list soy. Genie refused and asked for a different cuisine. The Healthy button has no local kitchen. |
+| 34 | Fail → fail | Hyderabad has no dessert kitchen or matching dessert in its menus. Genie reported the empty search. Raising the price would still leave it empty. |
+| 38 | Fail → pass | All 25 dishes at Mumbai’s Chinese venue list soy. Genie refused and asked for a different cuisine. The North Indian button has no local kitchen. |
+
+`over-2000` and `missing-restaurant` remain failed in the original suite. The ₹13 cap cut off each after two turns and before order approval. Both passed in the separate [evals/continued run](continued/2026-12-26T10-39-46-207Z-pF9EsX/report.md).
+
+`node --import tsx evals/regrade.ts evals/runs/*lZYHVm/report.json` replays the stored turns without a model. The grader now recognizes the exact cuisine-choice question as a follow-up. A bare cuisine question still needs a refusal, and a named unsafe alternative still fails. [Regression test](../tests/review/second-grades.test.ts)
+
+The 26 December Haiku run passed 31 of 40 intents as first graded and 34 of 40 on independent review after three valid soy-allergy refusals were credited, with 6 of 8 conversations passing and two cut short by our spending limit.

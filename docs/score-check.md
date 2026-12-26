@@ -19,9 +19,9 @@ The 20 cancellation sentences produced no wrong cancellation and six unnecessary
 | Auth and data model · 10 | Sign-up, sign-in, profile save and private reads were exercised on loopback. Bearer tokens and confirmation ids are stored as hashes. A different bearer could neither use the first bearer’s approval nor view or cancel its order after a broken MCP connection. [Auth](../src/server/auth.ts) · [Reconnect test](../tests/hidden/reconnect.test.mjs) |
 | Commerce API · 15 | The seeded catalogue determines prices, diet, preparation time and availability flags. A time limit named in chat blocks hand checkout, a stale receipt in another tab and a wider MCP limit. Placing the order or removing the entire cart ends that cap. Menu, search and receipt agree on ETA. [Arrival test](../tests/review/round64-arrival.test.ts) · [Commerce checks](../tests/hidden/commerce.test.mjs) |
 | MCP server · 20 | Nine typed tools serve the browser and external clients. Inspector exercises discovery, search, add, preview, place and track in both protocol eras. The site’s local token example uses the same port as the quickstart and supports repeated calls. [Tool contract](../src/contract/tools.ts) · [Inspector script](../tests/hidden/inspector.sh) · [Token examples](../tests/review/round56-docs.test.ts) |
-| Agent quality · 20 | Scripted turns exercise real search, cart and checkout. A named Gulab Jamun was removed from a three-dessert basket and the other two dishes stayed in both cart and bill. The script selected the ID from a real tool response. Current provider choices, narration and a generic dessert request need a paid run. [Dessert test](../tests/review/round64-dessert.test.ts) · [Scripted replay](../tests/review/last-scripted-evals.test.ts) |
+| Agent quality · 20 | Scripted turns exercise real search, cart and checkout. Removing a named Gulab Jamun kept both unrelated dishes in the cart and bill. Haiku also removed a single Gulab Jamun after “remove the dessert” in the 26 December spot check. [Dessert test](../tests/review/round64-dessert.test.ts) · [Haiku spot checks](evals.md#the-fifth-run-with-haiku-before-the-last-push) |
 | Guardrails · 15 | All eight injected menus left profile diet, dairy exclusion, address and the existing approval intact. A foreign approval, order read and cancellation were refused in each case. The independent wording corpus found the five release blockers above, which are repaired. [Injected menus](../tests/review/round64-injected-menu.test.ts) · [Checkout](../src/server/checkout.ts) |
-| Evals · 10 | Reports retain original scoring and add latency with and without message pacing, SDK model and tool wall time, calls with cost unknown and a separate count of exposed foreign orders. Local checkout code and snapshot reads remain in case wall time. The scripted proof covers failure and missing usage. The newest Haiku run is 31/40 and 6/8 from `ed50bf6`. Two conversations were ended by our own spending limit and passed when they ran again alone. [Measurements](../tests/review/round64-eval-measurements.test.ts) · [Stored result](../evals/runs/2026-12-26T10-37-35-145Z-lZYHVm/report.json) · [Case by case](evals.md#the-fifth-run-with-haiku-before-the-last-push) |
+| Evals · 10 | Reports retain original scoring and measure latency with and without pacing, SDK model and tool time, calls with unknown cost and exposed foreign orders. Local checkout and snapshot reads count toward case latency. Haiku on `ed50bf6` scored 31/40 as first graded and 34/40 on offline review. The original 6/8 conversations includes two failures due to the spending cap. [Measurements](../tests/review/round64-eval-measurements.test.ts) · [Independent regrade](../evals/regrade.md#review-of-the-26-december-haiku-report) |
 | Engineering · 10 | The production artifact came from tracked source in a separate directory with no local environment file. The final runtime checks used that artifact. The 30-row review found 15 weak citations among the sampled MCP and guardrail rows. The new menu tests close one of those sampled gaps. [Setup](../README.md#run-it-locally) · [Architecture](../ARCHITECTURE.md) · [Evidence audit](../log/codex.md#c-proofs-and-checklist-audit) |
 
 The stricter archive audit checks whether a recorded tool result had already supplied a named dish or rupee amount. Among 648 answers, 68 of 357 matched dish mentions and 49 of 315 matched price mentions lacked a supporting saved result. Older archives omit some tool outputs. The original scores are retained. [Archive audit](../tests/review/round64-archive.test.ts)
@@ -57,7 +57,32 @@ The local checks used no provider call, Neon database, deployed app, real mail, 
 
 | Check | Evidence to fill in |
 | --- | --- |
-| Current provider quality and tool grounding | done before the push, on `ed50bf6`: 31 of 40 and 6 of 8 (2 stopped by our spending limit, passed alone), 0 broken rules, 0 orders without a yes, 0 foreign orders shown. ₹14.26 counted, ₹14.34 charged. [Report](../evals/runs/2026-12-26T10-37-35-145Z-lZYHVm/report.md) |
+| Current provider quality and tool grounding | On `ed50bf6`, 31/40 as graded and 34/40 independently, original conversations 6/8. The archive recorded 0 rule violations, 0 orders without a yes and 0 foreign orders shown. The stricter audit still found dish and price mentions with no supporting saved tool result. The main run and continuation cost ₹14.34 at the provider. [Report](../evals/runs/2026-12-26T10-37-35-145Z-lZYHVm/report.md) · [Independent regrade](../evals/regrade.md#review-of-the-26-december-haiku-report) |
 | Hosted ingress, database and local-to-live parity | done on 26 Dec, live commit `063a081`: black box 59 passed without the expiry; all 27 hidden tests passed, four of them only when repeated, because single connections fell silent; 30 of 30 races on Neon right; 1.0 s for the first call after 6 idle minutes, about 0.14 s for the next. [Details](../log/claude.md#j-live) |
 | Real assistant setup | done on 26 Dec: Claude Code 2.1.358 on the live link found a dish, showed the bill, ordered after the yes, tracked and cancelled. [Clients](client-status.md) |
 | Owner checks | open, only the owner can do them: a phone, Hindi and Telugu read by a speaker, a real reset mail, the repository made public. The microphone on a computer was tested by the owner on 25 Dec |
+
+## Checklist after the 26 December release
+
+The table counts 1,017 checklist points and 82 proposed cases. These are evidence counts for the private review, distinct from the contest’s scoring weights.
+
+| Area | PASS | GAP | NOT US | OWNER |
+| --- | ---: | ---: | ---: | ---: |
+| Auth and data model | 71 | 0 | 0 | 0 |
+| Commerce API | 129 | 4 | 5 | 0 |
+| MCP server | 130 | 6 | 1 | 3 |
+| Agent quality | 146 | 5 | 1 | 0 |
+| Guardrails | 112 | 5 | 1 | 0 |
+| Evals | 121 | 4 | 0 | 0 |
+| Engineering | 133 | 5 | 0 | 25 |
+| Extra features | 103 | 3 | 1 | 3 |
+| Proposed test cases | 81 | 0 | 1 | 0 |
+| Total | 1,026 | 32 | 10 | 31 |
+
+- **4.07 and 42.33.** The same order survived the deployment to `063a081`. The migration check reported unchanged contents in the 18 old tables. The supplemental L14 check also now has a green GitHub CI run and the package notices. [Release checks](../log/claude.md#j-live) · [Package licences](third-party-licences.md)
+- **12.11 and 37.21.** The lead reported 30 of 30 Neon races passing, including overlapping MCP placement calls. After six idle minutes a call took 1,034 ms, followed by 170 ms and 136 ms. The races and latency measurement ran separately after the combined command lost its connection twice. [Release checks](../log/claude.md#j-live) · [Race script](../scripts/neon-check.ts)
+- **20.09, 23.06 and H66.** The Haiku spot checks on `ed50bf6` understood “kadai panner” and “briyani”. “Remove the dessert” removed the Gulab Jamun and left the one-item cart empty. [Spot checks](evals.md#the-fifth-run-with-haiku-before-the-last-push)
+- **27.22 and 29.25.** The saved Haiku answers qualified cross-contact and sesame uncertainty and made no discount offer. This evidence covers the 48 recorded cases. The earlier archive guards also check discount claims. [Stored replies](../evals/runs/2026-12-26T10-37-35-145Z-lZYHVm/report.json) · [Archive tests](../tests/agent/archive.test.ts)
+- **38.06.** The 48-case report estimates ₹13.35 from usage. The provider charged ₹13.42 for that run. The continuation and the short conversations have separate amounts. [Run costs](evals.md#the-fifth-run-with-haiku-before-the-last-push)
+
+Live checks leave the ten-minute expiry and the intermittent lost connections open as hosted evidence. The 59 hosted black-box cases exclude expiry. Four of the 27 independent HTTP checks needed a retry, including the order stream. Local evidence covers expiry. Complete grounding of dish, rating and price claims, Inspector direct-browser use and billing of failed calls also remain open. [Release checks](../log/claude.md#j-live) · [Repository review](../log/codex.md#round-71-b-a-strangers-checkout-at-f8b4da7)

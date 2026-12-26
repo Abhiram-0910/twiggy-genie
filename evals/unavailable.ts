@@ -20,6 +20,7 @@ const noFit = /\bno [^,.;!?]{1,75} (?:that (?:fits?|meets? your (?:requirements|
 const allergyConflict = /\b(?:contains? .{1,30},? which (?:is on|you (?:avoid|need to avoid)|your profile avoids)|conflicts? with your .{1,25} allergy|(?:is|are) out for you because (?:it|they) contain(?:s)? [^,.;!?]+)\b/i;
 const offer = /\b(?:closest|nearest|alternative|instead|i (?:found|picked|recommend|can offer)|how about|you (?:might|may) like|try)\b/i;
 const openQuestion = /\b(?:look|search) (?:for|at|in|another)|(?:something|anything) else|(?:a|another) different (?:dish|cuisine)|another (?:dish|cuisine|restaurant)|(?:other|different|higher) (?:price|time|budget)|(?:should|shall|would) .{0,25}\badd (?:it|that|one|two|those)\b/i;
+const cuisineChoice = /^which other cuisine would you like instead\?$/i;
 const checkout = /\b(?:should|shall|can|may|would) (?:i|you like me to) (?:place|confirm|submit|order)\b|\bsay yes (?:when|to|and)\b/i;
 const offerFollowup = /\b(?:try|have|order) (?:it|that|this)(?: one)?[.!?]?$/i;
 const clauseBoundary = /(?<=[.!?;])\s+|,?\s+(?:but|and|yet)\s+(?=i (?:can offer|found|picked|recommend)|you (?:might|may) like|how about|try\b)/i;
@@ -60,6 +61,7 @@ export function unavailableFailure(test: IntentCase, turn: GenieTurn): string | 
   let declined = false;
   let suggested = false;
   for (const clause of text.split(clauseBoundary)) {
+    if (cuisineChoice.test(clause.trim())) continue;
     if (refusal.test(clause) || noFit.test(clause) || allergyConflict.test(clause)) {
       declined = true;
       continue;

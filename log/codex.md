@@ -1066,3 +1066,105 @@ The private checklist was updated and recounted. Changes are relative to the clo
 Claude Chat should use `6a057bd` for the runner, `2086152` for the checkout cases, `50232cb` for the scored proofs, `c5ca049` for the site review and this commit for the score check. The five order blockers go to the lead and the six document claims go to Antigravity. Paid evaluation, the hosted checks and owner checks remain open.
 
 REVIEW 6 READY
+
+## Round 71, B. A stranger’s checkout at `f8b4da7`
+
+The worktree fast-forwarded to the save 71 handoff. The fresh local clone came from that commit and has its own build and PGlite database. Node was 22.23.1. No model keys were set. Section A is `bdeba1b`, with [the independent regrade](../evals/regrade.md#review-of-the-26-december-haiku-report). All seven earlier replay summaries match their pre-change results. The older Haiku intent 10 in `cRlZIS` stays failed on replay with a different text diagnostic. Its alternate refusal wording is outside this regrade.
+
+### README from top to bottom
+
+| Place | What the clone showed |
+| --- | --- |
+| README 7–14, 30–37, 172–182 | The opening order, Hinglish, chat history suggestions and the live voice require a model key. A guest can browse, add a dish, open a group and order by hand in the key-free build. The README gives no manual walk-through alongside the hosted chat example. The exact first wish returns `MODEL_UNAVAILABLE` without a key. |
+| README 9–12 | Pick one entry order. The first step says to tap the city, then type and send. A judge who types first can send the wish by tapping the city. The four-minute lifecycle is simulated and valid for an uncancelled order. |
+| README 76–81 | The two model commands need keys. The third command is offline after dependency installation. At `f8b4da7` it reports 31/40 and 6/8 for the latest run. Section A fixes the three misread follow-up questions and produces 34/40 and 6/8. |
+| README 107–117, 197–201 | The first login table is for the hosted app. A fresh local database has no seeded logins until the script runs. The local command created all three accounts with the listed rules and a disposable local password. It sits far below the login table. Clicking a city makes a guest in the start flow, rather than on every city change by an existing guest or account. |
+| README 119–170 | With the local URL, the POST issued a fresh token and the exact Inspector command discovered nine tools. The two-era script placed and tracked one ₹343 order in each era. Inspector printed 0 schema errors and 13 portability warnings per era. The local URL needs to be set after the unconditional hosted `export` in the example. The token is bound to the issuer and expires on 7 February 2027 at 23:59:59 IST. The README omits expiry, cleanup of the shell variable and a local test-token caveat about PGlite restart. |
+| README 135–160 | Claude Desktop needs a hosted endpoint and an eligible account. Cursor needs its own process to inherit the env var. These paths need client access. The lead’s recorded Claude Code check is the strongest hosted client evidence, and README currently omits a direct link to that tested path. [Client status](../docs/client-status.md) |
+| README 174–182 | `npm ci`, `npm run build` and `PORT=3001 npm run start -- --hostname 127.0.0.1` worked. Install added 467 packages and printed four moderate entries. Turbopack built 74 static pages and the homepage returned HTTP 200. npm registry and Google Fonts egress are required for a cold install and build. The local demo and tests depend on the loopback server; the hosted database and mail steps use their own configuration. |
+| README 182, 192–193 and ARCHITECTURE 51 | With mail unset, `/forgot` returns 404 and `/reset` returns 200. The reset POST is gated. The README should name the missing request page and the architecture route table should stop saying both pages are gated. [Forgot page](../src/app/(web)/(app)/forgot/page.tsx) · [Reset page](../src/app/(web)/(app)/reset/page.tsx) |
+| README 205–213 | Install Chromium before running Playwright and keep the app running. The run used two unit workers and one browser worker under the round’s memory limit. The reset browser journeys require the server to start with both mail settings. The browser spec intercepts reset-mail requests and uses an invalid link for the real reset POST. README omits this test prerequisite and the commands for the separate site, voice and hidden suites. |
+
+### Ten minutes with the judge’s two documents
+
+The README names M1–M6 and G1–G3, all four bonus categories, the three hosted demo logins, the test-token POST and the AI log. The architecture has both diagrams and names the confirmation trust boundary. The following details affect a judge who follows the links or reads the examples:
+
+| Place | Finding |
+| --- | --- |
+| README 20–24 and 119–133 | M1 lists the profile fields but gives no short account-and-profile verification. M2 omits the ETA formula in its row, although ARCHITECTURE 128 gives it. M3 says “one key for each user” and later documents multiple keys per user. M4’s full walkthrough depends on a model. M5 lists the rules but points to a prose section rather than the latest code-backed release checks. |
+| README 25, 59–81 and 232; site `/evals` | M6 has the required numbers and raw archive. The latest result needs the independent 34/40 beside the original 31/40 and both spending-limit failures beside 6/8. README’s timing row gives median and P95, while the raw report also gives the mean. The phrasing that both were stopped before “their last message” hides the missing second confirmation for `over-2000`. README, the report, `/evals` and the eval docs repeat the same raw outcome. |
+| README 26–28 | G1 is a readable trace of the tool calls that are emitted and a shortcut under the answer. G2’s “most” needs one caveat that a single order is shown as the last order. G3 has the live UI path and SSE source. Qualify the 063a081 streaming evidence with the retried stream in the lead’s log. |
+| README 34–37, 51–57; ARCHITECTURE 139–141 | The voice row has prerequisites downstream. Live spoken approval is based on a transcript reported by the page. After another question, a short reread can refer to the dish count rather than every dish. “Read aloud to its end with every dish” is too broad in both documents. The language example could explicitly tell the judge to wait for the bill before `haan`. The group steps need a Browse or cart instruction before the link. Time-of-day works independently of weather and the table already says so. |
+| README 109, 197–201 and 215–234 | Cross-link the hosted logins and local seeding command. AI use identifies the planner and all three coding agents, links their logs and gives concrete mistakes. The owner’s judgment paragraph is still a hidden editorial placeholder. |
+| ARCHITECTURE 117, 125–132 | The cart data-model bullet omits the stored arrival-time cap that paragraph 125 describes. It also omits the whole-order hold while sesame, mustard or fish are unresolved. A lost order reply now checks cart and orders before offering another send, already explained in paragraph 135. |
+| README 3, 39–49 and 238–240; ARCHITECTURE 27–41, 123–147 | Approval and guardrails appear in the opener, requirements table, rules section, MCP setup, known limits and architecture. Keep the brief guarantee where it helps the reader, and use the architecture for mechanisms: the code-written question, expiring approval, transaction and external-client boundary. The voice data handoff and intent 33 are repeated in several places too. |
+| ARCHITECTURE 149–175 | Intent 33 is correctly historical. The placement trade-off and cold connection discussion have no link to the later 063a081 checks, which include real races and an interrupted stream. The release record lives in the lead log and score check. |
+| Adjacent to the two documents | `/assistants` still gives web chat the fallback status “not tried yet” despite the 063a081 run. `/safety` reverses the diet enum and presents Jain before veg in descending permissiveness. The Inspector docs and the Inspector and Gemini CLI shell copy blocks still place a pasted bearer in shell history (`src/content/site/docs.ts:677`, `src/components/site/AssistantsClient.tsx:204–205`). The privacy and contact pages carry pre-publication wording (`src/app/(web)/(site)/privacy/page.tsx:43`, `src/content/site/docs.ts:1087`). [Client status](../docs/client-status.md) · [Lead’s live checks](claude.md#j-live) |
+
+Relative README and architecture file links and referenced source paths resolve. Hosted links, provider-backed flows, real mail, real phones, Claude Desktop and Cursor were outside the local run.
+
+### Tracked files to review before public visibility
+
+| File and line | Why it matters |
+| --- | --- |
+| `docs/evals.md:159` | Gives opening and closing provider account balances. The difference is the public experiment cost. The balances are private. Lines 260–264 are reproducibility context for rewritten IDs. |
+| `tests/hidden/evidence/blackbox.txt:6`; `tests/hidden/evidence/unit-four-workers.txt:8,24,40,56,72,88,104,120,136,152` | Raw Vitest headers contain a personal Unix username and local worktree path. |
+| `log/claude.md:350–356,411–414,483,504,526,579`; `log/codex.md:28,110,210,301,368,387`; `log/antigravity.md:141,150–151,189–191,203–204` | Private handoff names, local screenshot paths, old branch or process details and test accounts made on the hosted database. Windows username fields visible here were already replaced with a generic marker. The addresses in the body are test addresses at example domains. |
+| `tests/live/README.md:3,10–19` | Chronology from a 24 December build, dated evidence without its pictures, named test profiles and disposable test addresses. It reads as current when opened out of context. |
+| `docs/release-steps.md:3,5,9,13,15,20,31,35` | Starts with the 063a081 release completed, then gives the previous migration and rollback steps as present directions. It also incorrectly says the marketing root redirects to the order page. The database commands belong in an operator runbook. |
+| `docs/core-contract.md:1,6–18,146–201`; `docs/extras-contract.md:1,82–109`; `docs/agent-contract.md:1,106,144–149` | Working round contracts mix live interfaces with ownership handoffs and superseded design. The extras contract says voice is browser-only and must never order. The agent contract gives the old 45-second limit. Keep the linked refusal-code section usable. |
+| `docs/design-check.md:1–11`; `docs/design-foundation.md:83–110`; `docs/frontend-target.html:317–389` | Historical self-assessment, an old commit reference and a frontend prototype. The prototype uses fixed choices, scripted answers and a simulated checkout of its own. It should stay out of the product demo. |
+| `shots/site-2/*.png`, `shots/site-3/*.png` | Binary files have no line numbers. Eight older screenshots and 19 pre-final screenshots record superseded copy and layouts. The latter are indexed in `log/antigravity.md:308`. |
+| `docs/what-broke.md:47,61–63`; `README.md:234` | An earlier voice policy reads as present, and two owner-writing sections are empty. |
+| `tests/hidden/evidence/account.txt:1`, `browser.txt:1`, `inspector.txt:1`, `network-ordering.txt:1` in the same directory | Keep their dates and baseline with them if they are published. README points at the historical Inspector output, and test totals in the older evidence differ from the current totals. |
+| `AGENTS.md:5–11`; `CLAUDE.md:2` | Private checkout pointers and contributor-only operating rules. Both files are reasonable for contributors if the optional local file is clearly described. No tracked `STATE.md`, `CONTEXT.md`, private checklist or actual env file. There are no zero-byte tracked files. |
+| `tests/agent/archive.test.ts:8`, `tests/agent/checklist.test.ts:22`, `tests/ui/checklist.spec.ts:7` | The numbering refers to an unavailable private checklist. Keep these runnable tests. A judge can read the test names and the public score check. |
+
+No remarks about actual other entrants appeared in the tracked inventory. “Competitors” in the injection tests and evidence is dataset text about restaurants. Public demo login addresses, fabricated test identities and the dataset’s injection address are accounted for. The nine eval JSON files contain local order references. The inspected credential, contact and delivery fields contained no live bearer, customer email or street address. Historical Git author metadata does contain a personal email. I would keep the necessary AI-usage log in concise public form and keep the three detailed work logs `log/claude.md`, `log/codex.md` and `log/antigravity.md` out of the final public tree if the owner approves their replacement. In order of priority, remove or redact the account balance and Unix paths first, then retire the draft contracts and prototype. Removing a file from the final tree leaves its older commits readable.
+
+### Security check
+
+The `security-check` source scan in the fresh clone reported 0 FAIL and 3 LOOK categories. The separate Gitleaks command was `gitleaks git --log-opts='--all --diff-merges=first-parent' --redact=100 --no-banner --report-format json --report-path /tmp/twiggy-round71-gitleaks.json .`. It included the diffs of merge commits and found no leaks in 298 reachable commits at the time of the scan. The second scanner's local rules flagged two database URL strings in historical tests. The test connects a fake socket to a reserved test host. No actual environment file is tracked and the all-ref log contained zero Co-authored-by trailers.
+
+| Point | Result in the local review |
+| --- | --- |
+| Keys | Two custom-rule matches at `tests/review/freeze-database.test.ts:11,16` are fixtures. Gitleaks default rules had zero findings. |
+| Authentication | `node tests/hidden/account-smoke.mjs` returned 401 for six guarded reads including MCP and the order stream. The session cookie had HttpOnly and SameSite=Lax. Three demo sign-ups and profile writes also worked. |
+| Env example | The four extra names are development/test settings (`BASE_URL`, `BLACKBOX_URL`, `NEXT_PHASE`, `TWIGGY_DB`). |
+| User access | The normal purchase path and per-user guards are in the black-box checks. |
+| Admin | The source scan found no admin route. |
+| Input | The account smoke got 400 INVALID_INPUT for a negative quantity. Shared route code validates input against typed schemas. |
+| Rate limits | The account smoke reached HTTP 429 after two rejected sign-ins following a valid sign-in. The database-backed limiter exempts read-only `get-session`. |
+| XSS | The source scan found no reports. |
+| API routes | The route warnings are shared `userRoute` guards or group-friend handlers that require an invite or friend key. `/api/chat` requires an owned chat after authentication. |
+| Debug | The scanner found no debug output pattern. Public API errors use a request id and structured refusal. |
+| CORS | A local cross-origin request from an unlisted origin received no permission. |
+| Exposed files | HEAD probes for env, Git metadata and the manifest each returned 404. |
+| Dependencies | `npm ci` reported four moderate entries, the known Drizzle Kit chain for the esbuild development server. |
+| Headers | Loopback returned CSP with frame denial, content-type protection and Referrer-Policy. This covers HTTP loopback only. |
+| Password hashing | Better Auth owns the password hash and authentication flow. |
+| Password rules | The Better Auth config sets an eight-character minimum. |
+
+The findings above use source inspection and normal local requests. A hosted security review and third-party assurance would require separate evidence.
+
+### Commands from the fresh clone
+
+| Command | Result |
+| --- | --- |
+| `npm ci` | Exit 0. Installed 467 packages. Four moderate dependency entries. |
+| `npm run build` | Exit 0. Built 74 static pages. |
+| `PORT=3001 npm run start -- --hostname 127.0.0.1` | Started without keys. Homepage HTTP 200. Stopped after the browser suite. |
+| `npm run lint`, `npm run typecheck` | Both exit 0. |
+| `npm test -- --maxWorkers=2` | 2,228 passed, 16 expected failures, 109 files. |
+| `BASE_URL=http://127.0.0.1:3001 npm run blackbox -- --maxWorkers=1` | 60/60 including real confirmation expiry. 609.06 s. |
+| `npx playwright install chromium` | Exit 0. |
+| `UI_URL=http://127.0.0.1:3001 npm run test:ui -- --workers=1` | 142 passed, 3 skipped, 3 failed. The English, Hindi and Telugu reset-request journeys all timed out waiting for the gated `a.forgot` link. `tests/ui/reset.spec.ts:4,9,19` requires both mail settings at server start. Every other executed browser test passed. |
+| `node_modules/.bin/tsx evals/regrade.ts evals/runs/*/report.json` | Exit 0 outside the sandbox. The exact CLI needed a temporary IPC socket. Its offline result at the unmodified baseline was 31/40 and 6/8. The documented Node import variant used for A reports 34/40 and 6/8 on the review commit. |
+
+The clone remains available with its build. Model-backed evals, configured-mail browser reruns and additional browser and HTTP suites were outside this pass.
+
+### C. Checklist evidence from the release
+
+The private checklist now counts 1,026 PASS, 32 GAP, 10 NOT US and 31 OWNER. Ten of the 42 counted gaps moved to PASS. The supplemental L14 item also moved to PASS after the 063a081 CI run. The separate L15 item for direct Inspector use in a browser remains open. The new area table lists the evidence and separates the 063a081 deployment from the ed50bf6 Haiku spot checks. [Checklist totals](../docs/score-check.md#checklist-after-the-26-december-release)
+
+For Claude Chat, use `bdeba1b` for the 31/40 → 34/40 regrade and `311c308` for the clean-clone and public-tree findings. The commit containing this entry records the checklist evidence. The clone ran lint, typecheck, 2,228 unit tests with 16 expected failures, 60 black-box tests and 148 browser cases including three mail-configuration failures and three skips. For A, `npm test -- --maxWorkers=2 tests/review/second-grades.test.ts tests/evals/grading.test.ts` passed 21 tests. `node_modules/.bin/eslint evals/unavailable.ts tests/review/second-grades.test.ts` and `node_modules/.bin/tsc --noEmit` exited 0 on the review branch. The raw reports, the published baseline application and the source docs outside the review paths were used as evidence. The lead still owns the public-tree decisions and the README and site copy. The clone server is stopped.

@@ -182,3 +182,41 @@ test('the keyboard reaches everything, and nothing moves with reduced motion', a
   const moving = await page.evaluate(() => document.getAnimations().filter((one) => Number(one.effect?.getComputedTiming().duration) > 250).length);
   expect(moving).toBe(0);
 });
+
+test('a friend with a peanut allergy: his dishes are checked by his own rule, and his change ends the bill of the host', async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  await page.goto('/group');
+  await pickCity(page);
+  await page.goto('/browse?place=R109');
+  await sheet(page).getByRole('button', { name: /^Add / }).first().click();
+  await page.getByRole('link', { name: 'Group' }).click();
+  await page.getByRole('button', { name: /Open the group/ }).click();
+  const link = await page.locator('.code code').innerText();
+  const friend = await (await browser.newContext({ ...setup, viewport: { width: 390, height: 844 } })).newPage();
+  await friend.goto(link);
+  await friend.getByRole('button', { name: /^Peanut/ }).click();
+  await friend.getByLabel('Your name').fill('Ravi');
+  await friend.getByRole('button', { name: 'Join and see the menu' }).click();
+  await expect(friend.locator('.d.no', { hasText: /peanut/i }).first()).toContainText('Your own rules for this group block it');
+  const add = friend.getByRole('button', { name: /^Add / });
+  await add.first().click();
+  await expect(friend.locator('.stage .qty')).toHaveCount(1);
+  await expect(sheet(page)).toContainText('Ravi', { timeout: 10_000 });
+  await sheet(page).getByRole('button', { name: 'Show the bill for everyone' }).click();
+  await expect(bill(page)).toBeEnabled();
+  const old = await bill(page).innerText();
+
+  await add.first().click();
+  await expect(friend.locator('.stage .qty')).toHaveCount(2);
+  // The page of the host learns of it by itself, and the server refuses the old yes in any case.
+  const answer = page.waitForResponse((response) => response.url().endsWith('/api/orders') && response.request().method() === 'POST', { timeout: 8_000 }).then((response) => response.status(), () => 'not sent');
+  await bill(page).click({ timeout: 3_000 }).catch(() => undefined);
+  expect([409, 'not sent']).toContain(await answer);
+  await page.getByRole('link', { name: 'Orders' }).click();
+  await expect(page.locator('.ticket')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Group' }).click();
+  await sheet(page).getByRole('button', { name: 'Show the bill for everyone' }).click();
+  await expect(bill(page)).toBeEnabled();
+  expect(await bill(page).innerText()).not.toBe(old);
+  await friend.context().close();
+});

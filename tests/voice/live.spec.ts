@@ -171,6 +171,29 @@ test('opens a page and goes on there; a new wish leads back to the bill; "stop" 
   await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toBeEnabled();
 });
 
+for (const [language, wish, change, order, says] of [
+  ['English', 'kadai paneer please', 'no, make it three', 'place the order', 'Your order is placed'],
+  ['Hinglish', 'mujhe kadai paneer chahiye', 'nahi, teen kar do', 'order kar do', 'Aapka order ho gaya'],
+  ['Hindi', 'मुझे कड़ाही पनीर चाहिए', 'नहीं, तीन कर दो', 'ऑर्डर कर दो', 'आपका ऑर्डर हो गया'],
+  ['Telugu', 'నాకు కడాయి పనీర్ కావాలి', 'కాదు, మూడు చేయండి', 'ఆర్డర్ చేయండి', 'మీ ఆర్డర్ అయింది'],
+] as const) {
+  test(`a whole order by voice in ${language}: wish, change, bill, the words that order`, async ({ page }) => {
+    const live = await liveWorld(page, [bill(), [[['update_cart_item', { dish_id: DISH, quantity: 3 }]], [['preview_order']], 'OK.']]);
+    await begin(page);
+    live.hears({ understood: 'I want kadai paneer.', heard: wish, language });
+    await expect(page.locator('.sheet').getByRole('button', { name: /272/ })).toBeEnabled();
+    live.hears({ understood: 'No, make it three.', heard: change, language });
+    await expect(page.locator('.sheet').getByRole('button', { name: /816/ })).toBeEnabled();
+    expect(await live.orders()).toEqual([]);
+    await expect.poll(() => live.said.at(-1)).toContain('816');
+    live.hears({ understood: 'Place the order.', heard: order, language });
+    await expect(page.locator('.word')).toBeVisible();
+    await expect.poll(() => live.said.at(-1)).toContain(says);
+    expect(live.sent.at(-1)).toMatchObject({ heard: order, language });
+    expect(await live.orders()).toMatchObject([{ total: 816, items: [{ dish_id: DISH, quantity: 3 }] }]);
+  });
+}
+
 test('D327: he changes the profile by voice; the bill ends, and the profile page shows the new value at once', async ({ page }) => {
   const live = await liveWorld(page, [bill()], { budget: 900 });
   await begin(page);

@@ -3,7 +3,7 @@ import { type AskedFor, type ChatReceipt, CUISINES, type Order, type ToolName } 
 import { type AskedFood, mergeAsked, type Open, readAsk, stricter } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
 import { type Cuisine, readCuisines } from './cuisines';
-import { type Language, languageOf } from './language';
+import { type Language, languageSpoken } from './language';
 import { type Limits, readLifted, sumsBelow } from './limits';
 import { plain } from './plain';
 import type { ProfileAsk } from './profile-talk';
@@ -96,7 +96,7 @@ export function hearMessage(state: ChatState, message: string, clearYes: boolean
   const below = (heard.max_price === undefined ? state.below ?? [] : textsOf(message, spoken).flatMap(sumsBelow)).filter((sum, i, all) => prices.includes(sum) && all.indexOf(sum) === i);
   // A receipt from before a new rule was never checked against it, so a yes to it no longer counts.
   const same = below.every((sum) => state.below?.includes(sum)) && isDeepStrictEqual(rules, { bans: mergeAsked(state.bans, state.bans), limits: state.limits });
-  const language = languageOf(message, spoken.language ?? state.language);
+  const language = languageSpoken(message, spoken, state.language);
   // shortcut: "the first one" does not choose a cuisine and leaves the search wider, read it when users answer like that.
   const chosen = accepts(message, clearYes) && state.asked && state.proposed?.length === 1 ? state.proposed : [];
   const cuisines = [...new Set([...(state.cuisines ?? []), ...readCuisines(message), ...chosen])];

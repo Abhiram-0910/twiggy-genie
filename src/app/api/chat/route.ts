@@ -2,7 +2,7 @@ import { createUIMessageStream, createUIMessageStreamResponse } from 'ai';
 import { z } from 'zod';
 import { answerIn } from '@/agent/answer';
 import { defaultBrain } from '@/agent/models';
-import { languageOf } from '@/agent/language';
+import { languageSpoken } from '@/agent/language';
 import { chatError } from '@/agent/sentences';
 import type { Emit } from '@/agent/toolbox';
 import type { GenieTurn } from '@/agent/turn';
@@ -24,7 +24,7 @@ export const POST = userRoute(async (userId, request) => checked(messageSchema, 
   if ('refusal' in taken) return taken;
   // To the page this is a lost connection, which it is: it looks at the cart and the orders for what the first request did.
   if (!taken.ok && taken.copy) return new Response(null, { status: 409 });
-  const language = async () => CHOSEN[await languageOfUser(userId).catch(() => 'auto' as const)] ?? languageOf(input.message, input.language);
+  const language = async () => CHOSEN[await languageOfUser(userId).catch(() => 'auto' as const)] ?? languageSpoken(input.message, input);
   const stream = createUIMessageStream<GenieMessage>({
     async execute({ writer }) {
       const emit: Emit = (part) => writer.write(part);

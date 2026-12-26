@@ -17,7 +17,7 @@ import { clarification, leavesTheChoice } from './clarify';
 import { holdsYes, isClearYes, isOrderPhrase } from './clear-yes';
 import { readCuisines } from './cuisines';
 import { hintsFor } from './hints';
-import { type Language, languageOf } from './language';
+import { type Language, languageSpoken } from './language';
 import { CHOSEN, languageWish } from './language-wish';
 import { keepsBill } from './keeps-bill';
 import { changesLimit, readLimits } from './limits';
@@ -71,7 +71,7 @@ export async function playTurn(asked: Turn): Promise<Played> {
   const [cart, { cap }, stored] = await Promise.all([viewCart(userId), rulesOnCart(userId), languageOfUser(userId)]);
   if (!cart.ok) throw new Error(cart.refusal.message);
   const choice = languageWish(input.message)?.choice;
-  const language = CHOSEN[choice ?? stored] ?? languageOf(input.message, input.language ?? before.language);
+  const language = CHOSEN[choice ?? stored] ?? languageSpoken(input.message, input, before.language);
   const isNew = !chat.messages.length && !cart.item_count;
   const orderLimit = before.limits.max_total !== undefined || before.limits.max_price !== undefined || (!isNew && (cap?.max_total ?? cap?.max_price) !== undefined);
   const told = await talkOfProfile({ userId, profile: asked.profile, state: asked.chat.state, input, cart, language, orderLimit });

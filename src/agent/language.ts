@@ -22,3 +22,12 @@ export function languageOf(message: string, before: Language = 'English'): Langu
   if (hindi) return 'Hinglish';
   return words.length < 3 ? before : 'English';
 }
+
+/**
+ * The same for a spoken message. The voice sometimes hands an English sentence over for what was said in Telugu. Two signs must agree
+ * before that counts: the language that it names and the words that were heard, because each alone is wrong now and then.
+ */
+export function languageSpoken(message: string, { heard, language }: { heard?: string; language?: Language }, before?: Language): Language {
+  const written = languageOf(message, language ?? before);
+  return written === 'English' && heard && language && languageOf(heard) === language ? language : written;
+}

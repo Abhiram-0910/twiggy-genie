@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { languageOf, type Language } from '@/agent/language';
+import { languageOf, languageSpoken, type Language } from '@/agent/language';
 import { CHOSEN, languageWish } from '@/agent/language-wish';
 import { LANGUAGES } from '@/agent/sentences';
 import { GET, PUT } from '@/app/api/language/route';
@@ -112,4 +112,17 @@ it('GET and PUT /api/language: the own one only, five values, auto at first', as
   expect(await (await ask('GET')).json()).toEqual({ ok: true, language: 'te' });
   expect((await ask('PUT', { language: 'fr' })).status).toBe(400);
   expect((await ask('PUT', { language: 'te' }, 'nobody')).status).toBe(401);
+});
+
+describe('the language of a spoken message', () => {
+  it.each<[string, { heard?: string; language?: 'English' | 'Hinglish' | 'Hindi' | 'Telugu' }, string]>([
+    ['I want kadai paneer.', { heard: 'నాకు కడాయి పనీర్ కావాలి', language: 'Telugu' }, 'Telugu'], ['I want kadai paneer.', { heard: 'naku kadai paneer kavali', language: 'Telugu' }, 'Telugu'],
+    ['I want kadai paneer.', { heard: 'मुझे कड़ाही पनीर चाहिए', language: 'Hindi' }, 'Hindi'], ['Place the order.', { heard: 'order kar do', language: 'Hinglish' }, 'Hinglish'],
+    // One sign alone is not enough: an English sentence in other letters, or a wrong name for the language.
+    ['Place the order.', { heard: 'प्लेस द ऑर्डर', language: 'English' }, 'English'], ['I want kadai paneer.', { heard: 'I want kadai paneer', language: 'Hinglish' }, 'English'], ['I want kadai paneer.', { language: 'Telugu' }, 'English'],
+    // What he wrote or what was handed over in his own language counts first.
+    ['mujhe kadai paneer chahiye', { heard: 'I want kadai paneer', language: 'English' }, 'Hinglish'],
+  ])('%s %j: %s', (message, spoken, language) => {
+    expect(languageSpoken(message, spoken)).toBe(language);
+  });
 });

@@ -9,7 +9,7 @@ import { LANGUAGES, safetyQuestion } from '@/agent/sentences';
 import { unplacedFoods, unplacedSums } from '@/agent/unplaced';
 import type { Allergen } from '@/contract';
 import { SAMPLE_WISHES } from '@/content/site/wishes';
-import { readAsk } from '@/domain/guard';
+import { isUnlabelled, readAsk } from '@/domain/guard';
 import { addToCart, updateCartItem, viewCart } from '@/server/cart';
 import { placeOrder, previewOrder } from '@/server/checkout';
 import { listOrders } from '@/server/orders';
@@ -24,7 +24,7 @@ const paneer = 'D0618'; // Kadai Paneer, ₹272, labelled dairy
 /** What code makes of one message: rules it reads, and what it has to ask about. */
 function reads(message: string, cart: string[] = []) {
   const rule = readAsk(readBans(message))?.allergens ?? [];
-  return { rule, food: unplacedFoods(message, { held: rule, cart: { items: cart.map((name) => ({ name })) } as never }), sum: unplacedSums(message, readLimits(message), []) };
+  return { rule, food: unplacedFoods(message, { held: [...rule, ...(readAsk(readBans(message))?.unlabelled_allergies ?? []).filter(isUnlabelled)], cart: { items: cart.map((name) => ({ name })) } as never }), sum: unplacedSums(message, readLimits(message), []) };
 }
 const asks = (messages: string[]) => messages.filter((message) => { const { food, sum } = reads(message); return food.length || sum.length; });
 

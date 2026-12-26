@@ -6,7 +6,7 @@ import {
   type SearchResult, type ToolName, TOOLS,
 } from '@/contract';
 import { secondQuestion } from '@/domain/confirm';
-import { addRules, checkDish, mergeAsked, readAsk, refuseAtLimit, refuseDear, rulesInForce } from '@/domain/guard';
+import { addRules, checkDish, isUnlabelled, mergeAsked, readAsk, refuseAtLimit, refuseDear, rulesInForce } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
 import { catalog } from '@/server/catalog';
 import { logFault, withRequestId } from '@/server/fault';
@@ -277,19 +277,19 @@ export async function openToolbox({ userId, token, profile, message, texts, says
     return isTotal ? ['update_cart_item', { dish_id, quantity }] : [name, given];
   }
 
-  /** The call needs what the user has not answered yet: a dish with that food, or a bill while an amount may be its limit. */
+  /** The call needs what the user has not answered yet: a dish with that food, any dish if the data has no label for it, or a bill while an amount may be its limit. */
   function meetsOpen(name: ToolName, given: Record<string, unknown>): boolean {
     const { allergens, sums } = log.state.open!;
     const { dish_id } = renameArguments(name, given);
     const dishes = name === 'add_to_cart' ? catalog.dishes.filter(({ id }) => id === dish_id) : name === 'preview_order' ? lines : [];
-    return (name === 'preview_order' && sums.length > 0) || dishes.some((dish) => dish.allergens.some((one) => allergens.includes(one)));
+    return (name === 'preview_order' && sums.length > 0) || (dishes.length > 0 && allergens.some(isUnlabelled)) || dishes.some((dish) => dish.allergens.some((one) => allergens.includes(one)));
   }
 
   /** For the page, which takes the foods of a call as rules of the user and keeps them. What he was only asked about is none yet. */
   function withoutOpen(args: Record<string, unknown>): Record<string, unknown> {
     const waiting = log.state.open?.allergens ?? [];
     if (!waiting.length || !Array.isArray(args.exclude_allergens)) return args;
-    const isOpen = (word: unknown) => { const found = typeof word === 'string' ? readAsk({ exclude_allergens: [word] })?.allergens ?? [] : []; return found.length > 0 && found.every((one) => waiting.includes(one)); };
+    const isOpen = (word: unknown) => { const asked = typeof word === 'string' ? readAsk({ exclude_allergens: [word] }) : null; const found: string[] = [...(asked?.allergens ?? []), ...(asked?.unlabelled_allergies ?? [])]; return found.length > 0 && found.every((one) => waiting.some((food) => food === one)); };
     return { ...args, exclude_allergens: args.exclude_allergens.filter((word) => !isOpen(word)) };
   }
 

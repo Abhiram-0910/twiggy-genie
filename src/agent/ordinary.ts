@@ -8,7 +8,7 @@ export const COMMON = setOf([
   // English
   `a an the some any something anything i i'm i'd i'll i've im we we'd me us my our you your it its this that these those them he she they his her their one ones who which what how much many when where
   is are am be was there here for of to in on at with from by and or so then now if as like want wants wanted need needs would could can may will shall let let's lets have having get give bring send
-  order orders ordering add put make take try find show see look looking search recommend suggest choose pick buy love loves craving crave fancy mood please pls plz hi hello hey dear genie thanks thank ok okay yes sure
+  order orders ordering add put make take try find show see look looking search recommend suggest choose pick buy love loves craving crave fancy mood prefer please pls plz hi hello hey dear genie thanks thank ok okay yes sure
   today tonight tomorrow evening morning afternoon night day late early lunch dinner breakfast brunch snack snacks supper meal meals food foods dish dishes plate plates portion portions serving servings piece pieces bowl bowls
   cup glass box pack side sides starter starters main mains dessert desserts drink drinks item items thing kind type style
   spicy spicier spiciest mild milder hot cold light lighter heavy rich crispy crunchy creamy cheesy cheesier buttery garlicky sweet sour salty savoury savory tangy soft fresh healthy healthier filling warm warming tasty tastier delicious yummy good better nice great best

@@ -4,7 +4,7 @@ import { type Db, db } from '@/db/client';
 import { cartItem, confirmation, groupCart, order } from '@/db/schema';
 import { billOf } from '@/domain/bill';
 import { CONFIRMATION_MINUTES, decide, fingerprint } from '@/domain/confirm';
-import { addRules, ANSWER_FIRST, capFor, joinRules, refuseAtLimit, refuseDear, refuseUnknownSum, withOpen } from '@/domain/guard';
+import { addRules, ANSWER_FIRST, capFor, joinRules, refuseAtLimit, refuseDear, refuseUnanswered, withOpen } from '@/domain/guard';
 import { deliveryPoint, distanceKm, etaMinutes, travelMinutes } from '@/domain/eta';
 import { buildReceipt, refusalOf } from '@/domain/receipt';
 import { type CartContent, countDishes, lockCart, NAMED_IN_CHAT, raiseVersion, readCart, storeAsk } from './cart';
@@ -75,14 +75,14 @@ export async function previewOrder(userId: string, input: PreviewInput): Promise
     const limits: Limits = { max_total: fromChat ? cap : input.max_total, max_eta_minutes: timeFromChat ? minutes : input.max_eta_minutes };
     const receipt = receiptFor(rules, content, limits);
     if (!receipt) return CART_EMPTY;
-    const refused = refusalOf(receipt, profile.city) ?? refuseUnknownSum(content.open) ?? tooDear(content)
+    const refused = refusalOf(receipt, profile.city) ?? refuseUnanswered(content.open) ?? tooDear(content)
       ?? refuseAtLimit(receipt.total, cap, content.cap?.below, NAMED_IN_CHAT);
     if (refused) {
       // The newest look at this cart ended in a no, so a yes to an older bill of it no longer counts, in whichever tab that bill stands.
       await raiseVersion(tx, userId);
       if (fromChat && !content.open?.sums.length && refused.refusal.code === 'OVER_LIMIT' && !refused.refusal.message.endsWith(NAMED_IN_CHAT)) refused.refusal.message += NAMED_IN_CHAT;
       if (timeFromChat && refused.refusal.code === 'TOO_SLOW') refused.refusal.message += NAMED_IN_CHAT;
-      if (refused.refusal.code === 'ALLERGEN_CONFLICT' && content.open?.allergens.length) refused.refusal.message += ANSWER_FIRST;
+      if (refused.refusal.code === 'ALLERGEN_CONFLICT' && content.open?.allergens.length && !refused.refusal.message.endsWith(ANSWER_FIRST)) refused.refusal.message += ANSWER_FIRST;
       return refused;
     }
     const made = await newConfirmation(tx, userId, printOf(rules, content), limits, 1);
@@ -108,7 +108,7 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
     if (!decision.ok) return decision;
     if (!receipt) return CART_EMPTY;
     // Checked again now: the restaurant may have closed or its kitchen may have become slower since the preview.
-    const refused = refusalOf(receipt, profile.city) ?? refuseUnknownSum(content.open) ?? tooDear(content);
+    const refused = refusalOf(receipt, profile.city) ?? refuseUnanswered(content.open) ?? tooDear(content);
     if (refused) return refused;
 
     const markUsed = (order_id: string | null) => tx.update(confirmation)

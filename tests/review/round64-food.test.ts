@@ -8,13 +8,12 @@ import { foodCases } from './round64-food-cases';
 
 const dairy = 'D0618';
 const nuts = 'D0003'; // Rava Upma, labelled tree_nut
-const blockers = new Set(['en-3', 'hinglish-3', 'hi-3', 'te-3', 'te-5']);
-const needless = new Set(['en-6', 'hinglish-7', 'hinglish-9', 'hinglish-10', 'hi-9', 'te-7', 'te-9', 'te-10']);
+const needless = new Set(['en-6', 'hinglish-7', 'hinglish-9', 'hi-9', 'te-7', 'te-9', 'te-10']);
 
 for (const [language, cases] of Object.entries(foodCases)) {
   for (const [index, [kind, message]] of cases.entries()) {
     const id = `${language}-${index + 1}`;
-    const test = blockers.has(id) || needless.has(id) ? it.fails : it;
+    const test = needless.has(id) ? it.fails : it;
     test(`${id} ${kind} “${message}” at checkout`, async () => {
       const { user, send } = await talk({ diet: 'veg', budget: null });
       const dish_id = index === 0 ? nuts : dairy;

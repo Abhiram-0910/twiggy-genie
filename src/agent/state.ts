@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
-import { type Allergen, type AskedFor, type ChatReceipt, CUISINES, type Order, type ToolName } from '@/contract';
-import { mergeAsked, type Open, readAsk, stricter } from '@/domain/guard';
+import { type AskedFor, type ChatReceipt, CUISINES, type Order, type ToolName } from '@/contract';
+import { type AskedFood, mergeAsked, type Open, readAsk, stricter } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
 import { type Cuisine, readCuisines } from './cuisines';
 import { type Language, languageOf } from './language';
@@ -35,8 +35,8 @@ export type ChatState = {
   open?: Open;
   /** That question could not be asked, because another one came first. It is asked with the next answer. */
   open_waits?: boolean;
-  /** Answers to that question: allergens that may come, and amounts that are no limit. */
-  fine?: Allergen[];
+  /** Answers to that question: foods that may come, and amounts that are no limit. */
+  fine?: AskedFood[];
   noted?: number[];
   /** Missing in chats from before 23 Dec, as are the two fields for cuisines. */
   language?: Language;

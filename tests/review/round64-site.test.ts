@@ -26,7 +26,7 @@ it.fails('does not ask Claude Code users to type their real bearer into shell hi
   expect(code?.code).not.toContain('export TWIGGY_TOKEN="<your-token>"');
 });
 
-it.fails('recognizes the Inspector as already tried when displaying client status', () => {
+it('recognizes the Inspector as already tried when displaying client status', () => {
   expect(readClientStatuses().inspector).not.toBe('not tried yet');
 });
 

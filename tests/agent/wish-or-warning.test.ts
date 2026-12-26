@@ -1,19 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { readBans, tagged } from '@/agent/bans';
 import { unplacedFoods } from '@/agent/unplaced';
-import type { Allergen } from '@/contract';
-import { readAsk } from '@/domain/guard';
+import { type AskedFood, readAsk } from '@/domain/guard';
 import { catalog } from '@/server/catalog';
 
 /** The allergens that a rule covers or that code asks about. */
-const caught = (message: string): Allergen[] => {
+const caught = (message: string): AskedFood[] => {
   const rule = readAsk(readBans(message))?.allergens ?? [];
   return [...rule, ...unplacedFoods(message, { held: rule })];
 };
 
 // Both lists were written before the words of taste were added (26 Dec), against the danger that a word of praise covers a warning.
 describe('D291: a warning is never taken for a wish, also beside words of taste and praise', () => {
-  it.each<[string, Allergen]>([
+  it.each<[string, AskedFood]>([
     ['The taste of butter is enough to close my throat.', 'dairy'], ['I love paneer but it hates me.', 'dairy'], ['Milk was my favourite until the hospital.', 'dairy'], ['Paneer was my favourite.', 'dairy'], ['The smell of prawns alone gives me a rash.', 'shellfish'],
     ['Butter is my favourite poison.', 'dairy'], ['Cheese sounds perfect for an ambulance ride.', 'dairy'], ['I enjoy eggs for a minute and then I itch.', 'egg'], ['Butter is not my favourite.', 'dairy'], ['I love the flavour of cashews. My lungs do not.', 'tree_nut'],
     ['Paneer is great, my wife swells up.', 'dairy'], ['Milk is good for nobody here.', 'dairy'], ['Peanuts sound great to anyone who can breathe after them.', 'peanut'], ['Milk is perfect if you want me gone.', 'dairy'],

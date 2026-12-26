@@ -62,8 +62,12 @@ export function mergeAsked(a: AskedFor | null, b: AskedFor | null): AskedFor | n
  * `max_eta_minutes`: the longest time until the food arrives, however many dishes there are.
  */
 export type Cap = { max_total?: number; portions?: number; max_price?: number; below?: number[]; max_eta_minutes?: number };
-/** What Genie has asked about and the user has not answered yet: allergens to leave out, and amounts that may be the most for the order. */
-export type Open = { allergens: Allergen[]; sums: number[] };
+/** Common allergies that the data has no label for. No dish can be refused for them, so the bill waits for the answer and then names them. */
+const UNLABELLED = ['sesame', 'mustard', 'fish'] as const;
+export type AskedFood = Allergen | (typeof UNLABELLED)[number];
+export const isUnlabelled = (food: string): food is (typeof UNLABELLED)[number] => (UNLABELLED as readonly string[]).includes(food);
+/** What Genie has asked about and the user has not answered yet: foods to leave out, and amounts that may be the most for the order. */
+export type Open = { allergens: AskedFood[]; sums: number[] };
 /** What the row of the cart keeps. The cap stands apart from the rules about food, because the published field asked_for has no place for it. */
 export type StoredRules = AskedFor & { cap?: Cap; open?: Open };
 
@@ -77,11 +81,15 @@ export const joinRules = (asked: AskedFor | null, cap: Cap | null, open: Open | 
 );
 /** An allergen that Genie has asked about is refused like one that was named, until the answer. */
 export const withOpen = (asked: AskedFor | null, open: Open | null): AskedFor | null => (
-  open?.allergens.length ? mergeAsked(asked, { diet: null, allergens: open.allergens, unlabelled_allergies: [] }) : asked
+  open?.allergens.length ? mergeAsked(asked, { diet: null, ...parseAllergies(open.allergens) }) : asked
 );
 export const ANSWER_FIRST = ' Genie has asked you about this in the chat. Answer there first.';
-/** While it is not known if an amount is the most for the order, no total can be right. */
-export const refuseUnknownSum = (open: Open | null) => (
+/** While it is not known if a food without a label makes somebody ill or if an amount is the most for the order, no bill can be right. */
+export const refuseUnanswered = (open: Open | null) => {
+  const foods = open?.allergens.filter(isUnlabelled) ?? [];
+  return foods.length ? refuse('ALLERGEN_CONFLICT', `You named ${foods.join(' and ')}, which the data does not label, and it is not clear yet if you must avoid it.${ANSWER_FIRST}`) : refuseUnknownSum(open);
+};
+const refuseUnknownSum = (open: Open | null) => (
   open?.sums.length ? refuse('OVER_LIMIT', `You named ${open.sums.join(' and ')} rupees, and it is not clear yet if that is the most for the whole order.${ANSWER_FIRST}`) : undefined
 );
 /** Refuses a dish that costs more than the user wants to pay for one. */

@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai';
-import type { Allergen, Cart, Profile } from '@/contract';
-import { mergeAsked, type Open } from '@/domain/guard';
+import type { Cart, Profile } from '@/contract';
+import { type AskedFood, mergeAsked, type Open, parseAllergies } from '@/domain/guard';
 import { allergensOf, foodsIn, readBans, tagged } from './bans';
 import { holdsYes, isClearYes, onlyKnown, wordsOf } from './clear-yes';
 import { numbersOf } from './keeps-bill';
@@ -12,10 +12,10 @@ import { isPlainOrder, unplacedFoods, unplacedSums } from './unplaced';
 
 /** What an answer to the question about safety settles. What it does not settle stays open, and open is as strict as a yes. */
 export type Answer = {
-  /** Allergens to leave out from now on. */
-  out: Allergen[];
-  /** Allergens that may come. Not asked again in this chat. */
-  fine: Allergen[];
+  /** Foods to leave out from now on. */
+  out: AskedFood[];
+  /** Foods that may come. Not asked again in this chat. */
+  fine: AskedFood[];
   /** The most for the whole order. */
   most?: number;
   /** An amount that is no limit. */
@@ -46,7 +46,7 @@ const LEAVE_OUT = /(?<!\p{L}|(?:don't|dont|not|no need to) )(?:(?:leave|keep) (?
 
 const YES = 'yes', NO = 'no';
 /** Yes is read widely, because it is the strict side. A no must be clear to its last word, and what follows it may only be an order. */
-function foodAnswer(message: string, allergens: Allergen[]): typeof YES | typeof NO | undefined {
+function foodAnswer(message: string, allergens: AskedFood[]): typeof YES | typeof NO | undefined {
   const text = wordsOf(message);
   if (isClearYes(message) || holdsYes(message) || LEAVE_OUT.test(text)) return YES;
   let named = true;
@@ -122,7 +122,7 @@ function pageNumbers(state: ChatState, { profile, cart, messages }: Seen): numbe
 export function settle(state: ChatState, open: Open | null, texts: string[], seen: Seen, unseen = false): { state: ChatState; ask: boolean } {
   const { out, fine, most, noted } = open ? answerOf(open, texts, unseen) : { out: [], fine: [], most: undefined, noted: [] };
   const answered = out.length + fine.length + noted.length > 0;
-  const bans = out.length ? mergeAsked(state.bans, { diet: null, allergens: out, unlabelled_allergies: [] }) : state.bans;
+  const bans = out.length ? mergeAsked(state.bans, { diet: null, ...parseAllergies(out) }) : state.bans;
   const { limits } = state;
   const next: ChatState = {
     ...state, bans,
@@ -131,7 +131,8 @@ export function settle(state: ChatState, open: Open | null, texts: string[], see
     // The answer went to the question of code, so the model has not asked yet.
     asked: answered ? false : state.asked,
   };
-  const held = [...seen.profile.allergens, ...(bans?.allergens ?? []), ...next.fine!];
+  const unlabelled = [...seen.profile.unlabelled_allergies, ...(bans?.unlabelled_allergies ?? [])].flatMap((name) => foodsIn(tagged(plain(name))).flatMap(allergensOf));
+  const held = [...seen.profile.allergens, ...(bans?.allergens ?? []), ...unlabelled, ...next.fine!];
   const last = seen.messages.findLast(({ role }) => role === 'assistant');
   const still: Open = {
     allergens: less(open?.allergens ?? [], held),

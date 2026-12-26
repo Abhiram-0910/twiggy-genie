@@ -81,7 +81,7 @@ jain, veg, eggetarian, nonveg.
   dishes in the cart the rule is stored even when the call is refused, so that leaving it out next time does not help.
 - They hold until the order is placed or the last dish is removed. `replace_cart` keeps them.
 - They are checked in add, preview and place, and shown as `asked_for` in the cart and on the receipt.
-- A food the data does not label, such as fish, is listed in `not_known` as "not labelled".
+- A food the data does not label, such as fish, is listed in `not_known` as "not labelled". While Genie waits for an answer about sesame, mustard or fish, `preview_order` and `place_order` refuse with `ALLERGEN_CONFLICT`.
 - A new rule changes the version of the cart, so an older `confirmation_id` stops working.
 
 - No token, or a wrong or expired one: HTTP 401 with `WWW-Authenticate`.

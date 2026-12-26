@@ -729,3 +729,18 @@ One browser test (`ui/checklist`, the list of steps) measured a button while its
 The voice journey "the voice says another number than the bill" waited for a second reading. Genie asks for the tap at once now (D292), so it checks that.
 
 Question: why does the server compare the transcript when the page of the user sends it? The user can fake it only for his own order. The check is not against him. It is against a voice that read something wrong.
+
+## Last round, part 2 (lead-64, 26 December)
+
+### F. Merge and last repairs
+
+Fast-forward to `launch-codex` (`5edfc44`), which holds the site (`4051948`) and REPAIR 3 READY.
+
+- **Four sesame sentences ordered in silence.** Code opened its question only for the seven labelled allergens. Now sesame, mustard and fish open it too (`isUnlabelled` in `src/domain/guard.ts`). No dish can be refused for them, because the data does not say which one holds them. So the whole bill waits for the answer (`refuseUnanswered`). After a yes the bill says "Sesame: not labelled", after a no it says nothing. The question itself says that Genie can only write it on the bill.
+- **"Mujhe til se allergy hai" was lost completely**, without a note on the bill. Codex did not report it, it came up in the comparison. "Til" is read as sesame now, except where it is the English "til".
+- Chicken, onion, garlic and other foods without a label do not open the question. They stand in too many ordinary wishes. A stated allergy to them is still named on the bill.
+- **Telugu amounts:** the plural of hundred and thousand is read in its plain form too, `te-5`.
+- "Prefer" is an ordinary word now. On Codex' new 40 sentences: 0 silent misses (5 before) and 7 needless questions (8 before).
+- `docs/client-status.md` is new, with the Inspector only.
+
+Of Codex' six findings on the site this closes one. The other five are sentences in files of Antigravity.

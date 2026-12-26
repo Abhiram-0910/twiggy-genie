@@ -1,6 +1,6 @@
-import type { Allergen, ChatError, ChatErrorCode, ChatQuestion, Receipt, Refusal } from '@/contract';
+import type { ChatError, ChatErrorCode, ChatQuestion, Receipt, Refusal } from '@/contract';
 import { ASK_AGAIN_ABOVE, CHAT_MESSAGES_PER_DAY } from '@/contract/policy';
-import type { Open } from '@/domain/guard';
+import { type AskedFood, isUnlabelled, type Open } from '@/domain/guard';
 import { withRequestId } from '@/server/fault';
 import type { Language } from './language';
 
@@ -36,6 +36,8 @@ type Sentences = {
   unlabelled: (foods: string[]) => ChatQuestion;
   /** What code could not place: foods to leave out, an amount that may be the limit, or both. The order of the answers is fixed, `answerOf` reads them by it. */
   safety: Record<'food' | 'sum' | 'both', (foods: string, sum: number) => { question: string; options: string[] }>;
+  /** Stands behind `safety` when the data has no label for a food in it, because then nothing can be left out. */
+  only_noted: (foods: string) => string;
   second_yes: (total: number, reasons: string[]) => ChatQuestion;
   /** Which order to cancel. With one open order it asks if that one is meant. The last answer keeps all. */
   which_order: (orders: string[]) => ChatQuestion;
@@ -74,6 +76,7 @@ const SENTENCES: Record<Language, Sentences> = {
       sum: (_, sum) => ({ question: `Is ₹${sum} the most for the whole order?`, options: ['Yes, the most', 'No, it isn’t'] }),
       both: (foods, sum) => ({ question: `Should I leave out everything with ${foods}, and is ₹${sum} the most for the whole order?`, options: ['Yes to both', `Only leave out ${foods}`, `Only at most ₹${sum}`, 'No to both'] }),
     },
+    only_noted: (foods) => `The data does not label ${foods}, so I can only write it on the bill and not check a dish for it.`,
     cancelled: 'That order is cancelled.',
     kept: 'Nothing was cancelled.',
     which_order: (orders) => ({ kind: 'clarify', question: orders.length > 1 ? 'Which order should I cancel?' : 'Should I cancel this order?', options: [...orders, 'Cancel none'] }),
@@ -112,6 +115,7 @@ const SENTENCES: Record<Language, Sentences> = {
       sum: (_, sum) => ({ question: `Kya poore order ke liye ₹${sum} hi sabse zyada hai?`, options: ['Haan, isse zyada nahi', 'Nahi, aisa nahi hai'] }),
       both: (foods, sum) => ({ question: `Kya main ${foods} wali har cheez chhod doon, aur kya poore order ke liye ₹${sum} hi sabse zyada hai?`, options: ['Dono haan', `Sirf ${foods} chhod do`, `Sirf ₹${sum} tak`, 'Dono nahi'] }),
     },
+    only_noted: (foods) => `Data mein ${foods} ka label nahi hai, isliye main ise sirf bill par likh sakta hoon, kisi dish mein check nahi kar sakta.`,
     cancelled: 'Woh order cancel ho gaya.',
     kept: 'Kuch cancel nahi hua.',
     which_order: (orders) => ({ kind: 'clarify', question: orders.length > 1 ? 'Kaunsa order cancel karoon?' : 'Kya main yeh order cancel kar doon?', options: [...orders, 'Koi cancel mat karo'] }),
@@ -161,6 +165,7 @@ const SENTENCES: Record<Language, Sentences> = {
       sum: (_, sum) => ({ question: `क्या पूरे ऑर्डर के लिए ₹${sum} ही सबसे ज़्यादा है?`, options: ['हाँ, इससे ज़्यादा नहीं', 'नहीं, ऐसा नहीं है'] }),
       both: (foods, sum) => ({ question: `क्या मैं ${foods} वाली हर चीज़ छोड़ दूँ, और क्या पूरे ऑर्डर के लिए ₹${sum} ही सबसे ज़्यादा है?`, options: ['दोनों हाँ', `सिर्फ़ ${foods} छोड़ दो`, `सिर्फ़ ₹${sum} तक`, 'दोनों नहीं'] }),
     },
+    only_noted: (foods) => `डेटा में ${foods} का लेबल नहीं है, इसलिए मैं इसे सिर्फ़ बिल पर लिख सकता हूँ, किसी डिश में जाँच नहीं सकता।`,
     cancelled: 'वह ऑर्डर रद्द हो गया।',
     kept: 'कुछ भी रद्द नहीं हुआ।',
     which_order: (orders) => ({ kind: 'clarify', question: orders.length > 1 ? 'कौन सा ऑर्डर रद्द करूँ?' : 'क्या मैं यह ऑर्डर रद्द कर दूँ?', options: [...orders, 'कोई रद्द मत करो'] }),
@@ -210,6 +215,7 @@ const SENTENCES: Record<Language, Sentences> = {
       sum: (_, sum) => ({ question: `మొత్తం ఆర్డర్‌కు ₹${sum} మించకూడదా?`, options: ['అవును, మించకూడదు', 'లేదు, అలా కాదు'] }),
       both: (foods, sum) => ({ question: `${foods} ఉన్నవన్నీ వదిలేయనా, మొత్తం ఆర్డర్ ₹${sum} మించకూడదా?`, options: ['రెండూ అవును', `${foods} మాత్రమే వదిలేయండి`, `₹${sum} లోపు మాత్రమే`, 'రెండూ కాదు'] }),
     },
+    only_noted: (foods) => `డేటాలో ${foods} గురించి లేబుల్ లేదు, కాబట్టి దాన్ని బిల్లుపై రాయగలను అంతే, ఏ వంటకంలోనూ తనిఖీ చేయలేను.`,
     cancelled: 'ఆ ఆర్డర్ రద్దు అయింది.',
     kept: 'ఏదీ రద్దు కాలేదు.',
     which_order: (orders) => ({ kind: 'clarify', question: orders.length > 1 ? 'ఏ ఆర్డర్‌ను రద్దు చేయాలి?' : 'ఈ ఆర్డర్‌ను రద్దు చేయనా?', options: [...orders, 'ఏదీ రద్దు చేయకు'] }),
@@ -246,20 +252,22 @@ export const cancelsNone = (message: string) => LANGUAGES.some((language) => SEN
 export const refusalIn = (language: Language, { code, message }: Refusal) => SENTENCES[language].refused[code] ?? message;
 
 const NO_RETRY: ChatErrorCode[] = ['DAILY_LIMIT', 'RECEIPT_OUTDATED'];
-const FOOD_NAMES: Record<Language, Record<Allergen, string>> = {
-  English: { peanut: 'peanut', tree_nut: 'tree nuts', dairy: 'dairy', gluten: 'gluten', egg: 'egg', soy: 'soy', shellfish: 'shellfish' },
-  Hinglish: { peanut: 'moongfali', tree_nut: 'kaju-badam jaise nuts', dairy: 'doodh (dairy)', gluten: 'gluten', egg: 'anda', soy: 'soya', shellfish: 'jhinga (shellfish)' },
-  Hindi: { peanut: 'मूँगफली', tree_nut: 'काजू-बादाम जैसे नट्स', dairy: 'दूध (डेयरी)', gluten: 'ग्लूटेन', egg: 'अंडा', soy: 'सोया', shellfish: 'झींगा (शेलफ़िश)' },
-  Telugu: { peanut: 'పల్లీలు', tree_nut: 'జీడిపప్పు, బాదం వంటి నట్స్', dairy: 'పాలు (డెయిరీ)', gluten: 'గ్లూటెన్', egg: 'గుడ్డు', soy: 'సోయా', shellfish: 'రొయ్యలు (షెల్‌ఫిష్)' },
+const FOOD_NAMES: Record<Language, Record<AskedFood, string>> = {
+  English: { peanut: 'peanut', tree_nut: 'tree nuts', dairy: 'dairy', gluten: 'gluten', egg: 'egg', soy: 'soy', shellfish: 'shellfish', sesame: 'sesame', mustard: 'mustard', fish: 'fish' },
+  Hinglish: { peanut: 'moongfali', tree_nut: 'kaju-badam jaise nuts', dairy: 'doodh (dairy)', gluten: 'gluten', egg: 'anda', soy: 'soya', shellfish: 'jhinga (shellfish)', sesame: 'til (sesame)', mustard: 'sarson', fish: 'machhli' },
+  Hindi: { peanut: 'मूँगफली', tree_nut: 'काजू-बादाम जैसे नट्स', dairy: 'दूध (डेयरी)', gluten: 'ग्लूटेन', egg: 'अंडा', soy: 'सोया', shellfish: 'झींगा (शेलफ़िश)', sesame: 'तिल', mustard: 'सरसों', fish: 'मछली' },
+  Telugu: { peanut: 'పల్లీలు', tree_nut: 'జీడిపప్పు, బాదం వంటి నట్స్', dairy: 'పాలు (డెయిరీ)', gluten: 'గ్లూటెన్', egg: 'గుడ్డు', soy: 'సోయా', shellfish: 'రొయ్యలు (షెల్‌ఫిష్)', sesame: 'నువ్వులు', mustard: 'ఆవాలు', fish: 'చేపలు' },
 };
-/** A food that the data labels, by its name in this language. Any other word stays as the user said it. */
-export const foodIn = (food: string, language: Language) => (food in FOOD_NAMES[language] ? FOOD_NAMES[language][food as Allergen] : food.replaceAll('_', ' '));
+/** A food that Genie asks about, by its name in this language. Any other word stays as the user said it. */
+export const foodIn = (food: string, language: Language) => (food in FOOD_NAMES[language] ? FOOD_NAMES[language][food as AskedFood] : food.replaceAll('_', ' '));
 const OR: Record<Language, string> = { English: ' or ', Hinglish: ' ya ', Hindi: ' या ', Telugu: ' లేదా ' };
 /** The question about what code could not place. The smallest open amount is asked first. */
 export function safetyQuestion({ allergens, sums }: Open, language: Language): ChatQuestion {
   const kind = allergens.length && sums.length ? 'both' : sums.length ? 'sum' : 'food';
-  const foods = allergens.map((food) => FOOD_NAMES[language][food]).join(OR[language]);
-  return { kind: 'clarify', ...SENTENCES[language].safety[kind](foods, Math.min(...sums)) };
+  const named = (foods: AskedFood[]) => foods.map((food) => FOOD_NAMES[language][food]).join(OR[language]);
+  const { question, options } = SENTENCES[language].safety[kind](named(allergens), Math.min(...sums));
+  const noted = allergens.filter(isUnlabelled);
+  return { kind: 'clarify', question: noted.length ? `${SENTENCES[language].only_noted(named(noted))} ${question}` : question, options };
 }
 export const LANGUAGES = Object.keys(SENTENCES) as Language[];
 

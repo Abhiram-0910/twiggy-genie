@@ -10,7 +10,7 @@ import { spokenIn } from '@/voice/sentences';
 
 /** The values that stand in for a dish, a food or a sum. */
 const bill = { items: [{ name: 'Masala Dosa', quantity: 2 }], total: 240 };
-const FOODS = ['peanut', 'tree_nut', 'dairy', 'gluten', 'egg', 'soy', 'shellfish'];
+const FOODS = ['peanut', 'tree_nut', 'dairy', 'gluten', 'egg', 'soy', 'shellfish', 'sesame', 'mustard', 'fish'];
 const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const row = (...cells: string[]) => `| ${cells.map(cell).join(' | ')} |`;
 const asked = ({ question, options = [] }: { question: string; options?: string[] }) => [question, options.length ? `[${options.join('] [')}]` : ''].filter(Boolean).join(' ');
@@ -22,7 +22,7 @@ function genie(language: Language): Record<string, string> {
   const [food, two] = [foodIn('peanut', language), foodIn('dairy', language)];
   return {
     ...Object.fromEntries(FOODS.map((name) => [`food ${name}`, foodIn(name, language)])),
-    'question: a food': asked(say.safety.food(food, 0)), 'question: an amount': asked(say.safety.sum('', 500)), 'question: both': asked(say.safety.both(two, 500)),
+    'question: a food': asked(say.safety.food(food, 0)), 'question: a food without a label': say.only_noted(foodIn('sesame', language)), 'question: an amount': asked(say.safety.sum('', 500)), 'question: both': asked(say.safety.both(two, 500)),
     'question: no label': asked(say.unlabelled(['mustard'])), 'closing question': say.closing(bill), 'second yes': asked(say.second_yes(2400, ['The total is above ₹2,000.'])),
     'bill, read aloud': voice.bill('2 Masala Dosa', 'Curry Leaf', 25, 240), 'asked once more': voice.again, 'tap instead': voice.tap, 'the bill was read wrong': voice.misread, 'tap, high total': voice.tap_high(2400),
     'also heard': voice.also([voice.no(food), voice.diet('veg'), voice.price(300), voice.minutes(30)]), 'spoken yes': say.spoken_yes,

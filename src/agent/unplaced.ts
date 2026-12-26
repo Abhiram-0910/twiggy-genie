@@ -1,4 +1,5 @@
-import type { Allergen, Cart } from '@/contract';
+import type { Cart } from '@/contract';
+import type { AskedFood } from '@/domain/guard';
 import { catalog } from '@/server/catalog';
 import { CITY_ALIASES } from '../../data/twiggy_genie_v1/labels';
 import { ALLERGIC, ALLERGY_AFTER, allergensOf, BEFORE, END, FILLER, foodsIn, JOINED, NOT_AFTER, OR, SPEAKS, START, tagged, WISHES } from './bans';
@@ -10,7 +11,7 @@ import { readAmounts, sumsIn } from './quantity';
 
 /*
  * What code cannot place, it asks about (D256). The ways to describe an allergy are endless, so nothing here looks for them. A message that
- * names one of the seven labelled allergens is either covered by a rule, denied in clear words, or a wish. A wish is recognised by the
+ * names one of the seven labelled allergens, sesame, mustard or fish is either covered by a rule, denied in clear words, or a wish. A wish is recognised by the
  * opposite of a search: every other word of the message must be an ordinary word of an order. One word that is not, and code asks.
  */
 
@@ -56,14 +57,14 @@ const EDIT_WORDS = new Set(EDITS.slice(3, -1).split('|'));
 
 type Known = {
   /** Allergens that a rule covers already, or that the user has answered about in this chat. */
-  held: Allergen[];
+  held: AskedFood[];
   /** What Genie said last. After "any allergies?" the word "milk" alone is an answer and no wish. */
   last?: string;
   cart?: Pick<Cart, 'items'>;
 };
 
 /** Of a tagged text: the phrases about foods that a rule covers are taken out, so that their "no" is not left standing beside another food. */
-function withoutHeld(text: string, held: Allergen[]): { text: string; warned: boolean } {
+function withoutHeld(text: string, held: AskedFood[]): { text: string; warned: boolean } {
   const isHeld = (food: string) => { const found = allergensOf(food); return found.every((allergen) => held.includes(allergen)); };
   const marked = text.replace(/@(\w+)/g, (tag, food: string) => (isHeld(food) ? (allergensOf(food).length ? '#h' : '#u') : tag));
   let warned = false;
@@ -80,8 +81,8 @@ function withoutHeld(text: string, held: Allergen[]): { text: string; warned: bo
   return { text: rest.replace(/^ ?(?:but|lekin|magar|लेकिन|मगर|కానీ)(?!\p{L})/u, ' '), warned };
 }
 
-/** Labelled allergens that the message names, and that are neither under a rule nor denied nor part of a wish. */
-export function unplacedFoods(message: string, { held, last = '', cart }: Known): Allergen[] {
+/** Foods to ask about that the message names, and that are neither under a rule nor denied nor part of a wish. */
+export function unplacedFoods(message: string, { held, last = '', cart }: Known): AskedFood[] {
   const whole = tagged(plain(withoutCuisines(message)));
   const open = (text: string) => [...new Set(foodsIn(text).flatMap(allergensOf))].filter((allergen) => !held.includes(allergen));
   if (!open(whole).length || (ASKS_WHAT.test(whole) && wordsOf(whole.replace(/@\w+/g, ' ')).every((word) => isOrdinary(word) || QUESTION_WORDS.has(word)))) return [];

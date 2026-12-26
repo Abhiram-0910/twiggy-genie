@@ -1,5 +1,5 @@
-import type { Allergen, AskInput, Diet } from '@/contract';
-import { parseAllergies } from '@/domain/guard';
+import type { AskInput, Diet } from '@/contract';
+import { type AskedFood, isUnlabelled, parseAllergies } from '@/domain/guard';
 import { plain } from './plain';
 import { N } from './quantity';
 
@@ -14,7 +14,7 @@ const FOODS: Record<string, string> = {
   egg: 'eggs?|and[ae]|omelett?es?|guddu|gudlu|अंड(?:ा|े|ों)|गुड्डू|గుడ్డు|గుడ్లు|గుడ్ల', gluten: 'gluten|ग्लूटेन|గ్లూటెన్', wheat: 'wheat|gehun?|maida|atta|godhumalu|गेहूँ|गेहूं|मैदा|आटा|आटे|గోధుమ(?:లు|ల)?|మైదా',
   soy: 'soya?|soya ?beans?|tofu|सोया|సోయా',
   shellfish: 'shell ?fish|prawns?|shrimps?|crabs?|lobsters?|jhinga|jhinge|royyalu|झींग(?:ा|े)|రొయ్యలు|రొయ్యల|పీతలు|పీత',
-  fish: 'fish|machh?l?i|chepalu|मछली|చేప(?:లు)?', sesame: 'sesame|nuvvulu|तिल|నువ్వులు', mustard: 'mustard|sarson|सरसों|ఆవాలు',
+  fish: 'fish|machh?l?i|chepalu|मछली|చేప(?:లు)?', sesame: `sesame|nuvvulu|til(?! ?(?:\\d|(?:${N}|the|then|now|late|midnight|noon|morning|evening|tonight|tomorrow|today|i|we|my|it)(?!\\p{L})))|तिल|నువ్వులు`, mustard: 'mustard|sarson|सरसों|ఆవాలు',
   onion: 'onions?|pyaa?j?z?|ullipaya(?:lu)?|प्याज़?|ఉల్లిపాయ(?:లు)?', garlic: 'garlic|la[hs]+un|lehsun|vellulli|लहसुन|వెల్లుల్లి', mushroom: 'mushrooms?|मशरूम|పుట్టగొడుగులు',
   coconut: 'coconut|nariyal|kobbari|नारियल|కొబ్బరి', chicken: 'chicken|murgh?|चिकन|చికెన్', mutton: 'mutton|मटन|మటన్', beef: 'beef', pork: 'pork',
   meat: 'meat|gosht|maa?ns|mamsam|मांस|మాంసం', nonveg: 'non[ -]?veg(?:etarian)?|नॉन ?वेज|నాన్ ?వెజ్',
@@ -61,8 +61,8 @@ export function tagged(text: string): string {
   return ALIASES.reduce((rest, [food, names]) => rest.replace(names, `@${food}`), text).replace(/@tree_@nuts/g, '@tree_nuts')
     .replace(/(?<![\p{L}\p{M}\p{N}@_#])[\p{L}\p{M}]+(?![\p{L}\p{M}\p{N}_])/gu, (one) => { const food = NO_FOOD.has(one) ? undefined : SOUNDS.get(soundOf(one)); return food ? `@${food}` : one; });
 }
-/** The labelled allergens behind a tag. None for a food that the data does not label. */
-export const allergensOf = (food: string): Allergen[] => parseAllergies([food.replace('_', ' ')]).allergens;
+/** What Genie asks about when he reads this tag: the labelled allergens, or a common allergy without a label. None for any other food. */
+export const allergensOf = (food: string): AskedFood[] => (isUnlabelled(food) ? [food] : parseAllergies([food.replace('_', ' ')]).allergens);
 
 export const foodsIn = (text: string) => [...text.matchAll(/@(\w+)/g)].map(([, food]) => food!);
 

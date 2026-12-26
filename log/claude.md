@@ -786,3 +786,19 @@ Pushed once, `063a081`, 26 December, 13:12 UTC. CI green in 9 min 35 s.
 **Connections that fall silent** (point 81) came more often than before. It is not our code: our `robots.txt` was hit too (1 of 487 calls), `/mcp` lost none of 405 in the same 100 seconds, and the server log shows no fault. Three outside hosts lost none in 1,547 calls. Of three streams of one order, one fell silent after 16 s and the other two ran to the end. Line or edge of Vercel is still open.
 
 **Three "timed out after 30 seconds"** stand in the server log for `/mcp`, at the minute of the three later messages of Claude Code. Probably its `subscriptions/listen`, an open request that the 30 seconds of the route end. No call of a tool was hit.
+
+## Round 71, part 1 (lead-71, 26 December, evening)
+
+Text, look and preparation for the public repository. Nothing in `src/agent`, the tools, the API or the database changed. Not pushed.
+
+| Letter | What | Commit |
+|---|---|---|
+| A | `/safety`, `/docs/food-rules` and `llms.txt` say what each diet allows; web chat "tried by us"; Inspector and Gemini CLI commands read the token with `read -rs`; three sentences about the repository | 7377030, 427042c |
+| B | Order status table fits at 390 and 320; both client tables of `/assistants` are blocks on a phone; `color-scheme: dark` for site and app, light for the bill | 427042c, 5102eec |
+| C | Links, names, addresses and history checked; commands for the switch in `docs/release-steps.md` | 5f292d0 |
+
+Checks on the build of 5102eec, the test change of d8a9b8e on top: unit 2,229 passed and 16 expected failures, lint and typecheck clean, 135 packages, UI 145 passed and 3 skipped, site 17 of 17.
+
+- The site suite failed once in "docs search": Ctrl+K was pressed before the new page listened, the fault that 063a081 repaired for "/". Side by side under load the old test lost 1 of 20, the new one 0 of 20.
+- Trying the Gemini CLI command found that it stops in the home folder without `--scope user`. With it, version 0.74.1 connected to a local build. No order was made with it, so its status stays "not tried yet".
+- Not run in this part: voice, review, hidden and black-box suites, zsh, a real phone.

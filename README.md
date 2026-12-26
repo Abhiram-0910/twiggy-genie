@@ -52,7 +52,7 @@ The model reads the wish and picks a dish. The following is plain code, with tes
 
 One button, then talk. The voice is Google's `gemini-4-live`, and it is only the ears and the mouth: it can hand a sentence to Genie, open a page and stop. It has no tool for dishes, prices or orders.
 
-A spoken yes orders when all of this is true, checked on the server: the bill is the newest and nothing else is open, it was read aloud to its end with the right total, the total is within your budget and not above ₹2,000, and you said a clear yes within 20 seconds. "Yes, but make it two" is a change. Everything else needs a tap.
+A spoken yes orders when all of this is true, checked on the server: the bill is the newest and nothing else is open, it was read aloud to its end with every dish, its number and the right total, the total is within your budget and not above ₹2,000, and you said a clear yes within 20 seconds. "Yes, but make it two" is a change. Everything else needs a tap.
 
 While the microphone is on, Google gets the sound, the names of dishes and kitchens in your city, and the answers that it reads aloud. It gets no address and no account. On the free tier Google may use the sound to improve its products, and people there may listen to it. We don't record it. The page says this before the first use. [More, with measured times](docs/voice.md)
 

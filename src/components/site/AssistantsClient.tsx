@@ -548,57 +548,57 @@ export function AssistantsClient({
               Each client names the HTTP address field differently and keeps its config in a different place:
             </p>
             <div className="docs-table-wrap">
-              <table className="site-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Client</th>
-                    <th scope="col">Where its config lives</th>
-                    <th scope="col">Address field</th>
-                    <th scope="col">Auth header</th>
+              <table className="site-table site-table-blocks" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">Client</th>
+                    <th scope="col" role="columnheader">Where its config lives</th>
+                    <th scope="col" role="columnheader">Address field</th>
+                    <th scope="col" role="columnheader">Auth header</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr>
-                    <td>Claude (Desktop / Web)</td>
-                    <td>Customize &rarr; Connectors UI</td>
-                    <td><code>Remote MCP server URL</code></td>
-                    <td>API key (<code>Authorization: Bearer</code>)</td>
+                <tbody role="rowgroup">
+                  <tr role="row">
+                    <td role="cell">Claude (Desktop / Web)</td>
+                    <td role="cell" data-label="Config">Customize &rarr; Connectors UI</td>
+                    <td role="cell" data-label="Address field"><code>Remote MCP server URL</code></td>
+                    <td role="cell" data-label="Auth">API key (<code>Authorization: Bearer</code>)</td>
                   </tr>
-                  <tr>
-                    <td>Claude Code</td>
-                    <td><code>claude mcp add</code> or <code>.mcp.json</code></td>
-                    <td><code>url</code> (with <code>&quot;type&quot;: &quot;http&quot;</code>)</td>
-                    <td><code>--header</code> or <code>headers.Authorization</code> (<code>$&#123;TWIGGY_TOKEN&#125;</code>)</td>
+                  <tr role="row">
+                    <td role="cell">Claude Code</td>
+                    <td role="cell" data-label="Config"><code>claude mcp add</code> or <code>.mcp.json</code></td>
+                    <td role="cell" data-label="Address field"><code>url</code> (with <code>&quot;type&quot;: &quot;http&quot;</code>)</td>
+                    <td role="cell" data-label="Auth"><code>--header</code> or <code>headers.Authorization</code> (<code>$&#123;TWIGGY_TOKEN&#125;</code>)</td>
                   </tr>
-                  <tr>
-                    <td>Cursor</td>
-                    <td><code>.cursor/mcp.json</code> or <code>~/.cursor/mcp.json</code></td>
-                    <td><code>url</code></td>
-                    <td><code>headers.Authorization</code></td>
+                  <tr role="row">
+                    <td role="cell">Cursor</td>
+                    <td role="cell" data-label="Config"><code>.cursor/mcp.json</code> or <code>~/.cursor/mcp.json</code></td>
+                    <td role="cell" data-label="Address field"><code>url</code></td>
+                    <td role="cell" data-label="Auth"><code>headers.Authorization</code></td>
                   </tr>
-                  <tr>
-                    <td>VS Code</td>
-                    <td><code>.vscode/mcp.json</code></td>
-                    <td><code>url</code> (with <code>&quot;type&quot;: &quot;http&quot;</code>)</td>
-                    <td><code>headers.Authorization</code></td>
+                  <tr role="row">
+                    <td role="cell">VS Code</td>
+                    <td role="cell" data-label="Config"><code>.vscode/mcp.json</code></td>
+                    <td role="cell" data-label="Address field"><code>url</code> (with <code>&quot;type&quot;: &quot;http&quot;</code>)</td>
+                    <td role="cell" data-label="Auth"><code>headers.Authorization</code></td>
                   </tr>
-                  <tr>
-                    <td>Gemini CLI</td>
-                    <td><code>~/.gemini/settings.json</code> or <code>.gemini/settings.json</code></td>
-                    <td><code>httpUrl</code></td>
-                    <td><code>headers.Authorization</code></td>
+                  <tr role="row">
+                    <td role="cell">Gemini CLI</td>
+                    <td role="cell" data-label="Config"><code>~/.gemini/settings.json</code> or <code>.gemini/settings.json</code></td>
+                    <td role="cell" data-label="Address field"><code>httpUrl</code></td>
+                    <td role="cell" data-label="Auth"><code>headers.Authorization</code></td>
                   </tr>
-                  <tr>
-                    <td>MCP Inspector</td>
-                    <td>Browser UI or CLI flags</td>
-                    <td><code>--cli &quot;&lt;url&gt;&quot; --transport http</code></td>
-                    <td><code>--header &quot;Authorization: Bearer …&quot;</code></td>
+                  <tr role="row">
+                    <td role="cell">MCP Inspector</td>
+                    <td role="cell" data-label="Config">Browser UI or CLI flags</td>
+                    <td role="cell" data-label="Address field"><code>--cli &quot;&lt;url&gt;&quot; --transport http</code></td>
+                    <td role="cell" data-label="Auth"><code>--header &quot;Authorization: Bearer …&quot;</code></td>
                   </tr>
-                  <tr>
-                    <td>Generic HTTP client</td>
-                    <td><code>POST /mcp</code> JSON-RPC 2.0</td>
-                    <td>Endpoint URL</td>
-                    <td><code>Authorization: Bearer &lt;token&gt;</code></td>
+                  <tr role="row">
+                    <td role="cell">Generic HTTP client</td>
+                    <td role="cell" data-label="Config"><code>POST /mcp</code> JSON-RPC 2.0</td>
+                    <td role="cell" data-label="Address field">Endpoint URL</td>
+                    <td role="cell" data-label="Auth"><code>Authorization: Bearer &lt;token&gt;</code></td>
                   </tr>
                 </tbody>
               </table>
@@ -620,7 +620,7 @@ export function AssistantsClient({
                   {clients.map(({ name, status, needs }, idx) => (
                     <tr key={idx} role="row">
                       <td role="cell">{name}</td>
-                      <td role="cell" data-label="Tried by us">{status}</td>
+                      <td role="cell" data-label="Status">{status}</td>
                       <td role="cell" data-label="Needs">{needs}</td>
                     </tr>
                   ))}

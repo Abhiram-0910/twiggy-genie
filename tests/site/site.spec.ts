@@ -496,28 +496,29 @@ test('phone: every column of the order status table stands inside the screen at 
 test('phone: each client is a block with name, status and needs, and no name breaks in the middle', async ({ page }) => {
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto('/assistants');
-    const table = page.getByRole('table').filter({ hasText: 'Twiggy web chat' });
-    await expect(table.getByRole('row')).toHaveCount(9);
-    const seen = await table.evaluate((el) => {
-      const row = el.querySelector('tbody tr')!;
-      const tops = [...row.querySelectorAll('td')].map((cell) => cell.getBoundingClientRect().top);
-      // A run of letters that takes two lines was broken in the middle.
-      const broken: string[] = [];
-      const walk = document.createTreeWalker(el.querySelector('tbody')!, NodeFilter.SHOW_TEXT);
-      while (walk.nextNode()) {
-        const node = walk.currentNode as Text;
-        if (node.parentElement!.closest('.vh')) continue;
-        for (const word of node.data.matchAll(/[A-Za-z0-9_]+/g)) {
-          const range = document.createRange();
-          range.setStart(node, word.index);
-          range.setEnd(node, word.index + word[0].length);
-          if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) broken.push(word[0]);
+    await page.goto('/assistants?client=other');
+    await expect(page.getByRole('table').filter({ hasText: 'Twiggy web chat' }).getByRole('row')).toHaveCount(9);
+    for (const table of [page.getByRole('table').filter({ hasText: 'Twiggy web chat' }), page.getByRole('table').filter({ hasText: 'Generic HTTP client' })]) {
+      const seen = await table.evaluate((el) => {
+        const row = el.querySelector('tbody tr')!;
+        const tops = [...row.querySelectorAll('td')].map((cell) => cell.getBoundingClientRect().top);
+        // A run of letters that takes two lines was broken in the middle.
+        const broken: string[] = [];
+        const walk = document.createTreeWalker(el.querySelector('tbody')!, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+          const node = walk.currentNode as Text;
+          if (node.parentElement!.closest('.vh')) continue;
+          for (const word of node.data.matchAll(/[A-Za-z0-9_]+/g)) {
+            const range = document.createRange();
+            range.setStart(node, word.index);
+            range.setEnd(node, word.index + word[0].length);
+            if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) broken.push(word[0]);
+          }
         }
-      }
-      return { stacked: tops[0]! < tops[1]! && tops[1]! < tops[2]!, broken, sideways: document.documentElement.scrollWidth - window.innerWidth };
-    });
-    expect(seen, `${width}`).toEqual({ stacked: true, broken: [], sideways: 0 });
+        return { stacked: tops[0]! < tops[1]! && tops[1]! < tops[2]!, broken, sideways: document.documentElement.scrollWidth - window.innerWidth };
+      });
+      expect(seen, `${width}`).toEqual({ stacked: true, broken: [], sideways: 0 });
+    }
   }
   // On a desktop it stays one row for each client, and the browser's own parts are dark.
   await page.setViewportSize({ width: 1280, height: 800 });

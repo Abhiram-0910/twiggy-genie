@@ -213,8 +213,7 @@ html:has(> .site), body.site { overflow-x: clip; }
 /* Beside a card there is little room: a name breaks only where the page says so (<wbr>). */
 .site-two .docs-table-wrap td:first-child code { overflow-wrap: normal; }
 @media (max-width: 39.99rem) {
-  .site-two .site-table th, .site-two .site-table td { padding-inline: .5rem; }
-  .site-two .site-table td:not(:first-child) { white-space: nowrap; }
+  .site-two .site-table th, .site-two .site-table td { padding-inline: .4rem; }
   /* Each row becomes a block. The roles in the markup keep it a table for screen readers. */
   .site-table-blocks, .site-table-blocks tbody, .site-table-blocks tr, .site-table-blocks td { display: block; }
   .site-table-blocks thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

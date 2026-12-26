@@ -2,11 +2,12 @@ import { CITIES, type City, type Diet, type Profile, type ProfileInput, profileI
 import { freedBy, parseAllergies } from '@/domain/guard';
 import { SPOKEN_CITIES } from '../../data/twiggy_genie_v1/labels';
 import { allergensOf, END, foodsIn, readBans, START, tagged } from './bans';
+import { languageWish } from './language-wish';
 import { plain } from './plain';
 import { inDigits, readAmounts } from './quantity';
 
 /** What the user wants changed in his profile. `remove: 'all'` with `add` is a new list in place of the old one. */
-export type Change = { city?: City; address?: string; diet?: Diet; add?: string[]; remove?: string[] | 'all'; budget?: number | null };
+export type Change = { city?: City; address?: string | null; diet?: Diet; add?: string[]; remove?: string[] | 'all'; budget?: number | null };
 export type Field = 'city' | 'address' | 'diet' | 'foods' | 'budget';
 export type Wish = {
   change: Change | null;
@@ -28,7 +29,7 @@ const NOUN: Record<Field, string> = {
   budget: `budget${END}|(?:बजट|बजेट|బడ్జెట్)${W}`,
 };
 /** Before what is changed, as in English. */
-const CHANGES = 'change|set|update|switch|make|put|add|include|save|remove|delete|drop|clear|erase|take|raise|increase|lower|reduce|bump|edit|correct|move';
+const CHANGES = 'forget|change|set|update|switch|make|put|add|include|save|remove|delete|drop|clear|erase|take|raise|increase|lower|reduce|bump|edit|correct|move';
 /** Behind it, as in Hindi and Telugu. */
 const CHANGED = `(?:badal${W}|badha${W}|ghata${W}|hata${W}|nikaa?l${W}|mita${W}|jod${W}|daa?l (?:do|dena|dijiye|lo)|daa?lo|likh${W}|rakh${W}|kar ?(?:do|dena|dijiye|lo|de)|karo|kariye|karna|set|change|update|save|delete|remove|add`
   + `|maa?rch${W}|th?eesey${W}|tolaginch${W}|cherch${W}|jodinch${W}|pett${W}|che(?:y|sey)${W}|penchu|penchandi|tagginch${W})${END}`
@@ -37,12 +38,14 @@ const CHANGED = `(?:badal${W}|badha${W}|ghata${W}|hata${W}|nikaa?l${W}|mita${W}|
 const PROFILE = `(?:(?:my|the|in) profile|profile (?:mein|me|main|lo))${END}|(?:प्रोफ़ाइल|प्रोफाइल|ప్రొఫైల్)${W}`;
 const FOR_GOOD = regex(`${START}(?:(?:from now on(?:wards)?|permanently|for good|ab se|aage se|hamesha ke liye|ika nunchi|ikapai|save(?! (?:money|some|time|rupees|on)${END}))${END}|${PROFILE}|(?:अब|आगे) से${END}|हमेशा के लिए|सेव|(?:ఇక|ఇప్పటి) (?:నుంచి|నుండి)|ఇకపై|సేవ్)`);
 const MOVED = regex(`${START}(?:(?:(?:i|we) (?:have |just |recently )*|i've (?:just )?|we've )(?:moved|shifted|relocated)|(?:i|we) now live|shift (?:ho ga|hua|ayy)${W}|शिफ्ट|maaranu|మారాను|మారిపోయాను|మారాం)`);
+/** "I moved to Goa". A new flat is no other city. */
+const TO_A_PLACE = regex(`${MOVED.source} to (?!(?:a|an|the|my|our|another|new)${END})`);
 /** No "hai" between them: "budget 500 hai, dosa daal do" tells the budget and changes the cart. */
 const NO_IS = `(?:(?!${START}(?:hai|hain|undi|unnayi|है|हैं|ఉంది|ఉన్నాయి)${END}).)*`;
 const LEAD = '(?:(?:up|down|the|my|our|all|of|saved|current|home|delivery|new|profile) )*';
 const aboutOf = (field: Field) => (field === 'foods'
-  ? regex(`${START}(?:(?:add|put|include|save|remove|delete|take|drop|erase|clear)${END} .{1,80}? (?:to|from|in|into|off|out of|on|as) (?:(?:my|the|list|of|saved) )*(?:${NOUN.foods}|profile${END})|(?:change|set|update|remove|delete|drop|clear|erase) ${LEAD}(?:${NOUN.foods})|(?:${NOUN.foods})${NO_IS}${START}(?:${CHANGED})|(?:a|my) new (?:${NOUN.foods}))`)
-  : regex(`${START}(?:(?:${CHANGES}) ${LEAD}(?:${NOUN[field]})|(?:my|the) ${LEAD}(?:${NOUN[field]}) (?:to|should be|has changed to|is now)${END}|(?:my|our) new (?:${NOUN[field]})|(?:${NOUN[field]})${NO_IS}${START}(?:${CHANGED}))`));
+  ? regex(`${START}(?:(?:add|put|include|save|remove|delete|take|drop|erase|clear)${END} .{1,80}? (?:to|from|in|into|off|out of|on|as) (?:(?:my|the|list|of|saved) )*(?:${NOUN.foods}|profile${END})|(?:change|set|update|remove|delete|drop|clear|erase|forget) ${LEAD}(?:${NOUN.foods})|(?:${NOUN.foods})${NO_IS}${START}(?:${CHANGED})|(?:a|my) new (?:${NOUN.foods}))`)
+  : regex(`${START}(?:(?:${CHANGES}) ${LEAD}(?:${NOUN[field]})|(?:my|the) ${LEAD}(?:${NOUN[field]}) (?:to|should be|has changed to|is now)${END}|(?:my|our) new (?:${NOUN[field]})|${field === 'city' ? `my city is .+ now${END}|` : ''}(?:${NOUN[field]})${NO_IS}${START}(?:${CHANGED}))`));
 const ABOUT: Record<Field, RegExp> = { city: aboutOf('city'), address: aboutOf('address'), diet: aboutOf('diet'), foods: aboutOf('foods'), budget: aboutOf('budget') };
 const FIELDS = Object.keys(ABOUT) as Field[];
 
@@ -50,9 +53,9 @@ const ALLERGY = '(?:allerg|intoleran|एलर्जी|అలర్జీ|ఎ�
 /** "I am not allergic to peanuts any more", "ab mujhe moongfali se allergy nahi hai". */
 const NO_MORE = regex(`${START}(?:no longer (?:have |an? |any )*(?:\\p{L}+ )?${ALLERGY}|(?:not|no|do not have|don't have|dont have)${END}.*${ALLERGY}.*${START}(?:any ?more|now)${END}|(?:ab|अब|ippudu|ఇప్పుడు|ika|ఇక)${END}.*${ALLERGY}.*${START}(?:nahi+n?|नहीं|नही|ledu|levu|లేదు|లేవు)${END})|n't (?:allergic|have).*${START}(?:any ?more|now)${END}`);
 const aboutFoods = (part: string) => ABOUT.foods.test(part) || NO_MORE.test(part);
-const TAKES_OUT = regex(`${START}(?:(?:remove|delete|drop|clear|erase|take|hata${W}|nikaa?l${W}|mita${W}|th?eesey${W}|tolaginch${W})${END}|हटा|निकाल|मिटा|తీసేయ|తీసివేయ|తొలగించ)`);
+const TAKES_OUT = regex(`${START}(?:(?:remove|delete|drop|clear|erase|forget|take|hata${W}|nikaa?l${W}|mita${W}|th?eesey${W}|tolaginch${W})${END}|हटा|निकाल|मिटा|తీసేయ|తీసివేయ|తొలగించ)`);
 /** Only a message that names nothing but the list takes all of it out. "Remove kiwi from my allergies" does not. */
-const ALL_OUT = regex(`${START}(?:remove|delete|drop|clear|erase) (?:(?:all|my|the|of|saved) )*(?:${NOUN.foods})|^(?:(?:meri|mera|sab|sabhi|saari|मेरी|मेरा|सारी|सभी|naa|నా|అన్ని|please) )*(?:${NOUN.foods}) (?:(?:ko|list|को|అన్నీ) )*(?:${CHANGED})|${START}no (?:more )?(?:${NOUN.foods}) (?:any ?more|now)${END}`);
+const ALL_OUT = regex(`${START}(?:remove|delete|drop|clear|erase|forget) (?:(?:everything|from|all|my|the|of|saved) )*(?:${NOUN.foods})|^(?:(?:meri|mera|sab|sabhi|saari|मेरी|मेरा|सारी|सभी|naa|నా|అన్ని|please) )*(?:${NOUN.foods}) (?:(?:ko|list|को|అన్నీ) )*(?:${CHANGED})|${START}no (?:more )?(?:${NOUN.foods}) (?:any ?more|now)${END}`);
 /** "From 300 to 500", "300 se 500 kar do": the value before it is the old one. */
 const OLD_VALUE = regex(`${START}from .+? (?=to )|\\S+ (?:se|से|నుండి|నుంచి) `);
 const NONE = regex(`${START}(?:(?:no|without) budget|budget nahi)${END}|${START}(?:बजट नहीं|బడ్జెట్ వద్దు)`);
@@ -81,6 +84,10 @@ function dietsIn(text: string): Diet[] {
 }
 const I_AM = regex(`${START}(?:i am|i'm|im|i only eat|we are|main|मैं|హూँ|నేను|nenu)${END}`);
 
+/** "By 100", "1 lakh", "5k", "-5", "10%": no sum that can be saved as it stands. */
+const NO_SUM = regex(`${START}by ${W}[₹\\d]|\\d ?(?:k|l|lakhs?|lacs?|crores?|percent|लाख|करोड़|లక్ష${W}|కోట్ల?${W})${END}|\\d ?%|${START}minus${END}`);
+const RAISES = regex(`${START}(?:(?:raise|increase|bump|badha${W}|penchu|penchandi)${END}|बढ़ा|పెంచ)`);
+const LOWERS = regex(`${START}(?:(?:lower|reduce|ghata${W}|tagginch${W})${END}|घटा|తగ్గించ)`);
 /** Amounts in digits and in words. "Paanch sau kar do" is one here, because the budget stands beside it. */
 function amountsIn(text: string): number[] {
   const { text: digits, unsure } = readAmounts(text);
@@ -91,7 +98,8 @@ const foodName = (tag: string) => tag.replace('_', ' ');
 
 const NEXT = `(?:please|also|then|what|which|how|can|could|kuch|koi|कुछ|कोई|${CHANGES}|my|mera|meri|mere|apna|apni|मेरा|मेरी|मेरे|అలాగే|నా|naa|no|without|get|order|find|show|bring|search|suggest|recommend|i|i'm|i'd|mujhe|naku|मुझे|నాకు)${END}`;
 const AND = `(?:,|${START}(?:and|aur|और|mariyu|మరియు|but|so|then|also)${END})`;
-const SENTENCES = /[.!?;।]+(?:\s+|$)/gu;
+/** Not behind "Rs.", which belongs to its sum. */
+const SENTENCES = /(?:(?<!(?<![\p{L}\p{M}])(?:rs|re|inr|रु|रू|రూ|no))\.|[!?;।])+(?:\s+|$)/gu;
 const BREAKS = regex(`\\s*${AND}[\\s,]*(?:(?:and|aur|और|then|also)\\s+)?(?=${NEXT})`);
 const EVERY_AND = regex(`\\s*${AND}[\\s,]*(?:(?:and|aur|और|then|also)\\s+)?`);
 const split = (text: string, at: RegExp) => text.split(new RegExp(at.source, 'gu')).map((part) => part.trim()).filter(Boolean);
@@ -142,7 +150,10 @@ function readFields(parts: string[], profile: Profile, orderLimit: boolean): Rea
     if (city) change.city = city;
     else if (cities.length) wants = 'city';
   }
-  if (about('address').length) wants ??= 'address';
+  const addresses = about('address');
+  if (addresses.length && addresses.every((part) => TAKES_OUT.test(part))) change.address = null;
+  else if (addresses.length) wants ??= 'address';
+  if (!cities.length && !change.city && TO_A_PLACE.test(all)) wants ??= 'city';
   const diets = once ? [] : about('diet');
   if (diets.length || (!once && lasting && I_AM.test(all))) {
     const text = (diets.length ? diets.join(' ') : all).replace(OLD_VALUE, ' ');
@@ -156,7 +167,9 @@ function readFields(parts: string[], profile: Profile, orderLimit: boolean): Rea
     const text = budgets.join(' ').replace(OLD_VALUE, ' ');
     const sums = amountsIn(text);
     const sum = one(sums, profile.budget);
-    if (sum !== undefined && profileInputSchema.shape.budget.safeParse(sum).success) change.budget = sum;
+    const old = profile.budget;
+    const odd = NO_SUM.test(text) || (sum !== undefined && old !== null && ((RAISES.test(text) && sum < old) || (LOWERS.test(text) && sum > old)));
+    if (!odd && sum !== undefined && profileInputSchema.shape.budget.safeParse(sum).success) change.budget = sum;
     else if (!sums.length && (TAKES_OUT.test(text) || NONE.test(text))) change.budget = null;
     else wants ??= 'budget';
   }
@@ -198,7 +211,8 @@ export function profileWish(message: string, profile: Profile, orderLimit: boole
   const text = plain(message);
   if (ONLY_ASKS.test(text) || NOT_SO.test(text) || (NOT_HIS.test(text) && !HIS_OWN.test(text))) return null;
   const at = readAddress(message);
-  const parts = partsOf(plain(at ? at.left : message));
+  // `plain` takes the sign away, and minus five is not five.
+  const parts = partsOf(plain((at ? at.left : message).replace(/(?<=^|\s)[-−]\s?(?=₹?\s?\d)/gu, 'minus ')));
   const isOwn = (part: string) => FIELDS.some((field) => ABOUT[field].test(part)) || FOR_GOOD.test(part) || MOVED.test(part) || NO_MORE.test(part);
   const listed = parts.some((part) => ABOUT.foods.test(part));
   // "From now on I am vegetarian and no peanuts": what holds for good holds for each rule beside it.
@@ -210,7 +224,7 @@ export function profileWish(message: string, profile: Profile, orderLimit: boole
   const nothing = () => !Object.keys(read.change).length && !read.wants && !at;
   // "I am vegetarian. Save it in my profile.": the value stands before the word that makes it last.
   if (nothing() && own.some((part) => FOR_GOOD.test(part))) read = readFields(own = parts, profile, orderLimit);
-  const rest = parts.filter((part) => !own.includes(part)).filter((part) => !NO_WISH.test(part)).join('. ');
+  const rest = parts.filter((part) => !own.includes(part)).filter((part) => !NO_WISH.test(part) && !languageWish(part)?.only).join('. ');
   if (nothing()) return own.some((part) => FOR_GOOD.test(part) || FIELDS.some((field) => ABOUT[field].test(part))) ? { change: null, wants: null, rest: '' } : null;
   if (read.strange) return { change: null, wants: null, rest: '' };
   if (at && at.address.length <= 200) { read.change.address = at.address; if (read.wants === 'address') read.wants = null; }
@@ -261,7 +275,7 @@ export function provenChange(given: { city?: string; address?: string; diet?: st
 export function changed(profile: Profile, { city = profile.city, address, diet = profile.diet, add = [], remove = [], budget = profile.budget }: Change): ProfileInput {
   const foods = [...profile.allergens, ...profile.unlabelled_allergies];
   const gone = remove === 'all' ? foods : Object.values(parseAllergies(remove)).flat() as string[];
-  const text = address ?? (city === profile.city ? undefined : null);
+  const text = address !== undefined ? address : city === profile.city ? undefined : null;
   return {
     city, diet, budget, allergens: [...foods.filter((food) => !gone.includes(food)), ...add],
     address: text === undefined ? profile.address : text === null ? null : text === profile.address?.text && city === profile.city ? profile.address : { text, lat: null, lng: null },

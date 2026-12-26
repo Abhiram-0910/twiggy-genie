@@ -87,7 +87,7 @@ export async function talkOfProfile({ userId, profile, state, input, cart, langu
     const elsewhere = change.city && from && from !== now.city;
     const told = (aloud: boolean) => [
       words.saved(changedLines(profile, now, language, aloud)),
-      (change.city || change.address) && now.address?.lat == null && words.measured(now.city), hadBill && words.bill_over,
+      (change.city || change.address !== undefined) && now.address?.lat == null && words.measured(now.city), hadBill && words.bill_over,
     ].filter(Boolean).join(' ');
     const question: ChatQuestion | null = elsewhere ? { kind: 'clarify', question: words.empty(from, now.city), options: words.yes_no } : null;
     return { ...nothing, text: told(false), aloud: told(true), profile: now, saved: true, secret: change.address !== undefined, freed, question: rest ? null : question, ...(question && !rest && { ask: { empty: true } }), rest };

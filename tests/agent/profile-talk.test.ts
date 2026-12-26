@@ -257,6 +257,37 @@ describe('several at once, and what follows', () => {
   it.each(['Flat 4, I Block, Indiranagar', 'No. 5, 2nd Main, Near City Hospital', '12/3 MG Road'])('the whole address is kept: "%s"', (address) => {
     expect(profileWish(`Change my address to ${address}.`, { city: 'Bengaluru', diet: 'nonveg', allergens: [], unlabelled_allergies: [], budget: 500, address: null }, false)).toEqual({ change: { address }, wants: null, rest: '' });
   });
+  const OWN = { city: 'Bengaluru', diet: 'veg', allergens: ['dairy', 'peanut'], unlabelled_allergies: [], budget: 300, address: { text: 'Old Street 1', lat: 1, lng: 2 } } as const;
+  const read = (words: string) => profileWish(words, { ...OWN, allergens: [...OWN.allergens], unlabelled_allergies: [] }, false);
+  it.each([['Set my budget to Rs. 500', 500], ['Set my budget to Rs. 500. Get me a dosa', 500], ['मेरा बजट रु. 500 कर दो', 500], ['set my budget to 1,500', 1500], ['Set my budget to ₹ 500.', 500], ['Raise my budget from Rs. 300 to Rs. 450', 450]])('a sum is read whole: "%s"', (words, budget) => {
+    expect(read(words)!.change).toEqual({ budget });
+  });
+  it.each(['Set my budget to 1 lakh', 'set my budget to -5', 'increase my budget by 100', 'Set my budget to 5k', 'lower my budget by 50', 'Raise my budget to 200', 'mera budget 100 badha do', 'Set my budget to 500 or 600', 'raise my budget by 10%'])('a sum that code cannot be sure of is asked for: "%s"', (words) => {
+    expect(read(words)).toEqual({ change: null, wants: 'budget', rest: '' });
+  });
+  it.each<[string, object]>([
+    ['Delete my address', { address: null }], ['forget my address', { address: null }], ['mera pata hata do', { address: null }], ['Forget my allergies', { remove: 'all' }], ['remove everything from my allergies', { remove: 'all' }],
+    ['My city is Pune now', { city: 'Pune' }], ['Reply in Hindi and change my city to Pune', { city: 'Pune' }],
+  ])('"%s"', (words, change) => {
+    expect(read(words)).toEqual({ change, wants: null, rest: '' });
+  });
+  it('"I moved to Goa" names the six cities', () => {
+    expect(read('I moved to Goa')).toEqual({ change: null, wants: 'city', rest: '' });
+    expect(read('I moved to a new flat')).toBeNull();
+  });
+  it('a deleted address is gone, with its place on the map', async () => {
+    const { user, say } = await speak({ ...START, address: { text: 'Old Street 1', lat: 12.9, lng: 77.6 } });
+    expect((await say('Delete my address', { heard: null })).text).toMatch(/Address: none instead of Old Street 1.*middle of Bengaluru/);
+    expect((await loadProfile(user.id))!.address).toBeNull();
+  });
+  it('a language and a city in one message: each is said once', async () => {
+    const { user, say } = await speak(START);
+    const { text, usage } = await say('Reply in Hindi and change my city to Pune', { heard: null });
+    expect(text.match(/हिंदी में जवाब/g)).toHaveLength(1);
+    expect(usage.model).toBeNull();
+    expect(await languageOfUser(user.id)).toBe('hi');
+    expect((await loadProfile(user.id))!.city).toBe('Pune');
+  });
   it('two rules for good are both saved', async () => {
     const { user, say } = await speak(START);
     await say('From now on I am vegetarian and no peanuts', { heard: null });

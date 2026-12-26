@@ -163,6 +163,7 @@ html:has(> .site), body.site { overflow-x: clip; }
   list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   min-height: 3.25rem; padding: .85rem 1.2rem; font-weight: 650; cursor: pointer;
 }
+.site-details summary > span { min-width: 0; overflow-wrap: anywhere; }
 .site-details summary::-webkit-details-marker { display: none; }
 .site-details summary::after { content: "+"; font-size: 1.25rem; font-weight: 600; color: var(--ash); flex: none; }
 .site-details[open] summary::after { content: "−"; }
@@ -204,12 +205,14 @@ html:has(> .site), body.site { overflow-x: clip; }
 .site-badge-ok { color: var(--leaf-night); }
 
 /* Tables */
-.docs-table-wrap { overflow-x: auto; border: 1px solid var(--edge); border-radius: 1rem; background: var(--night-1); max-width: 100%; scrollbar-width: thin; scrollbar-color: var(--night-3) transparent; }
+.docs-table-wrap { overflow-x: auto; border: 1px solid var(--edge); border-radius: 1rem; background: var(--night-1); max-width: 100%; min-width: 0; scrollbar-width: thin; scrollbar-color: var(--night-3) transparent; }
 .site-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .9375rem; font-variant-numeric: tabular-nums; }
 .site-table th, .site-table td { padding: .75rem .95rem; border-bottom: 1px solid var(--edge); vertical-align: top; }
 .site-table th { color: var(--ash); font-weight: 700; }
 .site-table tr:last-child td { border-bottom: 0; }
 .site-table td code { font-variant-numeric: tabular-nums; }
+.docs-main .docs-table-wrap td:first-child code,
+.site-two .docs-table-wrap td:first-child code { overflow-wrap: normal; white-space: nowrap; }
 
 /* Docs 3-column layout */
 .docs-layout {

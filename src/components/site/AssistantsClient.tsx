@@ -696,7 +696,7 @@ export function AssistantsClient({
 
           <div className="site-details-list">
             <details className="site-details">
-              <summary>401 Unauthorized (<code>Unknown, revoked or expired token</code>)</summary>
+              <summary><span>401 Unauthorized (<code>Unknown, revoked or expired token</code>)</span></summary>
               <div className="site-details-body">
                 <p>
                   <code>/mcp</code> returns HTTP <code>401</code> with header <code>WWW-Authenticate: Bearer</code> when the <code>Authorization: Bearer &lt;token&gt;</code> header is missing or does not match an active row in <code>api_token</code>.
@@ -708,7 +708,7 @@ export function AssistantsClient({
             </details>
 
             <details className="site-details">
-              <summary>Expired or revoked token</summary>
+              <summary><span>Expired or revoked token</span></summary>
               <div className="site-details-body">
                 <p>
                   Guest and account tokens expire on <code>{TEST_TOKEN_LIFETIME_END}</code>, or immediately when you click <b>End this key</b> (<code>DELETE /api/tokens/&#123;id&#125;</code>) or, with two or more active keys, <b>End all keys</b> (<code>DELETE /api/tokens</code>) on <Link href="/profile">Profile</Link>.
@@ -720,7 +720,7 @@ export function AssistantsClient({
             </details>
 
             <details className="site-details">
-              <summary>Tools do not show up in the client</summary>
+              <summary><span>Tools do not show up in the client</span></summary>
               <div className="site-details-body">
                 <p>
                   Verify the transport and endpoint: Twiggy uses Streamable HTTP at <code>/mcp</code>, not stdio or SSE. In Gemini CLI, make sure you used <code>httpUrl</code> rather than <code>url</code>; in VS Code, include <code>&quot;type&quot;: &quot;http&quot;</code>; in Claude Web/Desktop, use the hosted HTTPS URL rather than <code>http://127.0.0.1</code>.
@@ -732,7 +732,7 @@ export function AssistantsClient({
             </details>
 
             <details className="site-details">
-              <summary>Wrong field name (<code>INVALID_INPUT</code> or <code>ignored_arguments</code>)</summary>
+              <summary><span>Wrong field name (<code>INVALID_INPUT</code> or <code>ignored_arguments</code>)</span></summary>
               <div className="site-details-body">
                 <p>
                   <code>renameArguments()</code> automatically maps common aliases such as <code>dishId</code> &rarr; <code>dish_id</code>, <code>qty</code> &rarr; <code>quantity</code>, <code>budget</code> &rarr; <code>max_total</code>, <code>eta</code> &rarr; <code>max_eta_minutes</code>, and <code>allergens</code> &rarr; <code>exclude_allergens</code>.
@@ -744,7 +744,7 @@ export function AssistantsClient({
             </details>
 
             <details className="site-details">
-              <summary>Too many requests (<code>429 RATE_LIMITED</code> or <code>DAILY_LIMIT</code>)</summary>
+              <summary><span>Too many requests (<code>429 RATE_LIMITED</code> or <code>DAILY_LIMIT</code>)</span></summary>
               <div className="site-details-body">
                 <p>
                   <code>POST /api/eval/token</code> limits each IP address to {TEST_TOKENS_PER_WINDOW} guest tokens per {TEST_TOKEN_WINDOW_MINUTES} minutes, returning HTTP <code>429</code> with <code>RATE_LIMITED</code> (<code>&ldquo;At most {TEST_TOKENS_PER_WINDOW} test tokens in {TEST_TOKEN_WINDOW_MINUTES} minutes. Try again later.&rdquo;</code>).

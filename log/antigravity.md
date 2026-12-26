@@ -262,3 +262,49 @@ Checks on the merged build (port 3003, no model keys):
 - `playwright-cli` console check across `/`, `/assistants`, `/docs/tools/search_restaurants`, `/docs/voice`, `/privacy`: 0 console errors, 0 warnings.
 
 SITE 2 READY
+
+## Last pass over the site (26 Dec 2026, round 64)
+
+Merged `round-lead` (`c8b41c5`, REPAIR 3 READY) into `launch-antigravity`, ran `npm ci --offline`, and completed Letters A–E of round 64 on branch `launch-antigravity`.
+
+Skills used: `frontend-work`, `impeccable` (layout, typeset, craft-floor), `writing-not-slop`, `break-ui`, `mobile-native`, `playwright-cli`.
+
+Commits on `launch-antigravity` (after `c8b41c5`):
+- Letter A (`d576e63`): `fix(site): correct untrue or unproven claims, open-origin docs, and tool hints/fields`
+- Letter B (`fe82706`): `fix(site): single-row phone header, optical pill alignment, Genie room, natural wishes, developer tool leads`
+- Letter C (`f09fe89`): `feat(site): add Claude Code MCP tab and docs page, read client status from docs/client-status.md`
+- Letter D (`74c0343`): `chore(site): update changelog through 26 Dec from commits and read LICENSE directly`
+- Letter E (this commit): `test(site): add round-64 site tests, 390px accordion fix, and shots/site-3 screenshots`
+
+Official Claude Code docs URL used: `https://code.claude.com/docs/en/mcp`.
+
+Letter A statements corrected (file and line numbers):
+- `src/app/(web)/(site)/safety/page.tsx:22-24,35-38,43-46,74-82` — narrowed food-safety claims to recognized server rules/labels and `unplaced`, marked model prose separate from code receipt `not_known`, added plain-word "What a spoken yes cannot prove" aligned with `docs/voice.md`, and replaced the stale multi-tab ETA gap note (price and `max_eta_minutes` now live on cart).
+- `src/app/(web)/(site)/privacy/page.tsx:15-17,20-30,37-46,88-109,115-138,145-155` — replaced `"Version 2.0 ... Every statement below comes directly from this codebase"` with `"Updated 26 December 2026"` and exact scope; added Gmail SMTP password-reset row, 24h keyed HMAC-SHA-256 hashes in `sent_mail`, Better Auth IP/route rate limiter (excluding `/get-session`), direct browser-to-Google (`gemini-4-live`) live voice audio, browser-mic transcript cleaning (`/api/voice/clean`) and local `SpeechRecognition`, `localStorage` keys (`twiggy_language`, `twiggy_language_waits`, `twiggy_voice_agreed`), home `#wish=` submission reaching `/api/chat` and the LLM, and `End this key` vs `End all keys` (shown only with 2+ keys).
+- `src/app/(web)/(site)/about/page.tsx:36` — removed `"stock"` and stated availability flags (`is_open`), opening hours, and the 7 allergen labels (no stock counts).
+- `src/app/(web)/(site)/how-it-works/page.tsx:75-77` — distinguished `CONFIRMATION_USED` (replayed id) from `CART_CHANGED` (different id for an older cart) and aligned the spoken confirmation rule with `docs/voice.md`.
+- `src/app/(web)/(site)/terms/page.tsx:19-30` — updated date to `26 December 2026`, noted 18+ intent without age verification, and described IP/route auth and reset limits.
+- `src/components/site/AssistantsClient.tsx:697-711` — updated `End this key` vs `End all keys` (only shown with 2+ keys).
+- `src/content/site/docs.ts:44,207-225,242-245,286-295,531-559,897-905,977`, `src/components/site/DocsOrigin.tsx`, `src/components/site/DocsShell.tsx`, `src/app/(web)/(site)/raw/docs/[...slug]/route.ts:6-30`, `src/content/site/tool-examples.ts:74-76,253-260,283-291,311-319` — matched `DEFAULT_DOCS_ORIGIN` (`http://127.0.0.1:3001`) to Quickstart `PORT=3001` and resolved browser/request open origins dynamically across HTML docs and `/raw/docs/[...slug]`; fixed `get-a-token` (`reusable bearer token`, `GET /api/tokens`, `DELETE /api/tokens/{id}`, `DELETE /api/tokens`), `questions-and-problems` (`510 duplicate dish names ... out of 739` computed from catalog), `limits` (Better Auth IP/route counters), `update_cart_item`/`place_order` (`open` safety questions survive empty cart/order), and `quickstart` (removed 1-minute claim); added `destructiveHint` and `idempotentHint` on all 9 tool pages and surfaced `sort`, `dishes[].eta_minutes` (`get_menu`), and `status_history`.
+
+MCP Quickstart walkthrough (built server at `http://127.0.0.1:3003` using minted token from `/api/eval/token` and cached `@modelcontextprotocol/inspector@2.20.0`):
+- `tools/list`: returned 9 tools matching documented annotations.
+- `search_restaurants` -> `true 5 D2114`.
+- `add_to_cart` -> `true 272`.
+- `preview_order` -> returned confirmation id `conf_p_Jvv...`.
+- `place_order` -> returned order id `ord_BGXFsA...`.
+- `track_order` -> `true PLACED 272 1`.
+
+Final checks on committed code:
+- `npm run lint`: exited 0.
+- `npm run typecheck`: exited 0.
+- `npm run build`: exited 0 (74 routes built).
+- `npm test -- --maxWorkers=2`: 97/99 files passed (2,092 passed, 9 expected failures). The 2 file failures were:
+  1. `tests/review/round56-docs.test.ts` (3 tests failed with `Error: Expect test to fail` because our Letter A docs fixes made all 3 `it.fails` assertions pass; left untouched as `tests/review/` is outside owned paths).
+  2. `tests/web/words.test.ts` inside sandbox (`git ls-files` blocked from reading the main `.git/worktrees` path).
+- `npx vitest run tests/web/words.test.ts` (unsandboxed so `git ls-files` runs): 14/14 passed in 2.03s.
+- `UI_URL=http://127.0.0.1:3003 npx playwright test -c tests/site/playwright.config.ts --workers=1`: 15/15 passed in 14.0s across 6 viewports (`320x568`, `390x844`, `844x390`, `1366x768`, `1536x775`, `1920x1080`).
+- `MAIL_USER=test@example.com MAIL_APP_PASSWORD=test UI_URL=http://127.0.0.1:3003 npx playwright test --workers=1` (`tests/ui`): 144 passed, 3 skipped (`pictures.spec.ts`), 1 pre-existing failure (`tests/ui/web-fixes.spec.ts:374`, outside `(site)` paths).
+- `shots/site-3`: captured 19 PNG screenshots (`home`, `assistants`, `assistants-claude-code`, `docs`, `docs-tool`, `how-it-works`, `safety`, `privacy`, `about` at `1536x775` and `390x844`, plus `home-menu-390x844.png`) on port 3003.
+
+SITE 3 READY

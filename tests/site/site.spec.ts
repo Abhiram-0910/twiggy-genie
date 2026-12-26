@@ -42,7 +42,8 @@ for (const [width, height] of VIEWPORTS) {
     await page.setViewportSize({ width, height });
     for (const route of SITE_PAGES) {
       const errors: string[] = [];
-      page.on('pageerror', (e) => errors.push(e.message));
+      const onError = (e: Error) => errors.push(e.message);
+      page.on('pageerror', onError);
       const res = await page.goto(route);
       expect(res?.status(), route).toBe(200);
       await expect(page.locator('h1')).toBeVisible();
@@ -73,6 +74,7 @@ for (const [width, height] of VIEWPORTS) {
         }
         return { overflow, scrollWidth: doc.scrollWidth, innerWidth: window.innerWidth, clippedText, smallInputs, shortControls };
       });
+      page.off('pageerror', onError);
       expect(check.overflow, `${route} overflow (${check.scrollWidth} > ${check.innerWidth})`).toBe(false);
       expect(check.clippedText, `${route} clipped text`).toEqual([]);
       expect(check.smallInputs, `${route} small inputs`).toEqual([]);
@@ -82,7 +84,17 @@ for (const [width, height] of VIEWPORTS) {
   });
 }
 
-test('every internal link across site pages returns 200 and anchors exist', async ({ page, request }) => {
+test('sitemap: every URL answers 200 and every internal link + anchor exists', async ({ page, request }) => {
+  const smRes = await request.get('/sitemap.xml');
+  expect(smRes.status()).toBe(200);
+  const xml = await smRes.text();
+  const sitemapPaths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]!).pathname);
+  expect(sitemapPaths.length).toBeGreaterThan(20);
+  for (const pathName of sitemapPaths) {
+    const res = await request.get(pathName || '/');
+    expect(res.status(), `sitemap ${pathName}`).toBe(200);
+  }
+
   const checked = new Set<string>();
   const broken: string[] = [];
   for (const route of SITE_PAGES) {
@@ -299,4 +311,157 @@ test('status, metadata, sitemap, robots, llms.txt, keyboard focus, and contrast'
     });
     expect(lowContrast, `contrast on ${checkRoute}`).toEqual([]);
   }
+});
+
+test('mobile header is one row at 390 and 320, keyboard menu closes on Escape and tap', async ({ page }) => {
+  for (const [width, height] of [[390, 844], [320, 568]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    const headerInfo = await page.evaluate(() => {
+      const header = document.querySelector('header')!;
+      const bar = document.querySelector('.site-bar')!;
+      const logo = document.querySelector('.site-bar .home')!;
+      const order = document.querySelector('.site-bar a[href="/order"]')!;
+      const menu = document.querySelector('.site-menu-btn')!;
+      const hr = header.getBoundingClientRect();
+      const br = bar.getBoundingClientRect();
+      const lr = logo.getBoundingClientRect();
+      const or = order.getBoundingClientRect();
+      const mr = menu.getBoundingClientRect();
+      return {
+        headerHeight: hr.height,
+        barHeight: br.height,
+        sameRowOrder: Math.abs(lr.top - or.top) < 16,
+        sameRowMenu: Math.abs(lr.top - mr.top) < 16,
+        menuRight: mr.right <= window.innerWidth + 1,
+        desktopNavVisible: getComputedStyle(document.querySelector('.site-nav-desktop')!).display !== 'none',
+      };
+    });
+    expect(headerInfo.headerHeight, `${width} header height`).toBeLessThanOrEqual(80);
+    expect(headerInfo.sameRowOrder, `${width} order same row`).toBe(true);
+    expect(headerInfo.sameRowMenu, `${width} menu same row`).toBe(true);
+    expect(headerInfo.menuRight, `${width} menu inside viewport`).toBe(true);
+    expect(headerInfo.desktopNavVisible).toBe(false);
+
+    const menuBtn = page.locator('.site-menu-btn');
+    await menuBtn.click();
+    const drawer = page.locator('#site-mobile-menu');
+    await expect(drawer).toBeVisible();
+    await expect(drawer.locator('a').first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(menuBtn).toBeFocused();
+
+    await menuBtn.click();
+    await expect(drawer).toBeVisible();
+    await drawer.getByRole('link', { name: 'How it works' }).click();
+    await expect(page).toHaveURL(/\/how-it-works$/);
+    await expect(drawer).toBeHidden();
+  }
+});
+
+test('Genie drawing on home is not clipped at top or bottom', async ({ page }) => {
+  await page.setViewportSize({ width: 1536, height: 775 });
+  await page.goto('/');
+  const genie = await page.evaluate(() => {
+    const wrap = document.querySelector('.hero-genie')!;
+    const svg = wrap.querySelector('svg')!;
+    const box = document.querySelector('.hero-box')!;
+    const wrapStyle = getComputedStyle(wrap);
+    const svgStyle = getComputedStyle(svg);
+    const wr = wrap.getBoundingClientRect();
+    const sr = svg.getBoundingClientRect();
+    const br = box.getBoundingClientRect();
+    return {
+      svgOverflow: svgStyle.overflow,
+      padTop: parseFloat(wrapStyle.paddingTop),
+      padBottom: parseFloat(wrapStyle.paddingBottom),
+      fitsInsideWrap: sr.top - wr.top >= 10 && wr.bottom - sr.bottom >= 10,
+      fitsInsideHeroBox: wr.top >= br.top - 1 && wr.bottom <= br.bottom + 1,
+    };
+  });
+  expect(genie.svgOverflow).toBe('visible');
+  expect(genie.padTop).toBeGreaterThanOrEqual(12);
+  expect(genie.padBottom).toBeGreaterThanOrEqual(12);
+  expect(genie.fitsInsideWrap).toBe(true);
+  expect(genie.fitsInsideHeroBox).toBe(true);
+});
+
+test('docs and assistants examples use the open address, and tool hints equal MCP tools/list', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1536, height: 775 });
+  await page.goto('/docs/get-a-token');
+  const openOrigin = new URL(page.url()).origin;
+  await expect(page.locator('pre.site-pre').first()).toContainText(`${openOrigin}/api/eval/token`);
+
+  await page.goto('/docs/claude-code');
+  await expect(page.locator('pre.site-pre').nth(1)).toContainText(`${openOrigin}/mcp`);
+
+  const mdRes = await request.get('/raw/docs/get-a-token.md');
+  expect(mdRes.status()).toBe(200);
+  expect(await mdRes.text()).toContain(`${openOrigin}/api/eval/token`);
+
+  const tokenRes = await request.post('/api/eval/token', {
+    data: { diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 },
+  });
+  expect(tokenRes.status()).toBe(200);
+  const { token } = (await tokenRes.json()) as { token: string };
+
+  const mcpRes = await request.post('/mcp', {
+    headers: {
+      authorization: `Bearer ${token}`,
+      accept: 'application/json, text/event-stream',
+      'content-type': 'application/json',
+    },
+    data: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
+  });
+  expect(mcpRes.status()).toBe(200);
+  const rawBody = await mcpRes.text();
+  const jsonLine = rawBody.split('\n').find((l) => l.startsWith('data: '))?.slice(6) ?? rawBody;
+  const parsed = JSON.parse(jsonLine) as {
+    result: {
+      tools: Array<{
+        name: string;
+        description: string;
+        annotations: {
+          readOnlyHint: boolean;
+          destructiveHint: boolean;
+          idempotentHint: boolean;
+          openWorldHint: boolean;
+        };
+      }>;
+    };
+  };
+  expect(parsed.result.tools).toHaveLength(9);
+
+  for (const tool of parsed.result.tools) {
+    await page.goto(`/docs/tools/${tool.name}`);
+    const main = page.locator('article.docs-main');
+    await expect(main).toContainText(`readOnlyHint: ${tool.annotations.readOnlyHint}`);
+    await expect(main).toContainText(`destructiveHint: ${tool.annotations.destructiveHint}`);
+    await expect(main).toContainText(`idempotentHint: ${tool.annotations.idempotentHint}`);
+    await expect(main).toContainText(`openWorldHint: ${tool.annotations.openWorldHint}`);
+    await expect(main.locator('.docs-assistant-quote')).toContainText(tool.description);
+    await expect(main.locator('.site-lead')).not.toHaveText(tool.description);
+  }
+});
+
+test('worst-case data and mobile-native metadata hold on site pages', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/');
+  const longWish = 'రాజమండ్రి_పన్నీర్_బిర్యాनी_అన్బ్రేకబుల్_విష్_1234567890 '.repeat(10).slice(0, 500);
+  await page.locator('#home-wish').fill(longWish);
+  await expect(page.locator('.site-char-count')).toHaveText('500 / 500');
+  const homeCheck = await page.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth > window.innerWidth,
+    viewportMeta: document.querySelector('meta[name="viewport"]')?.getAttribute('content') ?? '',
+    tapHighlight: getComputedStyle(document.documentElement).getPropertyValue('-webkit-tap-highlight-color'),
+  }));
+  expect(homeCheck.overflow).toBe(false);
+  expect(homeCheck.viewportMeta).toContain('viewport-fit=cover');
+
+  await page.goto('/docs');
+  await page.keyboard.press('/');
+  await page.keyboard.type('zzzznonexistentterm');
+  await expect(page.locator('.docs-search-results')).toContainText('No matching tool, error code, or heading.');
+  await page.keyboard.press('Escape');
 });

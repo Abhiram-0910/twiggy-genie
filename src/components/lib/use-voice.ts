@@ -49,8 +49,10 @@ export function useVoice({ answers, onTranscript, onEnd }: { answers: AnswerLang
   const [mounted, setMounted] = useState(false);
   const [hasInput, setHasInput] = useState(false);
   const [hasOutput, setHasOutput] = useState(false);
-  const [picked, setLang] = useState<VoiceLang | null>(null);
-  const lang = picked ?? LIKELY[answers] ?? 'en-IN';
+  const [picked, setPicked] = useState<{ lang: VoiceLang; answers: AnswerLanguage } | null>(null);
+  const setLang = useCallback((next: VoiceLang) => setPicked({ lang: next, answers }), [answers]);
+  // A new language of the answers moves the microphone too. What was picked before it no longer counts.
+  const lang = (picked?.answers === answers ? picked.lang : null) ?? LIKELY[answers] ?? 'en-IN';
   const [listening, setListening] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Sentence | null>(null);

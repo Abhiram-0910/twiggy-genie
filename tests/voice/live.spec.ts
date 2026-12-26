@@ -171,6 +171,31 @@ test('opens a page and goes on there; a new wish leads back to the bill; "stop" 
   await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toBeEnabled();
 });
 
+test('D327: he changes the profile by voice; the bill ends, and the profile page shows the new value at once and after a reload', async ({ page }) => {
+  const live = await liveWorld(page, [bill()], { budget: 900 });
+  await begin(page);
+  live.hears({ understood: 'Kadai paneer.' });
+  await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toBeEnabled();
+  await expect.poll(() => live.reads.length).toBe(1);
+  live.hears({ understood: 'Set my budget to 700.' });
+  await expect(page.locator('.it')).toContainText('Budget: ₹700 instead of ₹900');
+  await expect(page.locator('.it')).toContainText('The bill from before no longer counts');
+  await expect(page.getByRole('button', { name: 'Yes, order for ₹272' })).toHaveCount(0);
+  live.call('open_page', { page: 'profile' });
+  await expect(page.locator('#budget')).toHaveValue('700');
+  live.hears({ understood: 'Raise my budget to 800.' });
+  await expect.poll(() => live.said.at(-1)).toContain('₹800 instead of ₹700');
+  live.call('open_page', { page: 'profile' });
+  await expect(page.locator('#budget')).toHaveValue('700');
+  live.hears({ understood: 'Yes.', heard: 'yes' });
+  await expect.poll(() => live.said.at(-1)).toContain('Saved in your profile. Budget: ₹800');
+  live.call('open_page', { page: 'profile' });
+  await expect(page.locator('#budget')).toHaveValue('800');
+  expect(await live.orders()).toEqual([]);
+  await page.reload();
+  await expect(page.locator('#budget')).toHaveValue('800');
+});
+
 test('a minute of silence, a hidden tab and a broken line each end it with a word, never with a dead button', async ({ page }) => {
   await page.clock.install();
   const live = await liveWorld(page, []);

@@ -5,6 +5,7 @@ import {
   type AskedFor, type Cart, type ChatQuestion, type ChatReceipt, type ChatRules, type ChatStep, type GenieMessage, type Order, type Preview, type Profile, type Refusal, refuse,
   type SearchResult, type ToolName, TOOLS,
 } from '@/contract';
+import { DIETS } from '@/contract/catalog';
 import { secondQuestion } from '@/domain/confirm';
 import { addRules, checkDish, isUnlabelled, mergeAsked, readAsk, refuseAtLimit, refuseDear, rulesInForce } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
@@ -18,6 +19,8 @@ import { numbersOf, onlyAsksAboutBill } from './keeps-bill';
 import { readLimits } from './limits';
 import { UNCLEAR } from './named';
 import { withoutKitchens } from './order-question';
+import { askToSave } from './profile-talk';
+import { provenChange } from './profile-wish';
 import { leavesNumber, mayLower, namesNumber, readQuantity } from './quantity';
 import { safetyQuestion, sentencesIn } from './sentences';
 import { readSort } from './sort-wish';
@@ -64,10 +67,10 @@ const connect = (token: string) => createMCPClient({
  * `mayOrder`: the newest message is a clear yes that was typed or tapped, or a spoken one that counts (src/voice/yes.ts). `not_possible`: the only dishes it wishes for, and none can be had.
  * `agreed`: it says yes to an offer in place of such a dish, and these are the dishes of the offer. `talked`: it is not the first message of this chat.
  */
-type Start = { userId: string; token: string; profile: Profile; message: string; /** What he said, for a spoken message in both forms. */ texts: string[]; saysYes: boolean; not_possible: string[]; agreed: string[]; talked: boolean; state: ChatState; mayOrder: boolean; cart: Cart; emit: Emit };
+type Start = { userId: string; token: string; profile: Profile; message: string; /** What he said, for a spoken message in both forms. */ texts: string[]; saysYes: boolean; not_possible: string[]; agreed: string[]; talked: boolean; state: ChatState; mayOrder: boolean; /** The message speaks of the profile, and code could not read what shall change. */ mayChange: boolean; cart: Cart; emit: Emit };
 
 /** All tools of one answer. Every call goes through `call`: rules of the user added, place_order guarded, the page told. */
-export async function openToolbox({ userId, token, profile, message, texts, saysYes, not_possible, agreed, talked, state: before, mayOrder, cart: cartBefore, emit }: Start) {
+export async function openToolbox({ userId, token, profile, message, texts, saysYes, not_possible, agreed, talked, state: before, mayOrder, mayChange, cart: cartBefore, emit }: Start) {
   const mcp = await connect(token);
   const log: TurnLog = { state: { ...before, offered: [], instead: [], which_order: undefined }, tool_calls: [], searches: [], question: null, receipt: null, order: null };
   // Only a receipt from an earlier answer can be ordered, and only while this answer has not changed the cart.
@@ -377,6 +380,21 @@ export async function openToolbox({ userId, token, profile, message, texts, says
         options: z.array(z.string().max(60)).max(4).default([]).describe('Up to 4 short answers to click'),
       }),
       execute: ({ question, options }) => { if (log.question) return { asked: false, message: OPEN_QUESTION }; ask({ kind: 'clarify', question, options }); return { asked: true }; },
+    });
+    if (mayChange) set.change_profile = tool({
+      description: 'Proposes a change of the user\'s own profile. Only what the newest message itself says. The server asks the user, and saves it after a yes.',
+      inputSchema: z.object({
+        city: z.string().optional(), address: z.string().max(200).optional(), diet: z.enum(DIETS).optional(), budget: z.number().optional().describe('Rupees'),
+        add_foods: z.array(z.string().max(40)).max(20).optional().describe('Foods to avoid from now on'), remove_foods: z.array(z.string().max(40)).max(20).optional().describe('Foods that he may have again'),
+      }),
+      execute: (given) => {
+        const change = log.question ? null : provenChange(given, texts);
+        const question = change && askToSave(profile, change, before.language ?? 'English');
+        if (!question) return { asked: false, message: 'These values do not stand in the message of the user, or the profile says so already. Nothing was changed. Ask him what he wants to change.' };
+        ask(question);
+        log.state.profile_ask = { change, receipt: before.receipt };
+        return { asked: true };
+      },
     });
     return set;
   }

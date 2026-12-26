@@ -6,11 +6,15 @@ import { type Cuisine, readCuisines } from './cuisines';
 import { type Language, languageOf } from './language';
 import { type Limits, readLifted, sumsBelow } from './limits';
 import { plain } from './plain';
+import type { ProfileAsk } from './profile-talk';
 import type { OpenOrder } from './which-order';
 import { readBoth } from '@/voice/rules';
 import type { Aloud } from '@/voice/yes';
 
 /** What the server remembers of a conversation besides its messages. Nothing in here comes from the browser or the model. */
+/** The bill as the page and the model may see it: without its id. */
+export const shownBill = ({ confirmation_id: _secret, second: _asked, ...bill }: NonNullable<ChatState['receipt']>) => bill;
+
 export type ChatState = {
   /** `second`: the question above the budget or 2,000 rupees was asked, and this is its id. */
   receipt: (ChatReceipt & { confirmation_id: string; second?: true }) | null;
@@ -45,6 +49,8 @@ export type ChatState = {
   cuisines?: Cuisine[];
   /** The cuisines in the question that ended the last answer. */
   proposed?: Cuisine[];
+  /** The last answer asked about a change of the profile. */
+  profile_ask?: ProfileAsk;
   /** The bill that the live voice was given to read. Missing after every other answer. */
   aloud?: Aloud;
   /** The newest order of this chat. A yes is mostly carried out by code, so the model did not see it happen. */

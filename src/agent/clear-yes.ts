@@ -63,6 +63,10 @@ export function isClearYes(message: string): boolean {
 }
 /** "Place the order", "haan, order kar do": a clear yes that names what it wants. "Place the order for two" holds an unknown word, so it is none. */
 export const isOrderPhrase = (message: string): boolean => isClearYes(message) && HAS_ORDER.test(wordsOf(message));
+const NO = ['no', 'nope', 'nah', 'nahi', 'nahin', 'nahi nahi', 'ji nahi', 'mat karo', 'rehne do', 'नहीं', 'नही', 'जी नहीं', 'मत करो', 'रहने दो', 'vaddu', 'voddu', 'vaddandi', 'ledu', 'kaadu', 'వద్దు', 'వద్దండి', 'లేదు', 'కాదు', "don't", 'do not', 'leave it', 'keep it', 'cancel'];
+const NOES = new Set([...NO, 'please', 'thanks', 'thank you', 'genie', 'ji', 'andi', 'sorry', 'as it is', "don't save it", "don't do it"].map(wordsOf));
+/** Every word of it says no. "No, make it 600" is something else. */
+export const isClearNo = (message: string): boolean => { const text = wordsOf(message); return NO.some((no) => ` ${text} `.includes(` ${wordsOf(no)} `)) && onlyKnown(text, NOES); };
 /** "Ji" and "ya" are too small to be a yes inside a sentence. */
 const SOME_YES = new RegExp(`(?:^| )(?:${longestFirst(YES.filter((word) => !['ji', 'जी', 'ya', 'ha', 'हा', 'han'].includes(word)))})(?= |$)`, 'u');
 const HARMLESS = /(?<!\p{L})(?:no (?:problem|worries|issues?)|not (?:a problem|too|very|so) ?\p{L}*|koi baat nahi+n?|कोई बात नहीं)(?!\p{L})/gu;

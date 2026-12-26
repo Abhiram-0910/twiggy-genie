@@ -2,6 +2,8 @@
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import type { Language } from '@/agent/language';
+import { CITIES } from '@/contract';
+import { profileWords } from '@/agent/profile-words';
 import { foodIn, LANGUAGES, sentencesIn } from '@/agent/sentences';
 import { hi } from '@/components/words/hi';
 import { te } from '@/components/words/te';
@@ -19,12 +21,17 @@ const asked = ({ question, options = [] }: { question: string; options?: string[
 function genie(language: Language): Record<string, string> {
   const say = sentencesIn(language);
   const voice = spokenIn(language);
+  const own = profileWords(language);
   const [food, two] = [foodIn('peanut', language), foodIn('dairy', language)];
   return {
     ...Object.fromEntries(FOODS.map((name) => [`food ${name}`, foodIn(name, language)])),
     'question: a food': asked(say.safety.food(food, 0)), 'question: a food without a label': say.only_noted(foodIn('sesame', language)), 'question: an amount': asked(say.safety.sum('', 500)), 'question: both': asked(say.safety.both(two, 500)),
     'question: no label': asked(say.unlabelled(['mustard'])), 'closing question': say.closing(bill), 'second yes': asked(say.second_yes(2400, ['The total is above ₹2,000.'])),
     'bill, read aloud': voice.bill('2 Masala Dosa', 'Curry Leaf', 25, 240), 'asked once more': voice.again, 'asked once more, the question': voice.ask('2 Masala Dosa', 240), 'the words that order': voice.say_order, 'the bill was read wrong': voice.misread,
+    'profile: saved': own.saved(own.line(own.fields.budget, '₹500', '₹300')), 'profile: may I save': `${own.ask(own.line(own.fields.foods, own.none, food))} [${own.yes_no.join('] [')}]`,
+    'profile: a diet that allows more': own.ask(own.line(own.fields.diet, own.diets.nonveg, own.diets.jain)), 'profile: the other diets': own.line(own.fields.diet, own.diets.veg, own.diets.eggetarian),
+    'profile: the old address, aloud': own.line(own.fields.address, 'Flat 1', own.old_address), 'profile: not changed': own.kept, 'profile: the same': own.same, 'profile: a value is missing': own.which(own.fields.city), 'profile: which city': own.which_city,
+    'profile: arrival time': own.measured(CITIES[0]), 'profile: the bill is over': own.bill_over, 'profile: empty the cart?': own.empty(CITIES[0], CITIES[1]), 'profile: emptied': own.emptied, 'profile: cart kept': own.not_emptied(CITIES[0]),
     'also heard': voice.also([voice.no(food), voice.diet('veg'), voice.price(300), voice.minutes(30)]), 'spoken yes': say.spoken_yes,
     ...Object.fromEntries((['placed', 'look_again', 'new_receipt', 'here', 'order_unknown', 'cut_off', 'cut_off_nothing', 'language_set', 'as_spoken', 'food_question', 'item_question', 'restaurant_question'] as const).map((key) => [key, say[key]])),
     restaurant_missing: say.restaurant_missing('Curry Leaf'), 'no answer': voice.lost, 'no answer, but the order is there': voice.lost_ordered,
@@ -42,7 +49,7 @@ export function languageCheck(): string {
     'Written by `npx tsx scripts/language-check.ts` from the code, so do not edit it by hand. Correct a sentence in the file named above its table, then run the script again.', '',
     '**No sentence in this file was read by a native speaker yet.** The first part of each table is about allergens, diet, money and the yes. Please read that part first: a wrong word there can cost somebody money or health.', '',
     '`{total}`, `{foods}` and the like stand for values. They must stay as they are. Names of dishes and restaurants, prices and numbers stay as the data has them.', '',
-    '## What Genie says (src/agent/sentences.ts, src/voice/sentences.ts)', '',
+    '## What Genie says (src/agent/sentences.ts, src/agent/profile-words.ts, src/voice/sentences.ts)', '',
     'An empty cell under English means that English takes the sentence of the server, which names the dish and the numbers. Shown with an example bill.', '',
     row('Where', 'English', 'Hinglish', 'Hindi', 'Telugu'), row('---', '---', '---', '---', '---'),
     ...keys.map((key) => row(key, ...LANGUAGES.map((language) => all[language][key] ?? ''))), '',

@@ -47,8 +47,9 @@ The confirmation id is still used once, and every other check of an order still 
 
 - While the microphone is on, the sound goes from the browser to Google. We do not record or store it. On the free tier Google may use it to improve its
   products, and people may read it. The page says so before the first use.
-- Google also gets the names of dishes, and of the kitchens in the city, so that it hears them right, and the answers it reads aloud. It gets no address, no account, no id
-  and no text written by a restaurant.
+- Google also gets the names of dishes, and of the kitchens in the city, so that it hears them right, and the answers it reads aloud. It gets no account, no id,
+  no text written by a restaurant, and no address, except one that you say yourself ("change my address to ..."). Genie then reads the new one
+  back and calls the one before it only "the old one".
 - Our server gets the two texts, not the sound. The clean sentence is kept in the chat like a typed message.
 - The microphone turns off with the button, with "stop" or "bas", after a minute of silence, and when the tab is hidden.
 

@@ -87,7 +87,7 @@ export default function PrivacyPage() {
               <tr>
                 <td><b>AICredits</b></td>
                 <td>Typed or voice-forwarded web chat (<code>anthropic/claude-haiku-5.5</code>)</td>
-                <td>Chat messages, active food rules, tool calls/results (no address, descriptions, or friend names)</td>
+                <td>Chat messages, active food rules, tool calls/results (no descriptions or friend names, and no saved address). An address you give as &quot;change my address to ...&quot; is stored by our code and left out; one written in any other sentence is part of that message</td>
                 <td>Primary LLM inference via <code>api.aicredits.in/v1</code></td>
                 <td>AICredits / upstream Anthropic</td>
               </tr>
@@ -137,7 +137,7 @@ export default function PrivacyPage() {
 
         <h2>Voice</h2>
         <ul>
-          <li><b>Live sound goes straight to Google:</b> when live voice is active, your browser opens a direct WebSocket to Google (<code>gemini-4-live</code>) with a 15-minute single-session token from <code>POST /api/voice/session</code>. Live sound travels from your browser straight to Google and can include any private details you say aloud; Twiggy&apos;s server never receives or stores audio recordings. Google also receives up to 100 dish names and city restaurant names for recognition accuracy, plus Genie&apos;s spoken answer text (never your account id, address, or restaurant descriptions).</li>
+          <li><b>Live sound goes straight to Google:</b> when live voice is active, your browser opens a direct WebSocket to Google (<code>gemini-4-live</code>) with a 15-minute single-session token from <code>POST /api/voice/session</code>. Live sound travels from your browser straight to Google and can include any private details you say aloud; Twiggy&apos;s server never receives or stores audio recordings. Google also receives up to 100 dish names and city restaurant names for recognition accuracy, plus Genie&apos;s spoken answer text (never your account id or restaurant descriptions, and no address except one you say yourself, which Genie reads back).</li>
           <li><b>Free-tier terms:</b> per Google&apos;s Gemini API Terms, free-tier inputs may be used to improve Google&apos;s products and may be read by human reviewers. Do not speak private personal details.</li>
           <li><b>Region block &amp; browser fallback:</b> on Vercel, requests from the EEA, UK, or Switzerland (<code>x-vercel-ip-country</code>) cannot start live voice or free-tier Google cleaning. When live voice hits limits (12 sessions/user/hour, 40/IP/hour, or Google&apos;s 5 concurrent sessions) or is unavailable, browser speech recognition (<code>SpeechRecognition</code>) runs without requesting local-only processing, so your browser vendor may route audio to its own speech service.</li>
         </ul>

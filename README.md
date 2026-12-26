@@ -41,6 +41,7 @@ A guest order stays in this browser. An account keeps it on every device.
 The model reads the wish and picks a dish. The following is plain code, with tests and without a model:
 
 - **Diet and allergens.** Search, cart, bill and order each check them. A rule named in the chat holds for this talk and its cart, beside the profile. It can never loosen the profile and is not saved in it.
+- **Change the profile by talking.** "Change my city to Pune", "add peanuts to my allergies" or "set my budget to 500" is read by code, not by the model, and only from your own words. A stricter or neutral change is saved at once. Whatever lets more through, such as taking an allergy out, is asked about first with the old and the new value. This works in the chat and by voice, not over `/mcp`.
 - **What it cannot place.** The labels know seven allergens, but people have a hundred ways to speak of one. When a message names one of them, or an amount in rupees, and code finds no rule, wish or price that it belongs to, it asks one question. Until you answer, no dish with that allergen can be ordered, and with an open amount nothing can. The same question comes for sesame, mustard and fish. The data has no label for them, so nothing can be ordered until you answer, and after a yes the bill names the food as not checked.
 - **Price and time.** Totals and arrival times are calculated. A price limit from the chat, for the whole order or for each dish, is kept with the cart and also holds at the checkout by hand. A limit on the arrival time is kept there in the same way. "Under ₹300" in the chat means less than 300.
 - **Confirmation.** Code writes the question, with the dishes and the total: "Shall I place the order for 1 Mysore Masala Dosa (Regular), ₹272?". If the model asks something else, or you or the model name a number or a sum that is not on the bill, your next yes orders nothing.
@@ -54,7 +55,7 @@ One button, then talk. The voice is Google's `gemini-4-live`, and it is only the
 
 Say "place the order" and the bill on your screen is ordered, also while Genie is still reading it. It works in English, Hindi, Telugu and Hinglish. A bare "yes" is easier to hear by mistake, so it needs more: Genie has read the bill to its end, with every dish and the right total, in the last 20 seconds. Otherwise he asks once more. Above your budget or ₹2,000 he asks a second question, and only "place the order" answers it. If he read the bill wrong, only a tap orders. "Yes, but make it two" is a change. The server checks all of this.
 
-While the microphone is on, Google gets the sound, the names of dishes and kitchens in your city, and the answers that it reads aloud. It gets no address and no account. On the free tier Google may use the sound to improve its products, and people there may listen to it. We don't record it. The page says this before the first use. [More, with measured times](docs/voice.md)
+While the microphone is on, Google gets the sound, the names of dishes and kitchens in your city, and the answers that it reads aloud. It gets no account, and no address except one that you say yourself. On the free tier Google may use the sound to improve its products, and people there may listen to it. We don't record it. The page says this before the first use. [More, with measured times](docs/voice.md)
 
 ## Eval results
 

@@ -8,8 +8,7 @@ import { type Db, db } from '@/db/client';
 import { cart, cartItem, dish, restaurant } from '@/db/schema';
 import type { CartLine } from '@/domain/bill';
 import {
-  addRules, ANSWER_FIRST, type Cap, checkDish, joinRules, mergeAsked, type Open, readAsk, refuseDear, splitRules, type StoredRules, withEta, withOpen,
-} from '@/domain/guard';
+  addRules, ANSWER_FIRST, type Cap, checkDish, joinRules, mergeAsked, type Open, readAsk, refuseDear, splitRules, type StoredRules, withEta, withOpen, type Freed, withoutFreed } from '@/domain/guard';
 import { toLine } from '@/domain/receipt';
 import { toRestaurantCard } from './catalog';
 import { type OpenGroup, readGroup } from './group-store';
@@ -99,6 +98,15 @@ export async function viewCart(userId: string): Promise<Result<Cart>> {
 export async function rulesOnCart(userId: string) {
   const [row] = await db.select({ asked_for: cart.asked_for }).from(cart).where(eq(cart.user_id, userId));
   return splitRules(row?.asked_for ?? null);
+}
+
+/** What the user has taken out of his profile, after a question, leaves the rules of the order in the cart too. */
+export async function dropRules(userId: string, freed: Freed): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockCart(tx, userId);
+    const { asked, cap, open } = await readCart(tx, userId);
+    if (asked) await raiseVersion(tx, userId, joinRules(withoutFreed(asked, freed), cap, open));
+  });
 }
 
 /** A new chat over an empty cart starts without the rules of an older one. An open question stays. */

@@ -5,6 +5,13 @@ export const CITY_ALIASES = {
   bangalore: 'Bengaluru', bombay: 'Mumbai', newdelhi: 'Delhi', madras: 'Chennai', poona: 'Pune',
 } satisfies Record<string, (typeof CITIES)[number]>;
 
+/** The same cities as people say and write them in the four languages. */
+export const SPOKEN_CITIES: Record<(typeof CITIES)[number], string[]> = {
+  Bengaluru: ['bangalore', 'बेंगलुरु', 'बेंगलुरू', 'बैंगलोर', 'बंगलौर', 'బెంగళూరు', 'బెంగుళూరు', 'బెంగళూర్', 'బెంగుళూర్'],
+  Mumbai: ['bombay', 'मुंबई', 'मुम्बई', 'ముంబై', 'ముంబయి'], Delhi: ['dilli', 'दिल्ली', 'ఢిల్లీ', 'దిల్లీ'], Hyderabad: ['हैदराबाद', 'హైదరాబాద్', 'హైదరాబాదు'],
+  Chennai: ['madras', 'चेन्नई', 'చెన్నై'], Pune: ['poona', 'पुणे', 'పూణే', 'పుణె', 'పూణె', 'పుణే'],
+};
+
 // Keep the example in the published search schema stable for existing clients.
 export const SEARCH_QUERY_EXAMPLE = 'paneer biryani';
 

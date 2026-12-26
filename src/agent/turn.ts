@@ -3,6 +3,7 @@ import { isStepCount, type ModelMessage, streamText } from 'ai';
 import { ASK_AGAIN_ABOVE } from '@/contract/policy';
 import type { ChatError, ChatErrorCode, ChatUsage, Profile, Receipt } from '@/contract';
 import type { AnswerLanguage } from '@/contract/policy';
+import { withoutFreed } from '@/domain/guard';
 import { forgetRules, hearRules, keepLimit, rulesOnCart, viewCart } from '@/server/cart';
 import { logFault } from '@/server/fault';
 import { withShortToken } from '@/server/tokens';
@@ -16,7 +17,7 @@ import { clarification, leavesTheChoice } from './clarify';
 import { holdsYes, isClearYes, isOrderPhrase } from './clear-yes';
 import { readCuisines } from './cuisines';
 import { hintsFor } from './hints';
-import type { Language } from './language';
+import { type Language, languageOf } from './language';
 import { CHOSEN, languageWish } from './language-wish';
 import { keepsBill } from './keeps-bill';
 import { changesLimit, readLimits } from './limits';
@@ -24,9 +25,11 @@ import { type Brain, costInRupees } from './models';
 import { namedDishes, offeredDishes, UNCLEAR } from './named';
 import { asksElse, lastEnd, namesOther, withoutOrderQuestion } from './order-question';
 import { settle } from './open-question';
+import { talkOfProfile } from './profile-talk';
+import { profileWish } from './profile-wish';
 import { PROMPT, recent, situation } from './prompt';
 import { cancelsNone, chatError, refusalIn, safetyQuestion, sentencesIn } from './sentences';
-import { accepts, type ChatState, hearMessage, lifts, textsOf } from './state';
+import { accepts, type ChatState, hearMessage, lifts, shownBill, textsOf } from './state';
 import type { OpenChat } from './store';
 import { type Emit, openToolbox, type TurnLog } from './toolbox';
 import { refusesCancelling, speaksOfCancelling, withoutOrders } from './which-order';
@@ -45,10 +48,78 @@ export type GenieTurn = Omit<TurnLog, 'state'> & {
   say?: { text: string; receipt_id?: string };
 };
 
-type Turn = { userId: string; profile: Profile; chat: OpenChat; input: Omit<MessageInput, 'id'>; brain: Brain | null; emit: Emit };
+type Turn = {
+  userId: string; profile: Profile; chat: OpenChat; input: Omit<MessageInput, 'id'>; brain: Brain | null; emit: Emit;
+  /** What the server has just done of the same message, for the model. */
+  done?: string;
+  /** Code could not read the change of the profile that the message speaks of. */
+  mayChange?: boolean;
+};
+type Played = { turn: GenieTurn; chat: OpenChat };
 
-/** One message in, one answer out. Returns what happened and the chat as it must be stored. */
-export async function playTurn({ userId, profile, chat, input, brain, emit }: Turn): Promise<{ turn: GenieTurn; chat: OpenChat }> {
+/** One message in, one answer out. Returns what happened and the chat as it must be stored. First what the message says about the profile (D327). What is left of it, mostly all of it, is about the order. */
+export async function playTurn(asked: Turn): Promise<Played> {
+  const { userId, input, emit } = asked;
+  const { profile_ask, ...before } = asked.chat.state;
+  const texts = textsOf(input.message, input);
+  const wishes = texts.map((text) => profileWish(text, asked.profile, false));
+  const chat = { ...asked.chat, state: before };
+  const toOrder = () => playOrder({ ...asked, chat, mayChange: wishes.every((wish) => wish !== null && !wish.change && !wish.wants) });
+  if (input.receipt_id || (!profile_ask && !wishes[0])) return toOrder();
+
+  const started = Date.now();
+  const [cart, { cap }, stored] = await Promise.all([viewCart(userId), rulesOnCart(userId), languageOfUser(userId)]);
+  if (!cart.ok) throw new Error(cart.refusal.message);
+  const choice = languageWish(input.message)?.choice;
+  const language = CHOSEN[choice ?? stored] ?? languageOf(input.message, input.language ?? before.language);
+  const isNew = !chat.messages.length && !cart.item_count;
+  const orderLimit = before.limits.max_total !== undefined || before.limits.max_price !== undefined || (!isNew && (cap?.max_total ?? cap?.max_price) !== undefined);
+  const told = await talkOfProfile({ userId, profile: asked.profile, state: asked.chat.state, input, cart, language, orderLimit });
+  if (!told) return toOrder();
+
+  const say = sentencesIn(language);
+  if (choice) {
+    await saveLanguage(userId, choice);
+    emit({ type: 'data-language', data: choice, transient: true } as unknown as Parameters<Emit>[0]);
+  }
+  if (told.saved) emit({ type: 'data-profile', data: told.profile, transient: true } as unknown as Parameters<Emit>[0]);
+  if (told.cart) emit({ type: 'data-cart', id: 'cart', data: told.cart });
+  const open = told.receipt && Date.parse(told.receipt.expires_at) > Date.now() ? told.receipt : null;
+  const around = (words: string) => [choice && (choice === 'auto' ? say.as_spoken : say.language_set), words, open && !told.rest && say.closing(open.receipt)].filter(Boolean).join(' ');
+  const text = around(told.text);
+  if (text) emitText(emit, 'profile', text);
+  const freed = told.freed ?? { foods: [], diet: false };
+  const state: ChatState = {
+    ...before, language, receipt: open, just_shown: open !== null, asked: told.question !== null, proposed: [], offered: [], profile_ask: told.ask,
+    bans: withoutFreed(before.bans ?? null, freed), to_ask: before.to_ask?.filter((food) => !freed.foods.includes(food)),
+  };
+  if (told.rest) {
+    const { turn, chat: after } = await playOrder({ ...asked, input: { ...input, ...told.rest }, profile: told.profile, chat: { ...chat, state }, done: told.secret ? 'The profile of the user was changed, and he has been told.' : text });
+    const { say: aloud } = turn;
+    const both = aloud && { ...aloud, text: `${around(told.aloud ?? told.text)} ${aloud.text}` };
+    return { turn: { ...turn, text: [text, turn.text].filter(Boolean).join('\n'), ...(both && { say: both }) }, chat: { ...after, state: { ...after.state, ...(both && after.state.aloud?.text && { aloud: { ...after.state.aloud, text: both.text } }) } } };
+  }
+  if (told.question) emit({ type: 'data-question', data: told.question });
+  const receipt = open && shownBill(open);
+  if (receipt) emit({ type: 'data-receipt', id: 'receipt', data: receipt });
+  // A question about a change has its own spoken form. The one about the cart stands behind what was saved.
+  const spoken = told.question && !told.text && told.aloud ? around(told.aloud) : [around(told.aloud ?? told.text), told.question?.question].filter(Boolean).join(' ');
+  const misread = open !== null && before.aloud?.misread && before.aloud.receipt_id === open.receipt_id;
+  const live = input.live === true;
+  return {
+    turn: {
+      text, outcome: told.question ? 'question' : open ? 'receipt' : 'talk', question: told.question, receipt, order: null, tool_calls: [], searches: [], error: null,
+      usage: { ...NO_USAGE, ms: Date.now() - started }, ...(live && { say: { text: spoken, ...(open && !misread && { receipt_id: open.receipt_id }) } }),
+    },
+    chat: {
+      ...chat, state: { ...state, aloud: misread ? before.aloud : live && open ? { receipt_id: open.receipt_id, text: spoken, read_at: null } : undefined },
+      // No model ever gets the address, so it does not stand in what a later answer reads.
+      messages: [...chat.messages, { role: 'user', content: told.secret ? 'I spoke about my address.' : input.message }, { role: 'assistant', content: told.secret ? 'The server took care of the address.' : spoken }],
+    },
+  };
+}
+
+async function playOrder({ done, mayChange = false, userId, profile, chat, input, brain, emit }: Turn): Promise<Played> {
   const started = Date.now();
   const live = input.live === true;
   const spoken = live || input.spoken === true;
@@ -157,7 +228,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     if (!cart.ok) throw new Error(cart.refusal.message);
     if (newRules && cart.item_count) emit({ type: 'data-cart', id: 'cart', data: cart }); // the page takes a bill away that was made by hand
     const { impossible, only, open } = namedDishes(input.message, profile, state.bans);
-    const box = await openToolbox({ userId, token, profile, message: input.message, texts: textsOf(input.message, input).filter(Boolean), saysYes: clearYes, not_possible: only, agreed: !open && textsOf(input.message, input).some((text) => accepts(text, clearYes) || holdsYes(text)) ? state.instead ?? [] : [], talked: chat.messages.length > 0, state, mayOrder: spoken ? byVoice === 'order' : clearYes && !elsewhere, cart, emit });
+    const box = await openToolbox({ userId, token, profile, message: input.message, texts: textsOf(input.message, input).filter(Boolean), saysYes: clearYes, not_possible: only, agreed: !open && textsOf(input.message, input).some((text) => accepts(text, clearYes) || holdsYes(text)) ? state.instead ?? [] : [], talked: chat.messages.length > 0, state, mayOrder: spoken ? byVoice === 'order' : clearYes && !elsewhere, mayChange, cart, emit });
     try {
       if (wishes) {
         emit({ type: 'data-language', data: wishes.choice, transient: true } as unknown as Parameters<Emit>[0]); // for the control on the page, no part of the history
@@ -208,7 +279,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
       }
       if (!brain) return finish(box.log, '', chatError('MODEL_UNAVAILABLE', language, logFault('Genie without a model key', undefined)), []);
       const facts = situation(profile, cart, state, impossible,
-        await hintsFor(userId, input.message, state.bans, state.asked && leavesTheChoice(input.message)), chosen);
+        await hintsFor(userId, input.message, state.bans, state.asked && leavesTheChoice(input.message)), chosen, [done, wishes && 'The answers, the page and the voice are in the language that he named now.'].filter(Boolean).join(' '));
       const messages: ModelMessage[] = [...recent(chat.messages), { role: 'user', content: `Situation (from the server): ${facts}\n\nMessage${live ? ' (spoken; the answer is read aloud to the user, so at most two short sentences, no list)' : ''}: ${input.message}` }];
       // The limit itself was the wish, so code says what holds now. The profile stays, and with it the second question above its budget.
       const sum = state.limits.max_total;

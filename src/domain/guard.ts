@@ -45,6 +45,19 @@ export function readAsk({ diet, exclude_allergens }: AskInput): AskedFor | null 
   return asked.diet || asked.allergens.length || asked.unlabelled_allergies.length ? asked : null;
 }
 
+export type Freed = { foods: string[]; diet: boolean };
+/** What the new profile lets through and the old one did not. */
+export function freedBy(before: Profile, after: Profile): Freed {
+  const kept: string[] = [...after.allergens, ...after.unlabelled_allergies];
+  return { foods: [...before.allergens, ...before.unlabelled_allergies].filter((food) => !kept.includes(food)), diet: stricter(before.diet, after.diet) !== after.diet };
+}
+/** The rules of an order without what he has just taken out of his profile. */
+export function withoutFreed(asked: AskedFor | null, { foods, diet }: Freed): AskedFor | null {
+  if (!asked) return null;
+  const left = { diet: diet ? null : asked.diet, allergens: asked.allergens.filter((food) => !foods.includes(food)), unlabelled_allergies: asked.unlabelled_allergies.filter((food) => !foods.includes(food)) };
+  return left.diet || left.allergens.length || left.unlabelled_allergies.length ? left : null;
+}
+
 /** Rules only pile up. Nothing a later call says can take one away. */
 export function mergeAsked(a: AskedFor | null, b: AskedFor | null): AskedFor | null {
   if (!a || !b) return a ?? b;

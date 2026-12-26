@@ -111,11 +111,11 @@ function Form() {
 
 /** The rules of a person. Everything here is checked again on the server for every dish. */
 export function ProfilePage() {
-  const { identity, account } = useTheDesk();
+  const { identity, account, profileVersion } = useTheDesk();
   const t = useWords();
   const gate = useGate('What you eat');
   if (gate && identity.kind !== 'user') return gate;
-  if (account.profile || account.problem?.code === 'PROFILE_MISSING') return <Form />;
+  if (account.profile || account.problem?.code === 'PROFILE_MISSING') return <Form key={profileVersion} />;
   return (
     <Frame
       label={t('Where and how much')} turns="list" sheet={<div className="part" />}

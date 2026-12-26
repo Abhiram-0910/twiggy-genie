@@ -55,7 +55,7 @@ const approvalLimit = ASK_AGAIN_ABOVE.toLocaleString('en-IN');
 
 const SENTENCES: Record<Language, Sentences> = {
   English: {
-    language_set: 'From now on I answer in English.',
+    language_set: 'From now on I answer in English, and the page is in English.',
     as_spoken: 'From now on I answer in the language you use.',
     placed: 'Your order is placed. You can follow it here, and cancel it until the kitchen starts.',
     look_again: 'Nothing is ordered yet. Please look at the total once more.',
@@ -94,7 +94,7 @@ const SENTENCES: Record<Language, Sentences> = {
     },
   },
   Hinglish: {
-    language_set: 'Ab se main Hinglish mein jawab dunga.',
+    language_set: 'Ab se main Hinglish mein jawab dunga. Page English mein rahega.',
     as_spoken: 'Ab se main usi bhasha mein jawab dunga jo aap bolenge.',
     placed: 'Aapka order ho gaya. Aap ise yahin track kar sakte hain, aur kitchen shuru hone tak cancel bhi kar sakte hain.',
     look_again: 'Abhi kuch order nahi hua. Total ek baar phir dekh lijiye.',
@@ -144,7 +144,7 @@ const SENTENCES: Record<Language, Sentences> = {
     },
   },
   Hindi: {
-    language_set: 'अब से मैं हिंदी में जवाब दूँगा।',
+    language_set: 'अब से मैं हिंदी में जवाब दूँगा, और पेज भी हिंदी में है।',
     as_spoken: 'अब से मैं उसी भाषा में जवाब दूँगा जो आप बोलेंगे।',
     placed: 'आपका ऑर्डर हो गया। आप इसे यहीं देख सकते हैं, और रसोई शुरू होने तक रद्द भी कर सकते हैं।',
     look_again: 'अभी कुछ ऑर्डर नहीं हुआ। कुल रकम एक बार फिर देख लीजिए।',
@@ -194,7 +194,7 @@ const SENTENCES: Record<Language, Sentences> = {
     },
   },
   Telugu: {
-    language_set: 'ఇక నుంచి తెలుగులో సమాధానం ఇస్తాను.',
+    language_set: 'ఇక నుంచి తెలుగులో సమాధానం ఇస్తాను, పేజీ కూడా తెలుగులో ఉంటుంది.',
     as_spoken: 'ఇక నుంచి మీరు మాట్లాడే భాషలోనే సమాధానం ఇస్తాను.',
     placed: 'మీ ఆర్డర్ అయింది. దీన్ని ఇక్కడే చూడవచ్చు, వంట మొదలయ్యే వరకు రద్దు కూడా చేయవచ్చు.',
     look_again: 'ఇంకా ఏమీ ఆర్డర్ కాలేదు. మొత్తం ధర మరోసారి చూడండి.',

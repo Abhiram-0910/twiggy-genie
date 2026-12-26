@@ -35,7 +35,7 @@ describe('"reply in Telugu"', () => {
     const row = async () => (await db.select().from(cart).where(eq(cart.user_id, user.id)))[0]!;
     const before = [await row(), must(await viewCart(user.id))];
     const turn = await send('Reply in Telugu', []);
-    expect(turn.text).toBe('ఇక నుంచి తెలుగులో సమాధానం ఇస్తాను. 1 Kadai Paneer (Regular) ఆర్డర్ చేయనా, ₹272?');
+    expect(turn.text).toBe('ఇక నుంచి తెలుగులో సమాధానం ఇస్తాను, పేజీ కూడా తెలుగులో ఉంటుంది. 1 Kadai Paneer (Regular) ఆర్డర్ చేయనా, ₹272?');
     expect(turn.receipt).toEqual(shown.receipt);
     expect([await row(), must(await viewCart(user.id))]).toEqual(before);
     expect(await languageOfUser(user.id)).toBe('te');
@@ -47,7 +47,7 @@ describe('"reply in Telugu"', () => {
     const { send } = await talk({ budget: 3000 });
     await send('milk and me are not friends');
     const turn = await send('hindi mein baat karo', []);
-    expect(turn.text).toBe('अब से मैं हिंदी में जवाब दूँगा।');
+    expect(turn.text).toBe('अब से मैं हिंदी में जवाब दूँगा, और पेज भी हिंदी में है।');
     expect(turn.question).toMatchObject({ question: 'क्या मैं दूध (डेयरी) वाली हर चीज़ छोड़ दूँ?' });
     await send('नहीं, चलेगा', ['ठीक है।']);
     expect((await send('kadai paneer please', toBill)).receipt?.receipt.total).toBe(272);

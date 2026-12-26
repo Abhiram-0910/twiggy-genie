@@ -3,7 +3,7 @@
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AskInput, Cart, ChatError, ChatReceipt, ChatRules, ChatStep, GenieMessage, Order, Refusal } from '@/contract';
+import type { AskInput, Cart, ChatError, ChatReceipt, ChatRules, ChatStep, GenieMessage, Order, Refusal, Profile } from '@/contract';
 import type { Language } from '@/agent/language';
 import type { AnswerLanguage } from '@/contract/policy';
 import { getGuestToken } from './auth-client';
@@ -23,6 +23,8 @@ type UseStreamingChatOptions = {
   onSay?: (say: Say) => void;
   /** "Reply in Telugu": the server has stored it. */
   onLanguage?: (language: AnswerLanguage) => void;
+  /** "Change my city": the server has stored it. */
+  onProfile?: (profile: Profile) => void;
 };
 
 /** What goes along with the words of a spoken message. */
@@ -54,6 +56,7 @@ export function useStreamingChat({
   onModelUnavailable,
   onSay,
   onLanguage,
+  onProfile,
 }: UseStreamingChatOptions) {
   const [chatId, setChatId] = useState(() => crypto.randomUUID());
   const [yesBusyReceiptId, setYesBusyReceiptId] = useState<string | null>(null);
@@ -71,6 +74,7 @@ export function useStreamingChat({
     onModelUnavailable,
     onSay,
     onLanguage,
+    onProfile,
   });
   useEffect(() => {
     callbacksRef.current = {
@@ -84,8 +88,9 @@ export function useStreamingChat({
       onModelUnavailable,
       onSay,
       onLanguage,
+      onProfile,
     };
-  }, [onCartPart, onOrderPart, onReceiptPart, onChatRulesPart, onRules, onStepPart, onConnectionDrop, onModelUnavailable, onSay, onLanguage]);
+  }, [onCartPart, onOrderPart, onReceiptPart, onChatRulesPart, onRules, onStepPart, onConnectionDrop, onModelUnavailable, onSay, onLanguage, onProfile]);
 
   const transport = useMemo(
     () =>
@@ -121,6 +126,7 @@ export function useStreamingChat({
     transport,
     onData: (part) => {
       if ((part.type as string) === 'data-language') return callbacksRef.current.onLanguage?.(part.data as unknown as AnswerLanguage);
+      if ((part.type as string) === 'data-profile') return callbacksRef.current.onProfile?.(part.data as unknown as Profile);
       // Not one of the parts of the contract: the live voice alone gets it.
       if ((part.type as string) === 'data-say') return callbacksRef.current.onSay?.(part.data as unknown as Say);
       if (part.type === 'data-rules') {

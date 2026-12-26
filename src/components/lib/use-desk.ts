@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type AskedFor, type AskInput, type Cart, type ChatRules, MAX_MESSAGE_CHARS, type Profile, type Receipt } from '@/contract';
 import { MAX_HEARD_CHARS } from '@/voice/input';
-import { mergeAsked, readAsk } from '@/domain/guard';
+import { freedBy, mergeAsked, readAsk, withoutFreed } from '@/domain/guard';
 import { hasAccount, type Identity } from './identity';
 import { takePendingPrompt } from './pending-prompt';
 import { readTurns } from './read-turns';
@@ -84,10 +84,12 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     knowOlder(history.orders);
   }, [history.orders, knowOlder]);
 
+  const byGenie = useRef<(profile: Profile) => void>(() => undefined);
   const toRead = useRef<Say | null>(null);
   const chat = useStreamingChat({
     onSay: (say) => { toRead.current = say; },
     onLanguage: answers.hear,
+    onProfile: (profile) => byGenie.current(profile),
     onCartPart: (next) => {
       hearCart(next);
       withdraw();
@@ -204,6 +206,17 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
     void loadCart();
   }, [hearProfile, withdraw, chatReceiptId, loadCart]);
 
+  /** Counts the changes that Genie made, so that an open profile page starts again from the new values. */
+  const [profileVersion, setProfileVersion] = useState(0);
+  useEffect(() => {
+    byGenie.current = (profile) => {
+      const old = account.profile;
+      if (old) setAsked((before) => withoutFreed(before, freedBy(old, profile)));
+      rulesChanged(profile);
+      setProfileVersion((before) => before + 1);
+    };
+  });
+
   /** The server goes on with its answer, so what it still does must reach the page. */
   const stop = () => {
     void chat.stop();
@@ -226,7 +239,7 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
 
   return {
     identity, limits, draft, answers, account, cart, group, orders, history, chips, chat, turns, bill, gone, hand, fromGenie, dropNote,
-    asked: mergeAsked(asked, cart.cart?.asked_for ?? null), voice, lastHeard, shownFor, send, sayYes, retry, stop, startOver, rulesChanged,
+    asked: mergeAsked(asked, cart.cart?.asked_for ?? null), voice, lastHeard, shownFor, send, sayYes, retry, stop, startOver, rulesChanged, profileVersion,
   };
 }
 export type Desk = ReturnType<typeof useDesk>;

@@ -342,3 +342,53 @@ Checks on the Part A build (port 3003, no model keys):
 - Not run: `tests/ui/reset.spec.ts` (requires mail settings), `tests/ui/checklist.spec.ts`, `tests/ui/pictures.spec.ts` (skipped without `SHOTS`), real Android Chrome hardware test.
 
 LOW WINDOW READY
+
+## Round 74, Part B: The way of the food on a map (26 Dec 2026)
+
+Merged `round-lead` (`e706105`) into `launch-antigravity` (`2937ee2`) before building Part B.
+Skills used: `frontend-work`, `emil-design-eng`, `break-ui`, `playwright-cli`, `mobile-native`.
+
+Implemented:
+- `package.json`, `package-lock.json`: added `maplibre-gl` (`6.23.1`). `docs/third-party-licences.md` was left untouched (lead should run `npm run licences` when merging).
+- `next.config.ts`: added `https://tiles.openfreemap.org` (`img-src`, `connect-src`) and `blob:` workers (`worker-src`, `child-src`) to CSP for lead review.
+- `src/components/track/geometry.ts`, `dark-style.ts`, `use-track.ts`, `TiffinMark.tsx`, `FallbackMap.tsx`, `TileMap.tsx`, `OrderMap.tsx`:
+  - Lazy-loads `TileMap` + `maplibre-gl` (`dynamic(..., { ssr: false })` and dynamic `import('maplibre-gl')`) only when an active or past non-cancelled order with `places` coordinates is opened (`0 KB` loaded on the initial `/order` view).
+  - Configures MapLibre worker URL explicitly for Next.js Turbopack (`maplibregl.setWorkerUrl(...)`), enables `AttributionControl({ compact: false })` (keeping `OpenFreeMap © OpenMapTiles Data from OpenStreetMap` visible and clickable), renders the kitchen marker, `You` / `Middle of {city}` / `City middle` destination marker, curved direct arc, tiffin SVG positioned strictly by contract share (`tiffinShare`, hidden before `OUT_FOR_DELIVERY` and held at `1.0` on `DELIVERED`), `"Direct line, not the road. Simulated ride."`, `"Why {minutes} minutes"` two-part emptying bar (`cook` + `way`), `"Shown faster than real life: {eta} minutes in {shown}."`, and `role="status"` single-sentence screen reader line updated only on status/order changes.
+  - Falls back to `FallbackMap` dark SVG route drawing when tiles time out after 5s or error, WebGL is missing, `prefers-reduced-motion: reduce` is active, or `navigator.connection.saveData` is enabled.
+  - Hides the map completely on cancelled orders, old orders without `places` coordinates, and the group friend page.
+- `src/app/(web)/(app)/styles/track.css`, `src/app/(web)/(app)/app.css`, `src/components/order/Talk.tsx`, `src/components/orders/OrderTicket.tsx`: integrated map card on `Order` talk stage and compact map card inside `OrderTicket` (flex column layout for `.stack:has(.track-card)` so `.track-card` never collapses or overlaps `.facts-grid`).
+- `src/components/words/hi.ts`, `src/components/words/te.ts`: added the 10 Part B dictionary keys (`docs/language-check.md` left untouched for the lead):
+  - `'Middle of {city}'` -> hi: `'{city} का बीच'`, te: `'{city} మధ్య భాగం'`
+  - `'City middle'` -> hi: `'शहर का बीच'`, te: `'నగరం మధ్య భాగం'`
+  - `'Direct line, not the road. Simulated ride.'` -> hi: `'सीधी रेखा, सड़क नहीं। नकली सफ़र।'`, te: `'నేరుగా ఉన్న గీత, రోడ్డు కాదు. అనుకరణ ప్రయాణం.'`
+  - `'Why {minutes} minutes'` -> hi: `'{minutes} मिनट क्यों'`, te: `'{minutes} నిమిషాలు ఎందుకు'`
+  - `'{minutes} min cooking'` -> hi: `'{minutes} मिनट पकने में'`, te: `'వండడానికి {minutes} నిమి.'`
+  - `'{minutes} min on the way, {km} km'` -> hi: `'{minutes} मिनट रास्ते में, {km} कि.मी.'`, te: `'దారిలో {minutes} నిమి., {km} కి.మీ.'`
+  - `'Shown faster than real life: {eta} minutes in {shown}.'` -> hi: `'असल से तेज़ दिखाया है: {eta} मिनट {shown} में।'`, te: `'నిజం కంటే వేగంగా చూపిస్తున్నాం: {eta} నిమిషాలు {shown}లో.'`
+  - `'{status}: {km} km, {minutes} min left.'` -> hi: `'{status}: {km} कि.मी., {minutes} मिनट बाकी।'`, te: `'{status}: {km} కి.మీ., {minutes} నిమి. మిగిలాయి.'`
+  - `'Order route map'` -> hi: `'ऑर्डर का नक्शा'`, te: `'ఆర్డర్ మార్గం మ్యాప్'`
+  - `'{km} km'` -> hi: `'{km} कि.मी.'`, te: `'{km} కి.मी.'`
+- `tests/ui/track.spec.ts`: added 12 Playwright tests covering lazy loading, stepped clock progression across 5 timestamps with mid-ride reload, two-part bar, screen reader status updates, attribution visibility, tile-block / no-WebGL / reduced-motion fallbacks, hidden-map cases, viewport fit (`1536x775`, `1366x650`, `390x844`, `844x390`) with `Cancel` in reach, Hindi/Telugu labels, and worst-case long kitchen name + Telugu.
+
+Map bundle chunks added on `.next/static/chunks/` (async-only when opening an order with coordinates):
+- `2hcdew9ywjnql.js` (`maplibre-gl`): `1004.2 KB` raw (`266.3 KB` gzip)
+- `2jhwthw-wq2lq.css` (`maplibre-gl` stylesheet): `69.5 KB` raw (`9.9 KB` gzip)
+- `2c_p9p_6wl4h0.js` (`TileMap` wrapper): `8.0 KB` raw (`2.9 KB` gzip)
+
+Checks on the final Part B build (port 3003, no model keys):
+- `npm run typecheck`: exited 0.
+- `npm run lint`: exited 0.
+- `npm run build`: exited 0 (74 routes built).
+- `UI_URL=http://127.0.0.1:3003 npx playwright test tests/ui/track.spec.ts --workers=1`: 12/12 passed.
+- `UI_URL=http://127.0.0.1:3003 npx playwright test tests/ui/low-window.spec.ts tests/ui/ratios.spec.ts tests/ui/details.spec.ts tests/ui/worst.spec.ts tests/ui/language.spec.ts tests/ui/states.spec.ts tests/ui/kept.spec.ts --workers=1`: 83/83 passed.
+- `npm test -- --maxWorkers=2`: 111/112 files passed (2,336 passed, 16 expected fail); `tests/web/words.test.ts` failed inside sandbox on `git ls-files`.
+- `npx vitest run tests/web/words.test.ts` (unsandboxed): 13/14 passed (3/3 dictionary checks, 10/10 Hindi/Telugu checks), 1 expected diff on untouched `docs/language-check.md`.
+- Live OpenFreeMap & fallback screenshots saved and visually inspected in `shots/round-74/` (zero CSP or page errors):
+  - `map-placed-1536x775.png`, `map-placed-390x844.png`
+  - `map-cooking-1536x775.png`, `map-cooking-390x844.png`
+  - `map-halfway-1536x775.png`, `map-halfway-390x844.png`
+  - `map-delivered-1536x775.png`, `map-delivered-390x844.png`
+  - `map-fallback-1536x775.png`, `map-fallback-390x844.png`
+- Not run on final Part B build: `tests/ui/web-fixes.spec.ts`, `tests/ui/by-hand.spec.ts`, `tests/ui/contradictions.spec.ts`, `tests/ui/journeys.spec.ts`, `tests/ui/wish.spec.ts`, `tests/ui/reset.spec.ts`, `tests/ui/checklist.spec.ts`, `tests/ui/pictures.spec.ts`, real hardware test.
+
+MAP READY

@@ -7,9 +7,11 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data:",
-  // The voice: the browser talks to the Live API of Google directly.
-  "connect-src 'self' wss://generativelanguage.googleapis.com",
+  "img-src 'self' blob: data: https://tiles.openfreemap.org",
+  "worker-src 'self' blob:",
+  "child-src 'self' blob:",
+  // The voice talks to Google Live API directly; the order map loads tiles from OpenFreeMap.
+  "connect-src 'self' wss://generativelanguage.googleapis.com https://tiles.openfreemap.org",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

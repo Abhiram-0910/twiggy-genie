@@ -7,6 +7,8 @@ import { clockTime, dayAndTime, isRunning, reachedLine, rupees, statusWords } fr
 import { Checks } from '@/components/order/Checks';
 import { CancelButton, Progress, StatusWord } from '@/components/order/RoadSheet';
 import { Sticker } from '@/components/parts/Sticker';
+import { OrderMap } from '@/components/track/OrderMap';
+import { useTrack } from '@/components/track/use-track';
 import type { Order } from '@/contract';
 
 /** What was ordered, with the kitchen's price of that day. In a group the lines stand below the person. */
@@ -35,6 +37,9 @@ export function OrderTicket({ order }: { order: Order }) {
   const { orders } = useTheDesk();
   const t = useWords();
   const running = isRunning(order);
+  const trackOrder = order.status !== 'CANCELLED' ? order : null;
+  const trackState = useTrack(trackOrder);
+  const hasMap = Boolean(trackOrder && trackState.track?.places && trackState.track.status !== 'CANCELLED');
   const receipt = orders.receipts[order.order_id];
   const { word, says } = statusWords(order.status, t);
   return (
@@ -49,6 +54,7 @@ export function OrderTicket({ order }: { order: Order }) {
           <CancelButton key={order.order_id} order={order} />
         </div>
       ) : <p className="lead">{word}{t.language === 'hi' ? '।' : '.'} {says}</p>}
+      {hasMap && trackOrder && <OrderMap order={trackOrder} trackState={trackState} compact />}
       <dl className="facts-grid">
         <div><dt>{t('Ordered')}</dt><dd>{dayAndTime(order.placed_at, t)}</dd></div>
         <div><dt>{t('Total')}</dt><dd>{rupees(order.total)}</dd></div>

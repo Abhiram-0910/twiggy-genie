@@ -35,7 +35,7 @@ export default function PrivacyPage() {
           <li>Restaurant descriptions never leave the server to an AI model, and group friends&apos; names are replaced with <code>Friend 1</code>, <code>Friend 2</code> before a model sees them.</li>
           <li>Web chat (both typed messages and spoken wishes forwarded by Genie) sends your message and active food rules to AICredits (<code>anthropic/claude-haiku-5.5</code>), with Google Gemini (<code>gemini-3.5-flash-lite</code>) as fallback outside the EEA, UK, and Switzerland.</li>
           <li>Live sound goes from your browser straight to Google (<code>gemini-4-live</code>); on Google&apos;s free tier, inputs may be used to improve Google products and read by people.</li>
-          <li>The map of an order comes from OpenFreeMap: your browser asks that service for the map around the kitchen and the delivery point.</li>
+          <li>The map of an order comes from OpenFreeMap: your browser asks that service for the map around the kitchen and the delivery point. <a href="https://openfreemap.org/privacy/" target="_blank" rel="noreferrer">Its privacy policy<span className="vh"> (opens in new tab)</span></a>.</li>
           <li>You can end API keys one by one on <Link href="/profile">Profile</Link> (and <b>End all keys</b> appears when two or more keys exist). There is no automatic purge job for accounts or chats and no account-deletion endpoint.</li>
         </ul>
 
@@ -110,7 +110,7 @@ export default function PrivacyPage() {
                 <td><b>OpenFreeMap</b></td>
                 <td>When you look at an order on its map (not with reduced motion, data saving, or without WebGL: then our own drawing appears)</td>
                 <td>Your browser asks for map pieces directly, so the service sees your IP address, this site as the referrer, and which map area is shown: the kitchen and the delivery point. No account, name, dish or order number</td>
-                <td>Map tiles and letters from <code>tiles.openfreemap.org</code>, data from OpenStreetMap. <a href="https://openfreemap.org/privacy/" target="_blank" rel="noreferrer">Its privacy policy<span className="vh"> (opens in new tab)</span></a></td>
+                <td>Map tiles and letters from <code>tiles.openfreemap.org</code>, data from OpenStreetMap.</td>
                 <td>Germany and Finland, delivered through Cloudflare</td>
               </tr>
               <tr>

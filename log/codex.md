@@ -1007,3 +1007,62 @@ The paper walkthrough agrees with Claude Code’s current HTTP transport, bearer
 The site source is assigned to Antigravity. Six expected failures in `tests/review/round64-site.test.ts` preserve the requested behavior and the seventh test checks the working configuration. The built site and Claude Code pairing are separate checks. This round examined the Claude Code instructions on paper.
 
 The two documentation files ran four passing checks and six expected failures. Typecheck and lint exited 0 after correcting the test's discriminated-union narrowing.
+
+### E. Verification and handoff
+
+Writing-not-slop was used for the updated [score check](../docs/score-check.md). The technical proof uses application build `EEKSYtyOt2waaFKHtlqD2`. Runtime source, public assets, data, migrations, dependency manifests and Next config compare unchanged with `4051948`. The old black-box tests and all files in the archived eval runs compare unchanged with `41bd1a2`. The build source archive had no local environment file.
+
+| Verification | Result |
+| --- | --- |
+| Plain `npm run build` | Exit 0, 74 static pages, default Turbopack. Network approval was needed for the Google Fonts fetch. The nested archive produced the root warning. |
+| `npm test -- --maxWorkers=1` | 2,191 passed and 28 expected failures in 108 files. The final type-only site test edit had a focused rerun with four passes and six expected failures across both doc test files. |
+| `npm run typecheck` and `npm run lint` | Both exited 0 on the isolated source. |
+| Unchanged black box | 59 normal cases passed. The separate, real-clock expiry passed in 601.52 seconds. All 60 checks used the same build, with at most two workers across the two processes. |
+| Hidden ordering and commerce | 27 of 27 in 27.38 seconds with the stepped clock. The new real-clock MCP reconnect test separately passed 1 of 1. |
+| Official Inspector 2.20.0 | Legacy and modern both succeeded. Each discovered nine tools, placed a ₹343 order, tracked it as PLACED, and reported zero schema errors and 13 portability warnings. Legacy initialized. Modern used discovery. |
+| Account smoke and raw docs | Both exited 0. Signup, login, cookies, profile, guarded reads and quantity validation worked. The raw Claude Code page returned its local HTTP endpoint and setup. |
+| Archive replay | Seven archives, 648 answers. Sound grounding evidence was missing from the saved traces for 68 matched dishes and 49 rupee mentions. No historical score or raw report was rewritten. |
+
+A direct replay verified that each of the five checkout blockers had no clarification and saved a ₹544 order. The handoff keeps the assertion for each case. Browser or device tests, a provider run, Neon, the deployed app, actual mail and Claude Code pairing were outside this review. The lead can fill the marked rows in the score check after the push.
+
+#### Security-check
+
+The final scan examined 281 source files and 41 routes against loopback. It reported zero failed categories and four flags. The first archive scan found no files because Git associated the ignored copy with its parent repository. The rerun excluded that parent from Git discovery and used the same source and build. npm independently reported four moderate dependency entries tracing to the same esbuild development-server advisory through Drizzle Kit. No esbuild or Drizzle Kit paths were present in the production file traces. [npm advisory](https://github.com/advisories/GHSA-67mh-4wv8-2f99)
+
+| Check | Result and evidence |
+| --- | --- |
+| Keys | Two database URL matches are hardcoded test fixtures using an invalid test host and a test socket. The commit range through D had no Gitleaks matches under the laptop guard. |
+| Authentication | Loopback signup and sign-in worked. Six protected routes required a login. The session cookie was HttpOnly and SameSite=Lax. |
+| Environment | The scanner’s missing names are the black-box base URLs, Next’s build phase and the local database switch. |
+| Ownership | Eight injected-menu cases and an interrupted MCP connection preserved the other account's data. |
+| Admin | No admin routes were reported. |
+| Input | Invalid quantity returned HTTP 400 with a structured refusal. |
+| Rate limiting | The scanner sent three wrong logins before HTTP 429. The account smoke stopped after two wrong tries following a valid sign-in. |
+| XSS | The scan found no unsafe rendering pattern. |
+| API routes | The 21 scanner warnings correspond to 18 routes guarded by the session or bearer wrapper and three group-friend routes that validate an invite or friend key. |
+| Debug | No debug or stack detail was reported on loopback. |
+| CORS | The scanner found no open policy. The Commerce review tests exercise the exact local Inspector origins. |
+| Exposed files | The local scanner found no exposed configuration or source file. |
+| Dependencies | Four moderate entries, all tracing to an esbuild development-server advisory. |
+| Headers | Loopback returned CSP, content-type protection and frame denial. HTTPS behavior requires the deployed app. |
+| Password hashing | Better Auth owns the hash and authentication flow. |
+| Password rules | Better Auth sets an eight-character minimum. |
+
+The private checklist was updated and recounted. Changes are relative to the close of `41bd1a2` and include the lead’s intervening proofs. Ten saved approvals for direct `git commit --no-verify` were removed. Every round commit used the laptop hook.
+
+| Area | PASS | GAP | NOT US | OWNER |
+| --- | ---: | ---: | ---: | ---: |
+| Auth and data model | 70 | 1 | 0 | 0 |
+| Commerce API | 129 (+1) | 4 (−1) | 5 | 0 |
+| MCP server | 129 (−6) | 7 (+6) | 1 | 3 |
+| Agent quality | 144 (−1) | 7 (+1) | 1 | 0 |
+| Guardrails | 110 (−5) | 7 (+5) | 1 | 0 |
+| Evals | 119 (+3) | 6 (−3) | 0 | 0 |
+| Engineering | 132 (+3) | 6 (−3) | 0 | 25 |
+| Extra features | 103 (+2) | 3 (−2) | 1 | 3 |
+| Proposed test cases | 80 | 1 | 1 | 0 |
+| Total | 1,016 (−3) | 42 (+3) | 10 | 31 |
+
+Claude Chat should use `6a057bd` for the runner, `2086152` for the checkout cases, `50232cb` for the scored proofs, `c5ca049` for the site review and this commit for the score check. The five order blockers go to the lead and the six document claims go to Antigravity. Paid evaluation, the hosted checks and owner checks remain open.
+
+REVIEW 6 READY

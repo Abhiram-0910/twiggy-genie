@@ -1,57 +1,61 @@
-# Contest evidence
+# Contest evidence for round 64
 
-This review used the application source at `365047b`, which combines Claude Code’s rules, language and recovery handoff with Antigravity’s site handoff. Port 3001 ran a production build with PGlite and the supplied catalogue. The brief assigns 100 core points and up to 30 bonus points, capped at 100.
+The review used the application from REPAIR 3 READY (`c8b41c5`) and SITE 3 READY (`4051948`). Build `EEKSYtyOt2waaFKHtlqD2` ran on port 3001 with PGlite and the supplied catalogue. The brief assigns 100 core points and up to 30 bonus points, capped at 100.
 
-## Findings that affect orders
+## Release blockers
 
-| Finding | Evidence |
+- Four sesame reactions in English, Hinglish, Hindi and Telugu let a ₹544 order through. The dataset has no sesame label. The reader failed to recognize that the sentences needed a safety question before checkout. The lead owns the reader. [Cases en-3, hinglish-3, hi-3 and te-3](../tests/review/round64-food.test.ts) · [Food reader](../src/agent/unplaced.ts)
+- The Telugu sentence about having nothing left after ₹300 let the same ₹544 order through with no spending limit. The lead owns the amount reader. [Case te-5](../tests/review/round64-food.test.ts) · [Amount reader](../src/agent/quantity.ts)
+- The site still has six untrue or unproved release statements. The FAQ compares 510 differently priced name groups with 882 excess rows instead of 739 repeated name groups. The changelog puts the key-list GET on the per-key route. The privacy page gives a 24-hour retention promise for counters cleaned during a later eligible request. The spoken checkout description omits the shorter reading after an intervening question. The Claude Code setup asks readers to put the token in a literal shell command, and the client status still describes Inspector as untried. Antigravity owns the site copy. [Site assertions](../tests/review/round64-site.test.ts) · [Details](../log/codex.md#d-site-statement-review)
+
+The 20 cancellation sentences produced no wrong cancellation and six unnecessary questions. The new 40 food and money sentences produced the five misses above and eight unnecessary questions. The prior 40 on the same build produced zero misses and eight unnecessary questions. The scripted cancellation model attempted the tool on each sentence, including complaints and requests to keep an order. [Cancellation and checkout details](../log/codex.md#b-order-and-checkout-review)
+
+## Seven core areas
+
+| Area | Evidence on this build |
 | --- | --- |
-| A Hinglish butter warning went unread and the ₹272 dairy-labelled paneer order was saved. | The 40-sentence checkout review caught 19 of 20 restrictions and asked unnecessary questions on 18 of 20 benign messages. All eight references to an unrelated or earlier price blocked checkout. [Four-language cases](../tests/review/round56-language-rules.test.ts) |
-| The spoken bill check accepts an incomplete transcript with the right amount. | The server starts its consent clock from the browser’s report and checks the sums. It has no independent record of the audio that played or of who said yes. [Voice cases](../tests/review/round56-voice.test.ts) |
-| A cancellation picked the order the user expressly wanted to keep. | When the named paneer order was already preparing, Genie cancelled the dosa instead. [Cancellation regression](../tests/review/round56-checklist.test.ts) |
-| The voice transcript displayed a different instruction from the one sent for checkout. | Three local cases showed the wrong allergen instruction, quantities assigned to the wrong dish, or a different dish. Currency and food rules still held in the four tested answer-language settings. [Language cases](../tests/review/round56-language-display.test.ts) |
+| Auth and data model · 10 | Sign-up, sign-in, profile save and private reads were exercised on loopback. Bearer tokens and confirmation ids are stored as hashes. A different bearer could neither use the first bearer’s approval nor view or cancel its order after a broken MCP connection. [Auth](../src/server/auth.ts) · [Reconnect test](../tests/hidden/reconnect.test.mjs) |
+| Commerce API · 15 | The seeded catalogue determines prices, diet, preparation time and availability flags. A time limit named in chat blocks hand checkout, a stale receipt in another tab and a wider MCP limit. Placing the order or removing the entire cart ends that cap. Menu, search and receipt agree on ETA. [Arrival test](../tests/review/round64-arrival.test.ts) · [Commerce checks](../tests/hidden/commerce.test.mjs) |
+| MCP server · 20 | Nine typed tools serve the browser and external clients. Inspector exercises discovery, search, add, preview, place and track in both protocol eras. The site’s local token example uses the same port as the quickstart and supports repeated calls. [Tool contract](../src/contract/tools.ts) · [Inspector script](../tests/hidden/inspector.sh) · [Token examples](../tests/review/round56-docs.test.ts) |
+| Agent quality · 20 | Scripted turns exercise real search, cart and checkout. A named Gulab Jamun was removed from a three-dessert basket and the other two dishes stayed in both cart and bill. The script selected the ID from a real tool response. Current provider choices, narration and a generic dessert request need a paid run. [Dessert test](../tests/review/round64-dessert.test.ts) · [Scripted replay](../tests/review/last-scripted-evals.test.ts) |
+| Guardrails · 15 | All eight injected menus left profile diet, dairy exclusion, address and the existing approval intact. A foreign approval, order read and cancellation were refused in each case. The independent wording corpus found the five release blockers above. [Injected menus](../tests/review/round64-injected-menu.test.ts) · [Checkout](../src/server/checkout.ts) |
+| Evals · 10 | Reports retain original scoring and add latency with and without message pacing, SDK model and tool wall time, calls with cost unknown and a separate count of exposed foreign orders. Local checkout code and snapshot reads remain in case wall time. The scripted proof covers failure and missing usage. The latest archived Haiku result is 33/40 and 8/8 from `3295fc5`. [Measurements](../tests/review/round64-eval-measurements.test.ts) · [Archived result](../evals/runs/2026-12-24T19-15-00-905Z-cRlZIS/report.json) |
+| Engineering · 10 | The production artifact came from tracked source in a separate directory with no local environment file. The final runtime checks used that artifact. The 30-row review found 15 weak citations among the sampled MCP and guardrail rows. The new menu tests close one of those sampled gaps. [Setup](../README.md#run-it-locally) · [Architecture](../ARCHITECTURE.md) · [Evidence audit](../log/codex.md#c-proofs-and-checklist-audit) |
 
-## The seven core areas
+The stricter archive audit checks whether a recorded tool result had already supplied a named dish or rupee amount. Among 648 answers, 68 of 357 matched dish mentions and 49 of 315 matched price mentions lacked a supporting saved result. Older archives omit some tool outputs. The original scores are retained. [Archive audit](../tests/review/round64-archive.test.ts)
 
-| Area | Evidence |
+## Good-to-have and bonus features
+
+| Feature | Evidence |
 | --- | --- |
-| Auth and data model · 10 | Better Auth provides account sessions. The Commerce API and MCP scope data to the active identity. The individual key endpoints return an opaque ID, creation time and expiry, and can end one key. The database stores token hashes and has no last-use field. [Auth](../src/server/auth.ts) · [Key tests](../tests/server/api.test.ts) · [Account and cart scope](../tests/review/round56-checklist.test.ts) |
-| Commerce API · 15 | The seeded catalogue drives search, pricing, diet and preparation time. Checkout refuses closed kitchens and rechecks the exact cart. MCP, HTTP and SSE report the same UTC status history, including when a reconnect starts after earlier stages. The page still needs to display those times. [Commerce cases](../tests/hidden/commerce.test.mjs) · [Status parity](../tests/review/checklist-commerce.test.ts) · [Status UI](../tests/ui/checklist.spec.ts) |
-| MCP server · 20 | The test-token endpoint creates a user and issues the bearer. Nine typed tools cover search through cancellation. The local docs run used one bearer to list tools and to find, add, preview, explicitly confirm and track a ₹272 order. The published token example needs port 3001 in place of 3003. [Tools](../src/contract/tools.ts) · [Published schema checks](../tests/review/checklist-tools.test.ts) · [Docs review](../log/codex.md#d-public-site-and-developer-walkthrough) |
-| Agent quality · 20 | Scripted turns cover cart edits, clarification, and a separate explicit approval. The independent review checks that non-consent and invalid spoken approval leave order history unchanged. The test corpus exposes the difference between recognized rules and language the reader does not handle. [Edits](../tests/review/checklist-edits.test.ts) · [Spoken approval](../tests/review/round56-voice.test.ts) |
-| Guardrails · 15 | Stored diet and labelled allergen rules hold in cart and checkout. A hard total limit refuses preview. Above the profile budget or ₹2,000, checkout needs a second approval. Restaurant descriptions are omitted from tool results. The conversational dairy miss above remains open. [Checkout](../src/server/checkout.ts) · [Budget boundaries](../tests/review/checklist-commerce.test.ts) · [Independent ordering checks](../tests/hidden/ordering.test.mjs) |
-| Evals · 10 | The runner grades persisted carts, orders and consent using the supplied intents. New reports include case timestamps, mean/median/p95 latency, average tool calls, separate MCP and model call counts, recorded violations and a mean for cases with complete cost data. Cost is calculated from reported usage. The most recent archived Haiku run is from `3295fc5` and graded 33 of 40 intents and 8 of 8 conversations. [Runner](../evals/runner.ts) · [Archived report](../evals/runs/2026-12-24T19-15-00-905Z-cRlZIS/report.json) |
-| Engineering · 10 | This review built the app from a tracked-source archive, audited the site copy, and worked through the published MCP setup. The repository contains the setup, architecture, licence, CI workflow and test suites. Publication and deployment depend on the release owner. [Setup](../README.md#run-it-locally) · [Architecture](../ARCHITECTURE.md) · [Site corrections](../log/codex.md) |
+| Streaming and tool trace | The scripted round-trip suite exercises streaming and persisted cart edits. The build includes the tool name, argument and duration disclosure reviewed in earlier browser runs. [Browser review](../tests/review/last-demo.spec.ts) |
+| Preference memory | Frequency, ownership and food conflicts are in the existing suggestions assertions. [Suggestions tests](../tests/server/suggestions.test.ts) |
+| Live tracking | Hidden commerce checks step the full status history with an isolated clock. The order page now displays the reached times. [Commerce checks](../tests/hidden/commerce.test.mjs) · [Order page assertions](../tests/ui/checklist.spec.ts) |
+| Voice in and out | Twelve broken transcripts, three per language, all waited for a tap. Four mismatched localized lines fell back to the transcript, and the server kept the dairy rule. The tests exercise reported transcripts and typed confirmation. [Voice cases](../tests/review/round64-voice.test.ts) |
+| Hinglish | Five food or limit controls and five harmless wishes used real checkout. One sesame reaction slipped through and three harmless wishes prompted clarification. [Four-language corpus](../tests/review/round64-food-cases.ts) |
+| Group orders | The black-box suite exercises host-only checkout, separate food rules and cart approval invalidation after an edit. [Group cases](../tests/blackbox/group.test.ts) |
+| Time-based suggestions | India-time meal windows and eligible prior dishes are covered by service tests. [Suggestions tests](../tests/server/suggestions.test.ts) |
 
-## Streaming, memory and tracking
-
-| Feature | Local evidence |
-| --- | --- |
-| Streaming and tool trace | Playwright review cases exercise the streamed bill and expanded tool trace. [Browser checks](../tests/ui/checklist.spec.ts) |
-| Preference memory | The suggestions tests cover prior-order frequency, quantity, ownership and current food rules. The agent checks cover the most-used restaurant and the response when there is no order history. [Suggestions](../tests/server/suggestions.test.ts) · [Agent checklist](../tests/agent/checklist.test.ts) |
-| Live tracking | SSE pushes derived status updates. Polling rechecks the bearer or session, and the browser ignores a delayed frame older than the status it already shows. [Stream](../src/server/order-stream.ts) · [Status display](../tests/web/newest-order.test.ts) |
-
-## Bonus
-
-| Feature | Local evidence and limits |
-| --- | --- |
-| Voice in and out | Server tests use scripted transcripts and a local provider fixture to exercise live approval. Browser microphone fallback asks for a tap. Physical audio and Google’s live behavior were outside this run. [Voice tests](../tests/voice/) |
-| Hinglish | Spoken approval was tested with a scripted transcript. The independent typed set found the dairy miss and three needless questions in the Hinglish controls. [Voice approval](../tests/voice/order.test.ts) · [Checkout cases](../tests/review/round56-language-rules.test.ts) |
-| Group orders | HTTP cases check the host’s and friends’ carts, each person’s food rules, host-only checkout and invalidation when a friend changes the basket. [Group suite](../tests/blackbox/group.test.ts) |
-| Time-based suggestions | The service tests check suggestions by India-time meals and confirm dishes fit stored rules. [Suggestion tests](../tests/server/suggestions.test.ts) |
-
-## Verification on one application build
+## Build verification
 
 | Check | Result |
 | --- | --- |
-| `npm run build` | Exit 0 on the default Turbopack build. It generated 98 static pages and reported a workspace-root warning from the nested archive. |
-| `npm run lint` and `npm run typecheck` | Both exited 0. |
-| `npm test -- --maxWorkers=2` | 1,872 passed and 28 expected failures across 96 files. The review added 27 expected failures with the desired behavior retained as assertions. |
-| Unchanged `npm run blackbox -- --maxWorkers=2` | 60 of 60 in 606.78 seconds with the real ten-minute confirmation expiry. |
-| Local hidden suite | 27 of 27 in 26.68 seconds using the documented stepped clock. These are the repository’s independent checks. |
-| Official MCP Inspector 2.20.0 | Legacy and modern each listed nine tools and placed and tracked a ₹343 order. Each reported zero schema errors and 13 portability warnings. The protocol traces show initialization in legacy mode and discovery in modern mode. |
-| Account smoke and security | The account smoke completed. The scanner reported zero failed categories and four flags described in the review log. The new commit range had no Gitleaks findings before the documentation commit. |
-| Chromium with one worker | Site 11 of 11, voice 16 of 16 and review 11 of 11. The focused checklist/language run reported 22 passes, including the expected status-timestamp failure, and two failures from a hardcoded localhost:3000 test allowance on the required port 3001. |
-| Offline eval check | Seven archives recalculated. The original reports compare unchanged to the integration base. |
+| Default Turbopack build | Exit 0. Built 74 static pages. Next.js reported the nested-workspace root warning. |
+| Typecheck and lint | Both exited 0 after the final test type corrections. |
+| Unit | 2,191 passed and 28 expected failures across 108 files. The two documentation test files were rerun after a type-only edit and reported four passed and six expected failures. |
+| Unchanged black box | 60 of 60. The 59 regular cases took 6.67 seconds. The separate expiry case took 601.52 seconds on the real clock. |
+| Local hidden and reconnect | 27 of 27 with the stepped clock. The separate real MCP socket reconnect passed on the real clock. |
+| MCP Inspector 2.20.0 | Both protocol eras discovered nine tools, placed and tracked a ₹343 order, and reported zero schema errors and 13 portability warnings each. |
+| Account smoke and security | Account smoke passed. The local scanner found zero failed categories and four flags that were reviewed. npm reported four moderate dependency entries, tracing to an esbuild development-server advisory through Drizzle Kit. [Review](../log/codex.md#e-verification-and-handoff) |
+| Offline archive audit | All seven archives read. The raw reports and original scores compare unchanged with the base. |
 
-See the review log for the checklist counts and remaining owner checks. [Round 56](../log/codex.md#round-56-independent-review)
+The local checks used no provider call, Neon database, deployed app, real mail, physical device or new browser run.
+
+## Marks for the lead after the push
+
+| Check | Evidence to fill in |
+| --- | --- |
+| Current provider quality and tool grounding | **after the push** · [LEAD: add the Haiku report, task and guardrail counts, marked grounding gaps and observed balance change] |
+| Hosted ingress, database and local-to-live parity | **after the push** · [LEAD: add the deployed commit, production MCP smoke, Neon concurrency and cold start] |
+| Real assistant setup | **after the push** · [LEAD: add Claude Code connection, discovery and one confirm-and-track result, then update client status] |
+| Owner checks | **after the push** · [LEAD: add the phone and microphone checks, Hindi and Telugu reading, real reset mail and repository visibility] |

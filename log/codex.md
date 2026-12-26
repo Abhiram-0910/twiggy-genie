@@ -988,3 +988,22 @@ I sampled 15 PASS rows in MCP and 15 in guardrails. This was a deliberate sample
 The focused unit command reported 39 passed and 13 expected failures, including the blind food series. The eight address assertions check the public address string and independently verify the stored coordinates. Typecheck caught two test annotations during integration. They were corrected before the final checks.
 
 The reconnect proof passed 1 of 1 on the production artifact `EEKSYtyOt2waaFKHtlqD2` with PGlite and a real local HTTP connection on port 3001.
+
+### D. Site statement review
+
+Antigravity corrected the old token port and reuse claims, the 510 differently priced name count, the scope of labelled food checks, browser-mic routing, the difference between replayed and stale approvals, and persistence of open food questions and ETA caps. The three old documentation assertions now run as regular tests with their original expectations.
+
+The paper walkthrough agrees with Claude Code’s current HTTP transport, bearer header, scopes and project configuration variable expansion. The token route and the Claude Code URL both use port 3001 for local setup. The local project-config example leaves the bearer placeholder in the file. The shell example asks the reader to replace the placeholder in an export command, which puts the actual value in typical interactive shell history. The CLI command itself expands the value and Claude Code saves its local scoped configuration under the user’s home directory. [Claude Code MCP guide](https://code.claude.com/docs/en/mcp)
+
+| Finding | Source |
+| --- | --- |
+| The FAQ puts 510 differently priced groups over 882 additional rows. The actual denominator for a group-to-group comparison is 739. | `src/content/site/docs.ts:521–530,1074` |
+| The changelog gives `GET/DELETE /api/tokens/{id}` for key operations. The listing is `GET /api/tokens`. The per-key route only defines DELETE. | `src/app/(web)/(site)/changelog/page.tsx:27`, `src/app/api/tokens/[id]/route.ts` |
+| Privacy says the keyed reset-mail hashes stay for 24 hours before cleanup. They can remain longer. Deletion is driven by a subsequent eligible reset request. | `src/app/(web)/(site)/privacy/page.tsx:34,125`, `src/server/reset.ts:20–35` |
+| How it works says every dish and quantity must be present in the reading. After an intervening question, the tested shorter closing question can authorize the unchanged bill. | `src/app/(web)/(site)/how-it-works/page.tsx:75–77`, `tests/voice/read-right.test.ts` |
+| The Claude Code shell example contradicts its own instruction to keep the bearer out of history. | `src/content/site/docs.ts:697–721` |
+| With no client-status file in this build, the site marks Inspector as “not tried yet.” Both Inspector modes already have executed evidence. | `src/content/site/client-status.ts:64–68`, `tests/hidden/inspector.sh` |
+
+The site source is assigned to Antigravity. Six expected failures in `tests/review/round64-site.test.ts` preserve the requested behavior and the seventh test checks the working configuration. The built site and Claude Code pairing are separate checks. This round examined the Claude Code instructions on paper.
+
+The two documentation files ran four passing checks and six expected failures. Typecheck and lint exited 0 after correcting the test's discriminated-union narrowing.

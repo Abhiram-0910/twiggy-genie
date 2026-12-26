@@ -8,18 +8,18 @@ const page = (slug: string) => {
   return JSON.stringify(doc);
 };
 
-it.fails('the token example connects to the port started by the quickstart', () => {
+it('the token example connects to the port started by the quickstart', () => {
   const quickstart = page('quickstart');
   const port = quickstart.match(/PORT=(\d+)/)?.[1];
   expect(port).toBeDefined();
   expect(page('get-a-token')).toContain(`127.0.0.1:${port}/api/eval/token`);
 });
 
-it.fails('describes a guest bearer as reusable through an MCP order journey', () => {
+it('describes a guest bearer as reusable through an MCP order journey', () => {
   expect(page('get-a-token')).not.toContain('single-use bearer token');
 });
 
-it.fails('counts separately priced duplicate dish names against the catalogue', () => {
+it('counts separately priced duplicate dish names against the catalogue', () => {
   const names = new Map<string, Set<number>>();
   for (const { restaurant_id, name, price } of catalog.dishes) {
     const key = JSON.stringify([restaurant_id, name]);

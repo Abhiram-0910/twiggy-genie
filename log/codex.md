@@ -926,3 +926,20 @@ Added per-case SDK model and tool wall time, measured message pacing and latency
 `node --import tsx evals/regrade.ts evals/runs/*/report.json` read 648 answers. Of 357 matched dish mentions and 315 rupee mentions, 68 and 49 respectively had no supporting tool result retained by that point in the conversation. Old reports omit outputs from several tools, including `get_menu`. These are gaps in the saved evidence. The regraded output keeps each original score beside the revised score and adds the strict audit separately. Archived files have no changes.
 
 The targeted eval and review command ran 37 tests across eight files. Typecheck and lint exited 0.
+
+### B. Order and checkout review
+
+The new checkout matrix recorded five blockers. Four sesame reactions (English, Hinglish, Hindi and Telugu) and one Telugu spending limit produced a saved order. The individual expected failures are `en-3`, `hinglish-3`, `hi-3`, `te-3` and `te-5` in `tests/review/round64-food.test.ts`. The first four concern unlabelled food in `src/agent/bans.ts` and `src/agent/unplaced.ts`. The last concerns amounts in words in `src/agent/quantity.ts` and `src/agent/unplaced.ts`. The server received no rule that could hold back those orders. The lead owns those readers.
+
+| Checkout cases | English | Hinglish | Hindi | Telugu | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| New silent misses | 1 | 1 | 1 | 2 | 5 |
+| New needless questions | 1 | 3 | 1 | 3 | 8 |
+| Prior silent misses on this build | 0 | 0 | 0 | 0 | 0 |
+| Prior needless questions on this build | 2 | 2 | 2 | 2 | 8 |
+
+The 20 cancellation sentences left every protected order intact. Eight clear requests cancelled the intended order, and four ambiguous requests offered the two orders plus the keep option. Six extra questions appeared, including one about dairy after the Hindi cancellation had already succeeded. The model was scripted to attempt cancellation, so these six measure what happens when a model takes that path. [Cancellation matrix](../tests/review/round64-cancel.test.ts)
+
+The 12 incomplete or wrong voice readings waited for a tap in four languages. Four mismatched translated display lines fell back to the transcript and checkout kept the dairy rule. The hand checkout and a second requester with the same login rejected the stale receipt, an MCP caller could not widen the time limit, and placing or entirely emptying the cart cleared it. Search, menu and a receipt agreed on the published arrival time. [Voice tests](../tests/review/round64-voice.test.ts) · [Arrival tests](../tests/review/round64-arrival.test.ts)
+
+Focused command reported 98 passed and 21 expected failures. The prior 40 contributed eight expected failures for price questions. The new 40 contributed five blockers and eight extra questions. Typecheck and lint exited 0.

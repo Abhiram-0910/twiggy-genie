@@ -19,3 +19,11 @@
 .fold summary .icon:last-child { margin-left: auto; }
 .fold .checks { padding-bottom: .75rem; }
 :is(:lang(hi), :lang(te)) .sheet .word { font-size: clamp(1.8rem, 10cqw, 3.5rem); }
+
+@media (max-height: 340px) {
+  .word { font-size: clamp(1.5rem, 8cqh, 2.25rem); margin: .2rem 0 .4rem; }
+  :is(:lang(hi), :lang(te)) .sheet .word { font-size: clamp(1.35rem, 7.5cqh, 2rem); }
+  .road li { padding: .3rem 0; font-size: .9375rem; }
+  .road-says { margin-top: .45rem; font-size: .9375rem; }
+  .fold summary { min-height: 3rem; }
+}

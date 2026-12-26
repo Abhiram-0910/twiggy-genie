@@ -98,18 +98,20 @@ export function OrdersPage() {
       )}
       sheet={(
         <div className="part">
-          <h2>{t('Your orders')}</h2>
-          <p className="soft">{list && `${t.count(rest.length, '{count} order', '{count} orders')}${running ? t(', {count} on the way', { count: running }) : ''}`}</p>
-          <ul className="scroll rows">
-            {rest.map((order) => (
-              <li key={order.order_id}>
-                <button type="button" className="pick-row" aria-current={order.order_id === shownId || undefined} onClick={() => setPicked(order.order_id)}>
-                  <span><b className="two-lines">{isRunning(order) && <i className="dot" />}{itemsLine(order.items)}</b><small className="soft">{order.restaurant.name}, {dayAndTime(order.placed_at, t)}</small><small className="soft">{statusWords(order.status, t).word}</small></span>
-                  <b>{rupees(order.total)}</b>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="sheet-scroll">
+            <h2>{t('Your orders')}</h2>
+            <p className="soft">{list && `${t.count(rest.length, '{count} order', '{count} orders')}${running ? t(', {count} on the way', { count: running }) : ''}`}</p>
+            <ul className="scroll rows">
+              {rest.map((order) => (
+                <li key={order.order_id}>
+                  <button type="button" className="pick-row" aria-current={order.order_id === shownId || undefined} onClick={() => setPicked(order.order_id)}>
+                    <span><b className="two-lines">{isRunning(order) && <i className="dot" />}{itemsLine(order.items)}</b><small className="soft">{order.restaurant.name}, {dayAndTime(order.placed_at, t)}</small><small className="soft">{statusWords(order.status, t).word}</small></span>
+                    <b>{rupees(order.total)}</b>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
     />

@@ -308,3 +308,37 @@ Final checks on committed code:
 - `shots/site-3`: captured 19 PNG screenshots (`home`, `assistants`, `assistants-claude-code`, `docs`, `docs-tool`, `how-it-works`, `safety`, `privacy`, `about` at `1536x775` and `390x844`, plus `home-menu-390x844.png`) on port 3003.
 
 SITE 3 READY
+
+## Round 74, Part A: Phone on its side (26 Dec 2026)
+
+Skills used: `mobile-native`, `frontend-work`, `playwright-cli`.
+
+Merged `round-lead` (`bcd76a4`, which had already merged `9200317` and `launch-codex`) into `launch-antigravity`.
+
+What changed (all gated to `@media (max-height: 340px)`; upright phone, `844x390`, and laptop remain unchanged via `.sheet-scroll { display: contents }`, `.low-bar { display: contents }`, and `.low-only { display: none }`):
+- `src/app/(web)/(app)/styles/frame.css`, `sheet.css`, `road.css`, `ask.css`, `fit.css`, `say.css`, `pages.css`:
+  - Single vertical scroll area (`.sheet-scroll`) from kitchen heading through lines/people/notes; inner `.scroll` / `.lines` / `.rule-list` / `.road` stop scrolling independently (`overflow: visible; flex: none; mask: none`).
+  - Fixed non-overlapping footer (`.foot` with `.low-bar`) below the scroll area: total on the left (`.low-total`), checks summary toggle button (`.low-checks-btn`, `min-height: 3rem`) on the left, and action button (`.live` / `.btn`, `min-height: 3rem`) on the right.
+  - Failed checks always render in words in `.low-fail` (`role="alert"`), never only as a number; tapping `"{passed} of {total} checks passed"` opens `.low-checks-panel` inside `.sheet-scroll` showing all 5 checks.
+  - Line price (`.line .price { margin-left: auto }`, `.line` wrapping cleanly) never clips on the right.
+  - Genie's answer stage (`.v-fit`) scrolls as a single container (`overflow-y: auto`), `.talk` never clips lines (`overflow: visible; mask-image: none`), `.fan` cards sit below `.talk` with `touch-action: pan-x pan-y`, and compact `.say[data-small] textarea` avoids overlapping the mic/send controls at `667x250`.
+  - Scrollable compact `.nav` rail (`overflow-y: auto`) keeps all 5 navigation links at `48px` height even at `230px` viewport height.
+- `src/components/order/BillSheet.tsx`, `CartSheet.tsx`, `RoadSheet.tsx`, `RulesSheet.tsx`, `src/components/group/People.tsx`, `src/components/orders/OrdersPage.tsx`: wrapped sheet body in `.sheet-scroll` and added `.low-bar` / `.low-checks-btn` / `.low-checks-panel` / `.low-fail`.
+- `src/components/words/hi.ts`, `src/components/words/te.ts`: added `'{passed} of {total} checks passed'` (`'{total} में से {passed} जाँच सही'` / `'{total}లో {passed} తనిఖీలు సరిపోయాయి'`).
+
+New dictionary sentence for the lead (`docs/language-check.md` left untouched per prompt):
+- `'{passed} of {total} checks passed'` -> hi: `'{total} में से {passed} जाँच सही'`, te: `'{total}లో {passed} తనిఖీలు సరిపోయాయి'`
+
+Checks on the Part A build (port 3003, no model keys):
+- `npm run typecheck`: exited 0.
+- `npm run lint`: exited 0.
+- `npm run build`: exited 0.
+- `npm test -- --maxWorkers=2`: 108/109 files passed (2,216 passed, 16 expected fail); `tests/web/words.test.ts` failed in sandbox (`git ls-files` blocked on worktree path). Unsandboxed `npx vitest run tests/web/words.test.ts`: 13/14 passed (3/3 dictionary checks, 10/10 Hindi/Telugu bill checks), 1 expected difference on `docs/language-check.md holds what the code says today` because `docs/language-check.md` is not edited here.
+- `UI_URL=http://127.0.0.1:3003 npx playwright test tests/ui/low-window.spec.ts --workers=1` (with `hasTouch: true` at `880x255`, `844x260`, `740x230`, `667x250`, `932x300`, 1 dish + failed check, 8 dishes + notes, cart sheet, group of 5, second question, running order, English & Telugu): 6/6 passed.
+- `UI_URL=http://127.0.0.1:3003 npx playwright test tests/ui/low-window.spec.ts tests/ui/details.spec.ts tests/ui/web-fixes.spec.ts --workers=1`: 28/29 passed (1 pre-existing failure `tests/ui/web-fixes.spec.ts:374`).
+- `UI_URL=http://127.0.0.1:3003 npx playwright test tests/ui/ratios.spec.ts tests/ui/details.spec.ts tests/ui/worst.spec.ts tests/ui/web-fixes.spec.ts tests/ui/states.spec.ts tests/ui/language.spec.ts --workers=1`: 80/82 passed on the prior build (`details.spec.ts:80` fixed and re-verified 7/7 in the run above; `web-fixes.spec.ts:374` pre-existing).
+- `UI_URL=http://127.0.0.1:3003 npx playwright test tests/ui/by-hand.spec.ts tests/ui/contradictions.spec.ts tests/ui/journeys.spec.ts tests/ui/kept.spec.ts tests/ui/wish.spec.ts --workers=1`: 29/29 passed.
+- Screenshots saved and inspected in `shots/round-74/`: `low-bill-880x255.png`, `low-bill-844x260.png`, `low-bill-740x230.png`, `low-bill-667x250.png`, `low-bill-932x300.png`.
+- Not run: `tests/ui/reset.spec.ts` (requires mail settings), `tests/ui/checklist.spec.ts`, `tests/ui/pictures.spec.ts` (skipped without `SHOTS`), real Android Chrome hardware test.
+
+LOW WINDOW READY

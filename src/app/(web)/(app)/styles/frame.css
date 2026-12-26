@@ -112,3 +112,23 @@ html { font-size: clamp(16px, max(min(1.05vw, 2.06vh), min(2vw, 1.2vh)), 38px); 
   .sheet { max-height: 82dvh; }
   .app[data-s=ask] .sheet { display: none; }
 }
+
+/* Phone on its side with browser bars (~230px to 330px high): one scrolling sheet, fixed bottom bar. */
+@media (max-height: 340px) {
+  :root {
+    --gap: .35rem;
+    --part-pad: .5rem .75rem .45rem;
+    --line-y: .28rem;
+    --total-pad: .2rem 0;
+    --foot-pad: .35rem;
+    --total-size: 1.35rem;
+    --fade: .5rem;
+    --r-sheet: 1.25rem;
+    --steps-road: block;
+  }
+  .app { grid-template-columns: 3.5rem minmax(0, 1fr) minmax(19.5rem, 50vw); }
+  .nav { overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none; min-height: 0; }
+  .nav a { height: 3rem; flex: none; }
+  .foot.side { grid-template-columns: 1fr 1fr; }
+  .foot.side > :only-child { grid-column: 1 / -1; }
+}

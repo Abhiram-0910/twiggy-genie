@@ -17,13 +17,15 @@ export function RulesSheet() {
   const hasFoot = Boolean((chips.facts && !turns.length) || (usual && !turns.length) || (identity.kind !== 'user' && identity.kind !== 'loading'));
   return (
     <div className="part">
-      <h2>{t('Your rules')}</h2>
-      <p className="soft extra">{t('Your sentence can add rules. It can never loosen them.')}</p>
-      <ul className={`rule-list ${rows.some(({ on }) => on) ? '' : 'none'}`}>
-        {rows.map(({ id, icon, name, value, on }) => (
-          <li key={id} className={on ? 'on' : ''} data-new={Boolean(draft.text)}><Icon name={icon} /><span><small className="soft">{name}</small><b key={value}>{value}</b></span><Tick on={on} /></li>
-        ))}
-      </ul>
+      <div className="sheet-scroll">
+        <h2>{t('Your rules')}</h2>
+        <p className="soft extra">{t('Your sentence can add rules. It can never loosen them.')}</p>
+        <ul className={`rule-list ${rows.some(({ on }) => on) ? '' : 'none'}`}>
+          {rows.map(({ id, icon, name, value, on }) => (
+            <li key={id} className={on ? 'on' : ''} data-new={Boolean(draft.text)}><Icon name={icon} /><span><small className="soft">{name}</small><b key={value}>{value}</b></span><Tick on={on} /></li>
+          ))}
+        </ul>
+      </div>
       {hasFoot && (
         <div className="foot">
           {chips.facts && !turns.length && <p className="fits extra"><Roll big>{String(chips.facts.fitting)}</Roll><span className="soft">{t('of {dishes} dishes fit right now', { dishes: chips.facts.dishes })}</span></p>}

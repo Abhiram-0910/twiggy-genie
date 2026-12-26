@@ -95,6 +95,10 @@ const NO_NUMBER = new RegExp([
   'do (?:you|i|we|they|not|the|these|those)', '(?:which|this|that|the|first|second|third|last|other|another|each|every|any|no) one', '(?:an?|the|some|any) (?:(?!(?:for|to|with|of|from|just|only|is|it|and|or) )\\p{L}+ ){1,3}one',
   '(?:kar|badal|de|bana|hata|nikal|mangwa|rakh|daal|dal|bhej|laga|bata) ?do', '(?:कर|बदल|दे|बना|हटा|निकाल|मंगवा|रख|डाल|भेज|लगा|बता) ?दो',
 ].map((words) => `${START}(?:${words})(?![\\p{L}\\p{M}])`).join('|'), 'gu');
+/** The message with every number in digits: "Two dosas" is "2 dosas". */
+export const inDigits = (message: string): string => (
+  hundredsInDigits(plain(message)).replace(NO_NUMBER, ' ').replace(new RegExp(`${START}${N}(?![\\p{L}\\p{M}\\p{N}])`, 'gu'), (word) => String(valueOf(word)))
+);
 /** Every number in the message, in digits or as a word. */
 export const numbersIn = (message: string): number[] => (
   [...read(message).replace(NO_NUMBER, ' ').matchAll(new RegExp(`${START}${N}(?![\\p{L}\\p{M}\\p{N}])`, 'gu'))].map(([, word]) => valueOf(word!))

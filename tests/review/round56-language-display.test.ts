@@ -13,7 +13,7 @@ const displayGaps = [
 ] as const;
 
 for (const [difference, understood, shown, heard] of displayGaps) {
-  it.fails(`falls back to the transcript for a disagreement in ${difference}`, () => {
+  it(`falls back to the transcript for a disagreement in ${difference}`, () => {
     expect(shownLine({ understood, shown, heard })).toBe(heard);
   });
 }

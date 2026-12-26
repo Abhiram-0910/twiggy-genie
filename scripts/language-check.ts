@@ -24,7 +24,7 @@ function genie(language: Language): Record<string, string> {
     ...Object.fromEntries(FOODS.map((name) => [`food ${name}`, foodIn(name, language)])),
     'question: a food': asked(say.safety.food(food, 0)), 'question: an amount': asked(say.safety.sum('', 500)), 'question: both': asked(say.safety.both(two, 500)),
     'question: no label': asked(say.unlabelled(['mustard'])), 'closing question': say.closing(bill), 'second yes': asked(say.second_yes(2400, ['The total is above ₹2,000.'])),
-    'bill, read aloud': voice.bill('2 Masala Dosa', 'Curry Leaf', 25, 240), 'asked once more': voice.again, 'tap instead': voice.tap, 'tap, high total': voice.tap_high(2400),
+    'bill, read aloud': voice.bill('2 Masala Dosa', 'Curry Leaf', 25, 240), 'asked once more': voice.again, 'tap instead': voice.tap, 'the bill was read wrong': voice.misread, 'tap, high total': voice.tap_high(2400),
     'also heard': voice.also([voice.no(food), voice.diet('veg'), voice.price(300), voice.minutes(30)]), 'spoken yes': say.spoken_yes,
     ...Object.fromEntries((['placed', 'look_again', 'new_receipt', 'here', 'order_unknown', 'cut_off', 'cut_off_nothing', 'language_set', 'as_spoken', 'food_question', 'item_question', 'restaurant_question'] as const).map((key) => [key, say[key]])),
     restaurant_missing: say.restaurant_missing('Curry Leaf'), 'no answer': voice.lost, 'no answer, but the order is there': voice.lost_ordered,

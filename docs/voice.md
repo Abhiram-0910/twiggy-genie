@@ -20,17 +20,23 @@ bills and orders comes from the same Genie that answers typed messages. The voic
 
 If a rule was heard that the clean sentence lacks, Genie names it aloud. "What I heard" on the page shows the transcript.
 
+For the eyes there is a third text, the clean sentence in the language that was spoken. Before the page shows it, code compares it with
+`message` (`src/voice/shown.ts`): the same dishes, each with the same number, the same other numbers, the same foods to avoid. If they
+differ, or a word stands there that code does not know, the page shows `heard`.
+
 ## When a spoken yes orders
 
 All of this is checked on the server (`src/voice/yes.ts`, `src/voice/read.ts`):
 
 1. The bill is the newest of this chat, unchanged, and no other question is open.
 2. Code wrote the sentence with the dishes, the numbers and the total, and it was read to its end. The page sends the transcript of the
-   voice to `/api/voice/read`; the server looks for the total in it and for any sum that is not in the sentence.
+   voice to `/api/voice/read`. The server looks in it for every dish with its number, from three dishes on also for how many there are,
+   for the total, and for the closing question at the end. A number that the sentence does not have counts as wrong.
 3. The total is within the budget and not above ₹2,000. Above that only a tap orders.
 4. All of what was heard is a clear yes, within 20 seconds after the question. "Yes, but make it two" is a change.
 
-If one of them fails, Genie asks once more. After that only a tap orders. The confirmation id is still used once, and every other check of
+If the transcript lacks one of these parts, Genie says that he read the bill wrong, and only a tap orders. If another condition fails, he
+asks once more, and after that only a tap orders. The confirmation id is still used once, and every other check of
 an order still runs.
 
 ## What leaves the browser
@@ -55,7 +61,11 @@ In all of these a spoken yes brings a tap.
 
 ## What it cannot do
 
-- It cannot prove that somebody listened. It proves that the bill was played to its end with the right total.
+- The server cannot know three things: that the sound was played, who spoke, and that the person meant it. It has a transcript, which
+  Google's model writes and the page of the user sends. In a test on 26 Dec with ten bills in four languages this transcript repeated the
+  sentence of the code almost letter by letter, so it shows what the model meant to say, not what came out of the loudspeaker.
+- What limits the harm: a spoken yes orders only within the budget and up to ₹2,000, only within 20 seconds, and only the newest bill.
+  Every other case needs a tap.
 - The report comes from the page of the logged-in user. Somebody who changes his own page can send a false one, and orders with his own
   account, as he could by tapping.
 - The first sound of an answer comes after about six seconds, nearly all of it Genie's own thinking. Two soft notes say at once that he was

@@ -85,7 +85,7 @@ it('persists one order when two spoken approvals reach the server together', asy
   expect(await order.orders()).toHaveLength(1);
 });
 
-it.fails('requires the spoken closing question as well as the correct price in the transcript', () => {
+it('requires the spoken closing question as well as the correct price in the transcript', () => {
   const text = 'One Kadai Paneer. The total is ₹272. Shall I place the order?';
   const aloud = { receipt_id: 'bill', text, read_at: null, missed: 0 };
   expect(readRight(text, aloud, 272)).toBe(true);

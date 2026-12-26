@@ -1,6 +1,7 @@
 import { expect, describe, it } from 'vitest';
 import { sentencesIn } from '@/agent/sentences';
 import { updateCartItem } from '@/server/cart';
+import { spokenIn } from '@/voice/sentences';
 import { YES_MS } from '@/voice/yes';
 import { must } from '../server/helpers';
 import { bill, DISH, speak } from './helper';
@@ -64,19 +65,33 @@ describe('condition 1: the newest bill, unchanged, and no other question open', 
 });
 
 describe('condition 2: read aloud, right and to its end', () => {
-  it.each([
-    ['never reported, because he interrupted it', undefined],
-    ['another total', '1 Kadai Paneer (Regular). The total is ₹372. Shall I place the order?'],
-    ['the total and a second sum', '1 Kadai Paneer (Regular). The total is ₹272, was ₹350. Shall I place the order?'],
-    ['no total', '1 Kadai Paneer (Regular). Shall I place the order?'],
-  ])('%s: asks once more, and orders on the next yes when that was read', async (_, said) => {
+  it('never reported, because he interrupted it: asks once more, and orders on the next yes when that was read', async () => {
     const { say, read, orders } = await atTheQuestion();
-    if (said) expect(await read(said)).toBe(false);
-    const again = await say('Yes');
-    expect(again).toMatchObject({ outcome: 'receipt', say: { text: expect.stringMatching(/^Let me ask once more.+₹272\. Shall I place the order\?$/) } });
+    expect(await say('Yes')).toMatchObject({ outcome: 'receipt', say: { text: expect.stringMatching(/^Let me ask once more.+₹272\. Shall I place the order\?$/) } });
     expect(await orders()).toBe(0);
     expect(await read()).toBe(true);
     expect(await say('Yes')).toMatchObject({ outcome: 'ordered' });
+  });
+  // D292: a bill that was read wrong is over for the voice.
+  it.each([
+    ['another total', '1 Kadai Paneer (Regular). The total is ₹372. Shall I place the order?'],
+    ['the total and a second sum', '1 Kadai Paneer (Regular). The total is ₹272, was ₹350. Shall I place the order?'],
+    ['no total', '1 Kadai Paneer (Regular). Shall I place the order?'],
+    ['another dish', '1 Paneer Butter Masala (Regular). The total is ₹272. Shall I place the order?'],
+    ['no dish', 'The total is ₹272. Shall I place the order?'],
+    ['another number', '2 Kadai Paneer (Regular). The total is ₹272. Shall I place the order?'],
+    ['another size', '1 Kadai Paneer (Large). The total is ₹272. Shall I place the order?'],
+    ['no question', '1 Kadai Paneer (Regular). The total is ₹272.'],
+    ['nothing', ''],
+  ])('%s: Genie says so, and only a tap orders', async (_, said) => {
+    const { say, read, orders } = await atTheQuestion();
+    expect(await read(said)).toBe(false);
+    const told = await say('Yes');
+    expect(told).toMatchObject({ outcome: 'receipt', say: { text: spokenIn('English').misread } });
+    expect(told.say!.receipt_id).toBeUndefined();
+    await read();
+    await say('Yes');
+    expect(await orders()).toBe(0);
   });
 });
 

@@ -86,6 +86,7 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
   /** A yes, clear or not, that belongs to the open bill. */
   const meansBill = saysYes && (clearYes || live) && state.receipt !== null && !elsewhere;
   const byVoice = live && meansBill && state.receipt ? voiceYes({ receipt: state.receipt, aloud: chat.state.aloud, budget: profile.budget, clear: clearYes, now: started }) : null;
+  const tapOnly = byVoice === 'tap' || byVoice === 'misread';
   const finish = (log: TurnLog, text: string, error: ChatError | null, answer: ModelMessage[]) => {
     if (error) emit({ type: 'data-error', data: error });
     const bill = openBill(log, keeps);
@@ -103,8 +104,8 @@ export async function playTurn({ userId, profile, chat, input, brain, emit }: Tu
     const closed = bill !== null && !asked && !error;
     // After a lost answer of the checkout a yes shows what became of the order: an id orders once.
     const just_shown = lostOrder(log) || (log.receipt !== null && !besides && log.question?.kind !== 'clarify');
-    const say = live ? sayAloud({ bill: closed && byVoice !== 'tap' ? bill.receipt : null, fresh: log.receipt !== null && byVoice !== 'again', text, log, error }) : undefined;
-    const aloud = say && bill && closed ? { receipt_id: bill.receipt_id, text: byVoice === 'tap' ? '' : say, read_at: null, missed: byVoice === null || byVoice === 'order' ? 0 : (chat.state.aloud?.missed ?? 0) + 1 } : undefined;
+    const say = live ? sayAloud({ bill: closed && !tapOnly ? bill.receipt : null, fresh: log.receipt !== null && byVoice !== 'again', text, log, error }) : undefined;
+    const aloud = say && bill && closed ? { receipt_id: bill.receipt_id, text: tapOnly ? '' : say, read_at: null, missed: byVoice === null || byVoice === 'order' ? 0 : (chat.state.aloud?.missed ?? 0) + 1 } : undefined;
     return {
       turn: { ...facts, text, outcome, error, usage: { ...usage, ms: Date.now() - started }, ...(say && { say: { text: say, ...(aloud?.text && { receipt_id: aloud.receipt_id }) } }) },
       chat: { ...chat, state: { ...after, open_waits: (ask && Boolean(after.open) && !openAsked) || undefined, receipt, asked, proposed, just_shown, aloud, ...(closed && { offered: [] }) }, messages: [...chat.messages, { role: 'user' as const, content: input.message }, ...answer] },
@@ -276,7 +277,8 @@ async function askForTap(box: Box, receipt: NonNullable<ChatState['receipt']>, w
 /** The live voice: a yes that counts orders. For any other one the bill comes again, with the question once more or the wish for a tap. */
 async function answerYes(does: NonNullable<ReturnType<typeof voiceYes>>, box: Box, receipt: NonNullable<ChatState['receipt']>, language: Language): Promise<string> {
   if (does === 'order') return orderNow(box, language);
-  const { again, tap, tap_high } = spokenIn(language);
+  const { again, misread, tap, tap_high } = spokenIn(language);
+  if (does === 'misread') return askForTap(box, receipt, misread, language);
   if (does === 'tap') return askForTap(box, receipt, receipt.receipt.second_question.needed ? tap_high(receipt.receipt.total) : tap, language);
   const shown = await askForTap(box, receipt, again, language);
   return box.log.receipt ? `${shown} ${billAloud(box.log.receipt.receipt, language)}` : shown;

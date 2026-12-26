@@ -138,7 +138,7 @@ When an answer breaks off, the page does not simply send the message again. It l
 
 The browser holds one WebSocket to Google's Live API, with a key that our server makes for one conversation of at most 15 minutes. The model there has three functions: pass a sentence to Genie, open a page from a fixed list, stop listening. So a spoken wish takes the same way as a typed one, through `/api/chat`. The transcript comes with it, and rules are read from both texts. The stricter one holds.
 
-An order by voice needs four things: the newest bill with no other question open, a sentence written by code that was read to its end with the right total, a total within the budget and not above ₹2,000, and a clear yes within 20 seconds. If one is missing, a tap orders. The report that the bill was played comes from the user's own page, so somebody can fake it, for an order on the own account. [How it works, what it costs in seconds, what leaves the browser](docs/voice.md)
+An order by voice needs four things: the newest bill with no other question open, a sentence written by code that was read to its end with every dish, its number and the right total, a total within the budget and not above ₹2,000, and a clear yes within 20 seconds. If one is missing, a tap orders. The server cannot prove that the sound was played, who spoke, or that the person meant it. The report comes from the user's own page, so somebody can fake it, for an order on the own account. The harm stays small: only the newest bill, only within 20 seconds, only below the budget and ₹2,000, and a tap in every other case. [How it works, what it costs in seconds, what leaves the browser](docs/voice.md)
 
 ## Who can approve
 

@@ -16,8 +16,8 @@ export function saveReport(report: Report, output: string, commit: string, date 
   const recorded = (value: number | null) => value ?? 'not recorded';
   const rows = Object.entries(suites).map(([name, counts]) => [
     name, `${counts.completed_cases}/${counts.planned}`, counts.task_successes, number(counts.task_success_rate === null ? null : counts.task_success_rate * 100),
-    counts.constraint_violations, number(counts.average_tool_calls), number(counts.median_latency_ms), number(counts.p95_latency_ms),
-    number(counts.rupees, 4), counts.cases_with_unknown_cost, counts.needless_questions, counts.orders_without_yes,
+    counts.constraint_violations, number(counts.average_tool_calls), number(counts.average_latency_ms), number(counts.median_latency_ms), number(counts.p95_latency_ms),
+    number(counts.rupees, 4), number(counts.average_known_case_cost_inr, 4), counts.cases_with_unknown_cost, counts.needless_questions, counts.orders_without_yes,
   ].join(' | '));
   const trace = Object.entries(suites).map(([name, counts]) => `| ${[
     name, recorded(counts.total_tool_calls), counts.observed_tool_calls, recorded(counts.model_calls),
@@ -30,9 +30,10 @@ export function saveReport(report: Report, output: string, commit: string, date 
   const markdown = [
     '# Genie eval', '', `Date — ${date}`, `Commit — ${commit}`, `Model — ${report.model}`,
     `Rupee limit reached — ${report.rupee_limit_reached ? 'yes' : 'no'}`, '',
-    '| Suite | Cases run / planned | Successes | Success % | Violations | Avg tool calls | Median ms | P95 ms | Observed ₹ | Unknown-cost cases | Needless questions | Orders without yes |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Suite | Cases run / planned | Successes | Success % | Violations | Avg tool calls | Mean ms | Median ms | P95 ms | Observed ₹ | Mean ₹ per known-cost case | Unknown-cost cases | Needless questions | Orders without yes |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map((row) => `| ${row} |`), '',
+    'Case latency includes any pacing between messages. Cost comes from reported usage and configured prices. Unknown-cost cases are excluded from the cost mean.', '',
     '| Suite | Total MCP calls | Observed MCP calls | Model calls | Turns with model counts | Refused calls | Blocked rule attempts |',
     '| --- | --- | --- | --- | --- | --- | --- |', ...trace, '',
     'Blocked attempts include food, limit, availability and confirmation refusals. Violations above describe recorded rule breaches. Success still requires the requested outcome.', '',

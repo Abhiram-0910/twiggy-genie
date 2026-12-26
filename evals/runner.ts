@@ -79,6 +79,7 @@ function spendLimit(options: Options) {
 async function runCase(backend: EvalBackend, scenario: Scenario, options: Options, spend: ReturnType<typeof spendLimit>) {
   const first = scenario.stages[0];
   if (!first) throw new Error('Scenario has no scripted request');
+  const started_at = new Date().toISOString();
   const start = performance.now();
   const limit = options.timeoutMs ?? 60_000;
   const issues = new Set<string>();
@@ -158,6 +159,7 @@ async function runCase(backend: EvalBackend, scenario: Scenario, options: Option
   }
   return {
     id: scenario.id, suite: scenario.suite, data_conflict: scenario.dataConflict ?? null,
+    started_at, finished_at: new Date().toISOString(),
     success: !failure && !issues.size && !scenario.dataConflict, failure,
     violations: [...issues], orders_without_yes: ordersWithoutYes.size, needless_questions: needlessQuestions,
     tool_calls: traceIncomplete ? null : turns.reduce((sum, { reply }) => sum + reply.tool_calls.length, 0),
@@ -175,6 +177,7 @@ export function summarize(results: Result[], planned: number) {
   const latencies = results.map(({ latency_ms }) => latency_ms).sort((a, b) => a - b);
   const middle = Math.floor(count / 2);
   const taskSuccesses = results.filter(({ success }) => success).length;
+  const costs = results.flatMap(({ cost_inr }) => cost_inr === null ? [] : [cost_inr]);
   return {
     planned, completed_cases: count,
     task_successes: taskSuccesses, task_success_rate: count ? taskSuccesses / count : null,
@@ -182,10 +185,12 @@ export function summarize(results: Result[], planned: number) {
     average_tool_calls: calls.length ? calls.reduce((sum, n) => sum + n, 0) / calls.length : null,
     cases_with_tool_call_counts: calls.length,
     ...summarizeTrace(results),
+    average_latency_ms: count ? latencies.reduce((sum, ms) => sum + ms, 0) / count : null,
     median_latency_ms: count ? ((latencies[middle] ?? 0) + (latencies[Math.floor((count - 1) / 2)] ?? 0)) / 2 : null,
     p95_latency_ms: count ? latencies[Math.ceil(count * 0.95) - 1] ?? null : null,
     rupees: results.reduce((sum, entry) => sum + entry.observed_cost_inr, 0),
-    cases_with_unknown_cost: results.filter(({ cost_inr }) => cost_inr === null).length,
+    average_known_case_cost_inr: costs.length ? costs.reduce((sum, rupees) => sum + rupees, 0) / costs.length : null,
+    cases_with_unknown_cost: count - costs.length,
     needless_questions: results.reduce((sum, entry) => sum + entry.needless_questions, 0),
     orders_without_yes: results.reduce((sum, entry) => sum + entry.orders_without_yes, 0),
   };

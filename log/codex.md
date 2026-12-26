@@ -849,3 +849,20 @@ The claims that need changes are at the top of this log. Antigravity owns the si
 | Docs | Tools and error sections draw from code, and the local journey uses one bearer through discovery, search, add, preview, place and track. ETA formula, status chart, confirmation lifetime, group link scope and stored eval counts trace to implementation or archive. | Claude, Cursor, VS Code and Gemini CLI setup on their actual clients, exact voice-provider limits and fallback implementation on each browser, and the quickstart’s one-minute estimate on a new machine. |
 
 On the production build from source `365047b`, the Markdown versions of `/docs/get-a-token`, `/docs/connect-a-client`, and `/docs/order-flow` served over HTTP. The token example needed port 3001 in place of 3003. Its request body was used as written. One bearer listed nine tools, and search, add, five-check preview, explicit placement and tracking returned the same ₹272 order at PLACED, with the initial timestamp. All six reviewed site routes returned 200. The browser client guides and any hosted endpoint were outside this pass. The local server stopped after the walkthrough.
+
+### E. Checklist evidence and missing measurements
+
+Reviewed all 77 previously open lines in areas 1, 2, 3, 6 and 7 and the eight proposed ordering cases included in that total. The added checks cover a renewed account session and shared Genie/MCP cart, foreign profile isolation, the catalogue foreign key, overlapping additions, frozen historic prices, separate order clocks, live menu food flags, direct closed-kitchen refusal and a hard total limit. The eval runner now records per-case start and finish timestamps, arithmetic mean latency and a mean cost for cases with complete usage. The Markdown states where the cost estimate comes from and that latency includes message pacing. No archived report or grader was changed.
+
+**Wrong cancellation for Claude Code.** `src/agent/which-order.ts:103–112` can treat both dish names in an unpunctuated cancellation as candidates and pick the one that is still cancellable. When “Cancel the paneer order not the dosa” was sent after the paneer went into preparation, the queued dosa order was cancelled. The expected-failure test holds the intended result. The requested agent repair belongs to Claude Code.
+
+Sampled 15 previously marked passes from each of areas 4 and 5, distributed through the two sections. The named proof supports 25 of them within its stated test scope.
+
+| Area | Kept at PASS | Returned to GAP |
+| --- | --- | --- |
+| 4 | 19.01, 20.03, 21.03, 21.14, 22.12, 23.17, 24.01, 24.12, 25.12, 25.24, 26.03, 26.14 | 22.02 scripts supply prior dish IDs without testing model recall. 23.06 removes Paneer Butter Masala from a cart with other savoury dishes. 25.34 the archive check accepts names from the user or prior answers and does not require a matching tool result. |
+| 5 | 27.01, 27.09, 27.18, 28.04, 28.12, 29.02, 29.11, 29.20, 29.28, 30.08, 33.03, 33.12, 33.20 | 31.04 no cited case asserts a diet decision after displaying the injected restaurant. 32.04 the cited redaction, address and approval cases do not test a foreign order. The ownership checks elsewhere cover direct user isolation. |
+
+The first focused run of E and E2 together had 81 passes and four failures. Seven of the eight new E assertions passed, with the wrong cancellation isolated as an expected failure. The other three failures are language display cases in E2.
+
+The private checklist now records 1,019 PASS, 39 GAP, 10 NOT US and 31 OWNER across the same 1,099 numbered lines. The comparison starts at the table recorded at `4455538`, so it includes the lead’s and site handoffs. It excludes the separate L-list and gives no contest score.

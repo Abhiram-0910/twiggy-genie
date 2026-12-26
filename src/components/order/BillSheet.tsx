@@ -1,9 +1,13 @@
+'use client';
+
+import { useRef, useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
-import { needsSecondYes } from '@/components/lib/rule-words';
+import { longCheck, needsSecondYes } from '@/components/lib/rule-words';
 import type { LiveBill } from '@/components/lib/till-state';
 import { useWords } from '@/components/lib/use-language';
 import { rupees } from '@/components/lib/words';
 import { Button, LiveButton } from '@/components/parts/Button';
+import { Icon } from '@/components/parts/Icon';
 import { Roll } from '@/components/parts/Roll';
 import { Checks, NotKnown } from './Checks';
 import { Lines } from './Lines';
@@ -14,6 +18,8 @@ type BillProps = { bill: LiveBill; checking: boolean; asksAgain: boolean };
 export function BillSheet({ bill, checking, asksAgain }: BillProps) {
   const { cart, hand, chat, group, sayYes } = useTheDesk();
   const t = useWords();
+  const [showChecks, setShowChecks] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const { receipt } = bill;
   const now = checking && cart.cart ? cart.cart : receipt;
   const placing = cart.busy?.what === 'place' || chat.yesBusyReceiptId !== null;
@@ -21,29 +27,71 @@ export function BillSheet({ bill, checking, asksAgain }: BillProps) {
   // The group is read on its own. While it is behind, the lines come from the bill itself.
   const people = !checking && group.group?.total === receipt.total ? group.group.people : null;
   const reason = needsSecondYes(receipt, t);
+  const passedCount = receipt.checks.filter((check) => check.passed).length;
+  const failedChecks = receipt.checks.filter((check) => !check.passed);
+  const checksSummary = checking
+    ? t('Checking the new bill')
+    : t('{passed} of {total} checks passed', { passed: passedCount, total: receipt.checks.length });
+
+  function toggleChecks() {
+    setShowChecks((prev) => {
+      const next = !prev;
+      if (next && scrollRef.current) scrollRef.current.scrollTop = 0;
+      return next;
+    });
+  }
+
   return (
-    <div className={`part ${checking ? 'checking' : ''}`} data-asks={asksAgain}>
-      <h2>{receipt.restaurant.name}</h2>
-      <p className="soft extra">{t('There in about {minutes} min', { minutes: receipt.delivery.eta_minutes })}{receipt.delivery.measured_to === 'city_middle' && <span className="far">{t(', measured to the middle of the city')}</span>}</p>
-      <div className="bill-body">
-        <Lines items={now.items} people={people} busy={busy} onChange={(line, quantity) => void hand.change(line, quantity)} />
-        <div className="total"><span>{t('Total, dishes only')}</span><Roll big>{rupees(now.total)}</Roll></div>
-        <Checks receipt={receipt} checking={checking} />
-        {!asksAgain && <NotKnown notes={receipt.not_known} />}
+    <div className={`part ${checking ? 'checking' : ''}`} data-asks={asksAgain} data-show-checks={showChecks || undefined}>
+      <div className="sheet-scroll" ref={scrollRef}>
+        <h2>{receipt.restaurant.name}</h2>
+        <p className="soft extra">{t('There in about {minutes} min', { minutes: receipt.delivery.eta_minutes })}{receipt.delivery.measured_to === 'city_middle' && <span className="far">{t(', measured to the middle of the city')}</span>}</p>
+        <div className="bill-body">
+          {showChecks && (
+            <div className="low-only low-checks-panel">
+              <Checks receipt={receipt} checking={checking} />
+            </div>
+          )}
+          <Lines items={now.items} people={people} busy={busy} onChange={(line, quantity) => void hand.change(line, quantity)} />
+          <div className="total"><span>{t('Total, dishes only')}</span><Roll big>{rupees(now.total)}</Roll></div>
+          <Checks receipt={receipt} checking={checking} />
+          {!asksAgain && <NotKnown notes={receipt.not_known} />}
+        </div>
       </div>
       <div className="foot">
         {asksAgain ? (
           <>
             <p className="second" role="alert">{t('Nothing is ordered yet.')} {reason ? `${reason}${t.language === 'hi' ? '।' : '.'} ` : ''}{t('Order it anyway?')}</p>
-            <div className="two">
-              <Button disabled={placing} onClick={() => void hand.lookAgain()}>{t('Change it')}</Button>
-              <LiveButton ready busy={placing} onClick={() => sayYes(bill)}>{t('Order anyway')}</LiveButton>
+            <div className="low-bar">
+              <div className="low-only low-meta">
+                <div className="low-total"><Roll>{rupees(now.total)}</Roll></div>
+                <button type="button" className="btn low-checks-btn" aria-expanded={showChecks} onClick={toggleChecks}>
+                  <span>{checksSummary}</span><Icon name="down" />
+                </button>
+              </div>
+              <div className="two">
+                <Button disabled={placing} onClick={() => void hand.lookAgain()}>{t('Change it')}</Button>
+                <LiveButton ready busy={placing} onClick={() => sayYes(bill)}>{t('Order anyway')}</LiveButton>
+              </div>
             </div>
           </>
         ) : (
-          <LiveButton className="wide" ready={!checking} busy={placing} disabled={checking || (busy && !placing)} onClick={() => sayYes(bill)}>
-            {checking ? t('Checking the new bill') : t('Yes, order for {total}', { total: rupees(receipt.total) })}
-          </LiveButton>
+          <>
+            {!checking && failedChecks.length > 0 && (
+              <p className="low-only low-fail" role="alert">{failedChecks.map((check) => longCheck(check, receipt, t)).join(' · ')}</p>
+            )}
+            <div className="low-bar">
+              <div className="low-only low-meta">
+                <div className="low-total"><Roll>{rupees(now.total)}</Roll></div>
+                <button type="button" className="btn low-checks-btn" aria-expanded={showChecks} onClick={toggleChecks}>
+                  <span>{checksSummary}</span><Icon name="down" />
+                </button>
+              </div>
+              <LiveButton className="wide" ready={!checking} busy={placing} disabled={checking || (busy && !placing)} onClick={() => sayYes(bill)}>
+                {checking ? t('Checking the new bill') : t('Yes, order for {total}', { total: rupees(receipt.total) })}
+              </LiveButton>
+            </div>
+          </>
         )}
       </div>
     </div>

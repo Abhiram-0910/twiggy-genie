@@ -10,7 +10,7 @@ const share = (elapsed: number, from: number, to: number) => Math.min(1, Math.ma
  * answer and a later moment, and gets what the server would say then. So a reload and a second device show the same place.
  */
 export function trackAt(order: TrackedOrder, now: Date): Track {
-  const { order_id, placed_at, cancelled_at, kitchen_name, eta_minutes, prep_minutes, travel_minutes, distance_km, measured_to, address } = order;
+  const { order_id, placed_at, cancelled_at, kitchen_name, city, eta_minutes, prep_minutes, travel_minutes, distance_km, measured_to, address } = order;
   const placed = new Date(placed_at);
   const cancelled = cancelled_at === null ? null : new Date(cancelled_at);
   const progress = orderProgress(placed, cancelled, now);
@@ -20,7 +20,7 @@ export function trackAt(order: TrackedOrder, now: Date): Track {
   const prep_minutes_left = Math.ceil(prep_minutes * (1 - cooked));
   const travel_minutes_left = Math.ceil(travel_minutes * (1 - way));
   return {
-    order_id, placed_at, cancelled_at, as_of: now.toISOString(), kitchen_name,
+    order_id, placed_at, cancelled_at, as_of: now.toISOString(), kitchen_name, city,
     eta_minutes, prep_minutes, travel_minutes, distance_km, measured_to, address,
     ...progress, cooked, shown_seconds: STATUS_SECONDS.delivered,
     on_the_way: progress.status === 'OUT_FOR_DELIVERY' ? way : null,

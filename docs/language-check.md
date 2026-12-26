@@ -160,6 +160,7 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | {total} is over your {limit} budget | {total} आपके {limit} के बजट से ज़्यादा है | {total} మీ {limit} బడ్జెట్ కంటే ఎక్కువ |
 | {total} is above {limit}, so I ask twice | {total}, {limit} से ज़्यादा है, इसलिए मैं दो बार पूछता हूँ | {total}, {limit} కంటే ఎక్కువ, కాబట్టి రెండుసార్లు అడుగుతాను |
 | Yes, order for {total} | हाँ, {total} में ऑर्डर करो | అవును, {total}కి ఆర్డర్ చేయి |
+| {passed} of {total} checks passed | {total} में से {passed} जाँच सही | {total}లో {passed} తనిఖీలు సరిపోయాయి |
 | Checking the new bill | नया बिल जाँच रहा हूँ | కొత్త బిల్లు తనిఖీ చేస్తున్నాను |
 | Nothing is ordered yet. | अभी कुछ ऑर्डर नहीं हुआ। | ఇంకా ఏమీ ఆర్డర్ కాలేదు. |
 | Order it anyway? | फिर भी ऑर्डर करूँ? | అయినా ఆర్డర్ చేయనా? |
@@ -398,6 +399,15 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | Cancelled | रद्द | రద్దయింది |
 | Nothing will be cooked. | कुछ नहीं पकेगा। | ఏమీ వండరు. |
 | A simulated kitchen, faster than real life. | यह नकली रसोई है, असल से तेज़। | ఇది అనుకరణ వంటగది, నిజం కంటే వేగంగా నడుస్తుంది. |
+| Middle of {city} | {city} का बीच | {city} మధ్య భాగం |
+| Direct line, not the road. Simulated ride. | सीधी रेखा, सड़क नहीं। नकली सफ़र। | నేరుగా ఉన్న గీత, రోడ్డు కాదు. అనుకరణ ప్రయాణం. |
+| Why {minutes} minutes | {minutes} मिनट क्यों | {minutes} నిమిషాలు ఎందుకు |
+| {minutes} min cooking | {minutes} मिनट पकने में | వండడానికి {minutes} నిమి. |
+| {minutes} min on the way, {km} km | {minutes} मिनट रास्ते में, {km} कि.मी. | దారిలో {minutes} నిమి., {km} కి.మీ. |
+| Shown faster than real life: {eta} minutes in {shown}. | असल से तेज़ दिखाया है: {eta} मिनट {shown} में। | నిజం కంటే వేగంగా చూపిస్తున్నాం: {eta} నిమిషాలు {shown}లో. |
+| {status}: {km} km, {minutes} min left. | {status}: {km} कि.मी., {minutes} मिनट बाकी। | {status}: {km} కి.మీ., {minutes} నిమి. మిగిలాయి. |
+| Order route map | ऑर्डर का नक्शा | ఆర్డర్ మార్గం మ్యాప్ |
+| {km} km | {km} कि.मी. | {km} కి.మీ. |
 | {total}, what you ordered | {total}, आपने क्या मँगाया | {total}, మీరు ఆర్డర్ చేసినవి |
 | Order number {id} | ऑर्डर नंबर {id} | ఆర్డర్ నంబర్ {id} |
 | Order something else | कुछ और मँगाओ | ఇంకేదైనా ఆర్డర్ చేయి |

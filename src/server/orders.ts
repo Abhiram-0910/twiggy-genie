@@ -52,7 +52,7 @@ export async function wayOfOrder(userId: string, orderId: string): Promise<Resul
   const places = kitchen && destination ? { kitchen: { lat: kitchen.lat, lng: kitchen.lng }, destination } : null;
   const track = trackAt({
     order_id: row.id, placed_at: row.placed_at.toISOString(), cancelled_at: row.cancelled_at?.toISOString() ?? null,
-    kitchen_name: restaurant.name, places, ...delivery,
+    kitchen_name: restaurant.name, city: restaurant.city, places, ...delivery,
   }, new Date());
   return { ok: true, track };
 }

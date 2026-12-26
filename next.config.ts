@@ -8,8 +8,9 @@ const contentSecurityPolicy = [
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
-  // The voice: the browser talks to the Live API of Google directly.
-  "connect-src 'self' wss://generativelanguage.googleapis.com",
+  "worker-src 'self'",
+  // The browser itself talks to two others: Google's Live API for the voice, and OpenFreeMap for the map of an order.
+  "connect-src 'self' wss://generativelanguage.googleapis.com https://tiles.openfreemap.org",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

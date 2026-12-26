@@ -7,6 +7,7 @@ import { refusalWords } from '@/components/lib/refusal-words';
 import { clockTime, isRunning, itemsLine, reachedAt, reachedLine, ROAD, rupees, statusWords } from '@/components/lib/words';
 import { Button } from '@/components/parts/Button';
 import { Icon, Tick } from '@/components/parts/Icon';
+import { Roll } from '@/components/parts/Roll';
 import type { Order } from '@/contract';
 import { Checks } from './Checks';
 
@@ -47,19 +48,26 @@ export function RoadSheet({ order, onAgain }: { order: Order; onAgain: () => voi
   const receipt = orders.receipts[order.order_id];
   return (
     <div className="part">
-      <p className="soft">{isRunning(order) && <i className="dot" />}{order.restaurant.name}, {clockTime(order.placed_at, t)}</p>
-      <StatusWord order={order} />
-      {at >= 0 && <Progress order={order} />}
-      {at >= 0 && <ul className="road scroll">{ROAD.map(({ status, word }, i) => <li key={status} className={i <= at ? 'on' : ''}><Tick on={i <= at} />{t(word)}<time>{reachedAt(order, status, t)}</time></li>)}</ul>}
-      <p className="road-says">{statusWords(order.status, t).says}</p>
-      <p className="soft">{t('A simulated kitchen, faster than real life.')}</p>
-      <details className="fold">
-        <summary><Icon name="bill" />{t('{total}, what you ordered', { total: rupees(order.total) })}<Icon name="down" /></summary>
-        <p className="soft">{itemsLine(order.items)}<br />{t('Order number {id}', { id: order.order_id })}<br />{reachedLine(order, t)}</p>
-        {receipt && <Checks receipt={receipt} />}
-      </details>
-      {orders.cancelRefusal && <p className="f-problem" role="alert">{refusalWords(orders.cancelRefusal, t)}</p>}
-      <div className="foot">{order.can_cancel ? <CancelButton key={order.order_id} order={order} /> : <Button className="firm wide" onClick={onAgain}>{t('Order something else')}</Button>}</div>
+      <div className="sheet-scroll">
+        <p className="soft">{isRunning(order) && <i className="dot" />}{order.restaurant.name}, {clockTime(order.placed_at, t)}</p>
+        <StatusWord order={order} />
+        {at >= 0 && <Progress order={order} />}
+        {at >= 0 && <ul className="road scroll">{ROAD.map(({ status, word }, i) => <li key={status} className={i <= at ? 'on' : ''}><Tick on={i <= at} />{t(word)}<time>{reachedAt(order, status, t)}</time></li>)}</ul>}
+        <p className="road-says">{statusWords(order.status, t).says}</p>
+        <p className="soft">{t('A simulated kitchen, faster than real life.')}</p>
+        <details className="fold">
+          <summary><Icon name="bill" />{t('{total}, what you ordered', { total: rupees(order.total) })}<Icon name="down" /></summary>
+          <p className="soft">{itemsLine(order.items)}<br />{t('Order number {id}', { id: order.order_id })}<br />{reachedLine(order, t)}</p>
+          {receipt && <Checks receipt={receipt} />}
+        </details>
+        {orders.cancelRefusal && <p className="f-problem" role="alert">{refusalWords(orders.cancelRefusal, t)}</p>}
+      </div>
+      <div className="foot">
+        <div className="low-bar">
+          <div className="low-only low-meta"><div className="low-total"><Roll>{rupees(order.total)}</Roll></div></div>
+          {order.can_cancel ? <CancelButton key={order.order_id} order={order} /> : <Button className="firm wide" onClick={onAgain}>{t('Order something else')}</Button>}
+        </div>
+      </div>
     </div>
   );
 }

@@ -27,7 +27,7 @@ Without the chat, and without any model key: open [Browse](https://twiggy-genie-
 | M6 Evals | All 40 sample intents and 8 longer conversations, end to end. | `evals` | [Eval results](#eval-results) |
 | G1 Streaming and tool trace | The answer comes word by word. Each tool call is one readable line, and no key or id of a bill is in it. | `src/agent/toolbox.ts`, `src/components/order/Steps.tsx` | `/order`, the small line under each answer |
 | G2 The usual | The dishes you order most, checked against today's rules. After a single order it is that one, called "last time". | `src/server/suggestions.ts` | Order once, then type `my usual` |
-| G3 Live tracking | The status is pushed by the server (SSE). On the page it only goes forward. | `src/server/order-stream.ts` | `/order` after an order, `/orders` |
+| G3 Live tracking | The status is pushed by the server (SSE). On the page it only goes forward. A map shows the kitchen, the destination and why it takes that long. The ride on it is simulated, along a direct line. | `src/server/order-stream.ts`, `src/domain/track.ts`, `src/components/track` | `/order` after an order, `/orders` |
 
 ## The bonus features
 
@@ -276,4 +276,4 @@ The last answer is intent 33: [the whole story with dates and commits](ARCHITECT
 
 The code is public so that it can be read, reviewed and run for evaluation. It is not open source: any other use needs written permission. [LICENSE](LICENSE)
 
-Restaurants, dishes and sample intents belong to AccioJob, who gave them out for India AI Open. The fonts are [Archivo](https://fonts.google.com/specimen/Archivo), [Noto Sans Devanagari](https://fonts.google.com/noto/specimen/Noto+Sans+Devanagari) and [Noto Sans Telugu](https://fonts.google.com/noto/specimen/Noto+Sans+Telugu), all under the SIL Open Font License 1.1. The packages in the app keep their own licences, mostly MIT and Apache-2.0: [the full list with the texts](docs/third-party-licences.md), made by `npm run licences`.
+Restaurants, dishes and sample intents belong to AccioJob, who gave them out for India AI Open. The fonts are [Archivo](https://fonts.google.com/specimen/Archivo), [Noto Sans Devanagari](https://fonts.google.com/noto/specimen/Noto+Sans+Devanagari) and [Noto Sans Telugu](https://fonts.google.com/noto/specimen/Noto+Sans+Telugu), all under the SIL Open Font License 1.1. The map comes from [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). The packages in the app keep their own licences, mostly MIT and Apache-2.0: [the full list with the texts](docs/third-party-licences.md), made by `npm run licences`.

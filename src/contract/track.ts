@@ -16,6 +16,8 @@ export const trackSchema = progressSchema.extend({
   /** The clock of the server when it answered. The page counts on from here, because its own clock may be wrong. */
   as_of: z.iso.datetime(),
   kitchen_name: z.string(),
+  /** Of the kitchen, so of this order. The city of the profile may be another one by now. */
+  city: z.string(),
   /** Null: no map. The order is cancelled, or it is older than this field. */
   places: z.object({ kitchen: placeSchema, destination: placeSchema }).nullable(),
   ...deliverySchema.shape,
@@ -34,4 +36,4 @@ export const trackSchema = progressSchema.extend({
 
 export type Track = z.infer<typeof trackSchema>;
 /** What is fixed when the order is placed or cancelled. All the rest follows from the clock. */
-export type TrackedOrder = Pick<Track, 'order_id' | 'placed_at' | 'cancelled_at' | 'kitchen_name' | 'places' | keyof z.infer<typeof deliverySchema>>;
+export type TrackedOrder = Pick<Track, 'order_id' | 'placed_at' | 'cancelled_at' | 'kitchen_name' | 'city' | 'places' | keyof z.infer<typeof deliverySchema>>;

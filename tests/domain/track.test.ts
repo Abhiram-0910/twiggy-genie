@@ -5,7 +5,7 @@ import { trackAt } from '@/domain/track';
 const placed_at = '2026-12-22T12:00:00.000Z';
 const at = (seconds: number) => new Date(Date.parse(placed_at) + seconds * 1000);
 const ORDER: TrackedOrder = {
-  order_id: 'ord_1', placed_at, cancelled_at: null, kitchen_name: 'Dosa Junction 7', address: 'MG Road',
+  order_id: 'ord_1', placed_at, cancelled_at: null, kitchen_name: 'Dosa Junction 7', city: 'Bengaluru', address: 'MG Road',
   eta_minutes: 39, prep_minutes: 18, travel_minutes: 21, distance_km: 6.6, measured_to: 'address',
   places: { kitchen: { lat: 12.9, lng: 77.6 }, destination: { lat: 12.95, lng: 77.64 } },
 };

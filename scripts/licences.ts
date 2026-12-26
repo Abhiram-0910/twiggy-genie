@@ -44,7 +44,11 @@ ${packages.length} packages: ${kinds.map(([licence, list]) => `${list!.length} $
 | --- | --- | --- |
 ${packages.map(({ name, version, licence }) => `| ${name} | ${version} | ${licence} |`).join('\n')}
 
-${missing.length ? `Without a licence file of their own in the package: ${[...new Set(missing)].sort().join(', ')}.\n\n` : ''}## The texts
+${missing.length ? `Without a licence file of their own in the package: ${[...new Set(missing)].sort().join(', ')}.\n\n` : ''}## The map of an order
+
+The map is drawn by MapLibre GL JS, which is in the list above. Its pictures are no package: the browser loads them from [OpenFreeMap](https://openfreemap.org) while an order is open. The scheme of the tiles is [OpenMapTiles](https://www.openmaptiles.org/), the data is from [OpenStreetMap](https://www.openstreetmap.org/copyright), under the Open Database License. Their credit line stands on the map. OpenFreeMap is free, without a key and without a promise to stay ([terms](https://openfreemap.org/tos/)); without it the app draws the way itself.
+
+## The texts
 
 ${[...texts].sort((a, b) => b[1].length - a[1].length || a[1][0]!.localeCompare(b[1][0]!, 'en')).map(([text, names]) => `### ${names.join(', ')}\n\n~~~text\n${text}\n~~~`).join('\n\n')}
 `;

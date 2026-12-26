@@ -59,6 +59,7 @@ it('does not move a running order when the profile changes', async () => {
   const before = (await track(order_id, token)).body.track;
   await saveProfile(id, { ...PROFILE, city: 'Pune', address: { text: 'Pune', lat: 18.5, lng: 73.8 } });
   expect((await track(order_id, token)).body.track).toMatchObject({ places: before.places, address: HOME.text, eta_minutes: before.eta_minutes });
+  expect((await track(order_id, token)).body.track.city).toBe('Bengaluru'); // the page names it: "Middle of Bengaluru"
 });
 
 it('has only the times for an order from before, and no places for a cancelled one', async () => {

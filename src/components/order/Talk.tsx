@@ -8,6 +8,8 @@ import { useWords } from '@/components/lib/use-language';
 import { langOf, type Sentence } from '@/components/words';
 import { Genie } from '@/components/parts/Genie';
 import { Icon } from '@/components/parts/Icon';
+import { OrderMap } from '@/components/track/OrderMap';
+import { useTrack } from '@/components/track/use-track';
 import { DishCard } from './DishCard';
 import { NothingFits, Problems } from './Notices';
 import { Steps } from './Steps';
@@ -44,6 +46,9 @@ export function Talk({ view, voice }: TalkProps) {
   const answer = turn?.answer;
   const search = answer?.searches.at(-1)?.result;
   const placed = view.state === 'placed';
+  const trackOrder = placed && view.order && view.order.status !== 'CANCELLED' ? view.order : null;
+  const trackState = useTrack(trackOrder);
+  const hasMap = Boolean(trackOrder && trackState.track?.places && trackState.track.status !== 'CANCELLED');
   const byHand = hand.says !== null;
   // The server explains an answer that the model broke off. This one was lost on its way, or stopped by the user.
   const said = answer?.half && !chat.isBusy && !chat.error ? `${answer.text}\n${t(NO_END)}` : answer?.text;
@@ -53,7 +58,7 @@ export function Talk({ view, voice }: TalkProps) {
   const checked = search?.counts[0]?.dishes_left;
   const nothing = search?.fitting_dishes === 0 && !view.bill;
   const bare = placed || nothing || dishes.length === 0;
-  const alone = bare && says.length < 200 && !open; // a long answer and the list of steps need the place of the figure
+  const alone = bare && says.length < 200 && !open && !hasMap; // a long answer, steps or the map take the place of the figure
   const turnKey = `${turn?.id ?? 'hand'}:${says.length}`;
   const expanded = expandedTurn === turnKey;
   const hasSteps = Boolean(answer && answer.steps.length > 0);
@@ -117,6 +122,7 @@ export function Talk({ view, voice }: TalkProps) {
         </div>
       )}
       {alone && <Genie className={`after ${placed ? 'comes' : ''}`} happy={placed && view.order?.status !== 'CANCELLED'} />}
+      {hasMap && trackOrder && <OrderMap order={trackOrder} trackState={trackState} />}
       {!bare && !expanded && (
         <div className="fan" role="group" aria-label={t('Dishes that fit')}>
           {dishes.map((dish) => <DishCard key={dish.dish_id} dish={dish} onBill={onBill.has(dish.dish_id)} busy={cart.busy?.dishId === dish.dish_id} onAdd={() => void hand.add(dish)} />)}

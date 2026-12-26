@@ -1,0 +1,116 @@
+/* Order route map and two-part ETA bar. */
+.track-card {
+  display: flex; flex-direction: column; flex: 1 1 0; min-height: 14rem; min-width: 0;
+  background: var(--night-1); border: 1px solid var(--edge); border-radius: var(--r-card);
+  overflow: hidden;
+}
+.track-card.compact { flex: none; min-height: 0; }
+.track-card.compact .track-stage { min-height: 12.5rem; height: 14rem; flex: none; }
+.stack:has(.track-card) { display: flex; flex-direction: column; }
+.stack:has(.track-card) > * { flex: none; }
+
+.track-stage {
+  position: relative; flex: 1 1 0; min-height: 9rem; background: var(--night); overflow: hidden;
+}
+.track-canvas, .track-map-box, .track-svg {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+}
+.track-svg { display: block; }
+
+/* Pins and tiffin marker */
+.ml-pin, .track-pin {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: .2rem;
+  pointer-events: none;
+}
+.track-pin { position: absolute; translate: -50% -50%; z-index: 2; }
+.ml-dot {
+  width: .85rem; height: .85rem; border-radius: 50%; border: 2px solid var(--night);
+  background: var(--chalk); box-shadow: 0 2px 6px var(--shade);
+}
+.ml-dot-kitchen { background: var(--turmeric); }
+.track-card[data-status=DELIVERED] .ml-dot-dest { background: var(--leaf-night); }
+
+.track-badge {
+  background: var(--night-1); color: var(--chalk); border: 1px solid var(--field-edge);
+  border-radius: 99rem; padding: .15rem .55rem; font-size: .875rem; font-weight: 650;
+  line-height: 1.2; white-space: nowrap; max-width: 11rem; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 2px 8px var(--shade);
+}
+.track-cook-pill {
+  background: var(--tint); color: var(--tint-text); border-radius: 99rem;
+  padding: .1rem .5rem; font-size: .875rem; font-weight: 700; line-height: 1.2; white-space: nowrap;
+}
+
+.track-tiffin-pin { position: absolute; translate: -50% -50%; z-index: 3; pointer-events: none; }
+.ml-tiffin { pointer-events: none; z-index: 6; }
+.tiffin-svg { filter: drop-shadow(0 3px 8px var(--shade)); }
+.tiffin-svg.moving { transition: transform 150ms var(--out); }
+
+.track-overlay-top { position: absolute; top: .5rem; left: .6rem; right: .6rem; z-index: 4; pointer-events: none; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.track-pill {
+  display: inline-block; background: var(--night-1); color: var(--chalk); border: 1px solid var(--edge);
+  border-radius: 99rem; padding: .15rem .6rem; font-size: .875rem; font-weight: 650;
+}
+.track-overlay-bottom {
+  position: absolute; left: .65rem; bottom: .5rem; z-index: 4; pointer-events: none; max-width: calc(100% - 1.3rem);
+}
+.track-line-note {
+  display: inline-block; background: color-mix(in srgb, var(--night) 88%, transparent);
+  color: var(--ash); padding: .15rem .55rem; border-radius: .5rem;
+  font-size: .875rem; line-height: 1.25;
+}
+
+/* Keep MapLibre attribution visible, dark-styled, and >= 14px so it passes accessibility & faults checks. */
+.track-card .maplibregl-ctrl-bottom-right { z-index: 5; }
+.track-card .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--night) 88%, transparent);
+  color: var(--ash); font-size: .875rem; line-height: 1.25; padding: .18rem .5rem;
+  border-radius: .4rem 0 0 0; margin: 0;
+}
+.track-card .maplibregl-ctrl.maplibregl-ctrl-attrib a { color: var(--chalk); text-decoration: underline; }
+.track-card .maplibregl-ctrl-bottom-left,
+.track-card .maplibregl-ctrl-top-right { z-index: 4; }
+
+/* Why X minutes two-part breakdown */
+.track-why {
+  flex: none; display: grid; gap: .4rem; padding: .65rem .85rem .75rem;
+  border-top: 1px solid var(--edge); background: var(--night-1);
+}
+.track-why-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem .75rem;
+}
+.track-why-head b { font-size: 1rem; font-weight: 700; }
+.track-why-head .soft { font-size: .875rem; }
+
+.track-bar {
+  display: flex; gap: .3rem; height: .6rem; width: 100%;
+}
+.track-seg {
+  min-width: 1.5rem; height: 100%; border-radius: 99rem; background: var(--night-3); overflow: hidden;
+}
+.track-seg i {
+  display: block; width: 100%; height: 100%; transform-origin: 0 50%;
+  transition: transform 200ms var(--out);
+}
+.track-seg-cook i { background: var(--turmeric); }
+.track-seg-way i { background: var(--masala); }
+
+.track-parts {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .75rem;
+  font-size: .875rem; color: var(--ash); font-weight: 550;
+}
+
+@container stage (max-height: 360px) {
+  .track-card { min-height: 11.5rem; }
+  .track-stage { min-height: 6.5rem; }
+  .track-why { padding: .45rem .7rem .55rem; gap: .3rem; }
+}
+
+@media (max-height: 340px) {
+  .track-card { flex: none; min-height: 12rem; }
+  .track-stage { min-height: 7rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-seg i, .tiffin-svg.moving { transition: none !important; }
+}

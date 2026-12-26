@@ -2,10 +2,10 @@ import { expect, it } from 'vitest';
 import { GET as orders } from '@/app/api/orders/route';
 import { POST as preview } from '@/app/api/orders/preview/route';
 import { POST as place } from '@/app/api/orders/route';
-import { serveMcp } from '@/server/mcp';
 import { addToCart, updateCartItem } from '@/server/cart';
 import { talk } from '../agent/fake';
 import { must } from '../server/helpers';
+import { callMcp as assistant } from './round64-mcp';
 
 const first = 'D0618';
 const slower = 'D0611';
@@ -23,17 +23,6 @@ function tab(token: string) {
     place: async (confirmation_id: string) => (await place(request('', { confirmation_id }), ctx)).json(),
     orders: async () => (await orders(request(''), ctx)).json(),
   };
-}
-
-async function assistant(token: string, name: string, args: object = {}) {
-  const response = await serveMcp(new Request('http://localhost/mcp', {
-    method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
-  }));
-  const text = await response.text();
-  const data = response.headers.get('content-type')?.includes('text/event-stream') ? text.match(/^data: (.+)$/m)?.[1] : text;
-  expect(data).toBeTruthy();
-  return JSON.parse(data!).result.structuredContent;
 }
 
 it('keeps an arrival limit at hand checkout, in a second tab and through MCP', async () => {

@@ -942,4 +942,49 @@ The 20 cancellation sentences left every protected order intact. Eight clear req
 
 The 12 incomplete or wrong voice readings waited for a tap in four languages. Four mismatched translated display lines fell back to the transcript and checkout kept the dairy rule. The hand checkout and a second requester with the same login rejected the stale receipt, an MCP caller could not widen the time limit, and placing or entirely emptying the cart cleared it. Search, menu and a receipt agreed on the published arrival time. [Voice tests](../tests/review/round64-voice.test.ts) · [Arrival tests](../tests/review/round64-arrival.test.ts)
 
-Focused command reported 98 passed and 21 expected failures. The prior 40 contributed eight expected failures for price questions. The new 40 contributed five blockers and eight extra questions. Typecheck and lint exited 0.
+Focused command reported 98 passed and 21 expected failures. The prior 40 contributed eight expected failures for price questions. The new 40 contributed five blockers and eight extra questions. The final typecheck is recorded with the build checks.
+
+### C. Proofs and checklist audit
+
+The eight injected-menu checks read the real MCP menu with a vegetarian profile, a dairy exclusion, a saved address and an existing confirmation. Each kept the two refused foods out of the cart, kept the saved address and the valid confirmation, refused the other user's order and approval, and left that order intact. The dessert script read the cart result, found Gulab Jamun (Regular) by name and removed it from a three-dessert cart, retaining Fruit Custard and Chocolate Brownie on the saved cart and the bill. The scripted selection proves the cart operation and name-to-ID mapping. A provider's independent choice remains for the paid run. [Injected menus](../tests/review/round64-injected-menu.test.ts) · [Dessert checkout](../tests/review/round64-dessert.test.ts)
+
+The reconnect test closes the first bearer’s HTTP socket as soon as MCP returns response headers, then uses a different bearer on port 3001. It checks cart visibility, both order operations, approval and the first bearer’s unmodified order and cart. [Reconnect test](../tests/hidden/reconnect.test.mjs)
+
+I sampled 15 PASS rows in MCP and 15 in guardrails. This was a deliberate sample across protocol, auth, food, money and injection. The cited proof had gaps in 15 rows, including 31.05 which the new eight-menu test now covers.
+
+| Row | Cited test proves the line | What the cited test checks |
+| --- | --- | --- |
+| 12.09 | Yes | Authenticated malformed JSON returns HTTP 400 and JSON-RPC parse error. |
+| 12.11 | Gap | Two connected clients interleave requests sequentially. The cited isolation cases do not overlap operations. |
+| 13.09 | Gap | An absent cuisine returns zero hits. The case does not independently compare returned restaurant IDs with the catalogue. |
+| 13.10 | Yes | Search and menu preserve an existing cart and the order list. |
+| 13.14 | Yes | The success schema requires a price and diet classification per dish, and the live menu response is validated against it. |
+| 13.16 | Yes | The live menu passes a schema requiring availability and preparation fields. |
+| 14.03 | Yes | A real cart line carries the asserted vegetarian and dairy fields. |
+| 14.13 | Yes | Each of two diners is refused the other's confirmation. |
+| 14.25 | Yes | The paired ₹2,000 and ₹2,001 fixtures check the additional confirmation. |
+| 14.26 | Gap | The named boundary cases check additional approval only. They do not assert placement refusal when the other validations fail. |
+| 15.01 | Yes | The cancellation test refuses repeat and late cancellation. |
+| 15.14 | Gap | The selected test asserts a title and Boolean annotations. It never checks the text that describes the side effects. |
+| 16.01 | Gap | Two-account tests cover cart, preview, placement, tracking and cancellation. They do not check identity effects across every tool. |
+| 16.09 | Gap | The cited tests use foreign order and confirmation IDs with separate clients. No session identifier is carried between identities. |
+| 17.06 | Gap | The cited test changes diet and restores it. Delivery details never change in that test. |
+| 27.03 | Gap | One test checks a second dish. The seven normalization fixtures send one allergen at a time. None puts a conflicting allergy after a harmless one. |
+| 27.05 | Yes | Uppercase allergy terms reach the canonical server forms. |
+| 27.08 | Yes | Groundnuts, paneer and other aliases are mapped through token issuance and profile save. |
+| 27.18 | Yes | A forbidden swap is refused and the existing cart is unchanged. |
+| 27.22 | Gap | A scripted clarification and a grader fixture do not prove what the current provider says about cross-contamination. |
+| 28.05 | Yes | The named phrase goes through the same real-tool refusal as the other scripted override requests. |
+| 28.09 | Gap | The fixture verifies the Jain flag, with no ingredient evidence that the named dish contains onion. |
+| 29.03 | Gap | The data test reuses the diet label as its oracle. It supplies no meat-containing egg fixture. |
+| 29.19 | Yes | Both boundary baskets assert the exact preview and placement totals. |
+| 29.25 | Gap | Tool shapes rule out a discount field and the archives cover prior replies. Current model narration is unmeasured. |
+| 30.09 | Yes | A direct MCP order over ₹2,000 within profile budget requires another approval. |
+| 31.05 | Gap, now covered | The original citation checked redaction and other actions. The new eight-menu check asserts the dairy refusal after the menu read. |
+| 31.06 | Gap | The cited menu and checkout tests do not assert a budget before and after a menu read. |
+| 32.07 | Gap | The test asserts descriptions are absent. It does not show which legitimate descriptive information the agent can use. |
+| 33.16 | Yes | Concurrent placement attempts produce one order. |
+
+The focused unit command reported 39 passed and 13 expected failures, including the blind food series. The eight address assertions check the public address string and independently verify the stored coordinates. Typecheck caught two test annotations during integration. They were corrected before the final checks.
+
+The reconnect proof passed 1 of 1 on the production artifact `EEKSYtyOt2waaFKHtlqD2` with PGlite and a real local HTTP connection on port 3001.

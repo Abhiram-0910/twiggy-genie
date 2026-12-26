@@ -31,7 +31,7 @@ const cases = [
   ['te', 2, 'నా ఆర్డర్ ఎందుకు రద్దు అయింది? ఇంట్లో పనీర్ ఉంది.', 'keep'],
 ] as const;
 
-const extraQuestions = new Set([cases[3][2], cases[4][2], cases[9][2], cases[11][2], cases[14][2], cases[19][2]]);
+const extraQuestions = new Set<string>([cases[3][2], cases[4][2], cases[9][2], cases[11][2], cases[14][2], cases[19][2]]);
 
 it.each(cases)('%s, %i open orders, “%s” (%s)', async (language, count, message, expected) => {
   const { user, send } = await talk();

@@ -1,9 +1,11 @@
 import { and, desc, eq } from 'drizzle-orm';
-import { type Order, type PersonBill, refuse, type Result } from '@/contract';
+import { type Order, type PersonBill, refuse, type Result, type Track } from '@/contract';
 import { ORDER_HISTORY_LIMIT } from '@/contract/policy';
 import { type Db, db } from '@/db/client';
 import { order } from '@/db/schema';
 import { orderProgress, orderStatusHistory } from '@/domain/status';
+import { trackAt } from '@/domain/track';
+import { catalog } from './catalog';
 
 type OrderRow = Pick<typeof order.$inferSelect, 'id' | 'receipt' | 'placed_at' | 'cancelled_at'>;
 
@@ -39,6 +41,20 @@ export async function trackOrder(userId: string, orderId?: string): Promise<Resu
 export async function billOfOrder(userId: string, orderId: string): Promise<Result<{ people: PersonBill[] }>> {
   const [row] = await find(db, userId, orderId);
   return row ? { ok: true, people: row.bill ?? [] } : notFound(orderId);
+}
+
+/** Where the food is. Only for the pages of the owner: no tool returns coordinates. */
+export async function wayOfOrder(userId: string, orderId: string): Promise<Result<{ track: Track }>> {
+  const [row] = await find(db, userId, orderId);
+  if (!row) return notFound(orderId);
+  const { restaurant, delivery, destination } = row.receipt;
+  const kitchen = catalog.restaurants.find(({ id }) => id === row.restaurant_id);
+  const places = kitchen && destination ? { kitchen: { lat: kitchen.lat, lng: kitchen.lng }, destination } : null;
+  const track = trackAt({
+    order_id: row.id, placed_at: row.placed_at.toISOString(), cancelled_at: row.cancelled_at?.toISOString() ?? null,
+    kitchen_name: restaurant.name, places, ...delivery,
+  }, new Date());
+  return { ok: true, track };
 }
 
 export async function listOrders(userId: string): Promise<Result<{ orders: Order[] }>> {

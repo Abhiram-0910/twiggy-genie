@@ -3,11 +3,14 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { ModelMessage } from 'ai';
 import type { ChatState } from '@/agent/state';
-import type { Allergen, City, Diet, Dish, PersonBill, Receipt, Restaurant } from '@/contract';
+import type { Allergen, City, Diet, Dish, PersonBill, Point, Receipt, Restaurant } from '@/contract';
 import type { StoredRules } from '@/domain/guard';
 import { user } from './auth-schema';
 
 export * from './auth-schema';
+
+/** `destination` is only for the map of the owner, so it is not part of the published receipt. Orders from before 26 Dec 2026 have none. */
+type StoredReceipt = Receipt & { destination?: Point };
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
 const userId = () => text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' });
@@ -125,7 +128,7 @@ export const order = pgTable('order', {
   /** Unique: even if all code above failed, one confirmation cannot give two orders. */
   confirmation_hash: text('confirmation_hash').notNull().unique(),
   /** The receipt of that moment with its lines and prices; later changes to a dish do not touch it. */
-  receipt: jsonb('receipt').$type<Receipt>().notNull(),
+  receipt: jsonb('receipt').$type<StoredReceipt>().notNull(),
   /** Only for a group order: who had what, with the names of the friends. Never part of a tool result. */
   bill: jsonb('bill').$type<PersonBill[]>(),
   placed_at: at('placed_at').notNull(),

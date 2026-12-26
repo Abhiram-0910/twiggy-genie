@@ -135,6 +135,7 @@ answers are JSON with the same shapes as the tools: `{ ok: true, ...facts }` or 
 | `POST /api/orders` | as `place_order` | `Order` |
 | `GET /api/orders` | | `{ ok, orders: Order[] }`, newest first, at most 50 |
 | `GET /api/orders/{id}` | | `Order` |
+| `GET /api/orders/{id}/track` | | `{ track: Track }`, see `src/contract/track.ts` |
 | `POST /api/orders/{id}/cancel` | | `Order` |
 | `GET /api/orders/{id}/stream` | | server-sent events, see `docs/agent-contract.md` |
 | `POST /api/chat` | `{ id, message, receipt_id? }` | a stream, see `docs/agent-contract.md` |

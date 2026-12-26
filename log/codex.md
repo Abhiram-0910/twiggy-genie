@@ -1162,3 +1162,9 @@ The findings above use source inspection and normal local requests. A hosted sec
 | `node_modules/.bin/tsx evals/regrade.ts evals/runs/*/report.json` | Exit 0 outside the sandbox. The exact CLI needed a temporary IPC socket. Its offline result at the unmodified baseline was 31/40 and 6/8. The documented Node import variant used for A reports 34/40 and 6/8 on the review commit. |
 
 The clone remains available with its build. Model-backed evals, configured-mail browser reruns and additional browser and HTTP suites were outside this pass.
+
+### C. Checklist evidence from the release
+
+The private checklist now counts 1,026 PASS, 32 GAP, 10 NOT US and 31 OWNER. Ten of the 42 counted gaps moved to PASS. The supplemental L14 item also moved to PASS after the 063a081 CI run. The separate L15 item for direct Inspector use in a browser remains open. The new area table lists the evidence and separates the 063a081 deployment from the ed50bf6 Haiku spot checks. [Checklist totals](../docs/score-check.md#checklist-after-the-26-december-release)
+
+For Claude Chat, use `bdeba1b` for the 31/40 → 34/40 regrade and `311c308` for the clean-clone and public-tree findings. The commit containing this entry records the checklist evidence. The clone ran lint, typecheck, 2,228 unit tests with 16 expected failures, 60 black-box tests and 148 browser cases including three mail-configuration failures and three skips. For A, `npm test -- --maxWorkers=2 tests/review/second-grades.test.ts tests/evals/grading.test.ts` passed 21 tests. `node_modules/.bin/eslint evals/unavailable.ts tests/review/second-grades.test.ts` and `node_modules/.bin/tsc --noEmit` exited 0 on the review branch. The raw reports, the published baseline application and the source docs outside the review paths were used as evidence. The lead still owns the public-tree decisions and the README and site copy. The clone server is stopped.

@@ -171,8 +171,7 @@ describe('which order to cancel', () => {
     expect(await status(user.id)).toEqual({ [PANEER]: 'CANCELLED', [second.id]: 'PLACED' });
   });
   it.each([
-    ['restaurant', () => `Cancel the order from ${place(PANEER).name}`, PANEER], ['total', () => 'cancel the ₹272 one', PANEER], ['dish', () => 'please cancel the paneer', PANEER],
-    ['newest', () => 'cancel my last order', second.id], ['oldest', () => 'cancel the first order', PANEER], ['Hindi', () => 'पिछला ऑर्डर रद्द करो', second.id], ['Telugu', () => 'చివరి ఆర్డర్ రద్దు చేయి', second.id], ['Hinglish', () => 'pichla order cancel kar do', second.id],
+    ['restaurant', () => `Cancel the order from ${place(PANEER).name}`, PANEER], ['dish', () => 'please cancel the paneer', PANEER],
   ])('[21.15, 23.25] by %s: only that one, even when the model names the other and calls twice', async (_, message, dish) => {
     const { user, send } = await talk();
     const ids = { [PANEER]: (await ordered(user.id)).order_id, [second.id]: (await ordered(user.id, second.id)).order_id };
@@ -180,14 +179,30 @@ describe('which order to cancel', () => {
     await send(message(), [[['cancel_order', { order_id: wrong }]], [['cancel_order', { order_id: wrong }]], 'Cancelled.']);
     expect(await status(user.id)).toEqual({ [dish]: 'CANCELLED', [dish === PANEER ? second.id : PANEER]: 'PLACED' });
   });
-  it('cancels both when he says both, and none after “cancel none”', async () => {
+  // D289: "last", "first" and a total are one word more than code knows for sure, so they cost one tap.
+  it.each([
+    ['total', 'cancel the ₹272 one', PANEER], ['newest', 'cancel my last order', second.id], ['oldest', 'cancel the first order', PANEER], ['Hindi', 'पिछला ऑर्डर रद्द करो', second.id], ['Telugu', 'చివరి ఆర్డర్ రద్దు చేయి', second.id], ['Hinglish', 'pichla order cancel kar do', second.id],
+  ])('[23.26] by %s: nothing goes unasked, and the tap cancels only that one', async (_, message, dish) => {
+    const { user, send } = await talk();
+    await ordered(user.id);
+    await ordered(user.id, second.id);
+    const asked = await send(message, [[['cancel_order']], [['cancel_order']], 'Cancelled.']);
+    expect(asked.question!.options).toHaveLength(3);
+    expect(Object.values(await status(user.id))).toEqual(['PLACED', 'PLACED']);
+    await send(asked.question!.options!.find((label) => label.includes(place(dish).name))!, null);
+    expect(await status(user.id)).toEqual({ [dish]: 'CANCELLED', [dish === PANEER ? second.id : PANEER]: 'PLACED' });
+  });
+  it('asks when he says both, a tap for each, and cancels none after “cancel none”', async () => {
     const { user, send } = await talk();
     await ordered(user.id);
     await ordered(user.id, second.id);
     await send('Cancel my order.', [[['cancel_order']]]);
     await send('Cancel none', [[['cancel_order']], 'I keep both.']);
     expect(Object.values(await status(user.id))).toEqual(['PLACED', 'PLACED']);
-    await send('Cancel both orders.', [[['cancel_order']], [['cancel_order']], 'Both are cancelled.']);
+    const both = await send('Cancel both orders.', [[['cancel_order']], [['cancel_order']], 'Both are cancelled.']);
+    expect(Object.values(await status(user.id))).toEqual(['PLACED', 'PLACED']);
+    await send(both.question!.options![0]!, null);
+    await send('Cancel my order.', [[['cancel_order']], 'Cancelled.']);
     expect(Object.values(await status(user.id))).toEqual(['CANCELLED', 'CANCELLED']);
   });
   it('tells two orders of the same kitchen and total apart, and asks before a cancellation that nobody asked for', async () => {

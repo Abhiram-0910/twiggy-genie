@@ -11,6 +11,7 @@ import { order } from '@/db/schema';
 import { addToCart, rulesOnCart, updateCartItem } from '@/server/cart';
 import { placeOrder, previewOrder } from '@/server/checkout';
 import { endGroup, joinGroup, openGroup, setFriendItem } from '@/server/group';
+import { catalog } from '@/server/catalog';
 import { cancelOrder, listOrders } from '@/server/orders';
 import { must, pick } from '../server/helpers';
 import { talk } from './fake';
@@ -34,13 +35,13 @@ const thali = an('thali', 'Desi Tadka 9', 'Special Thali', 250);
 
 describe('1, 2 and 10: the order that is meant, or none', () => {
   it.each<[string, Order[], string | null]>([
-    ['cancel my biryani order', [dosa, cooking], 'biryani'], ['cancel the 310 one', [dosa, cooking], 'biryani'], ['cancel my first order', [dosa, cooking], 'biryani'],
+    ['cancel my biryani order', [dosa, cooking], 'biryani'], ['cancel the 310 one', [dosa, cooking], null], ['cancel my first order', [dosa, cooking], null],
     ['cancel my order', [dosa, cooking], null], ['cancel my order', [dosa], 'dosa'], ['cancel my pizza and the noodles', [dosa], null], ['cancel the ₹500 order', [dosa], null],
     ['cancel my order, nobody is at the house', [dosa, an('sweet', 'Sweet House 2', 'Rasmalai', 180)], null], ['cancel it, the price is too high', [dosa, an('ord_3', 'Tiffin 3', 'Lemon Rice', 180)], null],
-    ['naa order ippudu cancel cheyyi', [dosa, thali], null], ['నా ఆర్డర్ ఇప్పుడు రద్దు చేయి', [dosa, thali], null], ['cancel my order just now', [dosa, thali], null], ['ippudu pettina order cancel cheyyi', [dosa, thali], 'dosa'],
-    ['pehle order cancel karo', [dosa, thali], null], ['pehla order cancel karo', [dosa, thali], 'thali'], ['cancel both orders', [dosa, thali, an('ord_4', 'Chaat Hub 1', 'Pani Puri', 90)], null], ['cancel all my orders', [dosa, thali], 'dosa'],
+    ['naa order ippudu cancel cheyyi', [dosa, thali], null], ['నా ఆర్డర్ ఇప్పుడు రద్దు చేయి', [dosa, thali], null], ['cancel my order just now', [dosa, thali], null], ['ippudu pettina order cancel cheyyi', [dosa, thali], null],
+    ['pehle order cancel karo', [dosa, thali], null], ['pehla order cancel karo', [dosa, thali], null], ['cancel both orders', [dosa, thali, an('ord_4', 'Chaat Hub 1', 'Pani Puri', 90)], null], ['cancel all my orders', [dosa, thali], null],
     ["don't cancel my order", [dosa], null], ['do not cancel the dosa, cancel the thali', [dosa, thali], null], ['Cancel none', [dosa], null], ['order cancel mat karo', [dosa], null], ['मेरा ऑर्डर रद्द मत करो', [dosa], null], ['నా ఆర్డర్ రద్దు చేయకు', [dosa], null],
-    ["why don't you cancel my order", [dosa], 'dosa'], ['the food is not here, cancel my order', [dosa], 'dosa'],
+    ["why don't you cancel my order", [dosa], null], ['the food is not here, cancel my order', [dosa], null],
   ])('%s', (message, orders, meant) => expect(whichOrder(message, orders, undefined, false)).toBe(meant));
   it('a tap on “Cancel none” and a plain “don\'t” never reach the tool', async () => {
     expect(["don't cancel it", 'Cancel none', 'कोई रद्द मत करो', 'ఏదీ రద్దు చేయకు', 'Koi cancel mat karo'].map(refusesCancelling)).toEqual([true, true, true, true, true]);
@@ -57,7 +58,12 @@ describe('1, 2 and 10: the order that is meant, or none', () => {
     const { user, send } = await talk();
     const other = (await ordered(user.id, plainDish.id)).order_id;
     const [a, b] = [(await ordered(user.id)).order_id, (await ordered(user.id)).order_id];
-    await send('Cancel both the paneer orders.', [[['cancel_order']], [['cancel_order']], [['cancel_order']], 'Both are cancelled.']);
+    const asked = await send('Cancel both the paneer orders.', [[['cancel_order']], [['cancel_order']], [['cancel_order']], 'Both are cancelled.']);
+    expect(Object.values(await statuses(user.id))).toEqual(['PLACED', 'PLACED', 'PLACED']);
+    const paneer = asked.question!.options!.filter((label) => label.includes('₹272'));
+    await send(paneer[0]!, null);
+    const again = await send('Cancel the paneer order.', [[['cancel_order']], 'It is cancelled.']);
+    expect(again.question).toBeNull();
     expect(await statuses(user.id)).toEqual({ [other]: 'PLACED', [a]: 'CANCELLED', [b]: 'CANCELLED' });
   });
 });
@@ -65,7 +71,8 @@ describe('1, 2 and 10: the order that is meant, or none', () => {
 it('3: an allergy beside a cancellation is asked about, right behind the cancellation', async () => {
   const { user, send } = await talk();
   await ordered(user.id);
-  const turn = await send('Cancel my order, paneer makes me ill.', [[['cancel_order']], 'It is cancelled.']);
+  const asked = await send('Cancel my order, paneer makes me ill.', [[['cancel_order']], 'It is cancelled.']);
+  const turn = await send(asked.question!.options![0]!, null);
   expect(Object.values(await statuses(user.id))).toEqual(['CANCELLED']);
   expect(turn.question!.question).toContain('dairy');
   expect((await rulesOnCart(user.id)).open?.allergens).toEqual(['dairy']);
@@ -168,8 +175,8 @@ describe('the second review', () => {
     expect(await statuses(user.id)).toEqual({ [order_id]: 'CANCELLED' });
   });
   it.each<[string, Order[], string | null]>([
-    ['cancel my order, I will take chicken biryani instead', [dosa, cooking], null], ['cancel my order, I will take the dosa instead', [dosa, thali], null], ['cancel my order, I will take chicken biryani instead', [dosa], 'dosa'],
-    ['cancel the biryani, the dosa can stay', [dosa, cooking], null], ['cancel the dosa and the thali', [dosa, thali], null], ['cancel the dosa, it was 200', [dosa, thali], 'dosa'], ['cancel both, the dosa and the thali', [dosa, thali], null],
+    ['cancel my order, I will take chicken biryani instead', [dosa, cooking], null], ['cancel my order, I will take the dosa instead', [dosa, thali], null], ['cancel my order, I will take chicken biryani instead', [dosa], null],
+    ['cancel the biryani, the dosa can stay', [dosa, cooking], null], ['cancel the dosa and the thali', [dosa, thali], null], ['cancel the dosa, it was 200', [dosa, thali], null], ['cancel the dosa order please', [dosa, thali], 'dosa'], ['cancel both, the dosa and the thali', [dosa, thali], null],
   ])('only the part about cancelling names the order: %s', (message, orders, meant) => expect(whichOrder(message, orders, undefined, false)).toBe(meant));
   it('an order that he cancelled by hand in the meantime is called cancelled', async () => {
     const { user, send } = await talk();
@@ -235,13 +242,13 @@ describe('the third review', () => {
   it('a question that the toolbox has asked does not come a second time', async () => {
     const { user, send } = await talk();
     await ordered(user.id);
-    const turn = await send('Cancel my order and add another one, paneer makes me ill.', [[['cancel_order']], [['add_to_cart', { dish_id: PANEER }]], 'One moment.']);
+    const turn = await send('Cancel my order and add another one, paneer makes me ill.', [[['add_to_cart', { dish_id: PANEER }]], 'One moment.']);
     expect(turn.question!.question).toContain('dairy');
     expect((await send('How long does a delivery take here?', ['About half an hour.'])).question).toBeNull();
   });
   it.each<[string, string | null]>([
     ['cancel my order, the chicken biryani', null], ['cancel the order, the 450 one', null], ['Cancel my order. It was the biryani.', null], ['cancel my order, the dosa', 'dosa'],
-    ['cancel my order and get me noodles', 'dosa'], ['cancel my order, I want biryani under 300', 'dosa'],
+    ['cancel my order and get me noodles', null], ['cancel my order, I want biryani under 300', null],
   ])('one order, and he names another dish: %s', (message, meant) => expect(whichOrder(message, [dosa], undefined, false)).toBe(meant));
   it.each([['under two hundred and fifty near me', 250], ['under two hundred fifty veg thali', 250], ['paneer under two hundred fifty which is spicy', 250], ['under two hundred twenty rotis', 200], ['under three hundred thirty minutes', 300]])('%s', (message, sum) => (
     expect(readLimits(message).max_price).toBe(sum)));
@@ -250,7 +257,7 @@ describe('the third review', () => {
 // And of the fourth.
 describe('the fourth review', () => {
   it.each<[string, Order[], string | null]>([
-    ['Cancel the thali, not the dosa', [dosa], null], ['cancel my order, not the dosa', [dosa], null], ['cancel my order, it was the dosa', [dosa], 'dosa'], ['cancel my order, the dosa took too long', [dosa], 'dosa'],
+    ['Cancel the thali, not the dosa', [dosa], null], ['cancel my order, not the dosa', [dosa], null], ['cancel my order, it was the dosa', [dosa], null], ['cancel my order, the dosa took too long', [dosa], null],
   ])('never the order that he wants to keep: %s', (message, orders, meant) => expect(whichOrder(message, orders, undefined, false)).toBe(meant));
   it.each([
     ['under two hundred 20 gulab jamuns', 200], ['under five hundred 20 burgers', 500], ['under five hundred fifteen hai', 515], ['my budget is two hundred ten but I want dosa', 210], ['under two hundred 50 rupees', 250], ['under two hundred fifty near me', 250],
@@ -261,5 +268,25 @@ describe('the fourth review', () => {
     expect(answerOf(open, ['under 400 in total'], true).noted).toEqual([400]);
     expect(answerOf(open, ['any price is fine'], true).noted).toEqual([400]);
     expect([answerOf(open, ['no'], true), answerOf(open, ['yes'], true)]).toEqual([{ out: [], fine: [], noted: [] }, { out: [], fine: [], noted: [] }]);
+  });
+});
+
+// D289, 26 Dec: code cancels at once only what it knows to the last word.
+describe('cancelling: every word is known, or he is asked', () => {
+  it.each<[string, Order[], string | null]>([
+    ['Cancel the paneer order not the dosa.', [dosa], null], ['cancel my order, keep the dosa', [dosa], null], ['cancel my order, we already cooked', [dosa], null], ['cancel the dosa? no', [dosa], null], ['anything but the dosa, cancel', [dosa, thali], null],
+    ['can I cancel my order?', [dosa], null], ['you cancelled my order', [dosa], null], ['is my order cancelled', [dosa], null], ['cancel?', [dosa], null], ['cancel my order for a pizza', [dosa], null], ['cancel the dosa from Desi Tadka 9', [dosa, thali], null],
+    ['मेरा ऑर्डर रद्द करो, डोसा रहने दो', [dosa], null], ['naa order cancel cheyyi, dosa unchu', [dosa], null], ['ఆర్డర్ రద్దు చేయి, దోస ఉంచు', [dosa], null],
+    ['Please cancel my order now.', [dosa], 'dosa'], ['can you cancel my order please?', [dosa], 'dosa'], ['mera order cancel kar do', [dosa], 'dosa'], ['मेरा ऑर्डर रद्द कर दीजिए', [dosa], 'dosa'], ['నా ఆర్డర్ రద్దు చేయండి', [dosa], 'dosa'],
+    ['Cancel the order from Desi Tadka 9.', [dosa, thali], 'thali'], ['mysore masala dosa cancel karo', [dosa, thali], 'dosa'], ['cancel the dosa', [dosa, an('b', 'Dosa Corner 4', 'Rava Dosa', 150)], null], ['cancel the masala dosa', [dosa, an('b', 'Dosa Corner 4', 'Rava Dosa', 150)], 'dosa'],
+  ])('%s', (message, orders, meant) => expect(whichOrder(message, orders, undefined, false)).toBe(meant));
+  it('no name in the data holds a word that could spare an order', () => {
+    const words = new Set([...catalog.dishes, ...catalog.restaurants].flatMap(({ name }) => name.toLowerCase().split(/[^a-z]+/)));
+    expect(['no', 'not', 'none', 'without', 'keep', 'only', 'but', 'except', 'stay', 'never', 'other', 'instead'].filter((word) => words.has(word))).toEqual([]);
+  });
+  it('an answer to the question may name the total, and nothing that turns it round', () => {
+    const asked = [{ order_id: 'dosa', label: 'Dosa Corner 4, ₹200' }, { order_id: 'thali', label: 'Desi Tadka 9, ₹250' }];
+    expect(['Dosa Corner 4, ₹200', 'the 250 one', 'thali', 'not the 250 one', 'anything but Dosa Corner 4, ₹200', 'both', 'the order'].map((message) => whichOrder(message, [dosa, thali], asked, false)))
+      .toEqual(['dosa', 'thali', 'thali', null, null, null, null]);
   });
 });

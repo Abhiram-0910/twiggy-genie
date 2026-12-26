@@ -45,7 +45,7 @@ The model reads the wish and picks a dish. The following is plain code, with tes
 - **Price and time.** Totals and arrival times are calculated. A price limit from the chat, for the whole order or for each dish, is kept with the cart and also holds at the checkout by hand. A time limit is not kept there: it holds in the chat and on the open page. "Under ₹300" in the chat means less than 300.
 - **Confirmation.** Code writes the question, with the dishes and the total: "Shall I place the order for 1 Mysore Masala Dosa (Regular), ₹272?". If the model asks something else, or you or the model name a number or a sum that is not on the bill, your next yes orders nothing.
 - **The order.** The id of a bill works once, for ten minutes, for one user and one state of the cart.
-- **Which order to cancel.** With two open orders code asks, with kitchen and total as buttons. The model has no say in it.
+- **Which order to cancel.** Code cancels at once only when it knows every word: "cancel my order" with one open, or with the kitchen or the dish of exactly one. One word more, and it asks with kitchen and total as buttons. The model has no say in it.
 - **Quantity and substitutes.** Genie cannot lower a number to save money, and a dish that takes the place of another gets its number. He cannot swap a dish that you may not have for another before you agree, and then only for the one he offered.
 
 ## Voice

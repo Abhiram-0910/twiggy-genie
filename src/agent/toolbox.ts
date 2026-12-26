@@ -22,7 +22,7 @@ import { leavesNumber, mayLower, namesNumber, readQuantity } from './quantity';
 import { safetyQuestion, sentencesIn } from './sentences';
 import { readSort } from './sort-wish';
 import { type ChatState, tighten, totalLimit } from './state';
-import { openOrders, refusesCancelling, wantsEvery, whichOrder } from './which-order';
+import { openOrders, refusesCancelling, whichOrder } from './which-order';
 
 export type Emit = (part: InferUIMessageChunk<GenieMessage>) => void;
 export type CallLog = { name: ToolName; args: Record<string, unknown>; added: string[]; ok: boolean; refusal_code?: Refusal['code'] };
@@ -295,14 +295,13 @@ export async function openToolbox({ userId, token, profile, message, texts, says
 
   /** The id of the order that the user means, or the question which one. A model that guesses would cancel somebody's dinner. */
   async function orderToCancel(): Promise<Record<string, unknown> | null> {
-    if (cancelled && !wantsEvery(message)) return { order_id: cancelled };
+    if (cancelled) return { order_id: cancelled };
     const listed = await listOrders(userId);
     const orders = listed.ok ? listed.orders : [];
     const open = openOrders(orders);
     if (!open.length) return {}; // the server says why nothing can be cancelled
     const [meant, ...others] = texts.map((text) => whichOrder(text, orders, before.which_order, saysYes && before.asked));
     if (meant && others.every((other) => other === meant)) return { order_id: meant };
-    if (cancelled) return { order_id: cancelled }; // "both dosa orders" are gone, and the next one was not meant
     log.state.which_order = open;
     if (!before.asked) ask(say.which_order(open.map(({ label }) => label)));
     return null;

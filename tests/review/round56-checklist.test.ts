@@ -147,7 +147,7 @@ it('refuses a closed kitchen on the direct cart route and a single dish over the
   expect(must(await listOrders(id)).orders).toEqual([]);
 });
 
-it.fails('leaves the named excluded order alone when the intended cancellation is too late', async () => {
+it('leaves the named excluded order alone when the intended cancellation is too late', async () => {
   const { user, send } = await talk({ budget: null });
   must(await add(user.id));
   const named = await place(user.id);

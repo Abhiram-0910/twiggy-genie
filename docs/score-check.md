@@ -58,6 +58,6 @@ The local checks used no provider call, Neon database, deployed app, real mail, 
 | Check | Evidence to fill in |
 | --- | --- |
 | Current provider quality and tool grounding | done before the push, on `ed50bf6`: 31 of 40 and 6 of 8 (2 stopped by our spending limit, passed alone), 0 broken rules, 0 orders without a yes, 0 foreign orders shown. ₹14.26 counted, ₹14.34 charged. [Report](../evals/runs/2026-12-26T10-37-35-145Z-lZYHVm/report.md) |
-| Hosted ingress, database and local-to-live parity | **after the push** · [LEAD: add the deployed commit, production MCP smoke, Neon concurrency and cold start] |
-| Real assistant setup | **after the push** · [LEAD: add Claude Code connection, discovery and one confirm-and-track result, then update client status] |
-| Owner checks | **after the push** · [LEAD: add the phone and microphone checks, Hindi and Telugu reading, real reset mail and repository visibility] |
+| Hosted ingress, database and local-to-live parity | done on 26 Dec, live commit `063a081`: black box 59 passed without the expiry; all 27 hidden tests passed, four of them only when repeated, because single connections fell silent; 30 of 30 races on Neon right; 1.0 s for the first call after 6 idle minutes, about 0.14 s for the next. [Details](../log/claude.md#j-live) |
+| Real assistant setup | done on 26 Dec: Claude Code 2.1.358 on the live link found a dish, showed the bill, ordered after the yes, tracked and cancelled. [Clients](client-status.md) |
+| Owner checks | open, only the owner can do them: a phone, Hindi and Telugu read by a speaker, a real reset mail, the repository made public. The microphone on a computer was tested by the owner on 25 Dec |

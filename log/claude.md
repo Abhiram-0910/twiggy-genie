@@ -767,3 +767,22 @@ Lint, typecheck, licences clean. Unit 2,228 passed, 16 expected failures. Browse
 ### After H
 
 Two tests of the site search pressed "/" before React listened, so one failed in 3 of 11 runs. Measured: pressed at once the search opened in 1 of 15 tries, 0.7 s later in 15 of 15. Both press until it is open now, and demand the same. 40 of 40 afterwards.
+
+### J. Live
+
+Pushed once, `063a081`, 26 December, 13:12 UTC. CI green in 9 min 35 s.
+
+| Check on the live link | Result |
+|---|---|
+| `npm run db:setup` before the push | migrations 5 before, 7 now; 18 old tables unchanged |
+| An order placed before the push | the same afterwards |
+| Site map, forgotten password, demo logins, voice session | 42 pages and 73 internal links 200; 404; three of three; token given |
+| The brief's sentence, three times | three of three, D2114, ₹272, 7.8 to 8.7 s, ₹0.89 together |
+| Hidden tests | 27 of 27, but 01, 06, 14 and the order stream lost a connection at least once and passed when repeated |
+| Black box without the expiry | 59 passed, 1 skipped |
+| Races on Neon | 30 of 30. `neon:check` as a whole broke twice at a lost connection, so the races ran alone (`IDLE_MINUTES=0`) and the pause was timed by a small script: 1,034 ms, then 170 and 136 |
+| Claude Code 2.1.358 | connected, found, bill, order after the yes, tracked, cancelled |
+
+**Connections that fall silent** (point 81) came more often than before. It is not our code: our `robots.txt` was hit too (1 of 487 calls), `/mcp` lost none of 405 in the same 100 seconds, and the server log shows no fault. Three outside hosts lost none in 1,547 calls. Of three streams of one order, one fell silent after 16 s and the other two ran to the end. Line or edge of Vercel is still open.
+
+**Three "timed out after 30 seconds"** stand in the server log for `/mcp`, at the minute of the three later messages of Claude Code. Probably its `subscriptions/listen`, an open request that the 30 seconds of the route end. No call of a tool was hit.

@@ -1,6 +1,6 @@
 # Release steps: foundation to the live link
 
-The live link runs commit 6988170, deployed on 25 December 2026 at 07:32 UTC. This list says what changes on the server between that commit and `foundation`, and in which order to act. No step happens without the owner's yes.
+**This release is done.** The live link runs commit 063a081, pushed on 26 December 2026 at 13:12 UTC, with both migrations and without the two mail variables. The list says what changed on the server since 6988170, and in which order to act. It is kept as the pattern for the next one. No step happens without the owner's yes.
 
 ## What the next release needs
 
@@ -32,4 +32,4 @@ Two checks are only for changes of the database code, and both write to the live
 
 ## If something is wrong
 
-Promote the last good deployment again: today that is the one of 6988170, before it d3eb800 (the old id of 0c8b070, [why the ids changed](evals.md#old-and-new-commit-ids)). No migration ran, so the old code works with the same database.
+Promote the last good deployment again: today that is the one of 6988170, before it d3eb800 (the old id of 0c8b070, [why the ids changed](evals.md#old-and-new-commit-ids)). The two migrations only added a column and a table, so the old code works with the same database.

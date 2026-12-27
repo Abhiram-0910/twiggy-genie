@@ -53,6 +53,7 @@ it('an answer that is only the question about the order is no error', async () =
   const { user, send } = await talk({ budget: 1500 });
   await send('kadai paneer', toBill());
   expect(await send('thanks', ['Shall I place the order for ₹272?'])).toMatchObject({ error: null, text: CLOSING });
+  expect(await send('yes', null)).toMatchObject({ outcome: 'receipt' });
   expect(await send('yes', null)).toMatchObject({ outcome: 'ordered' });
   expect(await ordersOf(user.id)).toHaveLength(1);
 });

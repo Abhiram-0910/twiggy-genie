@@ -53,5 +53,6 @@ it('a question about the bill changes nothing, whatever the model tries', async 
   await send('two kadai paneer', [[['add_to_cart', { dish_id, quantity: 2 }]], [['preview_order']], 'Say yes.']);
   await send('why is the total so high?', [[['update_cart_item', { dish_id, quantity: 0 }]], [['add_to_cart', { dish_id: 'D0001' }]], 'Two dishes.']);
   expect(must(await viewCart(user.id)).items).toMatchObject([{ dish_id, quantity: 2 }]);
-  expect(await send('yes', [[['place_order']], 'Placed.'])).toMatchObject({ outcome: 'ordered' });
+  expect(await send('yes', [[['place_order']], 'Placed.'])).toMatchObject({ outcome: 'receipt', order: null }); // it was no longer on the screen
+  expect(await send('yes', null)).toMatchObject({ outcome: 'ordered', order: { total: 544 } });
 });

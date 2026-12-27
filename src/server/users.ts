@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { eq, sql } from 'drizzle-orm';
 import { type AskInput, type Profile, type ProfileInput, refuse, type Result, type Rules } from '@/contract';
 import { type Db, db } from '@/db/client';
@@ -36,15 +37,23 @@ export async function loadRules(userId: string, input: AskInput = {}): Promise<P
   return own && addRules(own, mergeAsked(await askedOnCart(userId), readAsk(input)));
 }
 
-export async function saveProfile(userId: string, input: ProfileInput): Promise<Profile> {
+export const saveProfile = async (userId: string, input: ProfileInput): Promise<Profile> => (await writeProfile(userId, input))!;
+/** Saves only over the profile that was read. Null when another tab has changed it since: nothing is stored then. */
+export const saveProfileOver = (read: Profile, userId: string, input: ProfileInput) => writeProfile(userId, input, read);
+
+async function writeProfile(userId: string, input: ProfileInput, read?: Profile): Promise<Profile | null> {
   const { city, diet, budget, address } = input;
   const saved: Profile = { city, diet, budget, address, ...parseAllergies(input.allergens) };
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     // Raises the version of the cart, so every older confirmation id stops working, also when the change is undone later.
     // The update locks the cart row like an order does. A user without a cart row has no confirmation either.
     await tx.update(cart).set({ version: sql`${cart.version} + 1` }).where(eq(cart.user_id, userId));
+    if (read) {
+      await tx.select({ id: profile.user_id }).from(profile).where(eq(profile.user_id, userId)).for('update');
+      if (!isDeepStrictEqual(await loadProfile(userId, tx), read)) return null;
+    }
     await tx.insert(profile).values({ user_id: userId, ...saved })
       .onConflictDoUpdate({ target: profile.user_id, set: saved });
+    return saved;
   });
-  return saved;
 }

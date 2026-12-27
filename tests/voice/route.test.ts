@@ -26,7 +26,7 @@ describe('the live voice through the real routes', () => {
   it('orders: a message, the bill to read, the report, the yes', async () => {
     const user = await newUser();
     const id = randomUUID();
-    const speak = async (message: string) => sayIn(await (await post(chatRoute, user.token, { id, message, heard: message, spoken: true, live: true })).text());
+    const speak = async (message: string, on_screen?: string) => sayIn(await (await post(chatRoute, user.token, { id, message, on_screen, heard: message, spoken: true, live: true })).text());
     plays(bill());
     const [say] = await speak('Kadai paneer');
     expect(say).toEqual({ text: expect.stringContaining('The total is ₹272. Shall I place the order?'), receipt_id: expect.any(String) });
@@ -34,7 +34,7 @@ describe('the live voice through the real routes', () => {
     expect((await post(readRoute, stranger.token, { id, receipt_id: say!.receipt_id, said: say!.text })).status).toBe(404);
     expect(await (await post(readRoute, user.token, { id, receipt_id: say!.receipt_id, said: say!.text })).json()).toEqual({ ok: true, read: true });
     plays(null);
-    expect(await speak('Yes')).toEqual([{ text: expect.stringContaining('Your order is placed') }]);
+    expect(await speak('Yes', say!.receipt_id)).toEqual([{ text: expect.stringContaining('Your order is placed') }]);
     expect(must(await listOrders(user.id)).orders).toHaveLength(1);
   });
   it('reads an error aloud, and gives a typed message nothing to read', async () => {

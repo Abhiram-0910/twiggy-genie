@@ -39,7 +39,7 @@ export default function EvalsPage() {
         <div className="site-wrap site-stack">
           <h2 id="runs-summary">Summary across all {runs.length} runs</h2>
           <p>
-            The 26 December Haiku run passed 31 of 40 intents as first graded and 34 of 40 on independent review after three valid soy-allergy refusals were credited, with 6 of 8 conversations passing and two cut short by our spending limit. The table shows the grades of the day of each run. <a href={`${REPO_URL}/blob/main/evals/regrade.md`} target="_blank" rel="noreferrer">The review of the grades<span className="vh"> (opens in new tab)</span></a>
+            The 26 December Haiku run passed 31 of 40 intents as first graded and 34 of 40 on independent review after three valid soy-allergy refusals were credited, with 6 of 8 conversations passing and two cut short by our spending limit. It ran on commit <code>ed50bf6</code>. The agent has changed since, and a new run follows before the submission. The table shows the grades of the day of each run. <a href={`${REPO_URL}/blob/main/evals/regrade.md`} target="_blank" rel="noreferrer">The review of the grades<span className="vh"> (opens in new tab)</span></a>
           </p>
           <div className="docs-table-wrap">
             <table className="site-table">

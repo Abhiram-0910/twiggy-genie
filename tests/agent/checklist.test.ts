@@ -117,6 +117,7 @@ describe('what the model is told', () => {
     }]);
     await send('Kadai Paneer please', [[['add_to_cart', { dish_id: PANEER }], ['preview_order']], 'Here.']);
     await send('How long will it take?', [facts('"receipt":"shown earlier, waiting for a yes"')]);
+    expect((await send('yes', null)).receipt!.receipt.total).toBe(272);
     expect((await send('yes', null)).order!.total).toBe(272);
     await send('Thanks. What is in my cart now?', [(options) => {
       expect(seen(options)).toContain('"order_already_placed_in_this_chat":{"order_id"');
@@ -369,10 +370,13 @@ describe('what he had before', () => {
     const { answerIn } = await import('@/agent/answer');
     const { single } = await import('@/agent/models');
     const chat = randomUUID();
+    let on_screen: string | undefined;
     const send = async (message: string, script: Parameters<typeof fakeModel>[0] | null) => {
-      const taken = await answerIn({ userId: user.id, profile: (await loadProfile(user.id))!, input: { id: chat, message }, brain: script && single(fakeModel(script)) });
+      const taken = await answerIn({ userId: user.id, profile: (await loadProfile(user.id))!, input: { id: chat, message, on_screen }, brain: script && single(fakeModel(script)) });
       if (!taken.ok) throw new Error('busy');
-      return taken.play(() => {});
+      const turn = await taken.play(() => {});
+      on_screen = turn.receipt?.receipt_id;
+      return turn;
     };
     const turn = await send('Same as last time, under ₹300.', [(options) => {
       expect(seen(options)).toContain(`"usual":[{"dish_id":"${PANEER}"`);

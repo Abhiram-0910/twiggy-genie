@@ -30,8 +30,8 @@ type Yes = {
   receipt: ChatReceipt & { second?: true }; aloud: Aloud | undefined; now: number;
   /** All of what was heard is a yes, and it names the order itself: "place the order". */
   clear: boolean; phrase: boolean;
-  /** The last answer put this bill on the screen. */
-  shown: boolean;
+  /** This bill stood on his screen when he spoke. */
+  seen: boolean;
   /** The live voice reads the answers aloud. The microphone of the browser does not. */
   live: boolean;
 };
@@ -41,12 +41,12 @@ type Yes = {
  * aloud right and to its end, soon before it; otherwise the question comes once more. The second question above the budget or 2,000 rupees
  * takes only the phrase. A bill that was read wrong waits for a tap. `words`: he is told what to say, because nothing was read aloud.
  */
-export function voiceYes({ receipt: { receipt_id, second }, aloud, clear, phrase, shown, live, now }: Yes): 'order' | 'again' | 'second' | 'misread' | 'words' {
+export function voiceYes({ receipt: { receipt_id, second }, aloud, clear, phrase, seen, live, now }: Yes): 'order' | 'again' | 'second' | 'misread' | 'words' {
   const own = aloud?.receipt_id === receipt_id ? aloud : undefined;
   if (own?.misread) return 'misread';
   const wasRead = own != null && own.read_at !== null && now - own.read_at <= YES_MS;
-  if (phrase && (shown || wasRead)) return 'order';
+  if (phrase && seen) return 'order';
   if (second) return 'second';
-  if (clear && wasRead) return 'order';
-  return live ? 'again' : 'words';
+  if (clear && wasRead && seen) return 'order';
+  return live || phrase ? 'again' : 'words';
 }

@@ -35,13 +35,13 @@ describe.each(ways)('an answer that breaks off by %s', (_name, broken) => {
     expect(await send('yes')).toMatchObject({ outcome: 'ordered' });
   });
 
-  it('after an order says that the order stands', async () => {
+  it('has no part in an order: code shows the bill again and places it', async () => {
     const { send, parts } = await talk({ budget: 5000 });
     await send('kadai paneer', [...bill, 'Say yes when I should place it.']);
     await send('is it spicy?', ['Yes, 4 of 5. Say yes when I should place it.']);
-    const turn = await send('yes', broken([[['place_order']]]));
-    expect(turn).toMatchObject({ outcome: 'ordered', error: null });
-    expect(onPage(parts)).toMatch(/My answer was cut off here\. Your order is placed\./);
+    expect(await send('yes', broken([[['place_order']]]))).toMatchObject({ outcome: 'receipt', error: null });
+    expect(await send('yes', broken([[['place_order']]]))).toMatchObject({ outcome: 'ordered', error: null });
+    expect(onPage(parts)).toMatch(/^Your order is placed\./);
   });
 });
 

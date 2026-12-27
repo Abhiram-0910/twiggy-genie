@@ -20,12 +20,16 @@ export async function speak(over: Partial<ProfileInput> = {}) {
   const user = await newUser(over);
   const id = randomUUID();
   const parts: Part[] = [];
+  /** What the page shows: the bill of the newest answer. */
+  let on_screen: string | null = null;
   /** `heard` null: typed. */
   async function say(message: string, { heard = message, script = [], ...more }: { heard?: string | null; script?: Script } & Omit<Partial<MessageInput>, 'heard'> = {}) {
-    const taken = await answerIn({ userId: user.id, profile: (await loadProfile(user.id))!, input: { id, message, ...(heard !== null && { heard, spoken: true, live: true as const }), ...more }, brain: single(fakeModel(script)) });
+    const taken = await answerIn({ userId: user.id, profile: (await loadProfile(user.id))!, input: { id, message, on_screen, ...(heard !== null && { heard, spoken: true, live: true as const }), ...more }, brain: single(fakeModel(script)) });
     if (!taken.ok) throw new Error(JSON.stringify(taken));
     parts.length = 0;
-    return taken.play((part) => parts.push(part));
+    const turn = await taken.play((part) => parts.push(part));
+    on_screen = turn.receipt?.receipt_id ?? null;
+    return turn;
   }
   const stateOf = async () => (await db.select().from(chat).where(eq(chat.id, id)))[0]!.state;
   return {

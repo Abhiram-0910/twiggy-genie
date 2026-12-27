@@ -57,13 +57,17 @@ export async function talk(over: Partial<ProfileInput> = {}, known?: Awaited<Ret
   const user = known ?? await newUser(over);
   const id = randomUUID();
   const parts: Part[] = [];
+  /** What the page shows: the bill of the newest answer. */
+  let on_screen: string | null = null;
   async function send(message: string, script: Script | Brain | null = [], receipt_id?: string, spoken?: boolean) {
     const profile = (await loadProfile(user.id))!;
     const brain = Array.isArray(script) ? single(fakeModel(script)) : script;
-    const taken = await answerIn({ userId: user.id, profile, input: { id, message, receipt_id, spoken }, brain });
+    const taken = await answerIn({ userId: user.id, profile, input: { id, message, receipt_id, on_screen, spoken }, brain });
     if (!taken.ok) throw new Error(JSON.stringify(taken));
     parts.length = 0;
-    return taken.play((part) => parts.push(part));
+    const turn = await taken.play((part) => parts.push(part));
+    on_screen = turn.receipt?.receipt_id ?? null;
+    return turn;
   }
   return { user, id, parts, send };
 }

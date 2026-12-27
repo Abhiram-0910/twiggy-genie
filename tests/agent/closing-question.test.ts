@@ -76,7 +76,9 @@ describe('the closing question', () => {
     const { user, send } = await talk({ budget: 1500 });
     await send('kadai paneer', [...toBill(), 'A rich curry.']);
     await send('is it spicy?', ['It is 4 of 5.']);
-    expect(await send('yes', withSpare(fakeModel([new Error('gone')]), fakeModel([new Error('gone')])))).toMatchObject({ outcome: 'ordered', error: null });
+    const gone = () => withSpare(fakeModel([new Error('gone')]), fakeModel([new Error('gone')]));
+    expect(await send('yes', gone())).toMatchObject({ outcome: 'receipt', error: null });
+    expect(await send('yes', gone())).toMatchObject({ outcome: 'ordered', error: null });
     expect(await send('yes', [new Error('gone')])).toMatchObject({ outcome: 'error', order: null });
     expect(await ordersOf(user.id)).toHaveLength(1);
   });

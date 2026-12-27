@@ -27,6 +27,9 @@ async function tokenFor({ profile, token }: Conversation): Promise<string> {
   return made.token;
 }
 
+/** What the page would show: the bill of the newest answer of a chat, if it brought one. */
+const screens = new Map<string, string>();
+
 /** For the evals: the same code as POST /api/chat, in this process, with one model and no spare. */
 export async function runGenie(conversation: Conversation): Promise<{ token: string; chat_id: string; turns: GenieTurn[] }> {
   const { chat_id = randomUUID(), messages, model: id = MAIN_MODEL } = conversation;
@@ -40,9 +43,12 @@ export async function runGenie(conversation: Conversation): Promise<{ token: str
   for (const message of messages) {
     // An answer can change it (D327).
     const now = await loadProfile(userId) ?? profile;
-    const taken = await answerIn({ userId, profile: now, input: { id: chat_id, message }, brain: single(model) });
+    const taken = await answerIn({ userId, profile: now, input: { id: chat_id, message, on_screen: screens.get(chat_id) ?? null }, brain: single(model) });
     if (!taken.ok) throw new Error('error' in taken ? chatError(taken.error).message : taken.refusal.message);
-    turns.push(await taken.play(() => undefined));
+    const turn = await taken.play(() => undefined);
+    turns.push(turn);
+    if (turn.receipt) screens.set(chat_id, turn.receipt.receipt_id);
+    else screens.delete(chat_id);
   }
   return { token, chat_id, turns };
 }

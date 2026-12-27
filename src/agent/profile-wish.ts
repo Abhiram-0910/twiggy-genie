@@ -4,7 +4,9 @@ import { SPOKEN_CITIES } from '../../data/twiggy_genie_v1/labels';
 import { allergensOf, END, foodsIn, readBans, START, tagged } from './bans';
 import { languageWish } from './language-wish';
 import { plain } from './plain';
+import { everyWordKnown, HEDGED, isNoWish } from './profile-known';
 import { inDigits, readAmounts } from './quantity';
+import { isPlainOrder } from './unplaced';
 
 /** What the user wants changed in his profile. `remove: 'all'` with `add` is a new list in place of the old one. */
 export type Change = { city?: City; address?: string | null; diet?: Diet; add?: string[]; remove?: string[] | 'all'; budget?: number | null };
@@ -15,6 +17,8 @@ export type Wish = {
   wants: Field | null;
   /** What the message wishes for besides, or empty. */
   rest: string;
+  /** A word stands beside the change that code does not know, so the user is asked first. */
+  unsure?: true;
 };
 
 const W = '[\\p{L}\\p{M}]*';
@@ -31,9 +35,9 @@ const NOUN: Record<Field, string> = {
 /** Before what is changed, as in English. */
 const CHANGES = 'forget|change|set|update|switch|make|put|add|include|save|remove|delete|drop|clear|erase|take|raise|increase|lower|reduce|bump|edit|correct|move';
 /** Behind it, as in Hindi and Telugu. */
-const CHANGED = `(?:badal${W}|badha${W}|ghata${W}|hata${W}|nikaa?l${W}|mita${W}|jod${W}|daa?l (?:do|dena|dijiye|lo)|daa?lo|likh${W}|rakh${W}|kar ?(?:do|dena|dijiye|lo|de)|karo|kariye|karna|set|change|update|save|delete|remove|add`
+const CHANGED = `(?:badal${W}|badha${W}|ghata${W}|hata${W}|nikaa?l${W}|mita${W}|jod${W}|daa?l (?:do|dena|dijiye|lo)|daa?lo|likh${W}|rakh${W}|kar ?(?:do|dena|dijiye|lo|de|sakt[ei]|denge|doge)|karo|kariye|karna|set|change|update|save|delete|remove|add`
   + `|maa?rch${W}|th?eesey${W}|tolaginch${W}|cherch${W}|jodinch${W}|pett${W}|che(?:y|sey)${W}|penchu|penchandi|tagginch${W})${END}`
-  + '|बदल|बढ़ा|घटा|हटा|निकाल|मिटा|जोड़|डाल (?:दो|दीजिए|देना|लो)|डालो|लिख|रख|कर (?:दो|दीजिए|दीजिये|देना|दें|लो)|करो|करें|कीजिए|सेट|सेव|अपडेट|మార్చ|తీసేయ|తీసివేయ|తొలగించ|చేర్చ|జోడించ|పెట్ట|పెంచ|తగ్గించ|చేయ|చెయ్య|చేసేయ|అప్డేట్|సెట్|సేవ్';
+  + '|बदल|बढ़ा|घटा|हटा|निकाल|मिटा|जोड़|डाल (?:दो|दीजिए|देना|लो)|डालो|लिख|रख|कर (?:दो|दीजिए|दीजिये|देना|दें|लो|सकते|सकती|देंगे|दोगे)|करो|करें|कीजिए|सेट|सेव|अपडेट|మార్చ|తీసేయ|తీసివేయ|తొలగించ|చేర్చ|జోడించ|పెట్ట|పెంచ|తగ్గించ|చేయ|చెయ్య|చేసేయ|అప్డేట్|సెట్|సేవ్';
 /** Words that make it more than a rule of this order, whatever stands beside them. */
 const PROFILE = `(?:(?:my|the|in) profile|profile (?:mein|me|main|lo))${END}|(?:प्रोफ़ाइल|प्रोफाइल|ప్రొఫైల్)${W}`;
 const FOR_GOOD = regex(`${START}(?:(?:from now on(?:wards)?|permanently|for good|ab se|aage se|hamesha ke liye|ika nunchi|ikapai|save(?! (?:money|some|time|rupees|on)${END}))${END}|${PROFILE}|(?:अब|आगे) से${END}|हमेशा के लिए|सेव|(?:ఇక|ఇప్పటి) (?:నుంచి|నుండి)|ఇకపై|సేవ్)`);
@@ -82,6 +86,16 @@ function dietsIn(text: string): Diet[] {
   const other = text.replace(new RegExp(NONVEG.source, 'gu'), ' ');
   return [...DIET.filter(([, names]) => names.test(other)).map(([diet]) => diet), ...(NONVEG.test(text) ? ['nonveg' as const] : [])];
 }
+const DIET_WORDS = [...DIET.map(([, names]) => names), NONVEG].map((names) => new RegExp(`(?:${names.source})(?:ి|ం|ిగా|ంగా|గా|కి|కు|కి|లోకి)?${END}`, 'gu'));
+const NOUNS = new RegExp(`${START}(?:${FIELDS.map((field) => NOUN[field]).join('|')}|${PROFILE})`.normalize('NFC'), 'gu');
+/** The change and what it is about, taken out of the clause. What is left must be known. */
+const withoutValues = (profile: Profile) => (text: string) => [...CITY.map(([, names]) => new RegExp(names.source, 'gu')), ...DIET_WORDS, NOUNS].reduce((left, names) => left.replace(names, ' '),
+  profile.unlabelled_allergies.reduce((left, food) => left.replaceAll(food, ' '), text));
+const isKnown = (clause: string, profile: Profile) => everyWordKnown(clause, withoutValues(profile));
+/** "Set my budget to 300?" asks. "Can you set it to 300?" is a wish. */
+const POLITE = regex(`^(?:(?:hey|hi|hello|genie|please|and|so)[ ,]+)*(?:can|could|will|would) you${END}`);
+const asksAbout = (text: string, own: string[]) => (text.match(/[^.!?;।]+[?？]/gu) ?? []).some((sentence) => !POLITE.test(sentence.trim()) && own.some((part) => sentence.includes(part)));
+
 const I_AM = regex(`${START}(?:i am|i'm|im|i only eat|we are|main|मैं|హూँ|నేను|nenu)${END}`);
 
 /** "By 100", "1 lakh", "5k", "-5", "10%": no sum that can be saved as it stands. */
@@ -217,19 +231,22 @@ export function profileWish(message: string, profile: Profile, orderLimit: boole
   const listed = parts.some((part) => ABOUT.foods.test(part));
   // "From now on I am vegetarian and no peanuts": what holds for good holds for each rule beside it.
   const forGood = parts.some((part) => FOR_GOOD.test(part));
-  const mine = (part: string) => isOwn(part) || (listed && ONLY_FOODS.test(tagged(part))) || (forGood && RULE.test(tagged(part)));
+  const mine = (part: string) => !isNoWish(part) && (isOwn(part) || (listed && ONLY_FOODS.test(tagged(part))) || (forGood && RULE.test(tagged(part))));
   let own = parts.filter(mine);
   if (!at && !own.length) return null;
   let read = readFields(own, profile, orderLimit);
   const nothing = () => !Object.keys(read.change).length && !read.wants && !at;
   // "I am vegetarian. Save it in my profile.": the value stands before the word that makes it last.
-  if (nothing() && own.some((part) => FOR_GOOD.test(part))) read = readFields(own = parts, profile, orderLimit);
-  const rest = parts.filter((part) => !own.includes(part)).filter((part) => !NO_WISH.test(part) && !languageWish(part)?.only).join('. ');
+  if (nothing() && own.some((part) => FOR_GOOD.test(part))) read = readFields(own = parts.filter((part) => !isNoWish(part)), profile, orderLimit);
+  const others = parts.filter((part) => !own.includes(part)).filter((part) => !NO_WISH.test(part) && !languageWish(part)?.only);
+  const rest = others.join('. ');
   if (nothing()) return own.some((part) => FOR_GOOD.test(part) || FIELDS.some((field) => ABOUT[field].test(part))) ? { change: null, wants: null, rest: '' } : null;
   if (read.strange) return { change: null, wants: null, rest: '' };
   if (at && at.address.length <= 200) { read.change.address = at.address; if (read.wants === 'address') read.wants = null; }
   else if (at) read.wants ??= 'address';
-  return { change: Object.keys(read.change).length ? read.change : null, wants: read.wants, rest };
+  // Every word of the clauses must be known, and what stands beside them must be an order like any other: "just kidding" is none, and "600" behind a sum may correct it.
+  const sure = own.every((part) => isKnown(part, profile)) && others.every((part) => isPlainOrder(part) && !/^[\d₹ ]+$/.test(part)) && !/["“”«»]/.test(message) && !asksAbout(text, own) && !(at && HEDGED.test(plain(at.address)));
+  return { change: Object.keys(read.change).length ? read.change : null, wants: read.wants, rest, ...(!sure && Object.keys(read.change).length && { unsure: true as const }) };
 }
 
 const SMALL = 8;
@@ -237,7 +254,9 @@ const LIKE_AN_ADDRESS = /\d|,|(?<!\p{L})(?:flat|house|road|street|nagar|cross|bl
 /** The answer to "what shall I save?": the value alone. Null for a message about something else. */
 export function valueFor(field: Field, message: string, profile: Profile): Change | null {
   const text = plain(message);
-  const only = <T>(found: T[]) => (found.length === 1 && text.split(' ').length <= SMALL ? found[0] : undefined);
+  // A question whether a city is served names one and answers nothing.
+  const answers = !/[?？]/.test(text) && !isNoWish(text) && isKnown(text, profile);
+  const only = <T>(found: T[]) => (answers && found.length === 1 && text.split(' ').length <= SMALL ? found[0] : undefined);
   const food = foodTags(text).length > 0;
   if (field === 'city') { const city = only(citiesIn(text)); return city ? { city } : null; }
   if (field === 'diet') { const diet = only(dietsIn(text)); return diet ? { diet } : null; }
@@ -248,7 +267,7 @@ export function valueFor(field: Field, message: string, profile: Profile): Chang
   }
   if (field === 'foods') return food && ONLY_FOODS.test(tagged(text)) ? { add: foodTags(text).map(foodName) } : null;
   const address = message.trim().replace(ENDS, '');
-  return LIKE_AN_ADDRESS.test(address) && !food && !/[?]/.test(address) && address.length >= 3 && address.length <= 200 && !word('want|order|get me|chahiye|kavali').test(text) && !profileWish(message, profile, false) ? { address } : null;
+  return LIKE_AN_ADDRESS.test(address) && !food && !/[?]/.test(address) && address.length >= 3 && address.length <= 200 && !HEDGED.test(text) && !word('want|order|get me|chahiye|kavali').test(text) && !profileWish(message, profile, false) ? { address } : null;
 }
 
 /** What the model hands to its tool. Null as soon as one value does not stand in each text of the user. */

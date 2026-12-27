@@ -17,7 +17,7 @@ export function GET() {
     '## Key pages',
     '- /: Home page with request box, live dataset 5-check receipt, MCP overview, group orders, and voice/language examples',
     '- /order: Web ordering workspace with Genie streaming chat, live cart, and 5-check bill',
-    '- /assistants: Server address, guest token generator (POST /api/eval/token), and setup for Claude, Claude Code, Cursor, VS Code, Gemini CLI, and MCP Inspector',
+    '- /assistants: Server address, guest token generator (POST /api/eval/token), and setup for Claude Code, Cursor, VS Code, Gemini CLI, and MCP Inspector',
     '- /how-it-works: Wish-to-order pipeline, confirmation fingerprint lock, and simulated status stages',
     '- /safety: Diet/allergen rules, unlabelled allergy handling, prompt-injection stripping, and known limits',
     '- /safety/try: Interactive browser attacks against POST /api/eval/token and /mcp with real refusal codes and order counts',

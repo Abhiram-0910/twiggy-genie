@@ -448,7 +448,7 @@ export const te: Record<keyof typeof hi, string> = {
   'Looking up food choices': 'ఆహార ఎంపికలు చూస్తున్నాను',
   'Still looking up food choices, one moment.': 'ఇంకా ఆహార ఎంపికలు చూస్తున్నాను, ఒక్క క్షణం.',
   'Order from another assistant': 'వేరే అసిస్టెంట్ నుంచి ఆర్డర్',
-  'Any assistant that speaks MCP can order with your rules. Give it this address and your key.': 'MCP తెలిసిన ఏ అసిస్టెంట్ అయినా మీ నియమాలతో ఆర్డర్ చేయగలదు. దానికి ఈ చిరునామా, మీ కీ ఇవ్వండి.',
+  'Use this address to connect an assistant with your Twiggy rules. If it asks for an API key, you can make one here.': 'మీ Twiggy నియమాలతో ఒక అసిస్టెంట్‌ను కలపడానికి ఈ చిరునామా వాడండి. అది API key అడిగితే, ఇక్కడ తయారు చేసుకోవచ్చు.',
   'Copy': 'కాపీ',
   'Address copied': 'చిరునామా కాపీ అయింది',
   'Key copied': 'కీ కాపీ అయింది',

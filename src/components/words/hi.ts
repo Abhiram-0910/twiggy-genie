@@ -446,7 +446,7 @@ export const hi = {
   'Looking up food choices': 'खाने के विकल्प देख रहा हूँ',
   'Still looking up food choices, one moment.': 'अभी खाने के विकल्प देख रहा हूँ, एक पल।',
   'Order from another assistant': 'दूसरे असिस्टेंट से ऑर्डर',
-  'Any assistant that speaks MCP can order with your rules. Give it this address and your key.': 'MCP समझने वाला कोई भी असिस्टेंट आपके नियमों से ऑर्डर कर सकता है। उसे यह पता और अपनी कुंजी दीजिए।',
+  'Use this address to connect an assistant with your Twiggy rules. If it asks for an API key, you can make one here.': 'अपने Twiggy नियमों के साथ किसी असिस्टेंट को जोड़ने के लिए यह पता इस्तेमाल करें। अगर वह API key माँगे, तो आप यहाँ बना सकते हैं।',
   'Copy': 'कॉपी',
   'Address copied': 'पता कॉपी हुआ',
   'Key copied': 'कुंजी कॉपी हुई',

@@ -24,12 +24,16 @@
     "licences": "tsx scripts/licences.ts",
     "neon:check": "tsx --env-file-if-exists=.env.local scripts/neon-check.ts",
     "voice:check": "TWIGGY_DB=pglite tsx --env-file-if-exists=.env.local scripts/voice-check.ts",
-    "testusers": "tsx --env-file-if-exists=.env.local scripts/test-users.ts"
+    "testusers": "tsx --env-file-if-exists=.env.local scripts/test-users.ts",
+    "evals:rules": "node --import tsx evals/rules.ts"
   },
   "dependencies": {
     "@ai-sdk/mcp": "^2.0.121",
     "@ai-sdk/openai-compatible": "^3.0.111",
     "@ai-sdk/react": "^4.0.214",
+    "@better-auth/cimd": "1.7.31",
+    "@better-auth/mcp": "1.7.31",
+    "@better-auth/oauth-provider": "1.7.31",
     "@electric-sql/pglite": "^0.6.4",
     "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/server": "^2.6.0",

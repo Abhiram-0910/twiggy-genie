@@ -547,7 +547,7 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | Looking up food choices | खाने के विकल्प देख रहा हूँ | ఆహార ఎంపికలు చూస్తున్నాను |
 | Still looking up food choices, one moment. | अभी खाने के विकल्प देख रहा हूँ, एक पल। | ఇంకా ఆహార ఎంపికలు చూస్తున్నాను, ఒక్క క్షణం. |
 | Order from another assistant | दूसरे असिस्टेंट से ऑर्डर | వేరే అసిస్టెంట్ నుంచి ఆర్డర్ |
-| Any assistant that speaks MCP can order with your rules. Give it this address and your key. | MCP समझने वाला कोई भी असिस्टेंट आपके नियमों से ऑर्डर कर सकता है। उसे यह पता और अपनी कुंजी दीजिए। | MCP తెలిసిన ఏ అసిస్టెంట్ అయినా మీ నియమాలతో ఆర్డర్ చేయగలదు. దానికి ఈ చిరునామా, మీ కీ ఇవ్వండి. |
+| Use this address to connect an assistant with your Twiggy rules. If it asks for an API key, you can make one here. | अपने Twiggy नियमों के साथ किसी असिस्टेंट को जोड़ने के लिए यह पता इस्तेमाल करें। अगर वह API key माँगे, तो आप यहाँ बना सकते हैं। | మీ Twiggy నియమాలతో ఒక అసిస్టెంట్‌ను కలపడానికి ఈ చిరునామా వాడండి. అది API key అడిగితే, ఇక్కడ తయారు చేసుకోవచ్చు. |
 | Copy | कॉपी | కాపీ |
 | Address copied | पता कॉपी हुआ | చిరునామా కాపీ అయింది |
 | Key copied | कुंजी कॉपी हुई | కీ కాపీ అయింది |

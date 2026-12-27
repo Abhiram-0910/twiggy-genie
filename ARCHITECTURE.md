@@ -6,7 +6,7 @@ One set of rules, two ways in. The web page and any outside MCP assistant reach 
 flowchart LR
   Browser["Browser and Better Auth session"] --> Chat["POST /api/chat"]
   Browser --> API["Commerce JSON API"]
-  Outside["External assistant with bearer token"] --> MCP["/mcp · Streamable HTTP"]
+  Outside["External assistant, signed in or with a key"] --> MCP["/mcp · Streamable HTTP"]
   Chat --> Agent["Genie · AI SDK · short-lived bearer"]
   Agent <--> Models["Haiku, then Gemini"]
   Agent --> MCP
@@ -21,6 +21,8 @@ flowchart LR
 ```
 
 Genie calls the MCP handler inside the same process, with a key that lives for one message. Outside clients call it over HTTPS. The server keeps no MCP session between requests, so clients with and without the `initialize` handshake both work.
+
+An outside client gets in with a key from the profile or by OAuth 2.1. Better Auth's provider does the OAuth work: PKCE is required, a code lives two minutes, an access token one hour, and every refresh token works once. The database keeps hashes of the tokens. Each call to `/mcp` looks up the token, its resource (only our `/mcp`) and the user's permission, so **Disconnect** on the profile and a new password work at once. The code is in `src/server/auth-assistant-*.ts`. `tests/review/oauth-attacks.test.ts` sends the requests of a stranger.
 
 Haiku answers when `AICREDITS_API_KEY` is set. When both keys are set, Gemini steps in if Haiku fails. With only `GEMINI_API_KEY` Gemini does everything. With neither the chat can only do what code does alone, such as a question back or a yes to an open bill. Search, cart and order still work by hand.
 
@@ -63,6 +65,7 @@ The JSON API has routes for the profile, language, restaurants, menus, cart, pre
 erDiagram
   user ||--o| profile : "city, diet, allergens, budget"
   user ||--o{ api_token : "hash only"
+  user ||--o{ oauth_consent : "assistants that signed in"
   user ||--o{ session : "web login"
   user ||--o{ account : "password hash"
   user ||--o| cart : "version, rules of the chat"

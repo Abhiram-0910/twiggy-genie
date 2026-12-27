@@ -32,6 +32,7 @@ export default function PrivacyPage() {
           <li>Do not enter private addresses, payment card details, or passwords you use elsewhere.</li>
           <li>Accounts store your name, email, password hash, language choice, food rules, optional coordinates, carts, chats, and simulated orders.</li>
           <li>Bearer tokens and confirmation ids are stored only as SHA-256 hashes; test-token rate limits store an HMAC-SHA-256 hash of the caller IP. When password-reset mail is switched on, keyed HMAC-SHA-256 hashes of the email address and caller IP are kept for at least 24 hours, and longer until another reset request clears them (see below).</li>
+          <li>When you connect an assistant by signing in, we store the name and addresses that the assistant gave us, your permission, and hashes of its access and refresh tokens. The assistant never gets your password or email address.</li>
           <li>Restaurant descriptions never leave the server to an AI model, and group friends&apos; names are replaced with <code>Friend 1</code>, <code>Friend 2</code> before a model sees them.</li>
           <li>Web chat (both typed messages and spoken wishes forwarded by Genie) sends your message and active food rules to AICredits (<code>anthropic/claude-haiku-5.5</code>), with Google Gemini (<code>gemini-3.5-flash-lite</code>) as fallback outside the EEA, UK, and Switzerland.</li>
           <li>Live sound goes from your browser straight to Google (<code>gemini-4-live</code>); on Google&apos;s free tier, inputs may be used to improve Google products and read by people.</li>
@@ -153,7 +154,8 @@ export default function PrivacyPage() {
         <h2>Your choices and how to end a key</h2>
         <ul>
           <li><b>Revoke MCP / guest keys:</b> signed-in users can open <Link href="/profile">Profile</Link> and press <b>End this key</b> (<code>DELETE /api/tokens/&#123;id&#125;</code>) to revoke a single key, or press <b>End all keys</b> (<code>DELETE /api/tokens</code>), which appears when two or more active keys exist. Guests can press <b>Forget me here</b> to clear <code>twiggy_guest_token</code> from browser storage, or send <code>DELETE /api/tokens</code> with their bearer token.</li>
-          <li><b>Password reset vs closed account routes:</b> when mail is switched on, <code>/forgot</code> and <code>/reset</code> send a Gmail link that resets your password and ends all active sessions, API keys, and pending reset tokens. Better Auth&apos;s account-deletion and email-change routes remain disabled (<code>404</code>) in <code>src/server/auth.ts</code> so shared demo accounts cannot be deleted or reassigned by other visitors.</li>
+          <li><b>Disconnect an assistant:</b> <Link href="/profile">Profile</Link> lists each assistant that you connected by signing in. Press <b>Disconnect</b>: this deletes your permission and its tokens at once (<code>DELETE /api/assistant-connections/&#123;id&#125;</code>).</li>
+          <li><b>Password reset vs closed account routes:</b> when mail is switched on, <code>/forgot</code> and <code>/reset</code> send a Gmail link that resets your password and ends all active sessions, API keys, connected assistants, and pending reset tokens. Better Auth&apos;s account-deletion and email-change routes remain disabled (<code>404</code>) in <code>src/server/auth.ts</code> so shared demo accounts cannot be deleted or reassigned by other visitors.</li>
         </ul>
 
         <h2>Scope and what is not covered here</h2>

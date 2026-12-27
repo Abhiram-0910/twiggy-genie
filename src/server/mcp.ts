@@ -11,6 +11,8 @@ import { logFault, ourFault, withRequestId } from './fault';
 import { cancelOrder, trackOrder } from './orders';
 import { forTool } from './refusals';
 import { findToken } from './tokens';
+import { ASSISTANT_ACCESS_PREFIX, assistantMetadata } from './auth-assistant-config';
+import { findAssistantToken } from './auth-assistant-connections';
 
 type Handlers = {
   [K in ToolName]: (userId: string, input: z.output<(typeof TOOLS)[K]['input']>) => Promise<Result<object>>;
@@ -72,7 +74,8 @@ function buildServer(userId: string): McpServer {
 const authenticate = requireBearerAuth({
   verifier: {
     async verifyAccessToken(token) {
-      const found = await findToken(token).catch((error: unknown) => {
+      const lookup = token.startsWith(ASSISTANT_ACCESS_PREFIX) ? findAssistantToken : findToken;
+      const found = await lookup(token).catch((error: unknown) => {
         throw new OAuthError(OAuthErrorCode.ServerError, withRequestId('Internal Server Error', logFault('/mcp login', error)));
       });
       if (!found) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Unknown, revoked or expired token');
@@ -90,7 +93,13 @@ const mcpHandler = createMcpHandler(({ authInfo }) => {
 /** The whole MCP endpoint as one function: the route /mcp serves it, and Genie calls it inside the same process. */
 export async function serveMcp(request: Request): Promise<Response> {
   const login = await authenticate(request);
-  if (login instanceof Response) return login;
+  if (login instanceof Response) {
+    if (login.status === 401) {
+      const challenge = login.headers.get('www-authenticate') ?? 'Bearer';
+      login.headers.set('www-authenticate', `${challenge}${challenge === 'Bearer' ? ' ' : ', '}resource_metadata="${assistantMetadata}"`);
+    }
+    return login;
+  }
   if (request.method !== 'POST') return mcpHandler.fetch(request, { authInfo: login });
   let message: unknown;
   try {

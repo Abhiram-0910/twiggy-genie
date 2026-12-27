@@ -552,7 +552,7 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | Connect an assistant | असिस्टेंट जोड़ें | అసిస్టెంట్‌ను కనెక్ట్ చేయి |
 | In Claude, paste this address, sign in, and allow. Keys below are for terminal tools and editors. | Claude में यह पता डालकर लॉग इन कीजिए और अनुमति दीजिए। नीचे की कुंजियाँ टर्मिनल और एडिटर के लिए हैं। | Claudeలో ఈ చిరునామా ఇచ్చి లాగిన్ అయ్యి అనుమతించండి. కింది కీలు టెర్మినల్, ఎడిటర్ల కోసం. |
 | Want to order from Claude next time? | अगली बार Claude से मँगाना चाहते हैं? | తర్వాతి సారి Claude నుంచి ఆర్డర్ చేయాలనుకుంటున్నారా? |
-| Any assistant that speaks MCP can order with your rules. Give it this address and your key. | MCP समझने वाला कोई भी असिस्टेंट आपके नियमों से ऑर्डर कर सकता है। उसे यह पता और अपनी कुंजी दीजिए। | MCP తెలిసిన ఏ అసిస్టెంట్ అయినా మీ నియమాలతో ఆర్డర్ చేయగలదు. దానికి ఈ చిరునామా, మీ కీ ఇవ్వండి. |
+| Use this address to connect an assistant with your Twiggy rules. If it asks for an API key, you can make one here. | अपने Twiggy नियमों के साथ किसी असिस्टेंट को जोड़ने के लिए यह पता इस्तेमाल करें। अगर वह API key माँगे, तो आप यहाँ बना सकते हैं। | మీ Twiggy నియమాలతో ఒక అసిస్టెంట్‌ను కలపడానికి ఈ చిరునామా వాడండి. అది API key అడిగితే, ఇక్కడ తయారు చేసుకోవచ్చు. |
 | Copy | कॉपी | కాపీ |
 | Address copied | पता कॉपी हुआ | చిరునామా కాపీ అయింది |
 | Key copied | कुंजी कॉपी हुई | కీ కాపీ అయింది |

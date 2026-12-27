@@ -453,7 +453,7 @@ export const te: Record<keyof typeof hi, string> = {
   'Connect an assistant': 'అసిస్టెంట్‌ను కనెక్ట్ చేయి',
   'In Claude, paste this address, sign in, and allow. Keys below are for terminal tools and editors.': 'Claudeలో ఈ చిరునామా ఇచ్చి లాగిన్ అయ్యి అనుమతించండి. కింది కీలు టెర్మినల్, ఎడిటర్ల కోసం.',
   'Want to order from Claude next time?': 'తర్వాతి సారి Claude నుంచి ఆర్డర్ చేయాలనుకుంటున్నారా?',
-  'Any assistant that speaks MCP can order with your rules. Give it this address and your key.': 'MCP తెలిసిన ఏ అసిస్టెంట్ అయినా మీ నియమాలతో ఆర్డర్ చేయగలదు. దానికి ఈ చిరునామా, మీ కీ ఇవ్వండి.',
+  'Use this address to connect an assistant with your Twiggy rules. If it asks for an API key, you can make one here.': 'మీ Twiggy నియమాలతో ఒక అసిస్టెంట్‌ను కలపడానికి ఈ చిరునామా వాడండి. అది API key అడిగితే, ఇక్కడ తయారు చేసుకోవచ్చు.',
   'Copy': 'కాపీ',
   'Address copied': 'చిరునామా కాపీ అయింది',
   'Key copied': 'కీ కాపీ అయింది',

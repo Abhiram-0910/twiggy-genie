@@ -8,6 +8,7 @@ import { useFirstLoad } from '@/components/lib/use-first-load';
 import { useWords } from '@/components/lib/use-language';
 import { dayAndTime } from '@/components/lib/words';
 import { Button } from '@/components/parts/Button';
+import { AssistantConnections } from '@/components/assistant-auth/AssistantConnections';
 
 /** The address and the key for another assistant. The key is shown once, because the server keeps only its hash. */
 export function OtherAssistants({ isGuest }: { isGuest: boolean }) {
@@ -51,12 +52,15 @@ export function OtherAssistants({ isGuest }: { isGuest: boolean }) {
   return (
     <div className="block">
       <p className="q">{t('Order from another assistant')}</p>
-      <p className="lead">{t('Any assistant that speaks MCP can order with your rules. Give it this address and your key.')}</p>
+      <p className="lead">{t('Use this address to connect an assistant with your Twiggy rules. If it asks for an API key, you can make one here.')}</p>
       <div className="code"><code>{address}</code><Button onClick={() => copy(address, 'Address copied')}>{t('Copy')}</Button></div>
       <div className="actions"><Link className="btn firm" href="/assistants">{t('Connect an assistant')}</Link></div>
       <p className="soft">{t('In Claude, paste this address, sign in, and allow. Keys below are for terminal tools and editors.')}</p>
       {isGuest ? <p className="soft">{t('A key belongs to an account. Sign up and you can make one.')}</p> : (
         <>
+          <AssistantConnections noKeyMessage={keys?.length === 0 && !key && <p className="soft">
+            {t('No key yet, so no other assistant can order for you.')}
+          </p>} />
           {key && (
             <>
               <div className="code"><code>{key.token}</code><Button onClick={() => copy(key.token, 'Key copied')}>{t('Copy')}</Button></div>
@@ -70,7 +74,6 @@ export function OtherAssistants({ isGuest }: { isGuest: boolean }) {
               ))}
             </ul>
           )}
-          {keys?.length === 0 && !key && <p className="soft">{t('No key yet, so no other assistant can order for you.')}</p>}
           <div className="actions"><Button busy={busy === 'make'} onClick={() => void make()}>{t(key ? 'Make another key' : 'Make a key')}</Button>{keys && keys.length > 1 && <Button busy={busy === 'end'} onClick={() => void end()}>{t('End all keys')}</Button>}</div>
         </>
       )}

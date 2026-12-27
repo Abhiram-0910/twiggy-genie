@@ -62,7 +62,12 @@ async function approve(browser, flow, callbackViaStdin) {
     const callback = requested.searchParams.get('redirect_uri');
     assert.ok(callback);
     if (callbackViaStdin) await ctx.route(callback + '*', (route) => route.fulfill({ status: 200, body: 'Copy the local callback' }));
-    await page.goto(started);
+    const response = await page.goto(started);
+    const reached = new URL(page.url());
+    assert.equal(reached.pathname, '/assistant-sign-in',
+      `Client received HTTP ${response?.status()} at ${reached.pathname}`);
+    assert.equal(reached.searchParams.get('error'), null,
+      reached.searchParams.get('error_description') ?? 'The client failed before reaching sign-in');
     await page.getByRole('link', { name: 'I am new here' }).click();
     await page.getByLabel('Your name').fill('MCP client check');
     await page.getByLabel('Email', { exact: true }).fill(`oauth-${randomBytes(12).toString('hex')}@example.test`);
@@ -96,7 +101,7 @@ try {
 
   const added = spawnSync('claude', ['mcp', 'add', '--transport', 'http', 'twiggy-round82', mcp], { cwd: sandbox, env, encoding: 'utf8' });
   assert.equal(added.status, 0, 'Could not add the isolated, header-free Claude Code connection');
-  const login = authorizeWith('claude', ['mcp', 'login', '--no-browser', 'twiggy-round82']);
+  const login = authorizeWith('script', ['-q', '-e', '-E', 'never', '-c', 'claude mcp login --no-browser twiggy-round82', '/dev/null']);
   const signedInWith = await approve(browser, login, true);
   const health = spawnSync('claude', ['mcp', 'get', 'twiggy-round82'], { cwd: sandbox, env, encoding: 'utf8' });
   assert.equal(health.status, 0);

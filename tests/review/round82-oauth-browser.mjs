@@ -148,14 +148,22 @@ try {
   const first = await startFlow(browser, 'Round 82 first client', true);
   const second = await startFlow(browser, 'Round 82 second client', false);
   const { signedIn: one, fields } = await completeFlow(first, true);
-  const { signedIn: two } = await completeFlow(second);
+  const { signedIn: two, fields: secondFields } = await completeFlow(second);
   const added = await one.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0001' } });
   assert.equal(added.structuredContent.ok, true);
   const own = await one.callTool({ name: 'view_cart', arguments: {} });
   const foreign = await two.callTool({ name: 'view_cart', arguments: {} });
   assert.equal(own.structuredContent.items.length, 1);
   assert.equal(foreign.structuredContent.items.length, 0);
-  console.log('SDK sign-up and existing-account login, consent, 9 tools, two isolated carts');
+  const preview = await one.callTool({ name: 'preview_order', arguments: {} });
+  assert.equal(preview.structuredContent.ok, true);
+  const confirmation_id = preview.structuredContent.confirmation_id;
+  const foreignOrder = await two.callTool({ name: 'place_order', arguments: { confirmation_id } });
+  assert.equal(foreignOrder.structuredContent.refusal.code, 'CONFIRMATION_INVALID');
+  const order = await one.callTool({ name: 'place_order', arguments: { confirmation_id } });
+  assert.equal(order.structuredContent.ok, true);
+  assert.equal(order.structuredContent.total, 343);
+  console.log('SDK sign-up and existing-account login, consent, 9 tools, one order and two isolated carts');
 
   const oldRefresh = first.provider.issued.refresh_token;
   assert.ok(oldRefresh);
@@ -177,6 +185,9 @@ try {
   assert.equal((await rpc(rotated.body.access_token)).status, 401);
   assert.equal((await exchange({ ...refreshRequest, refresh_token: rotated.body.refresh_token })).body.error, 'invalid_grant');
   assert.equal((await rpc(second.provider.issued.access_token)).status, 200);
+  const replayBeforeRevocation = await exchange(secondFields);
+  assert.equal(replayBeforeRevocation.status, 400);
+  assert.equal(replayBeforeRevocation.body.error, 'invalid_grant');
   assert.equal((await exchange(refreshRequest)).body.error, 'invalid_grant');
   const replay = await exchange(fields);
   assert.equal(replay.status, 400);

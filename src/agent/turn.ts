@@ -34,12 +34,12 @@ import { talkOfCase } from './case-talk';
 import { cheaperLines, readCheaper } from './cheaper';
 import { disagrees, feelsIll, readComplaint, type Report } from './complaint';
 import { isFriendLine } from './describe';
-import { onlyWishes, readChoice, readWishes, takesBack } from './requests';
+import { onlyCooks, onlyWishes, readChoice, readWishes, takesBack } from './requests';
 import { cancelsNone, chatError, kitchenAsks, refusalIn, safetyQuestion, sentencesIn } from './sentences';
 import { accepts, type ChatState, hearMessage, lifts, shownBill, textsOf } from './state';
 import type { OpenChat } from './store';
 import { type Emit, openToolbox, type TurnLog } from './toolbox';
-import { refusesCancelling, speaksOfCancelling, withoutOrders } from './which-order';
+import { refusesCancelling, speaksOfCancelling, whichOrder, withoutOrders } from './which-order';
 
 export const MAX_STEPS = 8;
 export const MAX_ANSWER_MS = 45_000;
@@ -342,10 +342,14 @@ async function playOrder({ done, mayChange = false, userId, profile, chat, input
       };
       if (keepsAll) return closeWith(say.kept);
       // The question of the kitchen has two answers, and code reads both. Anything else that could be one of them gets the question again.
-      if (held.length && (choice || bareYes)) {
-        const [order, ...others] = held;
-        if (others.length && choice !== 'cancel') return closeWith(say.tap_order);
-        if (choice && !others.length) {
+      // Cancelling goes by the same rule as everywhere (D289): only the order that he means. Else the question which one follows below.
+      const named = choice === 'cancel' && placed?.ok ? new Set(heard.map((text) => whichOrder(text, placed.orders, undefined, false))) : null;
+      const waiting = !named ? held : held.filter(({ order_id }) => named.size === 1 && named.has(order_id));
+      const isMeant = choice === 'cook_as_it_is' ? heard.every((text) => onlyCooks(text, waiting.flatMap(({ items }) => items.map(({ name }) => name)))) : choice === 'cancel' || bareYes;
+      if (waiting.length && isMeant) {
+        const [order, ...others] = waiting;
+        if (others.length) return closeWith(say.tap_order);
+        if (choice) {
           const done = await chooseForOrder(userId, order!.order_id, choice);
           if (done.ok) emit({ type: 'data-order', data: done.order });
           return closeWith(!done.ok ? refusalIn(language, done.refusal) : choice === 'cancel' ? say.cancelled : say.cooks);

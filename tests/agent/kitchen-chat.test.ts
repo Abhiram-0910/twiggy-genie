@@ -172,4 +172,46 @@ describe('the kitchen says "can\'t"', () => {
     await send(message, ['Hm.']);
     expect(await now()).toMatchObject({ waiting_for: 'you' });
   });
+  /** A second order beside the one that waits for him. */
+  async function heldWithOther() {
+    const chat = await held();
+    const [waiting] = must(await listOrders(chat.user.id)).orders;
+    await add(chat.user.id, other.id);
+    await chat.send('show me the bill', [[['preview_order']], 'Here.']);
+    const { order: second } = await chat.send('yes');
+    const now = async (id: string) => must(await listOrders(chat.user.id)).orders.find(({ order_id }) => order_id === id)!;
+    return { ...chat, waits: () => now(waiting!.order_id), second: () => now(second!.order_id) };
+  }
+  it('cancels the order that he names, and never the one that waits in its place', async () => {
+    const { send, waits, second } = await heldWithOther();
+    await send(`Cancel the ${other.name} order`, [[['cancel_order', {}]], 'Cancelled.']);
+    expect(await waits()).toMatchObject({ status: 'ACCEPTED', waiting_for: 'you' });
+    expect((await second()).status).toBe('CANCELLED');
+  });
+  it('cancels the one that waits when he names that one', async () => {
+    const { send, waits, second } = await heldWithOther();
+    await send(`cancel the ${dosa.name}`, null);
+    expect((await waits()).status).toBe('CANCELLED');
+    expect((await second()).status).toBe('PLACED');
+  });
+  it('asks which one when "cancel" fits two orders', async () => {
+    const { send, waits, second } = await heldWithOther();
+    expect((await send('cancel', [[['cancel_order', {}]], 'Which one?'])).question?.options).toHaveLength(3); // two orders, and none of them
+    expect([(await waits()).status, (await second()).status]).toEqual(['ACCEPTED', 'PLACED']);
+  });
+  it('does not take a dish of the cart for the order', async () => {
+    const { send, now } = await held();
+    await send('cancel the drink in my cart', ['Your cart is empty.']);
+    expect(await now()).toMatchObject({ waiting_for: 'you' });
+  });
+  it.each(['Go ahead and show me the menu', 'make it two dosas', 'go ahead and order a coffee', 'show me dosas as usual'])('"%s" is about something else and lets nothing cook', async (message) => {
+    const { send, now } = await held();
+    await send(message, ['Hm.']);
+    expect(await now()).toMatchObject({ waiting_for: 'you' });
+  });
+  it.each(['yes, cook it as it is please', 'ok go ahead', `cook the ${dosa.name} as it is`, 'haan waise hi bana do', 'हाँ, वैसे ही बना दो', 'సరే, అలాగే చేయండి'])('"%s" lets it cook too', async (message) => {
+    const { send, now } = await held();
+    await send(message, null);
+    expect(await now()).toMatchObject({ choice: { chose: 'cook_as_it_is' } });
+  });
 });

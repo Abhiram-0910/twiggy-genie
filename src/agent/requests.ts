@@ -1,6 +1,7 @@
 import { type AskedFor, type Diet, MAX_REQUEST_LENGTH, type RequestKind } from '@/contract';
 import { isUnlabelled, parseAllergies } from '@/domain/guard';
 import { BEFORE, DISH, END, foodsIn, readBans, SPEAKS, START, tagged } from './bans';
+import { onlyKnown } from './clear-yes';
 import { plain } from './plain';
 
 /*
@@ -204,6 +205,18 @@ export function readChoice(message: string, cancels: boolean): 'cook_as_it_is' |
   const text = plain(message);
   const cooks = COOK.test(text) && !NOT_SO_CLEAR.test(text) && !message.includes('?');
   return cooks === cancels ? null : cooks ? 'cook_as_it_is' : 'cancel';
+}
+/** What may stand beside "as it is". Any other word, such as "and show me the menu", may mean something else, and then nothing cooks. */
+const BESIDE_COOK = new Set([
+  'yes|yeah|ok|okay|sure|alright|all right|fine|please|pls|plz|just|then|now|so|well|genie|thanks|thank you|let them|let it|they can|you can|can|and|it|this|that|the order|my order|this order|that order|the dish|the food|cook|make|prepare|send|keep|leave',
+  'haan|han|ji|theek hai|thik hai|toh|to|ise|isko|usko|yeh|ye|order|banao|bana do|bana dijiye|banaiye|banwa do|pakao|paka do|rehne do|bhejo|bhej do|kar do',
+  'हाँ|हां|जी|ठीक है|तो|इसे|इसको|यह|ये|ऑर्डर|बनाओ|बना दो|बनाइए|बनाइये|बना दीजिए|बना दीजिये|बनवा दो|पकाओ|पका दो|रहने दो|भेज दो|कर दो',
+  'avunu|sare|andi|adi|daanni|vandandi|vandu|vandeyandi|cheyandi|cheyyandi|cheyi|cheyyi|pampandi|అవును|సరే|అండి|అది|దాన్ని|ఆర్డర్|వండండి|వండు|వండేయండి|చేయండి|చెయ్యండి|చేయి|చెయ్యి|పంపండి',
+].join('|').split('|').map((phrase) => plain(phrase)));
+/** Does the whole message say "cook it as it is"? Beside it only politeness and the dishes of this order may stand. */
+export function onlyCooks(message: string, dishes: string[]): boolean {
+  const rest = plain(message).replace(new RegExp(COOK.source, 'gu'), ' ').replace(/[.,!।\s]+/gu, ' ').trim();
+  return !rest || onlyKnown(rest, new Set([...BESIDE_COOK, 'the', ...dishes.flatMap((name) => plain(name).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean))]));
 }
 /** Every word of a wish that only the model has read must stand in the message. */
 export const saidBy = (wish: string, texts: string[]) => texts.some((text) => { const said = new Set(wordsOf(text)); return wordsOf(wish).every((word) => said.has(word)); });

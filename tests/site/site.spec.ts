@@ -194,7 +194,8 @@ test('assistants page: Claude steps first, folded key programs & troubleshooting
   await expect(troubleDetails).not.toHaveAttribute('open', '');
   const tried = page.getByRole('region', { name: 'Clients tried by us' });
   for (const client of ['Claude (claude.ai)', 'ChatGPT (web)', 'Claude Code']) await expect(tried.getByRole('row').filter({ hasText: client })).toContainText('tried by us, 27 Dec 2026');
-  await expect(tried.getByRole('row').filter({ hasText: 'Gemini CLI' }).first()).toContainText('not tried yet');
+  await expect(tried.getByRole('row', { name: /^Gemini CLI/ })).toContainText('tried by us, 27 Dec 2026');
+  await expect(tried.getByRole('row').filter({ hasText: 'VS Code' }).first()).toContainText('not tried yet');
   await page.getByRole('tab', { name: 'ChatGPT' }).click();
   await expect(page.locator('#web-panel-chatgpt')).toContainText('Add custom MCP server');
   await expect(page.locator('#web-panel-chatgpt')).not.toContainText('not tried yet');
@@ -207,6 +208,7 @@ test('assistants page: Claude steps first, folded key programs & troubleshooting
   await expect(page.getByRole('tab', { name: 'Gemini CLI' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#panel-gemini-cli')).toContainText('httpUrl');
   await expect(page.locator('#panel-gemini-cli')).toContainText('headers');
+  await expect(page.locator('#panel-gemini-cli')).toContainText('Gemini CLI may go straight from the bill to the order. Do not allow place_order before you have read the bill, and never choose to always allow it.');
 
   await page.getByRole('button', { name: 'Get a guest token' }).click();
   const tokenEl = page.locator('div[role=status] code');

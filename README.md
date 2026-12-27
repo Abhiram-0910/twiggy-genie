@@ -181,6 +181,10 @@ Tried by us, 27 Dec 2026, both on the live link: signed in, one dish ordered for
 - **Claude (claude.ai):** **Customize**, **Connectors**, **Add custom connector**. Paste the address, click **Connect**, log in to Twiggy and press **Allow**.
 - **ChatGPT:** **Plugins**, the plus button, **Add custom MCP server**. Paste the address, pick **OAuth**, log in and press **Allow**. Whether you see this depends on your plan.
 
+### Gemini CLI
+
+Tried by us, 27 Dec 2026, on the live link with a key: one dish ordered for ₹272 and tracked. Gemini CLI may go straight from the bill to the order. Do not allow `place_order` before you have read the bill, and never choose to always allow it. [The settings to copy](https://twiggy-genie-abhiram.vercel.app/assistants?client=gemini-cli)
+
 ### Claude Desktop with a key
 
 1. Open the connectors page, click **+ Add**, then **Add custom connector**.

@@ -581,6 +581,9 @@ export function AssistantsClient({
                         <p className="soft">
                           <b>The Gemini app takes own servers officially only in the US</b> (Source: <a href="https://support.google.com/gemini/answer/17209137" target="_blank" rel="noreferrer">Google Gemini Apps Help<span className="vh"> (opens in new tab)</span></a>, checked {DOCS_DATE}). <b>In India the way is Gemini CLI with a key.</b>
                         </p>
+                        <p>
+                          Gemini CLI may go straight from the bill to the order. Do not allow <code>place_order</code> before you have read the bill, and never choose to always allow it.
+                        </p>
                         <p className="soft">
                           Source: <a href="https://geminicli.com/docs/tools/mcp-server.md" target="_blank" rel="noreferrer">Gemini CLI MCP docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). <code>httpUrl</code> is its field for Streamable HTTP, and it sends custom <code>headers</code>. Gemini CLI starts MCP servers only in trusted folders.
                         </p>

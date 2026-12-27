@@ -1,10 +1,14 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { useTheDesk } from '@/components/frame/DeskProvider';
+import { apiFetch } from '@/components/lib/api';
+import { refusalWords } from '@/components/lib/refusal-words';
 import { useWords } from '@/components/lib/use-language';
 import { rupees } from '@/components/lib/words';
 import { FoodMark } from '@/components/parts/FoodMark';
 import { Icon } from '@/components/parts/Icon';
 import { Sticker } from '@/components/parts/Sticker';
-import type { DishCard as Dish } from '@/contract';
+import type { Cart, DishCard as Dish } from '@/contract';
+import { KitchenRequestPicker } from './KitchenRequestPicker';
 
 export type ShownDish = Dish & { place: string; eta_minutes?: number };
 type CardProps = { dish: ShownDish; onBill: boolean; busy: boolean; onAdd: () => void };
@@ -26,9 +30,46 @@ function fly(from: Element | null) {
 }
 
 export function DishCard({ dish, onBill, busy, onAdd }: CardProps) {
+  const { cart, hand } = useTheDesk();
   const pic = useRef<HTMLDivElement>(null);
   const t = useWords();
+  const [pending, setPending] = useState<string[]>([]);
+  const cartLine = cart.cart?.items.find((item) => item.dish_id === dish.dish_id);
+  const requests = cartLine ? (cartLine.kitchen_requests ?? []).map((r) => r.text) : pending;
   const time = dish.eta_minutes ? t('{minutes} min', { minutes: dish.eta_minutes }) : t('{minutes} min to cook', { minutes: dish.prep_minutes });
+
+  async function changeRequests(next: string[]): Promise<string | null> {
+    if (!cartLine) {
+      setPending(next);
+      return null;
+    }
+    const res = await apiFetch<Cart>('/api/cart', {
+      method: 'PATCH',
+      body: JSON.stringify({ dish_id: dish.dish_id, quantity: cartLine.quantity, kitchen_requests: next }),
+    });
+    if (!res.ok) return refusalWords(res.refusal, t);
+    cart.hear(res);
+    await hand.lookAgain();
+    return null;
+  }
+
+  async function handleAdd() {
+    if (busy) return;
+    fly(pic.current);
+    if (!cartLine && pending.length > 0) {
+      const res = await apiFetch<Cart>('/api/cart', {
+        method: 'POST',
+        body: JSON.stringify({ dish_id: dish.dish_id, quantity: 1, kitchen_requests: pending }),
+      });
+      if (res.ok) {
+        cart.hear(res);
+        await hand.lookAgain();
+        return;
+      }
+    }
+    onAdd();
+  }
+
   return (
     <article className={`card ${onBill ? 'in' : ''}`}>
       <div className="pic" ref={pic}><Sticker dish={dish.name} /></div>
@@ -39,11 +80,14 @@ export function DishCard({ dish, onBill, busy, onAdd }: CardProps) {
       </div>
       <div className="row">
         <span>{rupees(dish.price)}<br /><small className="soft">{time}</small></span>
-        <button
-          type="button" className={`add ${onBill ? 'in' : ''}`} aria-busy={busy || undefined}
-          aria-label={t(onBill ? '{dish} is on the bill, add one more' : 'Put {dish} on the bill', { dish: dish.name })}
-          onClick={() => { if (!busy) { fly(pic.current); onAdd(); } }}
-        ><Icon name={busy ? 'half' : onBill ? 'check' : 'plus'} /></button>
+        <div className="row-actions">
+          <KitchenRequestPicker dishName={dish.name} requests={requests} compact disabled={busy} onChange={changeRequests} />
+          <button
+            type="button" className={`add ${onBill ? 'in' : ''}`} aria-busy={busy || undefined}
+            aria-label={t(onBill ? '{dish} is on the bill, add one more' : 'Put {dish} on the bill', { dish: dish.name })}
+            onClick={() => void handleAdd()}
+          ><Icon name={busy ? 'half' : onBill ? 'check' : 'plus'} /></button>
+        </div>
       </div>
     </article>
   );

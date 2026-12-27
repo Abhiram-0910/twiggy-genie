@@ -2,6 +2,8 @@
 
 import { useRef, useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
+import { apiFetch } from '@/components/lib/api';
+import { refusalWords } from '@/components/lib/refusal-words';
 import { longCheck, needsSecondYes } from '@/components/lib/rule-words';
 import type { LiveBill } from '@/components/lib/till-state';
 import { useWords } from '@/components/lib/use-language';
@@ -9,6 +11,7 @@ import { rupees } from '@/components/lib/words';
 import { Button, LiveButton } from '@/components/parts/Button';
 import { Icon } from '@/components/parts/Icon';
 import { Roll } from '@/components/parts/Roll';
+import type { Cart, Line } from '@/contract';
 import { Checks, NotKnown } from './Checks';
 import { Lines } from './Lines';
 
@@ -41,6 +44,17 @@ export function BillSheet({ bill, checking, asksAgain }: BillProps) {
     });
   }
 
+  async function updateRequests(line: Line, next: string[]): Promise<string | null> {
+    const res = await apiFetch<Cart>('/api/cart', {
+      method: 'PATCH',
+      body: JSON.stringify({ dish_id: line.dish_id, quantity: line.quantity, kitchen_requests: next }),
+    });
+    if (!res.ok) return refusalWords(res.refusal, t);
+    cart.hear(res);
+    await hand.lookAgain();
+    return null;
+  }
+
   return (
     <div className={`part ${checking ? 'checking' : ''}`} data-asks={asksAgain} data-show-checks={showChecks || undefined}>
       <p className="vh" role="status" aria-live="polite" aria-atomic="true">
@@ -55,7 +69,7 @@ export function BillSheet({ bill, checking, asksAgain }: BillProps) {
               <Checks receipt={receipt} checking={checking} />
             </div>
           )}
-          <Lines items={now.items} people={people} busy={busy} onChange={(line, quantity) => void hand.change(line, quantity)} />
+          <Lines items={now.items} people={people} busy={busy} onChange={(line, quantity) => void hand.change(line, quantity)} onRequests={updateRequests} />
           <div className="total"><span>{t('Total, dishes only')}</span><Roll big>{rupees(now.total)}</Roll></div>
           <Checks receipt={receipt} checking={checking} />
           {!asksAgain && <NotKnown notes={receipt.not_known} />}

@@ -574,3 +574,72 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | One step back | एक कदम पीछे | ఒక అడుగు వెనక్కి |
 | Most of the time a second try is enough. | ज़्यादातर दूसरी कोशिश काफ़ी होती है। | చాలావరకు రెండో ప్రయత్నం చాలు. |
 | {label}, still working. | {label}, अभी चल रहा है। | {label}, ఇంకా నడుస్తోంది. |
+| Demo: you are playing the kitchen of this one order. | डेमो: आप इस एक ऑर्डर की रसोई चला रहे हैं। | డెమో: మీరు ఈ ఒక్క ఆర్డర్ వంటగదిని నడుపుతున్నారు. |
+| Kitchen screen | रसोई की स्क्रीन | వంటగది స్క్రీన్ |
+| Open a running order and press “Play the kitchen in a second window” to get a kitchen link. | लिंक पाने के लिए चलते ऑर्डर पर “दूसरी विंडो में रसोई चलाओ” दबाइए। | వంటగది లింక్ కోసం నడుస్తున్న ఆర్డర్‌లో “రెండో విండోలో వంటగది నడుపు” నొక్కండి. |
+| Ticket closed | टिकट बंद | టికెట్ మూసివేశారు |
+| Kitchen ticket | रसोई का टिकट | వంటగది టికెట్ |
+| Answer the requests below ({seconds} s before simulated kitchen answers). | नीचे के अनुरोधों का जवाब दीजिए (नकली रसोई के जवाब से {seconds} सेकंड पहले)। | కింది అభ్యర్థనలకు జవాబు ఇవ్వండి (నకిలీ వంటగది జవాబుకు {seconds} సెకన్లు ముందు). |
+| Answer each request below. | नीचे हर अनुरोध का जवाब दीजिए। | కింది ప్రతి అభ్యర్థనకు జవాబు ఇవ్వండి. |
+| Clock paused: waiting for the customer to cook as it is or cancel. | घड़ी रुकी है: ग्राहक के “जैसा है वैसा बनाओ” या “रद्द करो” चुनने का इंतज़ार। | గడియారం ఆగింది: కస్టమర్ ఉన్నది ఉన్నట్టుగా వండాలా లేక రద్దు చేయాలా అని ఎంచుకునే వరకు. |
+| No kitchen requests on this dish. | इस डिश पर रसोई के लिए कोई अनुरोध नहीं। | ఈ వంటకంపై వంటగది అభ్యర్థనలు ఏవీ లేవు. |
+| Can do | हो सकता है | చేయగలం |
+| Can’t do | नहीं हो सकता | చేయలేం |
+| Can’t | नहीं हो सकता | చేయలేం |
+| Ask the kitchen ({count}) | रसोई से कहो ({count}) | వంటగదిని అడుగు ({count}) |
+| Ask ({count}) | कहो ({count}) | అడుగు ({count}) |
+| Ask the kitchen | रसोई से कहो | వంటగదిని అడుగు |
+| Ask the kitchen for {dish} | {dish} के लिए रसोई से कहो | {dish} కోసం వంటగదిని అడుగు |
+| Saved. It counts from the next bill. | सहेजा गया। अगले बिल से लागू होगा। | భద్రపరిచాము. తర్వాతి బిల్లు నుంచి వర్తిస్తుంది. |
+| Kitchen requests for {dish} | {dish} के लिए रसोई से अनुरोध | {dish} కోసం వంటగది అభ్యర్థనలు |
+| No onion | प्याज़ नहीं | ఉల్లిపాయ వద్దు |
+| No garlic | लहसुन नहीं | వెల్లుల్లి వద్దు |
+| Less oil | कम तेल | తక్కువ నూనె |
+| Less spicy | कम तीखा | తక్కువ కారం |
+| Extra spicy | ज़्यादा तीखा | ఎక్కువ కారం |
+| Gravy separate | ग्रेवी अलग | గ్రేవీ విడిగా |
+| Own words for {dish} (up to {max} characters) | {dish} के लिए अपने शब्द (ज़्यादा से ज़्यादा {max} अक्षर) | {dish} కోసం మీ మాటలు ({max} అక్షరాల వరకు) |
+| Own words (80 characters max) | अपने शब्द (अधिकतम 80 अक्षर) | మీ మాటలు (గరిష్ఠంగా 80 అక్షరాలు) |
+| Add | जोड़ो | చేర్చు |
+| An allergy belongs to your food rules, not a kitchen request. Your rules are open. | एलर्जी आपके खाने के नियमों में आती है, रसोई के अनुरोध में नहीं। आपके नियम खुल गए हैं। | అలర్జీ మీ ఆహార నియమాలకు చెందుతుంది, వంటగది అభ్యర్థనకు కాదు. మీ నియమాలు తెరిచాను. |
+| Remove {request} | {request} हटाओ | {request} తీసివేయి |
+| At most {max} requests per dish. | हर डिश पर ज़्यादा से ज़्यादा {max} अनुरोध। | ఒక్కో వంటకానికి గరిష్ఠంగా {max} అభ్యర్థనలు. |
+| Waiting for kitchen | रसोई का इंतज़ार | వంటగది కోసం వేచి ఉంది |
+| kitchen screen | रसोई की स्क्रीन | వంటగది స్క్రీన్ |
+| simulated kitchen | नकली रसोई | నకిలీ వంటగది |
+| Can do ({who}) | हो सकता है ({who}) | చేయగలం ({who}) |
+| Can’t do ({who}) | नहीं हो सकता ({who}) | చేయలేం ({who}) |
+| The kitchen cannot do one of your requests. The clock is paused. | रसोई आपका एक अनुरोध पूरा नहीं कर सकती। घड़ी रुक गई है। | వంటగది మీ ఒక అభ్యర్థనను చేయలేదు. గడియారం ఆగింది. |
+| Cook it as it is | जैसा है वैसा बनाओ | ఉన్నట్టుగానే వండండి |
+| Cancel | रद्द करो | రద్దు చేయి |
+| Kitchen requests | रसोई के अनुरोध | వంటగది అభ్యర్థనలు |
+| Play the kitchen in a second window | दूसरी विंडो में रसोई चलाओ | రెండో విండోలో వంటగది నడుపు |
+| Open kitchen screen | रसोई स्क्रीन खोलो | వంటగది స్క్రీన్ తెరువు |
+| Missing dish | डिश नहीं आई | వంటకం రాలేదు |
+| Wrong dish | गलत डिश आई | తప్పు వంటకం వచ్చింది |
+| Request not followed | अनुरोध नहीं माना गया | అభ్యర్థన పాటించలేదు |
+| Against my food rules | मेरे खाने के नियम के खिलाफ़ | నా ఆహార నియమాలకు విరుద్ధం |
+| Arrived late | देर से पहुँचा | ఆలస్యంగా వచ్చింది |
+| Something else | कुछ और | ఇంకేదో |
+| Simulated refund | नकली रिफ़ंड | నకిలీ రీఫండ్ |
+| Recorded only (no refund) | सिर्फ़ दर्ज हुआ (रिफ़ंड नहीं) | నమోదు మాత్రమే (రీఫండ్ లేదు) |
+| Sent to a person | इंसान के पास भेजा गया | మనిషికి పంపబడింది |
+| Delivery check | डिलीवरी की जाँच | డెలివరీ తనిఖీ |
+| Did everything come as you asked? | क्या सब कुछ वैसा ही आया जैसा आपने कहा था? | అన్నీ మీరు అడిగినట్టే వచ్చాయా? |
+| Yes | हाँ | అవును |
+| Something is wrong | कुछ गड़बड़ है | ఏదో తప్పు జరిగింది |
+| Marked: everything came as you asked. | दर्ज हो गया: सब कुछ आपके कहे अनुसार आया। | నమోదైంది: అన్నీ మీరు అడిగినట్టే వచ్చాయి. |
+| Tell us what happened | बताइए क्या हुआ | ఏం జరిగిందో చెప్పండి |
+| Close | बंद करो | మూసివేయి |
+| 1. Tap the dish | 1. डिश चुनिए | 1. వంటకం ఎంచుకోండి |
+| 2. Tap what happened | 2. क्या हुआ चुनिए | 2. ఏం జరిగిందో ఎంచుకోండి |
+| Which kitchen request? | रसोई का कौन-सा अनुरोध? | ఏ వంటగది అభ్యర్థన? |
+| Details (optional) | विवरण (वैकल्पिक) | వివరాలు (ఐచ్ఛికం) |
+| What arrived or what went wrong | क्या आया या क्या गड़बड़ हुई | ఏం వచ్చింది లేదా ఏం తప్పు జరిగింది |
+| Check the rule | नियम जाँचो | నియమం చూడు |
+| Report another issue | एक और समस्या बताओ | మరో సమస్య చెప్పు |
+| Case file {id} | फ़ाइल {id} | కేసు ఫైల్ {id} |
+| Rule {rule} | नियम {rule} | నియమం {rule} |
+| This demo has no support team. | इस डेमो में कोई सहायता टीम नहीं है। | ఈ డెమోలో సపోర్ట్ టీమ్ లేదు. |
+| Marked for a person at {time}. This demo has no support team. | {time} पर इंसान के लिए दर्ज किया गया। इस डेमो में कोई सहायता टीम नहीं है। | {time} వద్ద మనిషి పరిశీలనకు గుర్తించబడింది. ఈ డెమోలో సపోర్ట్ టీమ్ లేదు. |
+| I disagree | मैं सहमत नहीं हूँ | నేను అంగీకరించను |

@@ -1,3 +1,4 @@
+import { KitchenRequestPicker } from '@/components/order/KitchenRequestPicker';
 import { plain, rupees } from '@/components/lib/words';
 import { Button } from '@/components/parts/Button';
 import { FoodMark } from '@/components/parts/FoodMark';
@@ -14,6 +15,8 @@ type MenuRowsProps = {
   busyId?: string;
   /** Null while nothing can be ordered here, for example when the kitchen is closed. */
   onChange: ((dish: MenuDish, quantity: number) => void) | null;
+  requestsByDish?: Record<string, string[]>;
+  onRequests?: (dish: MenuDish, next: string[]) => Promise<string | null | void>;
   /** Whose rules take a dish off the menu, for a friend who has no profile. */
   blocked?: string;
 };
@@ -23,7 +26,7 @@ const facts = ({ price, prep_minutes, spice_level, allergens }: MenuDish) => (
 );
 
 /** Every dish of a kitchen. What this person may not have stands at the end, with the reason. */
-export function MenuRows({ dishes, counts, busyId, onChange, blocked = 'Not for you' }: MenuRowsProps) {
+export function MenuRows({ dishes, counts, busyId, onChange, requestsByDish, onRequests, blocked = 'Not for you' }: MenuRowsProps) {
   const sorted = [...dishes].sort((a, b) => Number(b.allowed) - Number(a.allowed) || b.rating - a.rating || a.price - b.price);
   return sorted.map((dish) => {
     const count = counts[dish.dish_id] ?? 0;
@@ -33,6 +36,14 @@ export function MenuRows({ dishes, counts, busyId, onChange, blocked = 'Not for 
         <div>
           <b><FoodMark type={dish.veg_type} />{dish.name}</b>
           <p>{dish.allowed ? facts(dish) : `${rupees(dish.price)}. ${plain(dish.why).replace(/^Not for you/, blocked)}`}</p>
+          {dish.allowed && onChange && onRequests && (
+            <KitchenRequestPicker
+              dishName={dish.name}
+              requests={requestsByDish?.[dish.dish_id] ?? []}
+              disabled={busyId !== undefined}
+              onChange={(next) => onRequests(dish, next)}
+            />
+          )}
         </div>
         {dish.allowed && onChange && (count > 0
           ? <QtyStepper dish={dish.name} quantity={count} disabled={busyId !== undefined} onChange={(quantity) => onChange(dish, quantity)} />

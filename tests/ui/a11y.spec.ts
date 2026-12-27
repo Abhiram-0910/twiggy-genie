@@ -74,6 +74,11 @@ test('axe audit across all site and app pages has no serious or critical faults'
   await expect(page.getByRole('button', { name: /Yes, order for/ })).toBeVisible();
   allSerious.push(...(await runAxe(page, '/order#bill')));
 
+  // Also check /kitchen
+  await page.goto('/kitchen#ktn_axe_check');
+  await expect(page.locator('h1')).toBeVisible();
+  allSerious.push(...(await runAxe(page, '/kitchen')));
+
   expect(allSerious).toEqual([]);
 });
 
@@ -204,6 +209,42 @@ test('ordering by keyboard and names/roles alone (brief sentence -> bill -> make
   await confirmCancel.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status', { name: 'Cancelled' })).toBeVisible();
+
+  // Case flow by keyboard alone on a delivered order
+  const delivered = { ...buildOrderFromCart(cart2, 'DELIVERED'), can_cancel: false };
+  const sampleCase = {
+    case_id: 'case_kbd_1',
+    order_id: delivered.order_id,
+    created_at: '2026-12-27T04:10:00.000Z',
+    kind: 'missing' as const,
+    dish: dish.name,
+    quantity: 2,
+    words: null,
+    rule: 1,
+    evidence: [{ says: 'Dish was billed at ₹343 each.', at: '2026-12-27T04:00:00.000Z' }],
+    result: 'refund_simulated' as const,
+    amount: dish.price * 2,
+    says: `Simulated refund of ₹${dish.price * 2} under Rule 1.`,
+    disagreed_at: null,
+  };
+  await replay(page, {
+    '/api/orders': { ok: true, orders: [delivered] },
+    [`/api/orders/${delivered.order_id}/cases`]: { ok: true, cases: [] },
+  });
+  await page.route(`**/api/orders/${delivered.order_id}/cases`, async (route) => {
+    if (route.request().method() === 'POST') return route.fulfill({ json: { ok: true, case: sampleCase } });
+    return route.fulfill({ json: { ok: true, cases: [] } });
+  });
+  await page.goto('/orders');
+  await page.getByRole('button', { name: new RegExp(delivered.restaurant.name) }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Something is wrong' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Missing dish' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Check the rule' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Rule 1: Simulated refund')).toBeVisible();
 });
 
 test('200% text size and forced-colors mode keep total and yes reachable', async ({ page }) => {

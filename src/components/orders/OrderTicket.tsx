@@ -5,11 +5,13 @@ import { useWords } from '@/components/lib/use-language';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { clockTime, dayAndTime, isRunning, reachedLine, rupees, statusWords } from '@/components/lib/words';
 import { Checks } from '@/components/order/Checks';
+import { OrderPromises } from '@/components/order/OrderPromises';
 import { CancelButton, Progress, StatusWord } from '@/components/order/RoadSheet';
 import { Sticker } from '@/components/parts/Sticker';
 import { OrderMap } from '@/components/track/OrderMap';
 import { useTrack } from '@/components/track/use-track';
-import type { Order } from '@/contract';
+import type { Order, PromisedOrder } from '@/contract';
+import { OrderCases } from './OrderCases';
 
 /** What was ordered, with the kitchen's price of that day. In a group the lines stand below the person. */
 function Dishes({ order }: { order: Order }) {
@@ -33,7 +35,7 @@ function Dishes({ order }: { order: Order }) {
 }
 
 /** One order in full. Bright while it is on its way, dark when it is history. */
-export function OrderTicket({ order }: { order: Order }) {
+export function OrderTicket({ order }: { order: PromisedOrder }) {
   const { orders } = useTheDesk();
   const t = useWords();
   const running = isRunning(order);
@@ -42,6 +44,7 @@ export function OrderTicket({ order }: { order: Order }) {
   const hasMap = Boolean(trackOrder && trackState.track?.places && trackState.track.status !== 'CANCELLED');
   const receipt = orders.receipts[order.order_id];
   const { word, says } = statusWords(order.status, t);
+  const waitingForYou = order.waiting_for === 'you';
   return (
     <>
       {running ? (
@@ -51,9 +54,16 @@ export function OrderTicket({ order }: { order: Order }) {
           <Progress order={order} />
           <p>{says} <span className="soft">{t('A simulated kitchen, faster than real life.')}</span></p>
           {orders.cancelRefusal && <p className="f-problem" role="alert">{refusalWords(orders.cancelRefusal, t)}</p>}
-          <CancelButton key={order.order_id} order={order} />
+          <OrderPromises order={order} />
+          {!waitingForYou && <CancelButton key={order.order_id} order={order} />}
         </div>
-      ) : <p className="lead">{word}{t.language === 'hi' ? '।' : '.'} {says}</p>}
+      ) : (
+        <>
+          <p className="lead">{word}{t.language === 'hi' ? '।' : '.'} {says}</p>
+          <OrderPromises order={order} />
+          <OrderCases order={order} />
+        </>
+      )}
       {hasMap && trackOrder && <OrderMap order={trackOrder} trackState={trackState} compact />}
       <dl className="facts-grid">
         <div><dt>{t('Ordered')}</dt><dd>{dayAndTime(order.placed_at, t)}</dd></div>

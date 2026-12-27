@@ -2,7 +2,9 @@ import {
   type AskedFor, type AskedRequest, type Delivery, type Dish, type Line, type Profile, type Receipt, type ReceiptCheck, type Refusal,
   type RefusalCode, type RestaurantCard, refuse,
 } from '@/contract';
+import { STATUS_SECONDS } from '@/contract/policy';
 import type { CartLine } from './bill';
+import { cheaperNote, cheaperOf } from './cheaper';
 import { secondQuestion } from './confirm';
 import { checkDish } from './guard';
 
@@ -112,14 +114,22 @@ function limitCheck(
 /** A wish is no promise, so it stands among what is not known yet. */
 export const askedNote = (dish: string, wishes: string[]) => `${wishes.join(', ')} (${dish}): asked. The kitchen answers before it cooks.`;
 
+/** The number is the one of the order clock. */
+export const CANCEL_NOTE = `You can cancel at no cost until the kitchen starts to cook, about ${STATUS_SECONDS.preparing} seconds after your yes.`;
+
 function notKnown({ profile, kitchen, delivery, lines }: ReceiptInput): string[] {
   const notes = profile.unlabelled_allergies.map(notLabelled);
   const inKitchen = profile.allergens.filter((allergen) => kitchen.some((dish) => dish.allergens.includes(allergen)));
   if (inKitchen.length) notes.push(`${alsoCooks(inKitchen)}. The data says nothing about traces.`);
   notes.push(...lines.flatMap(({ dish, friend, requests }) => (requests?.length ? [askedNote(toLine(dish, 1, friend?.label).name, requests.map(({ text }) => text))] : [])));
   notes.push(...groupNotes(profile, lines, kitchen));
+  // The host can swap his own dishes only.
+  for (const { dish, quantity, friend } of lines) {
+    const cheaper = friend ? undefined : cheaperOf(dish, kitchen, profile);
+    if (cheaper) notes.push(cheaperNote(cheaper, quantity));
+  }
   if (delivery.measured_to === 'city_middle') notes.push('Your address has no map point, so the arrival time is measured to the middle of the city.');
-  notes.push('The data has no delivery fee, tax or discount. The total is the sum of the dishes.');
+  notes.push('The data has no delivery fee, tax or discount. The total is the sum of the dishes.', CANCEL_NOTE);
   return notes;
 }
 

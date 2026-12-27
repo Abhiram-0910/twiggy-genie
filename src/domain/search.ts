@@ -6,8 +6,8 @@ import {
 import { DISHES_PER_RESTAURANT } from '@/contract/policy';
 import { deliveryPoint, distanceKm, etaMinutes, travelMinutes } from './eta';
 import { checkDish, type DishVerdict } from './guard';
-
-const RANKING = 'Higher dish rating comes first, then shorter ETA, lower price, and dish ID in ascending order.';
+import { nameNote } from './kitchen-name';
+import { DEFAULT_SORT, ranker, rankingLabel, type Sort, whyFirst, whyNext } from './ranking';
 
 type Candidate = {
   dish: Dish;
@@ -65,16 +65,7 @@ function preferences(input: SearchInput): Preferences {
   return rules;
 }
 
-function rank(a: Candidate, b: Candidate): number {
-  return b.dish.rating - a.dish.rating || a.eta - b.eta || a.dish.price - b.dish.price
-    || a.dish.id.localeCompare(b.dish.id);
-}
-
-const SORT = {
-  price: { compare: (a: Candidate, b: Candidate) => a.dish.price - b.dish.price || rank(a, b), label: 'Lower price comes first, then dish rating, ETA and dish ID.' },
-  eta: { compare: (a: Candidate, b: Candidate) => a.eta - b.eta || rank(a, b), label: 'Shorter ETA comes first, then dish rating, price and dish ID.' },
-  rating: { compare: rank, label: RANKING },
-};
+const rank = ranker(DEFAULT_SORT);
 
 // Use the public schemas to project catalog rows so descriptions and coordinates stay internal.
 const restaurantCard = (restaurant: Restaurant) =>
@@ -126,14 +117,19 @@ function cityCandidates(catalog: Catalog, profile: Profile, city: Profile['city'
   });
 }
 
-function groupByRestaurant(matches: Candidate[], limit: number, compare: typeof rank): SearchResult['restaurants'] {
+function groupByRestaurant({ dishes }: Catalog, matches: Candidate[], limit: number, sort: Sort): SearchResult['restaurants'] {
   const groups = new Map<string, SearchResult['restaurants'][number]>();
-  for (const candidate of matches.sort(compare)) {
+  const sorted = matches.sort(ranker(sort));
+  let before: Candidate | undefined;
+  for (const candidate of sorted) {
     const { restaurant, km } = candidate;
     let group = groups.get(restaurant.id);
     if (!group) {
       if (groups.size >= limit) continue;
-      group = { ...restaurantCard(restaurant), distance_km: km, fitting_dishes: 0, dishes: [] };
+      const name_note = nameNote({ dishes }, restaurant);
+      const why = before ? whyNext(before, candidate, sort) : whyFirst(sorted, sort);
+      group = { ...restaurantCard(restaurant), ...(name_note && { name_note }), distance_km: km, fitting_dishes: 0, why, dishes: [] };
+      before = candidate;
       groups.set(restaurant.id, group);
     }
     group.fitting_dishes += 1;
@@ -166,10 +162,10 @@ export function searchCatalog(catalog: Catalog, profile: Profile, input: SearchI
     counts.push({ rule, says: filter.wanted, dishes_left: matches.length });
     if (!matches.length) removedLast ??= rule;
   }
-  const { compare, label } = SORT[input.sort ?? 'rating'];
+  const sort = input.sort ?? DEFAULT_SORT;
   return {
-    city, counts, fitting_dishes: matches.length, restaurants: groupByRestaurant(matches, input.limit, compare),
+    city, counts, fitting_dishes: matches.length, restaurants: groupByRestaurant(catalog, matches, input.limit, sort),
     nearest_miss: matches.length ? null : nearestMiss(candidates, wishes, input.veg_only),
-    removed_last_dishes: removedLast, ranking: label,
+    removed_last_dishes: removedLast, ranking: rankingLabel(sort),
   };
 }

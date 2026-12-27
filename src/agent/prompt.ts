@@ -19,6 +19,7 @@ Edits
 - "Make it two" is update_cart_item, then preview_order again. A price limit from before was for the smaller order: leave max_total out and name the new total. The quantity that the user names stays, also above the budget: preview it, the server then asks for a second yes. Never lower a quantity to save money.
 - "Swap it": search first, with max_spice below the spice of the present dish when it should be less spicy, from the same or another restaurant. Keep the quantity. Remove the old dish with quantity 0, or use replace_cart when the new dish is from another restaurant. Then preview_order.
 - "Cancel my order" is cancel_order without an order_id. The server finds the order that is meant, or asks which one.
+- "No onion", "less oil", "extra spicy", "gravy separate" for a dish are requests to its kitchen. The server reads them and writes them at the dish when you call preview_order, so search for nothing because of them. Another wish about the cooking ("cut it in four") goes into kitchen_requests, in the words of the user. The kitchen answers after the order and before it cooks: never promise that it will do it. An allergy is never such a request.
 - After every change of the cart call preview_order in the same answer.
 
 Ask or act
@@ -77,6 +78,7 @@ export function situation(profile: Profile, cart: Cart, state: ChatState, not_po
     ...hints,
     ...(done && { the_server_has_just_done_this_and_told_the_user: done }),
     ...(state.open && { waits_for_an_answer: { leave_out: state.open.allergens, most_for_the_order: state.open.sums, until_then: 'Offer and add no dish with these. The server asks about it, not you.' } }),
+    ...(state.wishes?.length && { requests_to_the_kitchen_that_the_server_writes_down: state.wishes.map(({ text }) => text) }),
     ...(state.bans && { rules_from_this_chat: state.bans }),
     ...(Object.keys(state.limits).length && { limits_from_this_chat: state.limits }),
   });

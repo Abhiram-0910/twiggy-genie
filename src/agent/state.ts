@@ -2,11 +2,13 @@ import { isDeepStrictEqual } from 'node:util';
 import { type AskedFor, type ChatReceipt, CUISINES, type Order, type ToolName } from '@/contract';
 import { type AskedFood, mergeAsked, type Open, readAsk, stricter } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
+import { foodsIn, tagged } from './bans';
 import { type Cuisine, readCuisines } from './cuisines';
 import { type Language, languageSpoken } from './language';
 import { type Limits, readLifted, sumsBelow } from './limits';
 import { plain } from './plain';
 import type { ProfileAsk } from './profile-talk';
+import { dislikes, isTaste, isThing, leaveOut, looksForDish, readWishes, speaksOfHarm, takesBack, type Wish } from './requests';
 import type { OpenOrder } from './which-order';
 import { readBoth } from '@/voice/rules';
 import type { Aloud } from '@/voice/yes';
@@ -49,6 +51,10 @@ export type ChatState = {
   cuisines?: Cuisine[];
   /** The cuisines in the question that ended the last answer. */
   proposed?: Cuisine[];
+  /** Wishes to the kitchen that stand at no dish yet, with the message they were said in. */
+  wishes?: (Wish & { said: string })[];
+  /** The last answer asked for which dish they are. */
+  asks_dish?: boolean;
   /** The last answer asked about a change of the profile. */
   profile_ask?: ProfileAsk;
   /** The bill that the live voice was given to read. Missing after every other answer. */
@@ -73,14 +79,27 @@ export const lifts = (state: ChatState, message: string, clearYes: boolean, rule
   readLifted(text)[rule] || (accepts(text, clearYes) && state.offered.includes(rule))
 ));
 
+/** What only the caller knows: foods that the profile avoids, foods that the kitchen is asked to leave out, and if a dish is named or in the cart. */
+type Kitchen = { avoided?: string[]; on_lines?: string[]; has_dish?: boolean };
+
 /**
  * Reads the newest message into the state. A ban is only ever added. A limit is replaced by a newer one, and falls away
  * when the user lifts it or says yes to an offer beyond it.
  */
-export function hearMessage(state: ChatState, message: string, clearYes: boolean, spoken: Spoken = {}): ChatState {
+export function hearMessage(state: ChatState, message: string, clearYes: boolean, spoken: Spoken = {}, { avoided = [], on_lines = [], has_dish = false }: Kitchen = {}): ChatState {
   const drop = (rule: 'price' | 'eta') => lifts(state, message, clearYes, rule, spoken);
   const { max_eta_minutes, ...price } = state.limits;
-  const { bans: banned, limits: read, unproved } = readBoth(message, spoken.heard);
+  const { bans: heardBans, limits: read, unproved } = readBoth(message, spoken.heard);
+  const texts = textsOf(message, spoken).filter(Boolean);
+  const harm = texts.some(speaksOfHarm);
+  const known = [...avoided, ...(state.bans?.unlabelled_allergies ?? [])];
+  // "It gives me a rash" behind "no onion": that was no dislike, so it becomes what it always was, a rule.
+  const meant = harm && texts.every((text) => !foodsIn(tagged(plain(text))).length) ? [...on_lines, ...(state.wishes ?? []).filter(({ kind }) => kind === 'leave_out').map(({ about }) => about)] : [];
+  const disliked = dislikes(heardBans?.unlabelled_allergies ?? [], texts).filter((food) => !known.includes(food));
+  const banned = mergeAsked(heardBans && readAsk({ diet: heardBans.diet ?? undefined, exclude_allergens: [...heardBans.allergens, ...heardBans.unlabelled_allergies.filter((food) => !disliked.includes(food))] }), readAsk({ exclude_allergens: meant.filter((food) => !known.includes(food)) }));
+  const others = readWishes(message).filter((wish) => (wish.kind === 'leave_out' ? isThing(wish.about) : !isTaste(wish) || (has_dish && !looksForDish(message))));
+  const fresh = [...disliked.map(leaveOut), ...others].map((wish) => ({ ...wish, said: message }));
+  const wishes = [...(state.wishes ?? []).filter(({ about }) => !fresh.some((wish) => wish.about === about) && !meant.includes(about) && !takesBack(message).includes(about)), ...fresh];
   // A number that only the model wrote may set a limit or make it tighter. It never raises the one that he has set.
   const raised = (name: 'max_price' | 'max_eta_minutes') => unproved.includes(name) && (state.limits[name] ?? Infinity) < read[name]!;
   const { max_eta_minutes: eta, ...sums } = read;
@@ -90,7 +109,7 @@ export function hearMessage(state: ChatState, message: string, clearYes: boolean
     ...(!drop('eta') && max_eta_minutes !== undefined && { max_eta_minutes }),
   };
   const rules = { bans: mergeAsked(state.bans, banned), limits: { ...kept, ...heard } };
-  const unlabelled = textsOf(message, spoken).some((text) => ALLERGY.test(text)) ? banned?.unlabelled_allergies ?? [] : [];
+  const unlabelled = meant.length || textsOf(message, spoken).some((text) => ALLERGY.test(text)) ? banned?.unlabelled_allergies ?? [] : [];
   const to_ask = [...new Set([...(state.to_ask ?? []), ...unlabelled.filter((food) => !state.bans?.unlabelled_allergies.includes(food))])];
   const prices = [rules.limits.max_price, rules.limits.max_total];
   const below = (heard.max_price === undefined ? state.below ?? [] : textsOf(message, spoken).flatMap(sumsBelow)).filter((sum, i, all) => prices.includes(sum) && all.indexOf(sum) === i);
@@ -100,7 +119,7 @@ export function hearMessage(state: ChatState, message: string, clearYes: boolean
   // shortcut: "the first one" does not choose a cuisine and leaves the search wider, read it when users answer like that.
   const chosen = accepts(message, clearYes) && state.asked && state.proposed?.length === 1 ? state.proposed : [];
   const cuisines = [...new Set([...(state.cuisines ?? []), ...readCuisines(message), ...chosen])];
-  return { ...state, ...rules, below: below.length ? below : undefined, to_ask, language, cuisines, receipt: same ? state.receipt : null };
+  return { ...state, ...rules, below: below.length ? below : undefined, to_ask, language, cuisines, wishes, receipt: same && !fresh.length ? state.receipt : null };
 }
 
 /** The price limit was for a smaller order. When the user asks for more dishes later, only a limit on the whole order stays. */

@@ -36,7 +36,11 @@ function genie(language: Language): Record<string, string> {
     'also heard': voice.also([voice.no(food), voice.diet('veg'), voice.price(300), voice.minutes(30)]), 'spoken yes': say.spoken_yes,
     ...Object.fromEntries((['placed', 'look_again', 'new_receipt', 'here', 'order_unknown', 'cut_off', 'cut_off_nothing', 'language_set', 'as_spoken', 'food_question', 'item_question', 'restaurant_question'] as const).map((key) => [key, say[key]])),
     restaurant_missing: say.restaurant_missing('Curry Leaf'), 'no answer': voice.lost, 'no answer, but the order is there': voice.lost_ordered,
-    'which order to cancel': asked(say.which_order(['Dosa Co 25, ₹272', 'Chaat Hub 1, ₹343'])), cancelled: say.cancelled, 'none cancelled': say.kept, 'new limit': say.limit_set(600, 300),
+    'which order to cancel': asked(say.which_order(['Dosa Co 25, ₹272', 'Chaat Hub 1, ₹343'])), cancelled: say.cancelled,
+    'request: for which dish': asked(say.which_dish(['No onion'], ['Masala Dosa', 'Rava Upma'])), 'request: written down': say.asked_kitchen(['No onion', 'Less oil']),
+    'request: the kitchen says no': asked(say.cannot([{ text: 'No masala', dish: 'Masala Dosa', without: 'masala' }])), 'request: cook it anyway': say.cooks, 'request: two orders wait': say.tap_order,
+    'cheaper dish: which one': asked(say.which_cheaper(['Masala Dosa', 'Rava Upma'])), 'cheaper dish: swapped': say.swapped('Masala Dosa', 212, 272),
+    'none cancelled': say.kept, 'new limit': say.limit_set(600, 300),
     ...Object.fromEntries(Object.entries(say.refused).map(([code, text]) => [`refused ${code}`, text])),
     ...Object.fromEntries(Object.entries(say.errors).map(([code, text]) => [`error ${code}`, text])),
   };

@@ -130,23 +130,31 @@ export function simulatedAnswer(text: string, dish: string): 'can_do' | 'cannot'
 
 /** Which foods without a label a message does not like, and so asks the kitchen to leave out. In a message that speaks of harm: none. */
 export const dislikes = (foods: string[], texts: string[]): string[] => (texts.some(speaksOfHarm) ? [] : foods.filter((food) => KITCHEN_FOODS.includes(food)));
+/** Not a food of bans.ts: "no sugar" was never a rule. */
+export const isThing = (about: string) => about in THINGS;
 export const leaveOut = (food: string): Wish => wishOf('leave_out', food);
+
+/** "Onion is fine", "with onion", "keep the garlic": the kitchen need not leave it out any more. */
+const FINE_NOW = new RegExp(`${START}(?:with|keep|include) (?:the )?${THING}|${THING} (?:(?:is|are|to|toh|bhi|भी|కూడా) )?(?:fine|ok|okay|all right|alright|chalega|chalegi|theek hai|thik hai|ठीक है|चलेगा|चलेगी|parvaledu|parledu|పర్వాలేదు)${END}`.normalize('NFC'), 'gu');
+export const takesBack = (message: string): string[] => (speaksOfHarm(message) ? [] : [...tagAll(message).matchAll(FINE_NOW)].flatMap(([all]) => foodsIn(all)));
 
 /** Words that only carry a wish: with nothing else in the message no model is needed. */
 const CARRIES = new Set(('please pls plz kindly and but with make it them that this the a in on for of to me my i want would like can could you ask kitchen tell chef cook just also ok okay yes haan han haa ji keep add put '
   + 'karo kar do dena dalna daalna dal daal rakhna rakho banao banana mein me ko ka ki se aur lekin mujhe chahiye wala wali thoda bhi na dish order avunu kaani naaku naku kavali cheyyi cheyandi pettandi pettu petti lo ki ni andi '
   + 'कृपया प्लीज़ प्लीज और लेकिन में को का की से मुझे चाहिए करो कर दो देना डालना रखना रखो बनाओ बनाना थोड़ा भी हाँ हां जी దయచేసి ప్లీజ్ కానీ అవును నాకు కావాలి చేయండి పెట్టండి వేయండి వేయకండి లో కి ని అండి కొంచెం').normalize('NFC').split(' '));
 /** The message is one or more wishes to the kitchen and nothing else. `names`: the dishes that it may name beside them. */
-export function onlyWishes(message: string, names: string[]): boolean {
-  if (!readWishes(message).length || speaksOfHarm(message) || message.includes('?')) return false;
+export function onlyWishes(message: string, names: string[], /** He was asked for which dish. */ asked = false): boolean {
+  if ((!asked && !readWishes(message).length && !takesBack(message).length) || speaksOfHarm(message) || message.includes('?')) return false;
   const known = new Set(names.flatMap((name) => plain(name).split(/[^\p{L}\p{M}\p{N}]+/u)));
-  const rest = KINDS.reduce((text, [, words]) => text.replace(words, ' '), tagAll(message));
+  const rest = KINDS.reduce((text, [, words]) => text.replace(words, ' '), tagAll(message).replace(FINE_NOW, ' ').replace(asked ? new RegExp(ALL, 'gu') : /$^/, ' '));
   return rest.split(/[^\p{L}\p{M}\p{N}@_]+/u).filter(Boolean).every((word) => CARRIES.has(word) || known.has(word) || known.has(word.replace(/^@/, '')) || known.has(word.replace(/s$/, '')));
 }
 
 /** "Something extra spicy" looks for a dish. "Extra spicy" beside a dish that is named or in the cart asks its kitchen. */
 const LOOKS_FOR = new RegExp(`${START}(?:something|anything|some|suggest|show|find|search|recommend|options?|dishes|else|instead|swap|switch|replace|change (?:it|this|that)|another|other|kuchh?|koi|dikhao|badal\\p{L}*|कुछ|कोई|दिखाओ|बदल[\\p{L}\\p{M}]*|edaina|emaina|evaina|ఏదైనా|ఏమైనా|మార్చ[\\p{L}\\p{M}]*|చూపించ[\\p{L}\\p{M}]*)${END}`.normalize('NFC'), 'u');
-export const looksForDish = (message: string) => LOOKS_FOR.test(plain(message));
+/** "Is it very spicy?" asks what the dish is like. "Can you make it less spicy?" does not. */
+const ASKS_WHAT = new RegExp(`^(?:and |so |ok |but )?(?:is|are|does|do|how|what|which|why|kya|kitn[aei]|क्या|कितन[\\p{L}\\p{M}]*|entha|ఎంత|ఇది) (?!(?:.* )?(?:make|kar|बना|कर|cheyya|చేయ)[\\p{L}\\p{M}]*)`, 'u');
+export const looksForDish = (message: string) => LOOKS_FOR.test(plain(message)) || ASKS_WHAT.test(plain(message));
 /** A taste can be a wish for a dish as well. What to leave out or to pack apart cannot. */
 export const isTaste = ({ kind, about }: Wish) => about === 'spicy' && kind !== 'separate';
 
@@ -175,7 +183,8 @@ export function dishesOf(message: string, wish: Wish, dishes: { dish_id: string;
   const words = text.split(' ');
   const has = (part: string) => readWishes(part).some(({ about, kind }) => about === wish.about && kind === wish.kind);
   const last = words.findIndex((_, index) => has(words.slice(0, index + 1).join(' ')));
-  if (last < 0) return null;
+  // The answer to "for which dish?" names them and no wish.
+  if (last < 0) return found.map(({ dish_id }) => dish_id);
   const end = words.slice(0, last + 1).join(' ').length;
   let first = last;
   while (first > 0 && !has(words.slice(first, last + 1).join(' '))) first -= 1;
@@ -187,3 +196,14 @@ export function dishesOf(message: string, wish: Wish, dishes: { dish_id: string;
   const before = found.filter(({ at }) => at < start);
   return before.length === 1 && behind.length ? [before[0]!.dish_id] : null;
 }
+
+const COOK = new RegExp(`${START}(?:as (?:it )?is|as it comes|as usual|like that|anyway|anyways|cook it|make it|go ahead|carry on|leave it in|(?:waise|vaise|aise) hi|jais[ae] hai|वैसे ही|ऐसे ही|जैसा है|alage|alaage|unnattu\\p{L}*|vundan(?:i|ivvu)|అలాగే|ఉన్నట్టు[\\p{L}\\p{M}]*|ఉండనివ్వండి)${END}`.normalize('NFC'), 'u');
+const NOT_SO_CLEAR = new RegExp(`${START}(?:no|not|don't|dont|do not|never|but|without|instead|if|nahi+n?|mat|lekin|magar|bina|agar|नहीं|मत|लेकिन|मगर|बिना|अगर|vaddu|voddu|kaani|వద్దు|కానీ|లేకుండా)${END}`.normalize('NFC'), 'u');
+/** The answer to "The kitchen can't do that. Cook it as it is, or cancel?" when it is clear. A bare yes is none: it fits both. */
+export function readChoice(message: string, cancels: boolean): 'cook_as_it_is' | 'cancel' | null {
+  const text = plain(message);
+  const cooks = COOK.test(text) && !NOT_SO_CLEAR.test(text) && !message.includes('?');
+  return cooks === cancels ? null : cooks ? 'cook_as_it_is' : 'cancel';
+}
+/** Every word of a wish that only the model has read must stand in the message. */
+export const saidBy = (wish: string, texts: string[]) => texts.some((text) => { const said = new Set(wordsOf(text)); return wordsOf(wish).every((word) => said.has(word)); });

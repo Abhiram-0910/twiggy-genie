@@ -26,6 +26,12 @@ export function orderStatusHistory(placedAt: Date, cancelledAt: Date | null, now
   return history;
 }
 
+/** How long the user can still cancel. Null when he cannot, or while the kitchen waits for an answer and nobody knows when it cooks. */
+export function secondsToCancel({ status, can_cancel, seconds_to_next }: Pick<Progress, 'status' | 'can_cancel' | 'seconds_to_next'>): number | null {
+  if (!can_cancel || seconds_to_next === null) return null;
+  return seconds_to_next + (status === 'PLACED' ? STATUS_SECONDS.preparing - STATUS_SECONDS.accepted : 0);
+}
+
 export function orderProgress(placedAt: Date, cancelledAt: Date | null, now: Date, wait = NO_WAIT): Progress {
   if (cancelledAt) {
     return { status: 'CANCELLED', next_status: null, seconds_to_next: null, can_cancel: false };

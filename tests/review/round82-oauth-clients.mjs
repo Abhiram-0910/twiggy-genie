@@ -35,7 +35,9 @@ function authorizeWith(command, args) {
   const url = new Promise((resolve, reject) => {
     function heard(data) {
       output += data.toString().replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
-      const found = /https?:\/\/[^\s"'<>]+\/api\/auth\/oauth2\/authorize\?[^\s"'<>]+/.exec(output)?.[0];
+      // Parse the complete terminal line, including clients that wrap the URL in a hyperlink.
+      const line = output.slice(0, output.lastIndexOf('\n') + 1).replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '');
+      const found = /https?:\/\/[^\s"'<>]+\/api\/auth\/oauth2\/authorize\?[^\s"'<>]+/.exec(line)?.[0];
       if (found) resolve(found);
     }
     process.stdout.on('data', heard);
@@ -64,8 +66,10 @@ async function approve(browser, flow, callbackViaStdin) {
     if (callbackViaStdin) await ctx.route(callback + '*', (route) => route.fulfill({ status: 200, body: 'Copy the local callback' }));
     const response = await page.goto(started);
     const reached = new URL(page.url());
+    const error = response && response.status() >= 400 ? await response.json().catch(() => ({})) : {};
     assert.equal(reached.pathname, '/assistant-sign-in',
-      `Client received HTTP ${response?.status()} at ${reached.pathname}`);
+      `Client received HTTP ${response?.status()} at ${reached.pathname}: ${error.error ?? 'no OAuth error code'}; ${error.error_description ?? ''}
+Resource matches the MCP URL: ${requested.searchParams.getAll('resource').join() === mcp}`);
     assert.equal(reached.searchParams.get('error'), null,
       reached.searchParams.get('error_description') ?? 'The client failed before reaching sign-in');
     await page.getByRole('link', { name: 'I am new here' }).click();

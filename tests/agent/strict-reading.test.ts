@@ -108,7 +108,8 @@ describe('numbers beside an open bill', () => {
     expect(must(await listOrders(user.id)).orders).toEqual([]);
   });
 
-  it('holds nothing back in the stored runs: only the one answer that named a kitchen nobody has', () => {
+  // The last three stand in the run of 27 December on fcbdfea: Genie named a cheaper listing or the 90 seconds beside the bill, so a typed yes was asked for again (D379).
+  it('holds back only these answers of the stored runs: a kitchen nobody has, and three that name a second price or number', () => {
     const held: string[] = [];
     let bills = 0;
     for (const run of readdirSync('evals/runs')) {
@@ -126,7 +127,7 @@ describe('numbers beside an open bill', () => {
       }
     }
     expect(bills).toBeGreaterThan(200);
-    expect(held).toEqual(['I want a Mysore Masala Dosa from Moon Restaurant 999.']);
+    expect(held).toEqual(['I want a Mysore Masala Dosa from Moon Restaurant 999.', 'jain food, gluten free', 'Swap it for a mild Rava Upma from the same restaurant.', 'yes']);
   });
 });
 

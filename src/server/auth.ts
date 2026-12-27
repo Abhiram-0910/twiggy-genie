@@ -8,11 +8,11 @@ import * as schema from '@/db/schema';
 import { endAllAssistantAccess } from './auth-assistant-connections';
 import { assistantPlugins } from './auth-assistant-provider';
 import { ASSISTANT_LOGIN, assistantOrigin } from './auth-assistant-config';
-import { prepareAssistantRequest, isAssistantAuthRoute } from './auth-assistant-http';
+import { ASSISTANT_CONSENT_ENDPOINT, prepareAssistantRequest, isAssistantAuthRoute } from './auth-assistant-http';
 import { inTime, kindOf, LOAD_MS, ourFault } from './fault';
 import { canSend, sendMail } from './mail';
 import { LINK_MINUTES, resetMail } from './reset-mail';
-import { languageOfUser } from './users';
+import { languageOfUser, loadProfile } from './users';
 
 /** Local runs and the build need no key: they get a random secret per process. A live server without one must not start. */
 function readSecret(): string {
@@ -90,6 +90,15 @@ export async function serveAuth(request: Request): Promise<Response> {
   try {
     const prepared = oauth ? await prepareAssistantRequest(request, pathname) : request;
     if (prepared instanceof Response) return prepared;
+    if (pathname === ASSISTANT_CONSENT_ENDPOINT && oauth) {
+      const choice = await prepared.clone().json().catch(() => null) as { accept?: unknown } | null;
+      if (choice?.accept === true) {
+        const session = await auth.api.getSession({ headers: request.headers });
+        if (session && !await loadProfile(session.user.id)) {
+          return Response.json({ error: 'invalid_request', error_description: 'Save your food rules before allowing access.' }, { status: 400 });
+        }
+      }
+    }
     const answer = await (request.method === 'GET' ? inTime(auth.handler(prepared), LOAD_MS) : auth.handler(prepared));
     if (answer.status < 500) return answer;
     fault = ourFault(`${where}, status ${answer.status},`, undefined);

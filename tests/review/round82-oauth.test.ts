@@ -7,6 +7,8 @@ import { auth } from '@/server/auth';
 import { assistantOrigin, assistantResource, matchesAssistantRedirect } from '@/server/auth-assistant-config';
 import { listAssistantConnections } from '@/server/auth-assistant-connections';
 import { createToken, findToken } from '@/server/tokens';
+import { saveProfile } from '@/server/users';
+import { PROFILE } from '../server/helpers';
 
 const callback = 'http://127.0.0.1:38675/oauth/callback';
 const verifier = () => randomBytes(32).toString('base64url');
@@ -25,7 +27,9 @@ async function account() {
   }));
   const cookie = response.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ');
   expect(response.status).toBe(200);
-  return { cookie, userId: ((await response.json()) as { user: { id: string } }).user.id };
+  const userId = ((await response.json()) as { user: { id: string } }).user.id;
+  await saveProfile(userId, PROFILE);
+  return { cookie, userId };
 }
 
 async function register() {

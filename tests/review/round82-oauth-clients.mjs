@@ -79,10 +79,14 @@ Resource matches the MCP URL: ${requested.searchParams.getAll('resource').join()
     const signupAnswer = page.waitForResponse((response) => response.url().endsWith('/api/auth/sign-up/email'));
     await page.getByRole('button', { name: 'Create my account', exact: true }).click();
     assert.equal((await signupAnswer).status(), 200, 'Twiggy signup failed while signing in from the client');
+    await page.getByRole('heading', { name: 'Your food rules' }).waitFor({ timeout: 20_000 });
+    await page.getByLabel('City', { exact: true }).selectOption('Bengaluru');
+    await page.getByLabel('Diet', { exact: true }).selectOption('veg');
+    await page.getByRole('button', { name: 'Save and continue' }).click();
     await page.getByRole('heading', { name: 'Allow this connection?' }).waitFor({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Allow', exact: true }).click();
     await page.waitForURL(callback + '*');
-    if (callbackViaStdin) flow.child.stdin.end(page.url() + '\n');
+    if (callbackViaStdin) flow.child.stdin.write(page.url() + '\n');
     assert.equal(await flow.exit, 0);
     return requested.searchParams.get('client_id').startsWith('https://') ? 'CIMD' : 'dynamic registration';
   } finally {
@@ -103,7 +107,7 @@ try {
   assert.equal((result.result ?? result).tools.length, 9);
   console.log(`MCP Inspector signed in by ${inspectedWith} and listed 9 tools`);
 
-  const added = spawnSync('claude', ['mcp', 'add', '--transport', 'http', 'twiggy-round82', mcp], { cwd: sandbox, env, encoding: 'utf8' });
+  const added = spawnSync('claude', ['mcp', 'add', '--scope', 'user', '--transport', 'http', 'twiggy-round82', mcp], { cwd: sandbox, env, encoding: 'utf8' });
   assert.equal(added.status, 0, 'Could not add the isolated, header-free Claude Code connection');
   const login = authorizeWith('script', ['-q', '-e', '-E', 'never', '-c', 'claude mcp login --no-browser twiggy-round82', '/dev/null']);
   const signedInWith = await approve(browser, login, true);

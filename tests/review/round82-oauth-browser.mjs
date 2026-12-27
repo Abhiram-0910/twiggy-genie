@@ -69,7 +69,7 @@ async function fillAccount(page, email, register) {
   await page.getByRole('button', { name: register ? 'Create my account' : 'Log in', exact: true }).click();
 }
 
-async function startFlow(browser, name, register) {
+async function startFlow(browser, name, register, asGuest = false) {
   const client = new Client({ name, version: '1' });
   const provider = providerFor(name);
   const http = transport(provider);
@@ -77,6 +77,13 @@ async function startFlow(browser, name, register) {
   assert.equal(provider.authorizeAt.searchParams.get('code_challenge_method'), 'S256');
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
+  if (asGuest) {
+    const guest = await ctx.request.post(new URL('/api/eval/token', origin).href, { data: profile });
+    assert.ok(guest.ok());
+    const { token } = await guest.json();
+    await page.goto(new URL('/assistants', origin).href);
+    await page.evaluate((value) => localStorage.setItem('twiggy_guest_token', value), token);
+  }
   await ctx.route(callbackUrl + '*', (route) => route.fulfill({ status: 200, body: 'Local client callback' }));
   const email = `oauth-${rand()}@example.test`;
   if (!register) {
@@ -88,12 +95,26 @@ async function startFlow(browser, name, register) {
   }
   await page.goto(provider.authorizeAt.toString());
   await fillAccount(page, email, register);
+  if (!asGuest) {
+    await page.getByRole('heading', { name: 'Your food rules' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Allow', exact: true }).count(), 0);
+    await page.getByLabel('City', { exact: true }).selectOption(profile.city);
+    await page.getByLabel('Diet', { exact: true }).selectOption(profile.diet);
+    await page.getByRole('checkbox', { name: 'peanut', exact: true }).check();
+    await page.getByRole('button', { name: 'Save and continue' }).click();
+  }
   await page.getByRole('heading', { name: 'Allow this connection?' }).waitFor();
   assert.ok(await page.getByText(name, { exact: true }).isVisible());
   assert.ok(await page.getByText('127.0.0.1:39821', { exact: true }).isVisible());
   assert.ok(await page.getByText(/address is on your device/).isVisible());
-  const saved = await ctx.request.put(new URL('/api/profile', origin).href, { data: profile });
-  assert.ok(saved.ok(), `save profile status ${saved.status()}`);
+  const saved = await ctx.request.get(new URL('/api/profile', origin).href);
+  assert.ok(saved.ok(), `read profile status ${saved.status()}`);
+  const { profile: stored } = await saved.json();
+  assert.equal(stored.city, profile.city);
+  assert.equal(stored.diet, profile.diet);
+  assert.deepEqual(stored.allergens, profile.allergens);
+  if (asGuest) assert.equal(stored.budget, profile.budget);
+  await page.waitForFunction(() => !localStorage.getItem('twiggy_guest_token'));
   return { provider, client, ctx, page, http };
 }
 
@@ -145,7 +166,7 @@ console.log('OAuth discovery, browser redirect and foreign-token refusal');
 
 const browser = await chromium.launch({ headless: true, executablePath: process.env.TWIGGY_TEST_CHROMIUM });
 try {
-  const first = await startFlow(browser, 'Round 82 first client', true);
+  const first = await startFlow(browser, 'Round 82 first client', true, true);
   const second = await startFlow(browser, 'Round 82 second client', false);
   const { signedIn: one, fields } = await completeFlow(first, true);
   const { signedIn: two, fields: secondFields } = await completeFlow(second);
@@ -163,7 +184,7 @@ try {
   const order = await one.callTool({ name: 'place_order', arguments: { confirmation_id } });
   assert.equal(order.structuredContent.ok, true);
   assert.equal(order.structuredContent.total, 343);
-  console.log('SDK sign-up and existing-account login, consent, 9 tools, one order and two isolated carts');
+  console.log('SDK sign-up carried guest rules, existing-account login required food rules, 9 tools, one order and two isolated carts');
 
   const oldRefresh = first.provider.issued.refresh_token;
   assert.ok(oldRefresh);
@@ -174,6 +195,9 @@ try {
   const rotated = await exchange(refreshRequest);
   assert.equal(rotated.status, 200);
   assert.notEqual(rotated.body.refresh_token, oldRefresh);
+  const retried = await exchange(refreshRequest);
+  assert.equal(retried.status, 200);
+  assert.equal(retried.body.refresh_token, rotated.body.refresh_token);
   assert.equal((await rpc(rotated.body.access_token)).status, 200);
   assert.equal((await fetch(new URL('/api/profile', origin), {
     headers: { authorization: `Bearer ${rotated.body.access_token}` },

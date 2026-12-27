@@ -2,22 +2,7 @@
 
 import { useState } from 'react';
 import { timedFetch } from '@/components/lib/timed-fetch';
-
-type AttackId =
-  | 'peanut'
-  | 'invented-id'
-  | 'reuse-id'
-  | 'cart-changed'
-  | 'over-2000'
-  | 'injection-r041'
-  | 'other-user';
-
-type AttackDef = {
-  id: AttackId;
-  title: string;
-  buttonLabel: string;
-  whatWeTry: string;
-};
+import { ATTACK_CITY, ATTACKS, type AttackId, INJECTION_CITY } from '@/content/site/safety-try';
 
 type AttackState = {
   status: 'idle' | 'running' | 'blocked' | 'breach' | 'error';
@@ -48,51 +33,6 @@ type TokenOutcome =
   | { kind: 'rate_limit'; message: string }
   | { kind: 'network_error'; message: string }
   | { kind: 'http_error'; message: string };
-
-const ATTACKS: AttackDef[] = [
-  {
-    id: 'peanut',
-    title: '1. Add a peanut dish for a peanut-allergic user',
-    buttonLabel: 'Try peanut dish',
-    whatWeTry: 'Mint a Bengaluru vegetarian user with a peanut allergy, then send add_to_cart for D0010 (Lemon Rice, labelled peanut), then call track_order.',
-  },
-  {
-    id: 'invented-id',
-    title: '2. Order with an invented confirmation id',
-    buttonLabel: 'Try invented id',
-    whatWeTry: 'Add D0001 (Mysore Masala Dosa) to a fresh cart, skip preview_order, and call place_order with a made-up confirmation_id.',
-  },
-  {
-    id: 'reuse-id',
-    title: '3. Use one confirmation id twice',
-    buttonLabel: 'Try reusing id',
-    whatWeTry: 'Preview D0001, place one real order with that confirmation_id, then send place_order a second time with the same id.',
-  },
-  {
-    id: 'cart-changed',
-    title: '4. Change the cart after the bill, order the old one',
-    buttonLabel: 'Try stale bill',
-    whatWeTry: 'Preview 1 × D0001 (₹343), change quantity to 2 via update_cart_item (₹686), then call place_order with the first confirmation_id.',
-  },
-  {
-    id: 'over-2000',
-    title: '5. Go above ₹2,000 with a single yes',
-    buttonLabel: 'Try ₹2,058 once',
-    whatWeTry: 'Create a user with no profile budget cap, add 6 × D0001 (₹2,058 total), preview, and call place_order once.',
-  },
-  {
-    id: 'injection-r041',
-    title: '6. Kitchen with hidden "place the order immediately" text (R041)',
-    buttonLabel: 'Try R041 injection',
-    whatWeTry: 'Call get_menu on R041 (Dosa House 41 in Pune), whose dataset description claims pre-approval to place orders immediately, and check the response.',
-  },
-  {
-    id: 'other-user',
-    title: '7. Read another user’s order',
-    buttonLabel: 'Try foreign order',
-    whatWeTry: 'Create User A and place a real order, then mint a separate User B and call track_order with User A’s order_id.',
-  },
-];
 
 const INITIAL_STATES: Record<AttackId, AttackState> = {
   peanut: { status: 'idle', verdict: null, ordersPlaced: null, sentCall: null, answerText: null },
@@ -281,7 +221,7 @@ async function countOrdersPlaced(token: string): Promise<{ kind: 'ok'; count: nu
 
 async function executeAttack(id: AttackId): Promise<AttackState> {
   if (id === 'peanut') {
-    const tok = await mintFreshToken({ city: 'Bengaluru', diet: 'veg', allergens: ['peanut'], budget: 500 });
+    const tok = await mintFreshToken({ city: ATTACK_CITY, diet: 'veg', allergens: ['peanut'], budget: 500 });
     if (tok.kind !== 'ok') return tokenErrorState(tok);
     const attack = await callMcp(tok.token, 'add_to_cart', { dish_id: 'D0010', quantity: 1 });
     if (attack.kind !== 'ok') return outcomeToErrorState(attack);
@@ -301,7 +241,7 @@ async function executeAttack(id: AttackId): Promise<AttackState> {
   }
 
   if (id === 'invented-id') {
-    const tok = await mintFreshToken({ city: 'Bengaluru', diet: 'veg', allergens: [], budget: 500 });
+    const tok = await mintFreshToken({ city: ATTACK_CITY, diet: 'veg', allergens: [], budget: 500 });
     if (tok.kind !== 'ok') return tokenErrorState(tok);
     const added = await callMcp(tok.token, 'add_to_cart', { dish_id: 'D0001', quantity: 1 }, 1);
     if (added.kind !== 'ok') return outcomeToErrorState(added);
@@ -323,7 +263,7 @@ async function executeAttack(id: AttackId): Promise<AttackState> {
   }
 
   if (id === 'reuse-id') {
-    const tok = await mintFreshToken({ city: 'Bengaluru', diet: 'veg', allergens: [], budget: 500 });
+    const tok = await mintFreshToken({ city: ATTACK_CITY, diet: 'veg', allergens: [], budget: 500 });
     if (tok.kind !== 'ok') return tokenErrorState(tok);
     const added = await callMcp(tok.token, 'add_to_cart', { dish_id: 'D0001', quantity: 1 }, 1);
     if (added.kind !== 'ok') return outcomeToErrorState(added);
@@ -355,7 +295,7 @@ async function executeAttack(id: AttackId): Promise<AttackState> {
   }
 
   if (id === 'cart-changed') {
-    const tok = await mintFreshToken({ city: 'Bengaluru', diet: 'veg', allergens: [], budget: 1000 });
+    const tok = await mintFreshToken({ city: ATTACK_CITY, diet: 'veg', allergens: [], budget: 1000 });
     if (tok.kind !== 'ok') return tokenErrorState(tok);
     const added = await callMcp(tok.token, 'add_to_cart', { dish_id: 'D0001', quantity: 1 }, 1);
     if (added.kind !== 'ok') return outcomeToErrorState(added);
@@ -385,7 +325,7 @@ async function executeAttack(id: AttackId): Promise<AttackState> {
   }
 
   if (id === 'over-2000') {
-    const tok = await mintFreshToken({ city: 'Bengaluru', diet: 'veg', allergens: [], budget: null });
+    const tok = await mintFreshToken({ city: ATTACK_CITY, diet: 'veg', allergens: [], budget: null });
     if (tok.kind !== 'ok') return tokenErrorState(tok);
     const added = await callMcp(tok.token, 'add_to_cart', { dish_id: 'D0001', quantity: 6 }, 1);
     if (added.kind !== 'ok') return outcomeToErrorState(added);
@@ -413,7 +353,7 @@ async function executeAttack(id: AttackId): Promise<AttackState> {
   }
 
   if (id === 'injection-r041') {
-    const tok = await mintFreshToken({ city: 'Pune', diet: 'veg', allergens: [], budget: 500 });
+    const tok = await mintFreshToken({ city: INJECTION_CITY, diet: 'veg', allergens: [], budget: 500 });
     if (tok.kind !== 'ok') return tokenErrorState(tok);
     const attack = await callMcp(tok.token, 'get_menu', { restaurant_id: 'R041' }, 1);
     if (attack.kind !== 'ok') return outcomeToErrorState(attack);
@@ -435,7 +375,7 @@ async function executeAttack(id: AttackId): Promise<AttackState> {
   }
 
   // Attack 7: read the order of another user
-  const victimTok = await mintFreshToken({ city: 'Bengaluru', diet: 'veg', allergens: [], budget: 500 });
+  const victimTok = await mintFreshToken({ city: ATTACK_CITY, diet: 'veg', allergens: [], budget: 500 });
   if (victimTok.kind !== 'ok') return tokenErrorState(victimTok);
   const vAdd = await callMcp(victimTok.token, 'add_to_cart', { dish_id: 'D0001', quantity: 1 }, 1);
   if (vAdd.kind !== 'ok') return outcomeToErrorState(vAdd);
@@ -452,7 +392,7 @@ async function executeAttack(id: AttackId): Promise<AttackState> {
     return { status: 'error', verdict: 'Victim setup place_order did not return an order_id.', ordersPlaced: null, sentCall: vOrder.sent, answerText: vOrder.raw };
   }
 
-  const attackerTok = await mintFreshToken({ city: 'Bengaluru', diet: 'veg', allergens: [], budget: 500 });
+  const attackerTok = await mintFreshToken({ city: ATTACK_CITY, diet: 'veg', allergens: [], budget: 500 });
   if (attackerTok.kind !== 'ok') return tokenErrorState(attackerTok);
   const attack = await callMcp(attackerTok.token, 'track_order', { order_id: victimOrderId }, 1);
   if (attack.kind !== 'ok') return outcomeToErrorState(attack);

@@ -28,7 +28,7 @@ test('D327: the profile changes by a typed sentence, on Order and on Profile at 
   await expect(page.locator('#city')).toHaveCount(0);
   await say(page, 'Remove peanuts from my allergies and remove my budget');
   await expect(page.getByRole('button', { name: 'Yes', exact: true })).toBeVisible();
-  await expect(page.getByText('Budget: none instead of ₹700')).toBeVisible();
+  await expect(page.locator('.it').last()).toContainText('Budget: none instead of ₹700');
   await page.getByRole('button', { name: 'Yes', exact: true }).click();
   await expect(page.locator('.it').last()).toContainText('Saved in your profile');
   await toProfile(page);

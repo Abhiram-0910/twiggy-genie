@@ -3,6 +3,7 @@ import { type AskedFor, type ChatReceipt, CUISINES, type Order, type ToolName } 
 import { type AskedFood, mergeAsked, type Open, readAsk, stricter } from '@/domain/guard';
 import { renameArguments } from '@/server/aliases';
 import { foodsIn, tagged } from './bans';
+import type { Report } from './complaint';
 import { type Cuisine, readCuisines } from './cuisines';
 import { type Language, languageSpoken } from './language';
 import { type Limits, readLifted, sumsBelow } from './limits';
@@ -55,6 +56,10 @@ export type ChatState = {
   wishes?: (Wish & { said: string })[];
   /** The last answer asked for which dish they are. */
   asks_dish?: boolean;
+  /** What the user reports about a delivered order, until he has said yes to it. */
+  report?: Report;
+  /** The newest decision of this chat, for "I disagree". */
+  case_id?: string;
   /** The last answer asked about a change of the profile. */
   profile_ask?: ProfileAsk;
   /** The bill that the live voice was given to read. Missing after every other answer. */

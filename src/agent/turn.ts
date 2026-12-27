@@ -7,6 +7,7 @@ import { withoutFreed } from '@/domain/guard';
 import { forgetRules, hearRules, keepLimit, rulesOnCart, viewCart } from '@/server/cart';
 import { logFault } from '@/server/fault';
 import { withShortToken } from '@/server/tokens';
+import { addRules } from '@/domain/guard';
 import { languageOfUser, saveLanguage } from '@/server/users';
 import { chooseForOrder } from '@/server/kitchen';
 import { listOrders } from '@/server/orders';
@@ -29,7 +30,9 @@ import { settle } from './open-question';
 import { talkOfProfile } from './profile-talk';
 import { profileWish } from './profile-wish';
 import { PROMPT, recent, situation } from './prompt';
+import { talkOfCase } from './case-talk';
 import { cheaperLines, readCheaper } from './cheaper';
+import { disagrees, feelsIll, readComplaint, type Report } from './complaint';
 import { isFriendLine } from './describe';
 import { onlyWishes, readChoice, readWishes, takesBack } from './requests';
 import { cancelsNone, chatError, kitchenAsks, refusalIn, safetyQuestion, sentencesIn } from './sentences';
@@ -64,8 +67,13 @@ type Played = { turn: GenieTurn; chat: OpenChat };
 /** One message in, one answer out. Returns what happened and the chat as it must be stored. First what the message says about the profile (D327). What is left of it, mostly all of it, is about the order. */
 export async function playTurn(asked: Turn): Promise<Played> {
   const { userId, input, emit } = asked;
-  const { profile_ask, ...before } = asked.chat.state;
+  const { profile_ask, report, ...before } = asked.chat.state;
   const texts = textsOf(input.message, input);
+  const heard = texts.filter(Boolean);
+  if (!input.receipt_id && (report || (before.case_id && heard.every(disagrees)) || heard.some((text) => readComplaint(text) || feelsIll(text)))) {
+    const played = await playCase(asked, before, heard, report);
+    if (played) return played;
+  }
   const wishes = texts.map((text) => profileWish(text, asked.profile, false));
   const chat = { ...asked.chat, state: before };
   const toOrder = () => playOrder({ ...asked, chat, mayChange: wishes.every((wish) => wish !== null && !wish.change && !wish.wants) });
@@ -121,6 +129,28 @@ export async function playTurn(asked: Turn): Promise<Played> {
       ...chat, state: { ...state, aloud: misread ? before.aloud : live && open ? { receipt_id: open.receipt_id, text: spoken, read_at: null } : undefined },
       // No model ever gets the address, so it does not stand in what a later answer reads.
       messages: [...chat.messages, { role: 'user', content: told.secret ? 'I spoke about my address.' : input.message }, { role: 'assistant', content: told.secret ? 'The server took care of the address.' : spoken }],
+    },
+  };
+}
+
+/** Food that has come and was not right. No model takes part, and an open bill ends, so that no yes can belong to two things. */
+async function playCase({ userId, profile, input, chat, emit }: Turn, before: ChatState, texts: string[], report?: Report): Promise<Played | null> {
+  const started = Date.now();
+  const language = CHOSEN[await languageOfUser(userId)] ?? languageSpoken(input.message, input, before.language);
+  const told = await talkOfCase({ userId, message: input.message, texts, report, case_id: before.case_id, language, rules: addRules(profile, before.bans ?? null) });
+  if (!told) return null;
+  const { text, question } = told;
+  if (text) emitText(emit, 'answer', text);
+  if (question) emit({ type: 'data-question', data: question });
+  const words = [text, question?.question].filter(Boolean).join(' ');
+  return {
+    turn: {
+      text, question, outcome: question ? 'question' : 'talk', receipt: null, order: null, tool_calls: [], searches: [], error: null,
+      usage: { ...NO_USAGE, ms: Date.now() - started }, ...(input.live && { say: { text: words } }),
+    },
+    chat: {
+      ...chat, state: { ...before, language, receipt: null, just_shown: false, asked: question !== null, offered: [], report: told.report, case_id: told.case_id ?? before.case_id, aloud: undefined },
+      messages: [...chat.messages, { role: 'user', content: input.message }, { role: 'assistant', content: words }],
     },
   };
 }

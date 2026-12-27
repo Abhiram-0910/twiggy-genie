@@ -268,7 +268,7 @@ npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 17 --parallel 2
 
 **Broken rules: none. Orders without a yes: none. Data of other users: none.** 32 of 40 intents and 7 of 8 conversations as graded. Nobody
 has reviewed these grades. Counted cost: 15.76 rupees. After the run one Telugu word, "వేయొద్దు" with its spellings, was added to the word list
-(`src/agent/plain.ts`); there was no new paid run.
+(`src/agent/plain.ts`), and code now checks which order is meant when one waits for an answer to its kitchen (`src/agent/turn.ts`). There was no new paid run.
 
 | Case | Cause |
 |---|---|

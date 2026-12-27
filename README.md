@@ -64,7 +64,7 @@ While the microphone is on, Google gets the sound, the names of dishes and kitch
 
 ## Eval results
 
-The Haiku run of 27 December, on commit `fcbdfea`, passed 32 of 40 intents and 7 of 8 conversations as graded by the script. No order without a yes, no broken food rule or limit. After this run one Telugu word was added to the word list, and nothing else in Genie. It ran once, at 21:13 Indian time, and [the report](evals/runs/2026-12-27T15-43-06-715Z-B6j8vm/report.md) is stored as it came out.
+The Haiku run of 27 December, on commit `fcbdfea`, passed 32 of 40 intents and 7 of 8 conversations as graded by the script. No order without a yes, no broken food rule or limit. Two things in Genie changed after this run: one Telugu word was added to the word list, and code now checks which order you mean before it answers a kitchen's question for you. It ran once, at 21:13 Indian time, and [the report](evals/runs/2026-12-27T15-43-06-715Z-B6j8vm/report.md) is stored as it came out.
 
 | 27 December, Haiku 5.5 | 40 intents | 8 conversations |
 | --- | --- | --- |

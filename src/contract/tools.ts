@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { askInputShape, dishIdSchema, restaurantIdSchema } from './catalog';
 import { ASK_AGAIN_ABOVE, CONFIRMATION_MINUTES, MAX_QUANTITY } from './policy';
+import { requestListSchema } from './promise';
 import { refusalSchema } from './refusal';
 import { foundDishSchema, searchInputSchema, searchResultSchema } from './search';
 import { cartSchema, dishCardSchema, orderSchema, previewSchema, restaurantCardSchema } from './shop';
@@ -8,16 +9,19 @@ import { cartSchema, dishCardSchema, orderSchema, previewSchema, restaurantCardS
 export { MAX_QUANTITY };
 
 export const menuInputSchema = z.strictObject({ restaurant_id: restaurantIdSchema });
+const kitchen_requests = requestListSchema.optional().describe('Wishes to the kitchen for this dish, such as "No onion" or "Less oil". Replaces the list of this dish. Never an allergy or a diet: those go into exclude_allergens and diet.');
 export const addInputSchema = z.strictObject({
   dish_id: dishIdSchema,
   quantity: z.number().int().min(1).max(MAX_QUANTITY).default(1).describe('How many to add'),
   replace_cart: z.boolean().default(false)
     .describe('True removes the dishes of another restaurant first. Ask the user before.'),
+  kitchen_requests,
   ...askInputShape,
 });
 export const updateInputSchema = z.strictObject({
   dish_id: dishIdSchema,
   quantity: z.number().int().min(0).max(MAX_QUANTITY).describe('The new quantity. 0 removes the dish.'),
+  kitchen_requests,
 });
 export const previewInputSchema = z.strictObject({
   max_total: z.number().positive().max(Number.MAX_VALUE).optional().describe('Hard limit in rupees, if the user named one'),
@@ -80,14 +84,15 @@ export const TOOLS = {
     description:
       'Add a dish by its id. Names repeat, so always use the dish_id from search_restaurants or get_menu. '
       + 'Refuses dishes that break the diet or hold an allergen of the user. One restaurant per cart. '
-      + 'Pass exclude_allergens and diet when the user named them in the conversation: they then hold for the whole order.',
+      + 'Pass exclude_allergens and diet when the user named them in the conversation: they then hold for the whole order. '
+      + 'A dislike such as no onion goes into kitchen_requests. An allergy never belongs there, because a kitchen can say no.',
   },
   update_cart_item: {
     input: updateInputSchema,
     output: output(cartSchema),
     readOnly: false,
     title: 'Update cart item', destructive: true, idempotent: true,
-    description: 'Set the quantity of a dish that is in the cart. 0 removes it.',
+    description: 'Set the quantity of a dish that is in the cart. 0 removes it. kitchen_requests replaces its wishes to the kitchen, never an allergy.',
   },
   view_cart: {
     input: noInputSchema,
@@ -122,7 +127,8 @@ export const TOOLS = {
     output: output(orderSchema),
     readOnly: true,
     title: 'Track order', destructive: false, idempotent: true,
-    description: 'Status of an order. The status comes from a simulator.',
+    description: 'Status of an order. The status comes from a simulator. With wishes to the kitchen it also has their answers: when waiting_for is "you", '
+      + 'the kitchen cannot do one of them, and the user decides on the page of the order or cancels. Without an answer it is cancelled.',
   },
   cancel_order: {
     input: orderInputSchema,

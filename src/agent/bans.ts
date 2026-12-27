@@ -31,7 +31,7 @@ export const ALLERGIC = "(?<!not |n't |no longer )(?:allergic|intolerant) (?:to|
 export const NOT_AFTER = "(?:ke bina|के बिना|(?:nahi+n?|nai|नहीं|नही|mat|मत)(?! (?:hai|h|hain|mila|aaya|है|हैं|मिला))|vadd?h?u|voddu|వద్దు|lekunda|లేకుండా|[- ]?free)";
 export const ALLERGY_AFTER = '(?:(?:se |ki |की |से )?(?:allergy|allergies|allergic|intolerant|intolerance|एलर्जी|అలర్జీ|ఎలర్జీ))';
 /** Words that can make a restriction refer to one dish. A nut stays banned in every dish. */
-const DISH = 'masala|curry|rice|fried|biryani|bhaji|pav|puri|dosa|tikka|roll|fry|noodles|makhani|paratha|naan|kulcha|sandwich|burger|pizza|shake|salad|soup|bowl|chilli|65';
+export const DISH = 'masala|curry|rice|fried|biryani|bhaji|pav|puri|dosa|tikka|roll|fry|noodles|makhani|paratha|naan|kulcha|sandwich|burger|pizza|shake|salad|soup|bowl|chilli|65';
 const ALWAYS = new Set(['peanuts', 'nuts', 'tree_nuts', 'shellfish', 'gluten']);
 export const OR = '(?:or|nor|and no|ya|या|లేదా|leda)';
 const AND = '(?:and|aur|और|mariyu|మరియు|&|\\+|,|/)';

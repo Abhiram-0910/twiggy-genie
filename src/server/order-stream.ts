@@ -8,6 +8,8 @@ const STREAM_MS = 280_000;
 const LOOK_MS = 5_000;
 /** The driver can wait for ever on a connection that died without an error. Then the page heard nothing, not even an end. */
 const ANSWER_MS = 5_000;
+/** What the page must hear of at once. The seconds that run down are no news. */
+const newsOf = ({ status, kitchen_requests, waiting_for, waiting_until, waited_minutes, choice }: Order) => JSON.stringify([status, kitchen_requests, waiting_for, waiting_until, waited_minutes, choice]);
 const isOver = ({ status }: Order) => status === 'DELIVERED' || status === 'CANCELLED';
 
 /** The order now and at each change of status, as server-sent events. Ends after the last status or after 280 seconds. */
@@ -21,7 +23,7 @@ export function orderStream(userId: string, first: Order, duration = STREAM_MS, 
       const send = (order: Order) => controller.enqueue(text.encode(`data: ${JSON.stringify(order)}\n\n`));
       const next = (last: Order) => {
         if (isOver(last) || Date.now() >= end) return controller.close();
-        const wait = Math.min(LOOK_MS, (last.seconds_to_next ?? Infinity) * 1000, end - Date.now());
+        const wait = Math.min(LOOK_MS, (last.seconds_to_next ?? Infinity) * 1000, last.waiting_until ? Math.max(50, Date.parse(last.waiting_until) - Date.now()) : Infinity, end - Date.now());
         timer = setTimeout(() => void look(last), wait);
       };
       const look = async (last: Order) => {
@@ -32,7 +34,7 @@ export function orderStream(userId: string, first: Order, duration = STREAM_MS, 
           })(), ANSWER_MS);
           if (cancelled) return;
           if (!now?.ok) return controller.close();
-          if (now.status !== last.status) send(now);
+          if (newsOf(now) !== newsOf(last)) send(now);
           else controller.enqueue(text.encode(': still here\n\n'));
           next(now);
         } catch (error) {

@@ -56,6 +56,9 @@ export const userRoute = (handler: Handler) => route(currentUser, 'Please log in
 /** For friends without an account. The handler gets the secret unchecked: the group service finds what it belongs to. */
 export const friendRoute = (handler: Handler) => route(async (request) => bearerOf(request), 'Open the link of the group order again.', handler);
 
+/** The screen of the kitchen has no account either: its link opens one order. A scheme of its own, so that it is no login. */
+export const kitchenRoute = (handler: Handler) => route(async (request) => request.headers.get('authorization')?.match(/^Kitchen (\S+)$/i)?.[1], 'Open the link of the kitchen again.', handler);
+
 /** Checks a value against a schema and passes it on, or refuses with the reasons. */
 export async function checked<T extends z.ZodType, R extends Result<object> | Response>(
   schema: T, value: unknown, next: (input: z.output<T>) => Promise<R>,

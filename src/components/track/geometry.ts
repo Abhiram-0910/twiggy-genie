@@ -22,8 +22,8 @@ export function newerStatus(a: OrderStatus, b: OrderStatus): OrderStatus {
 }
 
 /** Upper clock bound (ms) so client extrapolation never runs ahead of the visible status. */
-export function maxMsForStatus(placedAtIso: string, status: Order['status']): number {
-  const placedMs = Date.parse(placedAtIso);
+export function maxMsForStatus(placedAtIso: string, status: Order['status'], waited = 0): number {
+  const placedMs = Date.parse(placedAtIso) + (status === 'PLACED' ? 0 : waited * 1000);
   switch (status) {
     case 'PLACED': return placedMs + STATUS_SECONDS.accepted * 1000 - 1;
     case 'ACCEPTED': return placedMs + STATUS_SECONDS.preparing * 1000 - 1;
@@ -37,7 +37,7 @@ export function maxMsForStatus(placedAtIso: string, status: Order['status']): nu
 
 /** Evaluate live track at `nowMs`, clamped so it is never ahead of `orderStatus`. */
 export function liveTrackAt(base: Track, orderStatus: Order['status'], rawNowMs: number): Track {
-  const ceiling = maxMsForStatus(base.placed_at, orderStatus);
+  const ceiling = maxMsForStatus(base.placed_at, orderStatus, base.wait?.seconds);
   const effectiveMs = Math.min(rawNowMs, ceiling);
   return trackAt(base, new Date(effectiveMs));
 }

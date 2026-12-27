@@ -17,6 +17,8 @@ export const MILD_MAXIMUM = 1;
 export const TRAVEL_SPEED_KMH = 25;
 export const TRAVEL_DISTANCE_MULTIPLIER = 1.3;
 export const STATUS_SECONDS = { accepted: 60, preparing: 90, driving: 150, delivered: 240 } as const;
+/** Only for orders with wishes to the kitchen. The simulated kitchen answers `simulated` seconds after the yes, or `person` seconds after somebody opened its screen. A "can't" waits `choice` seconds for the user. */
+export const KITCHEN_SECONDS = { simulated: 75, person: 300, choice: 300 } as const;
 /** What a user can choose for Genie's answers. `auto`: the language of each message. */
 export const ANSWER_LANGUAGES = ['auto', 'en', 'hi', 'te', 'hinglish'] as const;
 export type AnswerLanguage = (typeof ANSWER_LANGUAGES)[number];

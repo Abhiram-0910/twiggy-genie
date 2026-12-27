@@ -32,8 +32,10 @@ export const trackSchema = progressSchema.extend({
   km_left: z.number().nullable(),
   /** So many seconds stand for eta_minutes: the simulator runs faster than real life. */
   shown_seconds: z.number().int(),
+  /** Only for an order with wishes to the kitchen: how far it stands behind the clock, and if it is still held. */
+  wait: z.object({ seconds: z.number().int(), holds: z.boolean() }).optional(),
 });
 
 export type Track = z.infer<typeof trackSchema>;
 /** What is fixed when the order is placed or cancelled. All the rest follows from the clock. */
-export type TrackedOrder = Pick<Track, 'order_id' | 'placed_at' | 'cancelled_at' | 'kitchen_name' | 'city' | 'places' | keyof z.infer<typeof deliverySchema>>;
+export type TrackedOrder = Pick<Track, 'order_id' | 'placed_at' | 'cancelled_at' | 'kitchen_name' | 'city' | 'places' | 'wait' | keyof z.infer<typeof deliverySchema>>;

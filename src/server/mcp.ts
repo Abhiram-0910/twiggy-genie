@@ -8,6 +8,7 @@ import { addToCart, updateCartItem, viewCart } from './cart';
 import { getMenu, search } from './catalog';
 import { placeOrder, previewOrder } from './checkout';
 import { logFault, ourFault, withRequestId } from './fault';
+import { homeUrl } from './mail';
 import { cancelOrder, trackOrder } from './orders';
 import { forTool } from './refusals';
 import { findToken } from './tokens';
@@ -24,7 +25,10 @@ const handlers: Handlers = {
   view_cart: viewCart,
   preview_order: previewOrder,
   place_order: (userId, input) => placeOrder(userId, input.confirmation_id),
-  track_order: (userId, input) => trackOrder(userId, input.order_id),
+  track_order: async (userId, input) => {
+    const found = await trackOrder(userId, input.order_id);
+    return found.ok ? { ...found, help_url: `${homeUrl()}/orders#${found.order_id}` } : found;
+  },
   cancel_order: (userId, input) => cancelOrder(userId, input.order_id),
 };
 

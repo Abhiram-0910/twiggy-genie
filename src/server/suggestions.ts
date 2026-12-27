@@ -7,9 +7,12 @@ import { addRules, checkDish } from '@/domain/guard';
 import { hourInIndia, MEAL_DISHES, mealAt } from '@/domain/meal';
 import { searchCatalog } from '@/domain/search';
 import { catalog, toDishCard, toRestaurantCard } from './catalog';
+import { clockOf } from './orders';
 import { loadRules, PROFILE_MISSING } from './users';
 
 const HOW_MANY = 3;
+/** An order whose question to the user nobody answered ended by the clock, without a row that says so. */
+const wasCooked = (row: Parameters<typeof clockOf>[0]) => clockOf(row, new Date()).cancelled === null;
 
 /** Usual dishes and an idea for this hour. `asked` holds rules of a conversation that are not on the cart yet. Changes nothing. */
 export async function suggest(userId: string, asked: AskedFor | null = null, now = new Date()): Promise<Result<Suggestions>> {
@@ -21,10 +24,10 @@ export async function suggest(userId: string, asked: AskedFor | null = null, now
 
 /** The kitchens this user has ordered from, the one with the most orders first and the latest of equals. A cancelled order says nothing. */
 export async function favouriteRestaurants(userId: string) {
-  const orders = await db.select({ receipt: order.receipt }).from(order)
+  const orders = await db.select({ receipt: order.receipt, placed_at: order.placed_at, cancelled_at: order.cancelled_at, kitchen: order.kitchen }).from(order)
     .where(and(eq(order.user_id, userId), isNull(order.cancelled_at))).orderBy(desc(order.placed_at)).limit(ORDER_HISTORY_LIMIT);
   const times = new Map<string, number>();
-  for (const { receipt } of orders) times.set(receipt.restaurant.restaurant_id, (times.get(receipt.restaurant.restaurant_id) ?? 0) + 1);
+  for (const { receipt } of orders.filter(wasCooked)) times.set(receipt.restaurant.restaurant_id, (times.get(receipt.restaurant.restaurant_id) ?? 0) + 1);
   return [...times].sort(([, a], [, b]) => b - a).flatMap(([id, ordered_times]) => {
     const found = catalog.restaurants.find((row) => row.id === id);
     return found ? [{ name: found.name, restaurant_id: id, city: found.city, is_open: found.is_open, ordered_times }] : [];
@@ -34,10 +37,10 @@ export async function favouriteRestaurants(userId: string) {
 type Past = { times: number; quantity: number; last: Date };
 
 async function usualOf(userId: string, rules: Profile): Promise<Pick<Suggestions, 'usual' | 'not_today'>> {
-  const orders = await db.select({ receipt: order.receipt, bill: order.bill, placed_at: order.placed_at }).from(order)
+  const orders = await db.select({ receipt: order.receipt, bill: order.bill, placed_at: order.placed_at, cancelled_at: order.cancelled_at, kitchen: order.kitchen }).from(order)
     .where(and(eq(order.user_id, userId), isNull(order.cancelled_at))).orderBy(desc(order.placed_at)).limit(ORDER_HISTORY_LIMIT);
   const past = new Map<string, Past>();
-  for (const { receipt, bill, placed_at } of orders) {
+  for (const { receipt, bill, placed_at } of orders.filter(wasCooked)) {
     // In a group order only what the host had: the taste of a friend is not the usual of this user.
     const lines = bill ? bill.filter(({ number }) => number === 0).flatMap((person) => person.lines) : receipt.items;
     for (const { dish_id, quantity } of lines) {

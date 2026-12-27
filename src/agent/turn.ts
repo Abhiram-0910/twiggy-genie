@@ -29,6 +29,7 @@ import { settle } from './open-question';
 import { talkOfProfile } from './profile-talk';
 import { profileWish } from './profile-wish';
 import { PROMPT, recent, situation } from './prompt';
+import { cheaperLines, readCheaper } from './cheaper';
 import { isFriendLine } from './describe';
 import { onlyWishes, readChoice, readWishes, takesBack } from './requests';
 import { cancelsNone, chatError, kitchenAsks, refusalIn, safetyQuestion, sentencesIn } from './sentences';
@@ -254,6 +255,22 @@ async function playOrder({ done, mayChange = false, userId, profile, chat, input
       // The button, or a yes to the bill on the screen, has only one meaning. No model is needed, so none can get it wrong.
       if (meansBill && state.receipt) {
         const text = byVoice ? await answerYes(byVoice, box, state.receipt, language) : visible ? await orderNow(box, language) : await comesAgain(box, state.receipt, language);
+        emitText(emit, 'answer', text);
+        return finish(box.log, text, null, spokenBy(text));
+      }
+      // The note on the bill names a cheaper dish of the same name, and this message takes it.
+      const swaps = cheaperLines(cart.items, profile, state.bans);
+      const takes = heard.map((text) => readCheaper(text, swaps));
+      if (takes[0] && takes.every((taken) => isDeepStrictEqual(taken, takes[0])) && !state.open && !state.to_ask.length) {
+        const [swap, ...others] = takes[0];
+        if (others.length) {
+          box.log.question = say.which_cheaper(takes[0].map(({ line }) => line.name));
+          emit({ type: 'data-question', data: box.log.question });
+          return finish(box.log, '', null, spokenBy(box.log.question.question));
+        }
+        const taken = await box.takeCheaper(swap!.line, swap!.cheaper.dish.id);
+        const made = taken.ok ? await box.call('preview_order', {}) : taken;
+        const text = [taken.ok && say.swapped(swap!.line.name, swap!.cheaper.dish.price, swap!.line.unit_price), made.ok ? say.closing(box.log.receipt!.receipt) : box.log.question ? '' : refusalIn(language, made.refusal)].filter(Boolean).join(' ');
         emitText(emit, 'answer', text);
         return finish(box.log, text, null, spokenBy(text));
       }

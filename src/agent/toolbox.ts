@@ -387,6 +387,12 @@ export async function openToolbox({ userId, token, profile, message, texts, says
     if (own.length && !texts.some(speaksOfHarm)) args.kitchen_requests = [...new Set([...now, ...own])];
   }
 
+  /** The user takes the cheaper dish of the same name that stands on his bill as a note. In with the new one first, so that a refusal takes nothing away. */
+  async function takeCheaper({ dish_id, quantity: count, kitchen_requests }: Cart['items'][number], cheaper: string): Promise<Facts> {
+    const added = await perform('add_to_cart', { dish_id: cheaper, quantity: count, ...(kitchen_requests && { kitchen_requests: kitchen_requests.map(({ text }) => text) }) });
+    return added.ok ? perform('update_cart_item', { dish_id, quantity: 0 }) : added;
+  }
+
   /** Writes the wishes of the user at their dishes. False when it is not clear for which dish, and then he was asked. */
   async function writeForKitchen(): Promise<boolean> {
     const own = lines.filter(({ name }) => !isFriendLine(name));
@@ -465,5 +471,5 @@ export async function openToolbox({ userId, token, profile, message, texts, says
     showAgain(receipt);
   };
 
-  return { log, call, forModel, kitchen, writeForKitchen, showAgain, askSecond, close: () => mcp.close() };
+  return { log, call, forModel, kitchen, writeForKitchen, takeCheaper, showAgain, askSecond, close: () => mcp.close() };
 }

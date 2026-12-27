@@ -8,6 +8,7 @@ import { longCheck, needsSecondYes, noteWords, ruleWords, shortCheck } from '@/c
 import { refusalWords } from '@/components/lib/refusal-words';
 import { REFUSAL_CODES, type Catalog, type Profile, type Receipt } from '@/contract';
 import { buildReceipt } from '@/domain/receipt';
+import { KEYS as RANKING } from '@/domain/ranking';
 import { searchCatalog } from '@/domain/search';
 import dishes from '../../data/twiggy_genie_v1/dishes.json';
 import restaurants from '../../data/twiggy_genie_v1/restaurants.json';
@@ -32,7 +33,8 @@ describe('the two dictionaries', () => {
   });
   it('hold nothing that no page says', () => {
     // A name of a food or an auth error comes in from outside, so it stands in no page.
-    const outside = ['Peanut', 'Tree nut', 'Dairy', 'Gluten', 'Egg', 'Soy', 'Shellfish', 'Invalid email or password', 'User already exists. Use another email.', 'The data has no delivery fee, tax or discount. The total is the sum of the dishes.',
+    // The reasons for a place in the results come from the list that sorts them.
+    const outside = [...Object.values(RANKING).flatMap(({ first, next, same }) => [first, next, same]), 'The only one that fits.', 'Peanut', 'Tree nut', 'Dairy', 'Gluten', 'Egg', 'Soy', 'Shellfish', 'Invalid email or password', 'User already exists. Use another email.', 'The data has no delivery fee, tax or discount. The total is the sum of the dishes.',
       'Your address has no map point, so the arrival time is measured to the middle of the city.', 'Mild', 'Could not reach the server. Check your connection, then try again.', 'Could not reach the server. Check your connection and look if it was done, then try again.'];
     expect(KEYS.filter((key) => !source.includes(key) && !outside.includes(key))).toEqual([]);
   });
@@ -72,7 +74,7 @@ describe('a bill in Hindi and Telugu', () => {
   });
   it.each(['hi', 'te'] as const)('%s: what the data cannot tell keeps its food', (language) => {
     const notes = bill({ allergens: ['dairy'], unlabelled_allergies: ['mustard'] }).not_known.map((note) => noteWords(note, WORDS[language]));
-    expect(notes).toHaveLength(4);
+    expect(notes).toHaveLength(5); // the fifth says until when cancelling costs nothing (D358)
     for (const note of notes) expect(note.replace('Mustard', '')).not.toMatch(/[a-z]{3,}/i);
     expect(notes[0]).toMatch(/^Mustard: /);
     expect(notes[1]).toContain(WORDS[language].any('Dairy'));

@@ -80,13 +80,14 @@ export function brief(tool: ToolName, facts: Facts): Args {
         ...(!fitting_dishes && {
           removed_last_dishes, nearest_miss: nearest_miss && { dish: dish(nearest_miss.dish, nearest_miss.restaurant), breaks: nearest_miss.breaks },
         }),
+        ...(restaurants[0] && { why_first: restaurants[0].why }),
         ...(not_known && { not_known }),
       };
     }
     case 'get_menu': {
       const { restaurant, dishes } = facts as unknown as Menu;
       return {
-        ok: true, restaurant: restaurant.name, is_open: restaurant.is_open, dishes: dishes.filter((row) => row.allowed).map((row) => dish(row)),
+        ok: true, restaurant: restaurant.name, name_note: restaurant.name_note, is_open: restaurant.is_open, dishes: dishes.filter((row) => row.allowed).map((row) => dish(row)),
         not_for_this_user: dishes.filter((row) => !row.allowed).map((row) => row.name),
       };
     }

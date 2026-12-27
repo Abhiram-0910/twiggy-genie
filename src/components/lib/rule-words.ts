@@ -1,6 +1,8 @@
 import type { Receipt, ReceiptCheck, SearchResult } from '@/contract';
 import { type Sentence, WORDS, type Words } from '@/components/words';
-import { unlabelledFood } from '@/domain/receipt';
+import { readCheaperNote } from '@/domain/cheaper';
+import { CANCEL_NOTE, unlabelledFood } from '@/domain/receipt';
+import { STATUS_SECONDS } from '@/contract/policy';
 import { DIET_WORDS, foodList, foodName, plain, rupees } from './words';
 
 type Count = SearchResult['counts'][number];
@@ -112,12 +114,45 @@ export function needsSecondYes({ total, second_question }: Receipt, t = WORDS.en
   return budget ? t('{total} is over your {limit} budget', { total: rupees(total), limit: rupees(Number(budget)) }) : t('{total} is above {limit}, so I ask twice', { total: rupees(total), limit: rupees(Number(above)) });
 }
 
-/** The notes of the server have no code. Two kinds are known by their fixed text, and the foods of a third by the names of the data. The rest stays English. */
+/** "spice 2 instead of 4", "lists dairy", from the note about a cheaper dish. */
+function differsWords(differs: string, t: Words): string {
+  const spice = differs.match(/^spice (\d) instead of (\d)$/);
+  if (spice) return t('spice {now} instead of {before}', { now: spice[1]!, before: spice[2]! });
+  const food = first(differs, /^(?:lists|does not list) (.+)$/);
+  if (food) return t(differs.startsWith('lists') ? 'lists {food}' : 'does not list {food}', { food: foodName(food, t) });
+  return differs;
+}
+
+/** Why a dish stands where it stands. The parts come from the list of src/domain/ranking.ts, so a new key there needs its words in the books. */
+export function whyWords(why: string, t: Words): string {
+  if (t.language === 'en') return why;
+  const count = first(why, /^First, because .+ of the (\d+) that fit\.$/);
+  if (count) return t('First of {count} that fit: {reason}.', { count, reason: t.any(first(why, /because (.+) of the \d+ that fit\.$/)!) });
+  const same = why.match(/^First of the (\d+) with the same (.+), because (.+)\.$/);
+  if (same) return t('First of {count} with the same {things}: {reason}.', { count: same[1]!, things: same[2]!.split(' and ').map(t.any).join(', '), reason: t.any(same[3]!) });
+  const next = first(why, /^Behind the one before, because (.+)\.$/);
+  return next ? t('Behind the one before: {reason}.', { reason: t.any(next) }) : t.any(why);
+}
+
+/** "The name says dosa, the menu has none.", with the food of the name as it is written there. */
+export function nameWords(note: string, t: Words): string {
+  const food = first(note, /^The name says (.+), the menu has none\.$/);
+  return food ? t('The name says {food}, the menu has none.', { food }) : note;
+}
+
+/** The notes of the server have no code. Some kinds are known by their fixed text, and the foods of a third by the names of the data. The rest stays English. */
 export function noteWords(note: string, t: Words): string {
   if (t.language === 'en') return note;
   const food = unlabelledFood(note);
   if (food) return t('{food}: not labelled. The data does not say which dishes contain it. Ask the restaurant before you order.', { food });
   const kitchen = note.match(/^([^:]+): this kitchen also cooks with (?:it|them)\. The data says nothing about traces\.$/)?.[1];
   if (kitchen) return t('{foods}: this kitchen also cooks with it. The data says nothing about traces.', { foods: kitchen.split(', ').map((name) => foodName(name, t)).join(', ') });
+  if (note === CANCEL_NOTE) return t('You can cancel at no cost until the kitchen starts to cook, about {seconds} seconds after your yes.', { seconds: STATUS_SECONDS.preparing });
+  const cheaper = readCheaperNote(note);
+  if (cheaper) {
+    const { name, price, less, each, differs } = cheaper;
+    const said = t(each ? '{name}: the same dish is also listed here for {price}, {less} less for each.' : '{name}: the same dish is also listed here for {price}, {less} less.', { name, price: rupees(price), less: rupees(less) });
+    return differs.length ? `${said} ${t('It differs: {differences}.', { differences: differs.map((one) => differsWords(one, t)).join(', ') })}` : said;
+  }
   return t.any(note);
 }

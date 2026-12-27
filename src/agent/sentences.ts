@@ -51,6 +51,9 @@ type Sentences = {
   cannot: (requests: { text: string; dish: string; without?: string }[]) => { question: string; options: string[] };
   cooks: string;
   tap_order: string;
+  /** Several dishes on the bill have a cheaper one of the same name. */
+  which_cheaper: (dishes: string[]) => ChatQuestion;
+  swapped: (dish: string, price: number, before: number) => string;
   /** After "raise my budget to 400": what changed, and what did not. */
   limit_set: (sum: number, budget: number | null) => string;
   /** English takes the sentence of the server, which names the dish and the numbers. The other languages have one for each code. */
@@ -62,6 +65,8 @@ const approvalLimit = ASK_AGAIN_ABOVE.toLocaleString('en-IN');
 
 const SENTENCES: Record<Language, Sentences> = {
   English: {
+    which_cheaper: (dishes) => ({ kind: 'clarify', question: 'Which one shall I swap for the cheaper dish of the same name?', options: dishes.map((dish) => `The cheaper ${dish}`) }),
+    swapped: (dish, price, before) => `Swapped: ${dish} for ₹${price} in place of ₹${before}.`,
     which_dish: (wishes, dishes) => ({ kind: 'clarify', question: `Which dish is that for: ${wishes.join(', ')}?`, options: [...dishes, 'All of them'] }),
     asked_kitchen: (wishes) => `Noted for the kitchen: ${wishes.join(', ')}. It answers after you order and before it cooks.`,
     cannot: (requests) => ({ question: `${requests.map(({ without, text, dish }) => (without ? `The kitchen can't leave out the ${without} in ${dish}.` : `The kitchen can't do "${text}" in ${dish}.`)).join(' ')} Cook it as it is, or cancel?`, options: ['Cook it as it is', 'Cancel the order'] }),
@@ -106,6 +111,8 @@ const SENTENCES: Record<Language, Sentences> = {
     },
   },
   Hinglish: {
+    which_cheaper: (dishes) => ({ kind: 'clarify', question: 'Kaunsi dish ki jagah usi naam ki sasti dish loon?', options: dishes.map((dish) => `${dish} sasta wala`) }),
+    swapped: (dish, price, before) => `Badal diya: ${dish}, ₹${before} ki jagah ₹${price} mein.`,
     which_dish: (wishes, dishes) => ({ kind: 'clarify', question: `Yeh kis dish ke liye hai: ${wishes.join(', ')}?`, options: [...dishes, 'Sab ke liye'] }),
     asked_kitchen: (wishes) => `Kitchen ke liye likh diya: ${wishes.join(', ')}. Order ke baad aur pakaane se pehle kitchen jawab degi.`,
     cannot: (requests) => ({ question: `Kitchen yeh nahi kar sakti: ${requests.map(({ text, dish }) => `${text} (${dish})`).join(', ')}. Waise hi banayein ya cancel karein?`, options: ['Waise hi banao', 'Order cancel karo'] }),
@@ -161,6 +168,8 @@ const SENTENCES: Record<Language, Sentences> = {
     },
   },
   Hindi: {
+    which_cheaper: (dishes) => ({ kind: 'clarify', question: 'किस डिश की जगह उसी नाम की सस्ती डिश लूँ?', options: dishes.map((dish) => `${dish} सस्ता वाला`) }),
+    swapped: (dish, price, before) => `बदल दिया: ${dish}, ₹${before} की जगह ₹${price} में।`,
     which_dish: (wishes, dishes) => ({ kind: 'clarify', question: `यह किस डिश के लिए है: ${wishes.join(', ')}?`, options: [...dishes, 'सभी के लिए'] }),
     asked_kitchen: (wishes) => `रसोई के लिए लिख दिया: ${wishes.join(', ')}। ऑर्डर के बाद और पकाने से पहले रसोई जवाब देगी।`,
     cannot: (requests) => ({ question: `रसोई यह नहीं कर सकती: ${requests.map(({ text, dish }) => `${text} (${dish})`).join(', ')}। वैसे ही बनाएँ या रद्द करें?`, options: ['वैसे ही बनाओ', 'ऑर्डर रद्द करो'] }),
@@ -216,6 +225,8 @@ const SENTENCES: Record<Language, Sentences> = {
     },
   },
   Telugu: {
+    which_cheaper: (dishes) => ({ kind: 'clarify', question: 'ఏ వంటకానికి బదులు అదే పేరున్న చవకైనది తీసుకోను?', options: dishes.map((dish) => `${dish} చవకైనది`) }),
+    swapped: (dish, price, before) => `మార్చాను: ${dish}, ₹${before} బదులు ₹${price}.`,
     which_dish: (wishes, dishes) => ({ kind: 'clarify', question: `ఇది ఏ వంటకం కోసం: ${wishes.join(', ')}?`, options: [...dishes, 'అన్నిటికీ'] }),
     asked_kitchen: (wishes) => `వంటగది కోసం రాశాను: ${wishes.join(', ')}. ఆర్డర్ తర్వాత, వండే ముందు వంటగది జవాబు ఇస్తుంది.`,
     cannot: (requests) => ({ question: `వంటగది ఇది చేయలేదు: ${requests.map(({ text, dish }) => `${text} (${dish})`).join(', ')}. అలాగే వండమంటారా, రద్దు చేయాలా?`, options: ['అలాగే వండండి', 'ఆర్డర్ రద్దు చేయండి'] }),

@@ -28,7 +28,7 @@ it('the migrations since 0004 change no row that was there, and a changed row wo
   const lines = compare(before, await fingerprints(db, before));
   expect(lines).toContain('order: 1 rows, unchanged');
   expect(lines).toContain('dish: 3000 rows, unchanged');
-  const added = ['group_cart', 'group_friend', 'group_item', 'oauth_access_token', 'oauth_client', 'oauth_client_assertion', 'oauth_client_resource', 'oauth_consent', 'oauth_refresh_token', 'oauth_resource', 'oauth_revocation', 'sent_mail'];
+  const added = ['delivery_feedback', 'group_cart', 'group_friend', 'group_item', 'oauth_access_token', 'oauth_client', 'oauth_client_assertion', 'oauth_client_resource', 'oauth_consent', 'oauth_refresh_token', 'oauth_resource', 'oauth_revocation', 'order_case', 'sent_mail'];
   expect(lines.filter((line) => line.includes('new'))).toEqual(added.map((table) => `${table}: new, 0 rows`));
   expect(lines.join()).not.toMatch(/CHANGED|GONE/);
 

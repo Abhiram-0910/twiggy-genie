@@ -10,6 +10,7 @@ import { user } from './auth-schema';
 
 export * from './auth-schema';
 export * from './oauth-schema';
+export * from './case-schema';
 
 /** `destination` is only for the map of the owner, so it is not part of the published receipt. Orders from before 26 Dec 2026 have none. */
 type StoredReceipt = Receipt & { destination?: Point };

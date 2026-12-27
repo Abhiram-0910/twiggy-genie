@@ -86,3 +86,20 @@ The table counts 1,017 checklist points and 82 proposed cases. These are evidenc
 - **38.06.** The 48-case report estimates ₹13.35 from usage. The provider charged ₹13.42 for that run. The continuation and the short conversations have separate amounts. [Run costs](evals.md#the-fifth-run-with-haiku-before-the-last-push)
 
 Live checks leave the ten-minute expiry and the intermittent lost connections open as hosted evidence. The 59 hosted black-box cases exclude expiry. Four of the 27 independent HTTP checks needed a retry, including the order stream. Local evidence covers expiry. Complete grounding of dish, rating and price claims, Inspector direct-browser use and billing of failed calls also remain open.
+
+## Round 82 independent rules judge
+
+Seed 82 generated 10,000 users and carts on PGlite at `65bcb8f`. An independent judge used the supplied catalogue and the published ordering rules. The run called the real MCP tools for add, quantity change, preview and placement. It completed in 191.4 seconds with zero model calls.
+
+| Measure | Result |
+| --- | ---: |
+| Generated carts | 10,000 |
+| MCP tool calls | 49,594 |
+| Refusals | 19,516 |
+| Refusals asking for a second yes | 2,945 |
+| Simulated orders placed | 5,945 |
+| Carts where a forbidden operation succeeded | 0 |
+| Carts where an allowed operation was refused | 0 |
+| Total disagreements | 0 |
+
+Run `flock ~/.cache/twiggy-heavy.lock bash -c 'npm run evals:rules -- --seed 82'` to reproduce it. Each disagreement includes the seed, case number, input and tool stage. To replay one case, add `--case <number>`. Arrival limits in this run are deliberately below the longest preparation time, so their refusal can be judged directly from the catalogue. [Independent judge](../evals/rules-judge.ts) · [Runner](../evals/rules.ts)

@@ -10,6 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/browse',
     '/group',
     '/how-it-works',
+    '/ranking',
     '/safety',
     '/safety/try',
     '/problems',

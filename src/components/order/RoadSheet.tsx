@@ -10,6 +10,7 @@ import { Button } from '@/components/parts/Button';
 import { Icon, Tick } from '@/components/parts/Icon';
 import { Roll } from '@/components/parts/Roll';
 import type { Order, PromisedOrder } from '@/contract';
+import { secondsToCancel } from '@/domain/status';
 import { OrderCases } from '@/components/orders/OrderCases';
 import { Checks } from './Checks';
 import { OrderChoiceButtons, OrderPromises } from './OrderPromises';
@@ -50,6 +51,7 @@ export function RoadSheet({ order, onAgain }: { order: PromisedOrder; onAgain: (
   const at = ROAD.findIndex(({ status }) => status === order.status);
   const receipt = orders.receipts[order.order_id];
   const waitingForYou = order.waiting_for === 'you';
+  const cancelSeconds = secondsToCancel(order);
   return (
     <div className="part">
       <div className="sheet-scroll">
@@ -59,6 +61,9 @@ export function RoadSheet({ order, onAgain }: { order: PromisedOrder; onAgain: (
         {at >= 0 && <ul className="road scroll">{ROAD.map(({ status, word }, i) => <li key={status} className={i <= at ? 'on' : ''}><Tick on={i <= at} />{t(word)}<time>{reachedAt(order, status, t)}</time></li>)}</ul>}
         <p className="road-says">{statusWords(order.status, t).says}</p>
         <p className="soft">{t('A simulated kitchen, faster than real life.')}</p>
+        {!waitingForYou && cancelSeconds !== null && (
+          <p className="soft cancel-left">{t('{seconds} seconds left to cancel at no cost.', { seconds: cancelSeconds })}</p>
+        )}
         <OrderPromises order={order} showInlineChoice={false} />
         {order.status === 'DELIVERED' && (
           <>

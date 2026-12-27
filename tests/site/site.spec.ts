@@ -607,3 +607,12 @@ test('problems page (/problems): linked from home & about, cites sources with ye
   await expect(page.locator('h1')).toContainText('What goes wrong with food delivery');
   await expect(page.locator('article.site-card')).toHaveCount(7);
 });
+
+test('ranking page (/ranking): shows exact sort modes and tie-breaking keys', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/ranking');
+  await expect(page.locator('h1')).toContainText('How dishes are ranked');
+  await expect(page.getByText('Higher dish rating comes first').first()).toBeVisible();
+  await expect(page.locator('table.site-table tbody tr')).toHaveCount(3);
+  await expect(page.locator('dl.site-dl .site-dl-row')).toHaveCount(4);
+});

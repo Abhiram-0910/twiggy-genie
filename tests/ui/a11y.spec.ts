@@ -19,6 +19,7 @@ const cart2 = buildCartFromDish(dish, 2);
 const SITE_PAGES = [
   '/',
   '/how-it-works',
+  '/ranking',
   '/safety',
   '/safety/try',
   '/problems',

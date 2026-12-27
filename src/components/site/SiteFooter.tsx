@@ -8,6 +8,7 @@ const GROUPS = [
       { href: '/browse', label: 'Browse kitchens' },
       { href: '/group', label: 'Group order' },
       { href: '/how-it-works', label: 'How it works' },
+      { href: '/ranking', label: 'Ranking' },
       { href: '/safety', label: 'Safety' },
     ],
   },

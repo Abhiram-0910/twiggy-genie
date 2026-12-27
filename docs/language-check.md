@@ -673,3 +673,8 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | This demo has no support team. | इस डेमो में कोई सहायता टीम नहीं है। | ఈ డెమోలో సపోర్ట్ టీమ్ లేదు. |
 | Marked for a person at {time}. This demo has no support team. | {time} पर इंसान के लिए दर्ज किया गया। इस डेमो में कोई सहायता टीम नहीं है। | {time} వద్ద మనిషి పరిశీలనకు గుర్తించబడింది. ఈ డెమోలో సపోర్ట్ టీమ్ లేదు. |
 | I disagree | मैं सहमत नहीं हूँ | నేను అంగీకరించను |
+| How ranking works | रैंकिंग कैसे तय होती है | ర్యాంకింగ్ ఎలా నిర్ణయిస్తారు |
+| Switch to {price} | {price} वाली लो | {price} దానికి మార్చు |
+| Cancel at no cost up to {seconds} seconds after yes. | हाँ के बाद {seconds} सेकंड तक बिना खर्च रद्द करें। | అవును అన్న తర్వాత {seconds} సెకన్ల వరకు ఖర్చు లేకుండా రద్దు చేయవచ్చు. |
+| {seconds} seconds left to cancel at no cost. | बिना खर्च रद्द करने के {seconds} सेकंड बाकी हैं। | ఖర్చు లేకుండా రద్దు చేయడానికి ఇంకా {seconds} సెకన్లు ఉన్నాయి. |
+| Demo record across {orders} answered orders: {right} of {dishes} dishes right, {kept} of {requests} requests kept. | इस डेमो के {orders} उत्तरित ऑर्डर का रिकॉर्ड: {dishes} में से {right} डिश सही, {requests} में से {kept} अनुरोध पूरे। | ఈ డెమోలో జవాబు ఇచ్చిన {orders} ఆర్డర్ల రికార్డు: {dishes} వంటకాల్లో {right} సరిగ్గా వచ్చాయి, {requests} అభ్యర్థనల్లో {kept} పాటించారు. |

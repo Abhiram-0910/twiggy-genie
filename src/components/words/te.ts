@@ -578,4 +578,9 @@ export const te: Record<keyof typeof hi, string> = {
   'This demo has no support team.': 'ఈ డెమోలో సపోర్ట్ టీమ్ లేదు.',
   'Marked for a person at {time}. This demo has no support team.': '{time} వద్ద మనిషి పరిశీలనకు గుర్తించబడింది. ఈ డెమోలో సపోర్ట్ టీమ్ లేదు.',
   'I disagree': 'నేను అంగీకరించను',
+  'How ranking works': 'ర్యాంకింగ్ ఎలా నిర్ణయిస్తారు',
+  'Switch to {price}': '{price} దానికి మార్చు',
+  'Cancel at no cost up to {seconds} seconds after yes.': 'అవును అన్న తర్వాత {seconds} సెకన్ల వరకు ఖర్చు లేకుండా రద్దు చేయవచ్చు.',
+  '{seconds} seconds left to cancel at no cost.': 'ఖర్చు లేకుండా రద్దు చేయడానికి ఇంకా {seconds} సెకన్లు ఉన్నాయి.',
+  'Demo record across {orders} answered orders: {right} of {dishes} dishes right, {kept} of {requests} requests kept.': 'ఈ డెమోలో జవాబు ఇచ్చిన {orders} ఆర్డర్ల రికార్డు: {dishes} వంటకాల్లో {right} సరిగ్గా వచ్చాయి, {requests} అభ్యర్థనల్లో {kept} పాటించారు.',
 };

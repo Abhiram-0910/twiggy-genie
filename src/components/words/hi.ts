@@ -576,4 +576,9 @@ export const hi = {
   'This demo has no support team.': 'इस डेमो में कोई सहायता टीम नहीं है।',
   'Marked for a person at {time}. This demo has no support team.': '{time} पर इंसान के लिए दर्ज किया गया। इस डेमो में कोई सहायता टीम नहीं है।',
   'I disagree': 'मैं सहमत नहीं हूँ',
+  'How ranking works': 'रैंकिंग कैसे तय होती है',
+  'Switch to {price}': '{price} वाली लो',
+  'Cancel at no cost up to {seconds} seconds after yes.': 'हाँ के बाद {seconds} सेकंड तक बिना खर्च रद्द करें।',
+  '{seconds} seconds left to cancel at no cost.': 'बिना खर्च रद्द करने के {seconds} सेकंड बाकी हैं।',
+  'Demo record across {orders} answered orders: {right} of {dishes} dishes right, {kept} of {requests} requests kept.': 'इस डेमो के {orders} उत्तरित ऑर्डर का रिकॉर्ड: {dishes} में से {right} डिश सही, {requests} में से {kept} अनुरोध पूरे।',
 } as const satisfies Record<string, string>;

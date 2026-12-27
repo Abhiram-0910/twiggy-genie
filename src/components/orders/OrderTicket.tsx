@@ -11,6 +11,7 @@ import { Sticker } from '@/components/parts/Sticker';
 import { OrderMap } from '@/components/track/OrderMap';
 import { useTrack } from '@/components/track/use-track';
 import type { Order, PromisedOrder } from '@/contract';
+import { secondsToCancel } from '@/domain/status';
 import { OrderCases } from './OrderCases';
 
 /** What was ordered, with the kitchen's price of that day. In a group the lines stand below the person. */
@@ -45,6 +46,7 @@ export function OrderTicket({ order }: { order: PromisedOrder }) {
   const receipt = orders.receipts[order.order_id];
   const { word, says } = statusWords(order.status, t);
   const waitingForYou = order.waiting_for === 'you';
+  const cancelSeconds = secondsToCancel(order);
   return (
     <>
       {running ? (
@@ -53,6 +55,9 @@ export function OrderTicket({ order }: { order: PromisedOrder }) {
           <StatusWord order={order} />
           <Progress order={order} />
           <p>{says} <span className="soft">{t('A simulated kitchen, faster than real life.')}</span></p>
+          {!waitingForYou && cancelSeconds !== null && (
+            <p className="soft cancel-left">{t('{seconds} seconds left to cancel at no cost.', { seconds: cancelSeconds })}</p>
+          )}
           {orders.cancelRefusal && <p className="f-problem" role="alert">{refusalWords(orders.cancelRefusal, t)}</p>}
           <OrderPromises order={order} />
           {!waitingForYou && <CancelButton key={order.order_id} order={order} />}

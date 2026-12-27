@@ -3,6 +3,7 @@ import path from 'node:path';
 
 export type ClientKey =
   | 'claude'
+  | 'chatgpt'
   | 'claude-code'
   | 'cursor'
   | 'vscode'
@@ -18,6 +19,7 @@ const DEFAULT_STATUS = 'not tried yet';
 const ALIASES: Array<[ClientKey, RegExp]> = [
   ['claude-code', /^claude\s+code$/i],
   ['claude', /^claude(?:\s*\(desktop|\s+desktop|\s+web)?/i],
+  ['chatgpt', /^chatgpt/i],
   ['cursor', /^cursor$/i],
   ['vscode', /^vs\s*code$/i],
   ['gemini-cli', /^gemini\s+cli$/i],
@@ -33,6 +35,7 @@ const ALIASES: Array<[ClientKey, RegExp]> = [
 export function parseClientStatuses(markdown: string | null): ClientStatusMap {
   const result: ClientStatusMap = {
     claude: DEFAULT_STATUS,
+    chatgpt: DEFAULT_STATUS,
     'claude-code': DEFAULT_STATUS,
     cursor: DEFAULT_STATUS,
     vscode: DEFAULT_STATUS,

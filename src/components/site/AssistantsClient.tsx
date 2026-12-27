@@ -235,7 +235,8 @@ export function AssistantsClient({
   const clients = [
     { name: <>MCP Inspector (<code>@modelcontextprotocol/<wbr />inspector@2.20.0</code>)</>, status: clientStatus.inspector, needs: <>Node.js / <code>npx</code> CLI or browser proxy mode, server URL, OAuth sign-in or bearer key</> },
     { name: <>Twiggy web chat (<code>/order</code>)</>, status: clientStatus['web-chat'], needs: <>Browser only; calls <code>/mcp</code> internally</> },
-    { name: <>Claude (claude.ai, desktop &amp; mobile)</>, status: clientStatus.claude, needs: <>Hosted HTTPS <code>/mcp</code> URL, Customize &rarr; Connectors &rarr; Add custom connector, OAuth sign-in</> },
+    { name: <>ChatGPT (web)</>, status: clientStatus.chatgpt, needs: <>Hosted HTTPS <code>/mcp</code> URL, Plugins &rarr; plus button &rarr; Add custom MCP server, OAuth sign-in</> },
+    { name: <>Claude (claude.ai)</>, status: clientStatus.claude, needs: <>Hosted HTTPS <code>/mcp</code> URL, Customize &rarr; Connectors &rarr; Add custom connector, OAuth sign-in</> },
     { name: <>Claude Code (terminal)</>, status: clientStatus['claude-code'], needs: <><code>claude</code> CLI, <code>/mcp</code> OAuth sign-in or <code>TWIGGY_TOKEN</code> key</> },
     { name: <>Cursor</>, status: clientStatus.cursor, needs: <>Cursor with a bearer key (<code>TWIGGY_TOKEN</code>); <code>cursor://</code> OAuth redirects are refused</> },
     { name: <>VS Code</>, status: clientStatus.vscode, needs: <>VS Code with MCP support, OAuth sign-in or <code>.vscode/mcp.json</code> bearer key</> },
@@ -265,8 +266,8 @@ export function AssistantsClient({
           <div className="site-card site-stack">
             <div className="site-panel-head">
               <h2 id="claude-connect">2. Connect in under a minute</h2>
-              <span className={`site-badge ${webAppTab === 'claude' && clientStatus.claude !== 'not tried yet' ? 'site-badge-ok' : ''}`}>
-                {webAppTab === 'claude' ? clientStatus.claude : 'not tried yet'}
+              <span className={`site-badge ${clientStatus[webAppTab] !== 'not tried yet' ? 'site-badge-ok' : ''}`}>
+                {clientStatus[webAppTab]}
               </span>
             </div>
 
@@ -316,7 +317,7 @@ export function AssistantsClient({
               className="site-stack"
             >
               <p className="soft">
-                Status: <b>not tried yet</b>. Availability depends on your ChatGPT plan (OpenAI&apos;s own pages disagree on which plans include it, so we do not list plan names here). Use the hosted HTTPS <code>/mcp</code> address.
+                Availability depends on your ChatGPT plan (OpenAI&apos;s own pages disagree on which plans include it, so we do not list plan names here). Use the hosted HTTPS <code>/mcp</code> address.
               </p>
               <ol className="site-ol">
                 <li>Open <b>ChatGPT on the web</b> and go to <b>Plugins</b>.</li>

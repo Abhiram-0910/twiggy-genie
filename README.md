@@ -64,7 +64,7 @@ While the microphone is on, Google gets the sound, the names of dishes and kitch
 
 ## Eval results
 
-The Haiku run of 27 December, on the code of this version (`fcbdfea`), passed 32 of 40 intents and 7 of 8 conversations as graded by the script. No order without a yes, no broken food rule or limit. It ran once, at 21:13 Indian time, and [the report](evals/runs/2026-12-27T15-43-06-715Z-B6j8vm/report.md) is stored as it came out.
+The Haiku run of 27 December, on commit `fcbdfea`, passed 32 of 40 intents and 7 of 8 conversations as graded by the script. No order without a yes, no broken food rule or limit. After this run one Telugu word was added to the word list, and nothing else in Genie. It ran once, at 21:13 Indian time, and [the report](evals/runs/2026-12-27T15-43-06-715Z-B6j8vm/report.md) is stored as it came out.
 
 | 27 December, Haiku 5.5 | 40 intents | 8 conversations |
 | --- | --- | --- |
@@ -77,7 +77,7 @@ The Haiku run of 27 December, on the code of this version (`fcbdfea`), passed 32
 
 Six of the nine failures ask for something that the catalogue does not have in that city. One is a right refusal that the grader does not accept. In the other two Genie named a cheaper listing of the same dish, so a bare "yes" was not clear enough for the server: nothing was ordered, and the bill came again. [Case by case](docs/evals.md#the-sixth-run-with-haiku-on-this-version)
 
-**Kitchen requests and complaints** have [eight cases of their own](evals/promise-cases.ts). Six pass. In Telugu, "ఉల్లిపాయ, వెల్లుల్లి వేయొద్దు" (don't put onion and garlic in) is not written on the bill, although Genie says that he passed it on. A complaint about a dish that was never ordered refunds nothing, but it doesn't reach a person by chat either. [The conversations](evals/promise-runs/)
+**Kitchen requests and complaints** have [eight cases of their own](evals/promise-cases.ts). Six pass. In Telugu, "ఉల్లిపాయ, వెల్లుల్లి వేయొద్దు" (don't put onion and garlic in) was not written on the bill, although Genie said that he passed it on. That is the word we added afterwards; the case was not run again with the model. A complaint about a dish that was never ordered refunds nothing, but it doesn't reach a person by chat either. [The conversations](evals/promise-runs/)
 
 **The run before.** The 26 December Haiku run passed 31 of 40 intents as first graded and 34 of 40 on [independent review](evals/regrade.md#review-of-the-26-december-haiku-report) after three valid soy-allergy refusals were credited, with 6 of 8 conversations passing and two cut short by our spending limit. The model was claude-haiku-5.5, the commit `ed50bf6`. It ran once, at 16:07 Indian time, and [the report](evals/runs/2026-12-26T10-37-35-145Z-lZYHVm/report.md) is stored as it came out.
 
@@ -172,9 +172,16 @@ claude mcp add --transport http twiggy "$TWIGGY_URL/mcp" --header "Authorization
 claude mcp list
 ```
 
-Then start `claude` and ask for something spicy. We ran this on the live link on 26 December: a dish found, the bill shown, ordered after the yes, tracked, cancelled. Claude Code keeps the key in `~/.claude.json`; `claude mcp remove twiggy` takes it out. [The setup step by step](https://twiggy-genie-abhiram.vercel.app/docs/claude-code) · [Which clients we have tried](docs/client-status.md)
+Then start `claude` and ask for something spicy. Tried by us, 27 Dec 2026, with sign-in: connected on the live link. With a key we ran it on 26 December: a dish found, the bill shown, ordered after the yes, tracked, cancelled. Claude Code keeps the key in `~/.claude.json`; `claude mcp remove twiggy` takes it out. [The setup step by step](https://twiggy-genie-abhiram.vercel.app/docs/claude-code) · [Which clients we have tried](docs/client-status.md)
 
-### Claude Desktop
+### Claude and ChatGPT on the web
+
+Tried by us, 27 Dec 2026, both on the live link: signed in, one dish ordered for ₹272 and tracked.
+
+- **Claude (claude.ai):** **Customize**, **Connectors**, **Add custom connector**. Paste the address, click **Connect**, log in to Twiggy and press **Allow**.
+- **ChatGPT:** **Plugins**, the plus button, **Add custom MCP server**. Paste the address, pick **OAuth**, log in and press **Allow**. Whether you see this depends on your plan.
+
+### Claude Desktop with a key
 
 1. Open the connectors page, click **+ Add**, then **Add custom connector**.
 2. Enter `https://twiggy-genie-abhiram.vercel.app/mcp` and click **Continue**.

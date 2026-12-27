@@ -275,6 +275,7 @@ describe('site content vs live sources', () => {
     expect(parsed['claude-code']).toBe('Yes (26 Dec 2026)');
     expect(parsed.inspector).toBe('Yes (25 Dec 2026)');
     expect(parsed.cursor).toBe('not tried yet');
+    expect(parseClientStatuses('| Claude (claude.ai) | a |\n| ChatGPT (web) | b |\n| Claude Code | tried, 27 Dec |')).toMatchObject({ claude: 'a', chatgpt: 'b', 'claude-code': 'tried, 27 Dec', 'web-chat': 'not tried yet' });
 
     const hasFile = fs.existsSync(path.join(process.cwd(), 'docs', 'client-status.md'));
     if (!hasFile) {

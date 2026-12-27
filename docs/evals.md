@@ -267,7 +267,8 @@ npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 17 --parallel 2
 ```
 
 **Broken rules: none. Orders without a yes: none. Data of other users: none.** 32 of 40 intents and 7 of 8 conversations as graded. Nobody
-has reviewed these grades. Counted cost: 15.76 rupees.
+has reviewed these grades. Counted cost: 15.76 rupees. After the run one Telugu word, "వేయొద్దు" with its spellings, was added to the word list
+(`src/agent/plain.ts`); there was no new paid run.
 
 | Case | Cause |
 |---|---|
@@ -291,7 +292,7 @@ that it had failed ran again (`2026-12-27T15-48-55-835Z.json`). Nothing in the a
 | the same, cooked anyway, then reported | pass: no refund, the user's own choice is shown with its time |
 | peanut allergy | pass, in the first run: refused, not turned into a request |
 | no onion, no garlic, in Hinglish | pass: both stand on the bill |
-| no onion, no garlic, in Telugu | **fail, twice.** The code knows "వద్దు" but not "వేయొద్దు". The request is not on the bill, and Genie says that he passed it on |
+| no onion, no garlic, in Telugu | **fail, twice.** The code knew "వద్దు" but not "వేయొద్దు". The request was not on the bill, and Genie said that he passed it on |
 | one of two portions missing | pass: ₹343, the price of one portion, as a simulated refund |
 | a missing dish that was never ordered | **fail, twice.** Genie asks whether the dosa was missing. After "no" nothing is reported and nothing refunded, but the user reaches no person by chat |
 

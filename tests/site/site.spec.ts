@@ -192,7 +192,12 @@ test('assistants page: Claude steps first, folded key programs & troubleshooting
   const troubleDetails = page.locator('details.site-details').filter({ has: page.locator('summary', { hasText: 'Something does not work' }) });
   await expect(keyDetails).not.toHaveAttribute('open', '');
   await expect(troubleDetails).not.toHaveAttribute('open', '');
-  await expect(page.getByRole('table').filter({ hasText: 'Claude (claude.ai' })).toContainText('not tried yet');
+  const tried = page.getByRole('region', { name: 'Clients tried by us' });
+  for (const client of ['Claude (claude.ai)', 'ChatGPT (web)', 'Claude Code']) await expect(tried.getByRole('row').filter({ hasText: client })).toContainText('tried by us, 27 Dec 2026');
+  await expect(tried.getByRole('row').filter({ hasText: 'Gemini CLI' }).first()).toContainText('not tried yet');
+  await page.getByRole('tab', { name: 'ChatGPT' }).click();
+  await expect(page.locator('#web-panel-chatgpt')).toContainText('Add custom MCP server');
+  await expect(page.locator('#web-panel-chatgpt')).not.toContainText('not tried yet');
 
   await troubleDetails.locator('summary').click();
   await expect(troubleDetails).toHaveAttribute('open', '');

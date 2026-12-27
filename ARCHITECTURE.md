@@ -89,6 +89,7 @@ erDiagram
     text user_id PK
     text dish_id PK
     int quantity
+    jsonb requests
   }
   confirmation {
     text id_hash PK
@@ -106,6 +107,8 @@ erDiagram
     text confirmation_hash UK
     jsonb receipt
     jsonb bill
+    jsonb kitchen
+    text kitchen_link UK
     timestamp placed_at
     timestamp cancelled_at
   }
@@ -116,7 +119,8 @@ The source is `src/db/schema.ts`. Three tables have no relation and are left out
 - `cart.version` rises with each change and ties a confirmation to the state that was shown. Changes and orders of one user wait for each other at a lock on the cart row.
 - `cart.asked_for` holds what was named in the chat: the food rules, the price limits for the order and for each dish, and the limit on the arrival time. It also holds a question that code asked and nobody has answered. While one of the seven allergens is open, no dish with it can be ordered. While an amount is open, or sesame, mustard or fish, which the data does not label, nothing can. That holds by hand and through an assistant too.
 - Tokens, group links and confirmation ids are stored as hashes. The raw value is given out once.
-- `order.receipt` is the bill as it was shown. `order.bill` splits a group order by person. The status is calculated from `placed_at` and `cancelled_at`.
+- `order.receipt` is the bill as it was shown. `order.bill` splits a group order by person. The status is calculated from `placed_at` and `cancelled_at`, and for an order with requests also from `kitchen`.
+- `cart_item.requests` holds what the user asks of the kitchen for that dish. `order.kitchen` holds the requests with their answers, what the user chose after a "can't", and when somebody opened the kitchen screen. `order.kitchen_link` is the hash of the link to that screen.
 - The history of a chat is kept on the server, because one sent by the browser could be forged.
 - `restaurant` and `dish` are filled from the contest files. Search reads the same rows from the bundle, and `tests/db/seed.test.ts` compares the two.
 
@@ -131,7 +135,7 @@ The source is `src/db/schema.ts`. Three tables have no relation and are left out
 6. Code writes the question under the bill, with the dishes and the total: "Shall I place the order for 1 Mysore Masala Dosa (Regular), ₹272?". From three dishes on it names only their number. A typed yes counts for this bill only if this question was the last one. If the model asked something else, or the user or the model named a number of portions or a sum that is not on the bill, the bill ends.
 7. Above the budget of the profile or ₹2,000 the first yes leads to a second question. It has a new id with ten minutes of its own.
 8. Placing locks the cart, repeats each check and writes the order and the used id in one transaction. If the connection breaks at this point, Genie says that he does not know the result and sends the user to the orders.
-9. The status follows the clock: Accepted after 60 seconds, Preparing after 90, Out for delivery after 150, Delivered after 240. The server pushes each change, and the page never takes a step back when an old message comes late. The map takes its place from the same clock (`src/domain/track.ts`), so a reload or a second device shows the food at the same point. The destination is stored with the order, and only its owner gets coordinates (`GET /api/orders/{id}/track`). The tiles come from OpenFreeMap, straight to the browser. Without them after five seconds, the page draws the way itself.
+9. The status follows the clock: Accepted after 60 seconds, Preparing after 90, Out for delivery after 150, Delivered after 240. The server pushes each change, and the page never takes a step back when an old message comes late. The map takes its place from the same clock (`src/domain/track.ts`), so a reload or a second device shows the food at the same point. An order with requests to the kitchen waits while accepted: the simulated kitchen answers after 75 seconds, or the person who opened the kitchen screen within five minutes. After a "can't" the user has five minutes to choose. The time that passes this way is added to the arrival (`src/domain/kitchen.ts`). An order without requests never meets this code. The destination is stored with the order, and only its owner gets coordinates (`GET /api/orders/{id}/track`). The tiles come from OpenFreeMap, straight to the browser. Without them after five seconds, the page draws the way itself.
 
 When an answer breaks off, the page does not simply send the message again. It looks at the cart and the orders first, because the server may have done its part already. After 65 seconds without an end it stops waiting and does the same.
 

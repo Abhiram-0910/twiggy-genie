@@ -124,7 +124,9 @@ Everybody shares these accounts, so another visitor may have changed the rules o
 
 ## Connect another assistant
 
-The address is `https://twiggy-genie-abhiram.vercel.app/mcp` (Streamable HTTP). It needs a key as `Authorization: Bearer <key>`. A key works until 7 February 2027. There are two ways to get one:
+The address is `https://twiggy-genie-abhiram.vercel.app/mcp` (Streamable HTTP). An assistant that can sign in by itself needs only this address: your browser opens, you log in and press **Allow**. **Profile** lists each connected assistant, and you can end each one there. A new password ends all of them.
+
+Any other client needs a key as `Authorization: Bearer <key>`. A key works until 7 February 2027. There are two ways to get one:
 
 - Sign up, open **Profile** and press **Make a key**. The assistant then orders with your rules. The same page lists your keys, and each one can be ended by itself.
 - Ask the test endpoint for a fresh user. This needs `curl` and `jq`. For a local server put `http://127.0.0.1:3001` into the first line. Its keys end when it stops, because it keeps everything in memory.
@@ -142,7 +144,13 @@ The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item
 
 ### Claude Code
 
-With `TWIGGY_URL` and `TWIGGY_TOKEN` set as above:
+To sign in, add the address, start `claude`, type `/mcp` and choose twiggy:
+
+```sh
+claude mcp add --transport http twiggy https://twiggy-genie-abhiram.vercel.app/mcp
+```
+
+Or use a key. With `TWIGGY_URL` and `TWIGGY_TOKEN` set as above:
 
 ```sh
 claude mcp add --transport http twiggy "$TWIGGY_URL/mcp" --header "Authorization: Bearer $TWIGGY_TOKEN"

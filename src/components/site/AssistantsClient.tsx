@@ -15,6 +15,12 @@ import type { ClientStatusMap } from '@/content/site/client-status';
 import { CopyButton } from './CopyButton';
 
 type ClientId = 'claude-code' | 'cursor' | 'vscode' | 'gemini-cli' | 'inspector' | 'other';
+type WebAppId = 'claude' | 'chatgpt';
+
+const WEB_APP_TABS: { id: WebAppId; label: string }[] = [
+  { id: 'claude', label: 'Claude' },
+  { id: 'chatgpt', label: 'ChatGPT' },
+];
 
 const TABS: { id: ClientId; label: string }[] = [
   { id: 'claude-code', label: 'Claude Code' },
@@ -75,10 +81,12 @@ export function AssistantsClient({
 
   const paramClient = searchParams.get('client');
   const [localTab, setLocalTab] = useState<ClientId>('claude-code');
+  const [webAppTab, setWebAppTab] = useState<WebAppId>('claude');
   const hasKeyClientParam = isClientId(paramClient);
   const tab: ClientId = hasKeyClientParam ? paramClient : localTab;
 
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const webAppTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const [city, setCity] = useState<City>(CITIES[0]);
   const [diet, setDiet] = useState<Diet>('veg');
@@ -97,6 +105,18 @@ export function AssistantsClient({
     const url = new URL(window.location.href);
     url.searchParams.set('client', nextId);
     window.history.replaceState(null, '', url.toString());
+  }
+
+  function onWebAppTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % WEB_APP_TABS.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + WEB_APP_TABS.length) % WEB_APP_TABS.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = WEB_APP_TABS.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    setWebAppTab(WEB_APP_TABS[nextIndex]!.id);
+    webAppTabRefs.current[nextIndex]?.focus();
   }
 
   function onTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -188,6 +208,7 @@ export function AssistantsClient({
 
   // Reads the token without showing it, so that it never stands in the shell history.
   const readToken = 'read -rs TWIGGY_TOKEN && export TWIGGY_TOKEN';
+  const claudeCodeOAuthCmd = `claude mcp add --transport http twiggy "${mcpUrl}"`;
   const claudeCodeCmd = `${readToken}\nclaude mcp add --transport http twiggy "${mcpUrl}" \\\n  --header "Authorization: Bearer $TWIGGY_TOKEN"`;
   const claudeCodeJson = JSON.stringify({
     mcpServers: {
@@ -212,14 +233,14 @@ export function AssistantsClient({
   });
 
   const clients = [
-    { name: <>MCP Inspector (<code>@modelcontextprotocol/<wbr />inspector@2.20.0</code>)</>, status: clientStatus.inspector, needs: <>Node.js / <code>npx</code>, server URL, bearer token</> },
+    { name: <>MCP Inspector (<code>@modelcontextprotocol/<wbr />inspector@2.20.0</code>)</>, status: clientStatus.inspector, needs: <>Node.js / <code>npx</code> CLI or browser proxy mode, server URL, OAuth sign-in or bearer key</> },
     { name: <>Twiggy web chat (<code>/order</code>)</>, status: clientStatus['web-chat'], needs: <>Browser only; calls <code>/mcp</code> internally</> },
-    { name: <>Claude (claude.ai, desktop &amp; mobile)</>, status: clientStatus.claude, needs: <>Hosted HTTPS <code>/mcp</code> URL, Custom connector + sign in</> },
-    { name: <>Claude Code (terminal)</>, status: clientStatus['claude-code'], needs: <><code>claude</code> CLI, <code>TWIGGY_TOKEN</code> env var, <code>/mcp</code> URL</> },
-    { name: <>Cursor</>, status: clientStatus.cursor, needs: <>Cursor, <code>TWIGGY_TOKEN</code> env var or <code>.cursor/mcp.json</code></> },
-    { name: <>VS Code</>, status: clientStatus.vscode, needs: <>VS Code with MCP support, <code>.vscode/mcp.json</code></> },
-    { name: <>Gemini CLI</>, status: clientStatus['gemini-cli'], needs: <>Gemini CLI, <code>~/.gemini/settings.json</code> with <code>httpUrl</code> &amp; <code>headers</code></> },
-    { name: <>Gemini app (web &amp; mobile)</>, status: clientStatus['gemini-app'], needs: <>Per <a href="https://support.google.com/gemini/answer/17209137" target="_blank" rel="noreferrer">Google Gemini Apps Help<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}): 18+ and in the US only, personal Google Account, History on, English</> },
+    { name: <>Claude (claude.ai, desktop &amp; mobile)</>, status: clientStatus.claude, needs: <>Hosted HTTPS <code>/mcp</code> URL, Customize &rarr; Connectors &rarr; Add custom connector, OAuth sign-in</> },
+    { name: <>Claude Code (terminal)</>, status: clientStatus['claude-code'], needs: <><code>claude</code> CLI, <code>/mcp</code> OAuth sign-in or <code>TWIGGY_TOKEN</code> key</> },
+    { name: <>Cursor</>, status: clientStatus.cursor, needs: <>Cursor with a bearer key (<code>TWIGGY_TOKEN</code>); <code>cursor://</code> OAuth redirects are refused</> },
+    { name: <>VS Code</>, status: clientStatus.vscode, needs: <>VS Code with MCP support, OAuth sign-in or <code>.vscode/mcp.json</code> bearer key</> },
+    { name: <>Gemini CLI</>, status: clientStatus['gemini-cli'], needs: <>Gemini CLI, <code>~/.gemini/settings.json</code> with <code>httpUrl</code> &amp; <code>Authorization: Bearer $TWIGGY_TOKEN</code></> },
+    { name: <>Gemini app (web &amp; mobile)</>, status: clientStatus['gemini-app'], needs: <>In India the way is Gemini CLI with a key. The Gemini app takes own servers officially only in the US (Source: <a href="https://support.google.com/gemini/answer/17209137" target="_blank" rel="noreferrer">Google Gemini Apps Help<span className="vh"> (opens in new tab)</span></a>, checked {DOCS_DATE}: 18+, US only, personal Google Account, History on, English)</> },
   ];
 
   return (
@@ -229,7 +250,7 @@ export function AssistantsClient({
           <div className="site-band-head">
             <h2 id="server-address">1. Server address</h2>
             <p className="soft">
-              Streamable HTTP endpoint at <code>/mcp</code>. Works with OAuth sign-in in Claude and with <code>Authorization: Bearer &lt;token&gt;</code> in CLI or editor clients.
+              Streamable HTTP endpoint at <code>/mcp</code>. Clients that support sign-in need only this address: the browser opens, you log in to Twiggy and press <b>Allow</b>, and <Link href="/profile">Profile</Link> lists the connection with a <b>Disconnect</b> button. Bearer keys remain the second way below for clients that cannot sign in.
             </p>
           </div>
           <div className="code">
@@ -241,23 +262,72 @@ export function AssistantsClient({
 
       <section className="site-band" aria-labelledby="claude-connect">
         <div className="site-wrap site-two">
-          <div className="site-card">
+          <div className="site-card site-stack">
             <div className="site-panel-head">
-              <h2 id="claude-connect">2. Connect Claude in under a minute</h2>
-              <span className={`site-badge ${clientStatus.claude !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus.claude}</span>
+              <h2 id="claude-connect">2. Connect in under a minute</h2>
+              <span className={`site-badge ${webAppTab === 'claude' && clientStatus.claude !== 'not tried yet' ? 'site-badge-ok' : ''}`}>
+                {webAppTab === 'claude' ? clientStatus.claude : 'not tried yet'}
+              </span>
             </div>
-            <p className="soft">
-              Every Claude plan can add a custom connector; the free plan has room for one custom connector. Source: <a href="https://claude.com/docs/connectors/custom" target="_blank" rel="noreferrer">Claude custom connectors docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Use the hosted HTTPS address rather than <code>127.0.0.1</code>.
-            </p>
-            <ol className="site-ol">
-              <li>Open Claude and go to <b>Customize</b> &rarr; <b>Connectors</b>.</li>
-              <li>Select <b>Add custom connector</b>.</li>
-              <li>Paste <code>{mcpUrl}</code> and click <b>Add</b>.</li>
-              <li>Click <b>Connect</b>, sign in to your Twiggy account, and choose <b>Allow</b>.</li>
-            </ol>
+
+            <div className="site-tabs" role="tablist" aria-label="Browser assistants">
+              {WEB_APP_TABS.map((item, idx) => (
+                <button
+                  key={item.id}
+                  ref={(el) => { webAppTabRefs.current[idx] = el; }}
+                  type="button"
+                  role="tab"
+                  id={`web-tab-${item.id}`}
+                  aria-selected={webAppTab === item.id}
+                  aria-controls={`web-panel-${item.id}`}
+                  tabIndex={webAppTab === item.id ? 0 : -1}
+                  className="chip"
+                  onClick={() => setWebAppTab(item.id)}
+                  onKeyDown={(e) => onWebAppTabKey(e, idx)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div
+              id="web-panel-claude"
+              role="tabpanel"
+              aria-labelledby="web-tab-claude"
+              hidden={webAppTab !== 'claude'}
+              className="site-stack"
+            >
+              <p className="soft">
+                Every Claude plan can add a custom connector; the free plan has room for one custom connector. Source: <a href="https://claude.com/docs/connectors/custom" target="_blank" rel="noreferrer">Claude custom connectors docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Use the hosted HTTPS address rather than <code>127.0.0.1</code>.
+              </p>
+              <ol className="site-ol">
+                <li>Open Claude and go to <b>Customize</b> &rarr; <b>Connectors</b>.</li>
+                <li>Select <b>Add custom connector</b>.</li>
+                <li>Paste <code>{mcpUrl}</code> and click <b>Add</b>.</li>
+                <li>Click <b>Connect</b>, log in to your Twiggy account, and choose <b>Allow</b>. Manage or end it on <Link href="/profile">Profile</Link>.</li>
+              </ol>
+            </div>
+
+            <div
+              id="web-panel-chatgpt"
+              role="tabpanel"
+              aria-labelledby="web-tab-chatgpt"
+              hidden={webAppTab !== 'chatgpt'}
+              className="site-stack"
+            >
+              <p className="soft">
+                Status: <b>not tried yet</b>. Availability depends on your ChatGPT plan (OpenAI&apos;s own pages disagree on which plans include it, so we do not list plan names here). Use the hosted HTTPS <code>/mcp</code> address.
+              </p>
+              <ol className="site-ol">
+                <li>Open <b>ChatGPT on the web</b> and go to <b>Plugins</b>.</li>
+                <li>Click the <b>plus button</b> and select <b>Add custom MCP server</b>.</li>
+                <li>Paste <code>{mcpUrl}</code> and pick <b>OAuth</b>.</li>
+                <li><b>Log in to Twiggy</b> in the popup and press <b>Allow</b>. <Link href="/profile">Profile</Link> lists the connection with <b>Disconnect</b>.</li>
+              </ol>
+            </div>
           </div>
 
-          <div className="site-card">
+          <div className="site-card site-stack">
             <h3>3. First sentence to say</h3>
             <p className="soft">
               Once connected, start a chat and send this message:
@@ -402,17 +472,24 @@ export function AssistantsClient({
                           <span className={`site-badge ${clientStatus['claude-code'] !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus['claude-code']}</span>
                         </div>
                         <p className="soft">
-                          Source: <a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noreferrer">Claude Code MCP docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). The first line waits for your token and hides it so it stays out of shell history.
+                          Source: <a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noreferrer">Claude Code MCP docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Register with the URL alone and run <code>/mcp</code> inside <code>claude</code> to log in and press Allow (no key needed), or pass a bearer token with the second option.
                         </p>
                         <div className="docs-code">
                           <div className="docs-code-head">
-                            <span className="soft">Add via terminal</span>
+                            <span className="soft">Sign in via browser (/mcp inside claude)</span>
+                            <CopyButton text={claudeCodeOAuthCmd} label="Copy sign-in" what="Claude Code OAuth add command" />
+                          </div>
+                          <pre className="site-pre" tabIndex={0}><code>{claudeCodeOAuthCmd}</code></pre>
+                        </div>
+                        <div className="docs-code">
+                          <div className="docs-code-head">
+                            <span className="soft">Or add with a key (hidden from shell history)</span>
                             <CopyButton text={claudeCodeCmd} label="Copy command" what="Claude Code add command" />
                           </div>
                           <pre className="site-pre" tabIndex={0}><code>{claudeCodeCmd}</code></pre>
                         </div>
                         <p className="soft">
-                          Run <code>claude mcp list</code> to verify Twiggy connects, or read the <Link href="/docs/claude-code">Claude Code docs page</Link>.
+                          Run <code>claude mcp list</code> to verify Twiggy connects, or read the <Link href="/docs/claude-code">Claude Code docs page</Link>. Manage browser sign-ins on <Link href="/profile">Profile</Link>.
                         </p>
                       </div>
                       <div className="site-card">
@@ -439,7 +516,7 @@ export function AssistantsClient({
                           <span className={`site-badge ${clientStatus.cursor !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus.cursor}</span>
                         </div>
                         <p className="soft">
-                          Source: <a href="https://cursor.com/docs/mcp/install-links" target="_blank" rel="noreferrer">Cursor MCP install links<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Run <code>{readToken}</code>, paste your token, and launch Cursor from that shell.
+                          <b>Cursor needs a key:</b> redirect addresses like <code>cursor://</code> are refused by browser OAuth sign-in. Mint a guest token above or make a key on <Link href="/profile">Profile</Link>, run <code>{readToken}</code>, and launch Cursor from that shell. Source: <a href="https://cursor.com/docs/mcp/install-links" target="_blank" rel="noreferrer">Cursor MCP install links<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}).
                         </p>
                         <div className="site-actions">
                           <a className="btn firm" href={cursorInstallUrl}>Add Twiggy to Cursor</a>
@@ -470,11 +547,11 @@ export function AssistantsClient({
                           <span className={`site-badge ${clientStatus.vscode !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus.vscode}</span>
                         </div>
                         <p className="soft">
-                          Source: <a href="https://code.visualstudio.com/docs/copilot/customization/mcp-servers" target="_blank" rel="noreferrer">VS Code MCP Servers<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Uses <code>&quot;type&quot;: &quot;http&quot;</code> and a password prompt so your token stays out of workspace files.
+                          Source: <a href="https://code.visualstudio.com/docs/copilot/customization/mcp-servers" target="_blank" rel="noreferrer">VS Code MCP Servers<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Supports OAuth sign-in with <code>/mcp</code> or a bearer token via <code>.vscode/mcp.json</code> (with a password prompt so the key stays out of workspace files).
                         </p>
                         <ol className="site-ol">
-                          <li>Save the JSON beside this panel to <code>.vscode/mcp.json</code> (or run <b>MCP: Add Server</b> from the Command Palette).</li>
-                          <li>When VS Code prompts for <code>twiggy-token</code>, paste your guest or profile token.</li>
+                          <li>Save the JSON beside this panel to <code>.vscode/mcp.json</code> (or run <b>MCP: Add Server</b> with <code>{mcpUrl}</code>).</li>
+                          <li>Log in via Twiggy OAuth if prompted, or paste your guest/profile key into <code>twiggy-token</code>.</li>
                         </ol>
                       </div>
                       <div className="site-card">
@@ -500,6 +577,9 @@ export function AssistantsClient({
                           <h4>Gemini CLI</h4>
                           <span className={`site-badge ${clientStatus['gemini-cli'] !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus['gemini-cli']}</span>
                         </div>
+                        <p className="soft">
+                          <b>The Gemini app takes own servers officially only in the US</b> (Source: <a href="https://support.google.com/gemini/answer/17209137" target="_blank" rel="noreferrer">Google Gemini Apps Help<span className="vh"> (opens in new tab)</span></a>, checked {DOCS_DATE}). <b>In India the way is Gemini CLI with a key.</b>
+                        </p>
                         <p className="soft">
                           Source: <a href="https://geminicli.com/docs/tools/mcp-server.md" target="_blank" rel="noreferrer">Gemini CLI MCP docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). <code>httpUrl</code> is its field for Streamable HTTP, and it sends custom <code>headers</code>. Gemini CLI starts MCP servers only in trusted folders.
                         </p>
@@ -535,9 +615,11 @@ export function AssistantsClient({
                           <span className={`site-badge ${clientStatus.inspector !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus.inspector}</span>
                         </div>
                         <p className="soft">
-                          Source: <a href="https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector" target="_blank" rel="noreferrer">MCP Inspector docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Tested locally with <code>@modelcontextprotocol/inspector@2.20.0</code>: both handshake and stateless calls listed all {toolCount} tools (0 schema errors) and placed a simulated order.
+                          <b>Browser UI: use proxy mode.</b> Direct browser mode fails on OAuth registration and token calls because those endpoints send no CORS headers.
                         </p>
-                        <p className="soft">Omit <code>--cli</code> to open the browser Inspector, pick Streamable HTTP, and add an <code>Authorization: Bearer &lt;token&gt;</code> header.</p>
+                        <p className="soft">
+                          Source: <a href="https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector" target="_blank" rel="noreferrer">MCP Inspector docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Run the CLI command beside this card with <code>@modelcontextprotocol/inspector@2.20.0</code>, or omit <code>--cli</code>, pick Streamable HTTP in proxy mode, and either sign in or add <code>Authorization: Bearer &lt;token&gt;</code>.
+                        </p>
                       </div>
                       <div className="site-card">
                         <div className="docs-code">
@@ -559,7 +641,7 @@ export function AssistantsClient({
                     >
                       <h4>Other clients and field differences</h4>
                       <p className="soft">
-                        Each client names the HTTP address field differently and keeps its config in a different place:
+                        Each client names the HTTP address field differently and supports browser OAuth sign-in, a bearer key, or both:
                       </p>
                       <div className="docs-table-wrap" tabIndex={0} role="region" aria-label="Client configuration fields">
                         <table className="site-table site-table-blocks" role="table">
@@ -576,43 +658,49 @@ export function AssistantsClient({
                               <td role="cell">Claude (Web / Desktop / Mobile)</td>
                               <td role="cell" data-label="Config">Customize &rarr; Connectors &rarr; Add custom connector</td>
                               <td role="cell" data-label="Address field">Remote MCP server URL</td>
-                              <td role="cell" data-label="Auth">Connect &rarr; sign in &rarr; Allow (OAuth)</td>
+                              <td role="cell" data-label="Auth">OAuth sign-in (Connect &rarr; log in &rarr; Allow)</td>
+                            </tr>
+                            <tr role="row">
+                              <td role="cell">ChatGPT (web)</td>
+                              <td role="cell" data-label="Config">Plugins &rarr; plus button &rarr; Add custom MCP server</td>
+                              <td role="cell" data-label="Address field">Server URL</td>
+                              <td role="cell" data-label="Auth">OAuth sign-in (log in to Twiggy &rarr; Allow)</td>
                             </tr>
                             <tr role="row">
                               <td role="cell">Claude Code</td>
                               <td role="cell" data-label="Config"><code>claude mcp add</code> or <code>.mcp.json</code></td>
                               <td role="cell" data-label="Address field"><code>url</code> (with <code>&quot;type&quot;: &quot;http&quot;</code>)</td>
-                              <td role="cell" data-label="Auth"><code>--header</code> or <code>headers.<wbr />Authorization</code> (<code>$&#123;TWIGGY_TOKEN&#125;</code>)</td>
+                              <td role="cell" data-label="Auth">OAuth sign-in (<code>/mcp</code> inside claude) or bearer key (<code>--header</code> / <code>headers.<wbr />Authorization</code>)</td>
                             </tr>
                             <tr role="row">
                               <td role="cell">Cursor</td>
                               <td role="cell" data-label="Config"><code>.cursor/<wbr />mcp.json</code> or <code>~/.cursor/<wbr />mcp.json</code></td>
                               <td role="cell" data-label="Address field"><code>url</code></td>
-                              <td role="cell" data-label="Auth"><code>headers.<wbr />Authorization</code></td>
+                              <td role="cell" data-label="Auth">Bearer key only (<code>headers.<wbr />Authorization</code>; <code>cursor://</code> OAuth redirects refused)</td>
                             </tr>
                             <tr role="row">
                               <td role="cell">VS Code</td>
                               <td role="cell" data-label="Config"><code>.vscode/<wbr />mcp.json</code></td>
                               <td role="cell" data-label="Address field"><code>url</code> (with <code>&quot;type&quot;: &quot;http&quot;</code>)</td>
-                              <td role="cell" data-label="Auth"><code>headers.<wbr />Authorization</code></td>
+                              <td role="cell" data-label="Auth">OAuth sign-in or bearer key (<code>headers.<wbr />Authorization</code>)</td>
                             </tr>
                             <tr role="row">
                               <td role="cell">Gemini CLI</td>
                               <td role="cell" data-label="Config"><code>~/.gemini/<wbr />settings.json</code> or <code>.gemini/<wbr />settings.json</code></td>
                               <td role="cell" data-label="Address field"><code>httpUrl</code></td>
-                              <td role="cell" data-label="Auth"><code>headers.<wbr />Authorization</code></td>
+                              <td role="cell" data-label="Auth">Bearer key (<code>headers.<wbr />Authorization</code>; standard way in India)</td>
                             </tr>
                             <tr role="row">
                               <td role="cell">MCP Inspector</td>
-                              <td role="cell" data-label="Config">Browser UI or CLI flags</td>
+                              <td role="cell" data-label="Config">Browser UI (proxy mode) or CLI flags</td>
                               <td role="cell" data-label="Address field"><code>--cli &quot;&lt;url&gt;&quot; --transport http</code></td>
-                              <td role="cell" data-label="Auth"><code>--header &quot;Authorization: Bearer …&quot;</code></td>
+                              <td role="cell" data-label="Auth">Proxy mode OAuth sign-in or <code>--header &quot;Authorization: Bearer …&quot;</code></td>
                             </tr>
                             <tr role="row">
                               <td role="cell">Generic HTTP client</td>
                               <td role="cell" data-label="Config"><code>POST /mcp</code> JSON-RPC 2.0</td>
                               <td role="cell" data-label="Address field">Endpoint URL</td>
-                              <td role="cell" data-label="Auth"><code>Authorization: Bearer &lt;token&gt;</code></td>
+                              <td role="cell" data-label="Auth">OAuth sign-in (PKCE) or <code>Authorization: Bearer &lt;token&gt;</code></td>
                             </tr>
                           </tbody>
                         </table>
@@ -628,7 +716,10 @@ export function AssistantsClient({
               <div className="site-details-body">
                 <ul className="site-ul">
                   <li>
-                    <b>Claude sign-in fails or says it cannot reach the server:</b> Claude connects from Anthropic&apos;s cloud, so <code>127.0.0.1</code> or <code>localhost</code> does not work—use the hosted HTTPS address. Free plans hold one custom connector at a time; if you already have one, remove or disconnect it first.
+                    <b>Claude or ChatGPT sign-in fails or says it cannot reach the server:</b> External web assistants connect from the provider&apos;s cloud, so <code>127.0.0.1</code> or <code>localhost</code> does not work&mdash;use the hosted HTTPS address. On Claude&apos;s free plan, remove an existing custom connector if its one slot is full. In Twiggy <Link href="/profile">Profile</Link>, check listed connections or click <b>Disconnect</b> and connect again.
+                  </li>
+                  <li>
+                    <b>Cursor redirect or browser MCP Inspector fails during OAuth sign-in:</b> Cursor needs a key because custom <code>cursor://</code> redirect URLs are refused. In the browser MCP Inspector UI, switch to <b>proxy mode</b> because direct browser calls get no CORS headers on registration and token endpoints.
                   </li>
                   <li>
                     <b>401 Unauthorized (<code>Unknown, revoked or expired token</code>):</b> <code>/mcp</code> returns HTTP <code>401</code> with <code>WWW-Authenticate</code> when the token is missing, malformed, or inactive. Check that your client expands <code>$TWIGGY_TOKEN</code> (or <code>$&#123;env:TWIGGY_TOKEN&#125;</code> in Cursor) and sends <code>Bearer </code>. A refused token never falls back to a guest user.

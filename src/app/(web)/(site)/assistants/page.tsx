@@ -7,7 +7,7 @@ import { getHomeData } from '@/content/site/home';
 
 export const metadata: Metadata = {
   title: 'Connect an assistant',
-  description: 'Copy Twiggy’s /mcp server address, connect Claude in under a minute, or mint a bearer token for Claude Code, Cursor, VS Code, Gemini CLI, or MCP Inspector.',
+  description: 'Copy Twiggy’s /mcp server address, sign in from Claude or ChatGPT, or use a bearer key for Claude Code, Cursor, VS Code, Gemini CLI, or MCP Inspector.',
 };
 
 export default function AssistantsPage() {
@@ -20,7 +20,7 @@ export default function AssistantsPage() {
         <div className="site-page-head">
           <h1 className="big">Connect an assistant</h1>
           <p className="site-lead">
-            Order from Claude or any MCP assistant with your diet, allergies, budget, and confirmation checks enforced in code across all {toolCount} tools.
+            Order from Claude, ChatGPT, or any MCP client with your diet, allergies, budget, and confirmation checks enforced in code across all {toolCount} tools.
           </p>
         </div>
       </section>

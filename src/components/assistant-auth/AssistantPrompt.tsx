@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Frame } from '@/components/frame/Frame';
 import { Button } from '@/components/parts/Button';
 import { Field } from '@/components/parts/Field';
 import { timedFetch } from '@/components/lib/timed-fetch';
+import { clearGuestToken } from '@/components/lib/auth-client';
 
 type Client = { name: string; host: string; metadataHost?: string; local: boolean; query: string };
 
@@ -13,6 +14,9 @@ export function AssistantPrompt({ client, consent, signup }: { client: Client | 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const label = consent ? 'Connect an assistant' : signup ? 'Sign up to connect' : 'Log in to connect';
+  useEffect(() => {
+    if (consent && client) clearGuestToken();
+  }, [client, consent]);
 
   async function send(path: string, body: Record<string, unknown>) {
     if (busy || !client) return;
@@ -26,6 +30,8 @@ export function AssistantPrompt({ client, consent, signup }: { client: Client | 
     const response = result && 'response' in result ? result.response : null;
     const answer = await response?.json().catch(() => null) as { url?: unknown } | null | undefined;
     if (response?.ok && typeof answer?.url === 'string') {
+      const next = new URL(answer.url, window.location.href);
+      if (next.origin !== window.location.origin || next.pathname !== '/assistant-consent') clearGuestToken();
       window.location.assign(answer.url);
       return;
     }

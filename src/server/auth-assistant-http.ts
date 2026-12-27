@@ -6,13 +6,17 @@ const OAUTH = '/api/auth/oauth2';
 const AUTHORIZE = `${OAUTH}/authorize`;
 const REGISTER = `${OAUTH}/register`;
 const TOKEN = `${OAUTH}/token`;
+export const ASSISTANT_CONSENT_ENDPOINT = `${OAUTH}/consent`;
 const MAX_OAUTH_BODY_BYTES = 16_384;
+const SUPPORTED_GRANTS = new Set(['authorization_code', 'refresh_token']);
 
 const registration = z.object({
-  client_name: z.string().trim().min(1).max(120).optional(),
+  client_name: z.string().trim().min(1).max(120).refine((name) => !name.includes('\u0000')).optional(),
   redirect_uris: z.array(z.string().max(2048).refine((uri) => assistantRedirect(uri) !== null)).min(1).max(8),
   token_endpoint_auth_method: z.enum(['none', 'client_secret_basic', 'client_secret_post']).optional(),
-  grant_types: z.array(z.enum(['authorization_code', 'refresh_token'])).max(2).optional(),
+  grant_types: z.array(z.string().trim().min(1).max(128)).min(1).max(8)
+    .transform((grants) => [...new Set(grants.filter((grant) => SUPPORTED_GRANTS.has(grant)))])
+    .refine((grants) => grants.includes('authorization_code')).optional(),
   response_types: z.array(z.literal('code')).max(1).optional(),
   application_type: z.enum(['web', 'native']).optional(),
   scope: z.string().max(128).optional(),
@@ -24,7 +28,7 @@ function refusal(error: string, error_description: string, status = 400) {
 
 export function isAssistantAuthRoute(method: string, path: string) {
   return method === 'GET' ? path === AUTHORIZE
-    : method === 'POST' && [REGISTER, TOKEN, `${OAUTH}/consent`].includes(path);
+    : method === 'POST' && [REGISTER, TOKEN, ASSISTANT_CONSENT_ENDPOINT].includes(path);
 }
 
 function boundResource(params: URLSearchParams) {
@@ -85,6 +89,13 @@ export async function prepareAssistantRequest(request: Request, path: string): P
       return refusal('invalid_grant', 'The connection has ended or the refresh token is invalid.');
     }
     return withBody(request, form);
+  }
+  if (path === ASSISTANT_CONSENT_ENDPOINT) {
+    if (request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
+      return refusal('invalid_request', 'Send the consent decision as JSON.', 415);
+    }
+    const body = await readOAuthBody(request);
+    return body === null ? refusal('invalid_request', 'The consent decision is too large.', 413) : withBody(request, body);
   }
   return request;
 }

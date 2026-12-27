@@ -14,8 +14,9 @@ async function afterwards(message: string, answer: Script = ['All right.']) {
   const { user, send } = await talk({ budget: 5000 });
   await send('kadai paneer please', shown);
   await send(message, answer);
-  await send('yes', orders);
-  return must(await listOrders(user.id)).orders.length;
+  const turn = await send('yes', orders);
+  const count = async () => must(await listOrders(user.id)).orders.length;
+  return { turn, send, count };
 }
 
 describe('a yes after a wish for a change that Genie did not carry out', () => {
@@ -24,11 +25,11 @@ describe('a yes after a wish for a change that Genie did not carry out', () => {
     'do you have masala dosa?', 'is there something cheaper?', 'actually I would like a biryani', 'no', 'wait, add a lassi',
     'isko badal do', 'kya ise kam teekha kar sakte ho?', 'iski jagah dosa', 'इसे बदल दो', 'क्या इसे कम तीखा कर सकते हो?', 'దీన్ని మార్చండి', 'idi vaddu, vere cheppu',
   ])('does not order the old bill: %s', async (message) => {
-    expect(await afterwards(message)).toBe(0);
+    expect(await (await afterwards(message)).count()).toBe(0);
   });
 
   it('does not order it either when the model failed on the change', async () => {
-    expect(await afterwards('make it two', [new Error('gone')])).toBe(0);
+    expect(await (await afterwards('make it two', [new Error('gone')])).count()).toBe(0);
   });
 });
 
@@ -36,8 +37,12 @@ describe('a plain question about the dish', () => {
   it.each([
     'is it very spicy?', 'is it very spicy', 'does it have butter?', 'how long will it take?', 'what is in it?', 'when will it arrive?', 'how much is the total?',
     'kya yeh teekha hai?', 'yeh kitne ka hai', 'क्या यह तीखा है?', 'ఇది కారంగా ఉంటుందా?', 'looks good', 'thanks',
-  ])('leaves the bill open: %s', async (message) => {
-    expect(await afterwards(message)).toBe(1);
+  ])('leaves the bill open, and the yes to it counts when it is on the screen again: %s', async (message) => {
+    const { turn, send, count } = await afterwards(message);
+    expect(turn).toMatchObject({ outcome: 'receipt', receipt: { receipt: { total: 272 } }, tool_calls: [] });
+    expect(await count()).toBe(0);
+    expect(await send('yes', null)).toMatchObject({ outcome: 'ordered' });
+    expect(await count()).toBe(1);
   });
 });
 

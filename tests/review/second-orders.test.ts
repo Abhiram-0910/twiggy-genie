@@ -44,6 +44,7 @@ describe('approval after a receipt', () => {
     const { send } = await setup();
     await send('Kadai Paneer, please.', bill);
     await send('Is it very spicy?', ['It is a 4 out of 5.']);
+    expect(await send('yes', tryToOrder)).toMatchObject({ order: null, receipt: { receipt: { total: 272 } } });
     expect((await send('yes', tryToOrder)).order?.total).toBe(272);
   });
 
@@ -51,6 +52,7 @@ describe('approval after a receipt', () => {
     const { send } = await setup();
     await send('Kadai Paneer, please.', bill);
     await send('Is it very spicy?', ['It is a 4 out of 5.']);
+    expect(await send('yes', null)).toMatchObject({ order: null, receipt: { receipt: { total: 272 } } });
     expect((await send('yes', null)).order?.total).toBe(272);
   });
 

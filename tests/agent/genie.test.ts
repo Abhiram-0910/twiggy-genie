@@ -105,11 +105,13 @@ describe('the lock on place_order', () => {
     expect(await ordersOf(user.id)).toHaveLength(0);
   });
 
-  it('orders on a yes after a question in between, through the model', async () => {
+  it('after a question in between a yes shows the bill again, and the next one orders it, without the model', async () => {
     const { user, send } = await talk();
     await send('kadai paneer', order1());
     await send('how spicy is it?', ['Spice 4 of 5.']);
-    expect(await send('haan ji', [[['place_order']], 'Placed.'])).toMatchObject({ outcome: 'ordered' });
+    expect(await send('haan ji', [[['place_order']], 'Placed.'])).toMatchObject({ outcome: 'receipt', order: null });
+    expect(await ordersOf(user.id)).toHaveLength(0);
+    expect(await send('haan ji', null)).toMatchObject({ outcome: 'ordered' });
     expect(await ordersOf(user.id)).toHaveLength(1);
   });
 

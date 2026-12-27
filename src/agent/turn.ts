@@ -158,7 +158,9 @@ async function playOrder({ done, mayChange = false, userId, profile, chat, input
   const keeps = keepsBill(input.message, state.receipt?.receipt, own) && !(clearYes && elsewhere);
   /** A yes, clear or not, that belongs to the open bill. */
   const meansBill = saysYes && (clearYes || live) && state.receipt !== null && !elsewhere;
-  const byVoice = spoken && meansBill && state.receipt ? voiceYes({ receipt: state.receipt, aloud: chat.state.aloud, clear: clearYes, phrase, shown: state.just_shown, live, now: started }) : null;
+  /** He says yes to what he sees. Without the word of the page, or with another bill on the screen, the open one comes again. */
+  const visible = state.receipt !== null && (input.receipt_id ?? input.on_screen) === state.receipt.receipt_id;
+  const byVoice = spoken && meansBill && state.receipt ? voiceYes({ receipt: state.receipt, aloud: chat.state.aloud, clear: clearYes, phrase, seen: visible, live, now: started }) : null;
   const finish = (log: TurnLog, text: string, error: ChatError | null, answer: ModelMessage[]) => {
     if (error) emit({ type: 'data-error', data: error });
     const bill = openBill(log, keeps);
@@ -228,16 +230,15 @@ async function playOrder({ done, mayChange = false, userId, profile, chat, input
     if (!cart.ok) throw new Error(cart.refusal.message);
     if (newRules && cart.item_count) emit({ type: 'data-cart', id: 'cart', data: cart }); // the page takes a bill away that was made by hand
     const { impossible, only, open } = namedDishes(input.message, profile, state.bans);
-    const box = await openToolbox({ userId, token, profile, message: input.message, texts: textsOf(input.message, input).filter(Boolean), saysYes: clearYes, not_possible: only, agreed: !open && textsOf(input.message, input).some((text) => accepts(text, clearYes) || holdsYes(text)) ? state.instead ?? [] : [], talked: chat.messages.length > 0, state, mayOrder: spoken ? byVoice === 'order' : clearYes && !elsewhere, mayChange, cart, emit });
+    const box = await openToolbox({ userId, token, profile, message: input.message, texts: textsOf(input.message, input).filter(Boolean), saysYes: clearYes, not_possible: only, agreed: !open && textsOf(input.message, input).some((text) => accepts(text, clearYes) || holdsYes(text)) ? state.instead ?? [] : [], talked: chat.messages.length > 0, state, mayOrder: visible && (spoken ? byVoice === 'order' : clearYes && !elsewhere), mayChange, cart, emit });
     try {
       if (wishes) {
         emit({ type: 'data-language', data: wishes.choice, transient: true } as unknown as Parameters<Emit>[0]); // for the control on the page, no part of the history
         if (onlyLanguage) return changeLanguage(box, wishes.choice);
       }
-      // The button, or a yes right after the receipt, has only one meaning. No model is needed, so none can get it wrong.
-      // After a question in between the model carries the yes out, and the code does when there is no model: the bill is still the last thing that was asked.
-      if (meansBill && state.receipt && (input.receipt_id || state.just_shown || spoken || !brain)) {
-        const text = byVoice ? await answerYes(byVoice, box, state.receipt, language) : await orderNow(box, language);
+      // The button, or a yes to the bill on the screen, has only one meaning. No model is needed, so none can get it wrong.
+      if (meansBill && state.receipt) {
+        const text = byVoice ? await answerYes(byVoice, box, state.receipt, language) : visible ? await orderNow(box, language) : await comesAgain(box, state.receipt, language);
         emitText(emit, 'answer', text);
         return finish(box.log, text, null, spokenBy(text));
       }
@@ -287,11 +288,6 @@ async function playOrder({ done, mayChange = false, userId, profile, chat, input
       if (newSum) emitText(emit, 'limit', newSum);
       const { text: said, error, request, answer } = await think({ brain, box, messages, usage, emit, say, keeps, own });
       const text = [newSum, said].filter(Boolean).join('\n');
-      if (meansBill && error && !said && !box.log.tool_calls.length) {
-        const done = await orderNow(box, language);
-        emitText(emit, 'answer', done);
-        return finish(box.log, done, null, spokenBy(done));
-      }
       const tried = box.log.state.instead ?? [];
       const added = box.log.tool_calls.some(({ name, ok }) => ok && name === 'add_to_cart');
       if (only.length || tried.length || (state.instead?.length && !open && !added)) {
@@ -355,6 +351,17 @@ async function showBill(box: Box, receipt: NonNullable<ChatState['receipt']>, wo
     if (!fresh.ok) return refusalIn(language, fresh.refusal);
   }
   return words;
+}
+
+/** A typed yes to a bill that he does not see. The second question comes back as that question. */
+async function comesAgain(box: Box, receipt: NonNullable<ChatState['receipt']>, language: Language): Promise<string> {
+  const say = sentencesIn(language);
+  if (receipt.second && Date.parse(receipt.expires_at) > Date.now()) {
+    box.askSecond(receipt);
+    return say.look_again;
+  }
+  const words = await showBill(box, receipt, say.here, language);
+  return box.log.receipt ? `${words} ${say.closing(box.log.receipt.receipt)}` : words;
 }
 
 /** A spoken yes: one that counts orders. For any other one the bill comes again, with its question or with what to say or do. */

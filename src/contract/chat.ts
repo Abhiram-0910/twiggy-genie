@@ -13,6 +13,7 @@ export const chatInputSchema = z.strictObject({
   id: z.uuid().describe('Made by the browser once per conversation'),
   message: z.string().trim().min(1).max(MAX_MESSAGE_CHARS),
   receipt_id: z.string().max(100).optional().describe('Only from the yes button: the receipt the user saw next to it'),
+  on_screen: z.string().max(100).nullable().optional().describe('The receipt whose bill stood on the screen when the user typed, tapped or spoke. A yes orders only this one. A repeated request keeps its first value'),
   spoken: z.boolean().optional().describe('True when the message came from the microphone. A spoken yes never orders.'),
 });
 

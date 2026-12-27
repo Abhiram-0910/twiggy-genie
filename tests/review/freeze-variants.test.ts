@@ -89,6 +89,7 @@ it.each(['Is it usually this hot?', 'How spicy is this dish?', 'What spice level
   const { send } = await veg();
   await send('Kadai Paneer, please.', buildBill);
   await send(request, ['It is quite spicy.']);
+  expect(await send('yes', null)).toMatchObject({ order: null, receipt: { receipt: { total: 272 } } });
   expect((await send('yes', null)).order?.total).toBe(272);
 });
 

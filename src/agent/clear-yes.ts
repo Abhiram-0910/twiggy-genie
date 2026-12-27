@@ -4,10 +4,10 @@ const each = (first: string[], then: string[]) => first.flatMap((one) => then.ma
 /** Words that ask for the order itself. A microphone seldom hears them by mistake, so a spoken one needs less than a bare yes (D326). */
 const ORDER = [
   ...each(['place', 'confirm', 'book'], ['the order', 'order', 'my order', 'this order', 'that order']), 'place it', 'order it', 'order now', 'order this', 'order that',
-  ...each(['order', 'order place', 'order confirm', 'order book', 'place order'], ['kar do', 'kardo', 'kar dijiye', 'kar dena', 'karo', 'kariye', 'cheyyi', 'cheyi', 'cheyyandi', 'cheyandi', 'chesey', 'cheseyi', 'cheseyandi', 'pettu', 'pettandi']),
+  ...each(['order', 'yeh order', 'ye order', 'ee order', 'order place', 'order confirm', 'order book', 'place order'], ['kar do', 'kardo', 'kar dijiye', 'kar dena', 'karo', 'kariye', 'cheyyi', 'cheyi', 'cheyyandi', 'cheyandi', 'chesey', 'cheseyi', 'cheseyandi', 'pettu', 'pettandi']),
   'mangwa do', 'मंगवा दो',
-  ...each(['ऑर्डर', 'आर्डर', 'ऑर्डर प्लेस', 'ऑर्डर कन्फर्म', 'ऑर्डर बुक', 'प्लेस ऑर्डर'], ['कर दो', 'कर दीजिए', 'कर दीजिये', 'कर देना', 'करो', 'कीजिए', 'करिए']),
-  ...each(['ఆర్డర్', 'ఆర్డర్ ప్లేస్', 'ఆర్డర్ కన్ఫర్మ్', 'ఆర్డర్ బుక్'], ['చేయి', 'చెయ్యి', 'చేయండి', 'చెయ్యండి', 'చేసేయ్', 'చేసేయండి', 'పెట్టు', 'పెట్టండి']),
+  ...each(['ऑर्डर', 'यह ऑर्डर', 'ये ऑर्डर', 'आर्डर', 'ऑर्डर प्लेस', 'ऑर्डर कन्फर्म', 'ऑर्डर बुक', 'प्लेस ऑर्डर'], ['कर दो', 'कर दीजिए', 'कर दीजिये', 'कर देना', 'करो', 'कीजिए', 'करिए']),
+  ...each(['ఆర్డర్', 'ఈ ఆర్డర్', 'ఆర్డర్ ప్లేస్', 'ఆర్డర్ కన్ఫర్మ్', 'ఆర్డర్ బుక్'], ['చేయి', 'చెయ్యి', 'చేయండి', 'చెయ్యండి', 'చేసేయ్', 'చేసేయండి', 'పెట్టు', 'పెట్టండి']),
   // English words in the letters of the language that the recogniser is set to.
   ...each(['प्लेस', 'कन्फर्म'], ['द ऑर्डर', 'दि ऑर्डर', 'ऑर्डर', 'माय ऑर्डर']), ...each(['ప్లేస్', 'కన్ఫర్మ్'], ['ద ఆర్డర్', 'ది ఆర్డర్', 'ఆర్డర్', 'మై ఆర్డర్']),
 ];

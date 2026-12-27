@@ -39,7 +39,7 @@ async function start(budget: number | null) {
   if (!frame) throw new Error('The server never issued a bill to read');
   const say: { text: string; receipt_id: string } = JSON.parse(frame.slice('data: '.length)).data;
   const report = (chatId = id, token = user.token, said = say.text) => post(read, 'voice/read', token, { id: chatId, receipt_id: say.receipt_id, said });
-  const yes = async (heard = 'Yes') => (await post(chat, 'chat', user.token, spoken(id, 'Yes', heard))).text();
+  const yes = async (heard = 'Yes') => (await post(chat, 'chat', user.token, { ...spoken(id, 'Yes', heard), on_screen: say.receipt_id })).text();
   const orders = async () => must(await listOrders(user.id)).orders;
   return { user, id, report, yes, orders };
 }

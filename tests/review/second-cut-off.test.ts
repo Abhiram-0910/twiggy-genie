@@ -33,6 +33,7 @@ it.each([
   ]);
   expect(bill.receipt?.receipt.total).toBe(272);
   await send(question, [answer]);
+  expect(await send('yes', null)).toMatchObject({ order: null, receipt: { receipt: { total: 272 } } });
   const closed = await send('yes', [[['place_order']], { half: incomplete, then: 'length' }]);
 
   expect(must(await listOrders(user.id)).orders).toMatchObject([{ total: 272, status: 'PLACED' }]);

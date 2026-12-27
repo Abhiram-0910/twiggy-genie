@@ -30,7 +30,6 @@ test('an ordering phrase after a side answer requires the bill back on screen', 
 
   live.hears({ understood: 'Please place this order.' });
   await expect.poll(() => live.said.length).toBe(3);
-  test.fail(true, 'The server accepts the recently read bill even after the client hides it.');
   expect(await live.orders()).toEqual([]);
   await expect(yes).toBeVisible();
 });
@@ -83,6 +82,5 @@ test('retrying a lost reply cannot turn one spoken phrase into two budget approv
   await retry.click();
   await (await reply).finished();
   expect(submits).toBe(3);
-  test.fail(true, 'A retry of the first approval can consume the second confirmation.');
   expect(await orders()).toEqual([]);
 });

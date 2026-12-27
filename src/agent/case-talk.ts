@@ -48,8 +48,7 @@ export async function talkOfCase({ userId, message, texts, report, case_id, lang
     const option = chosenOption(message, report.options);
     const order = option && orders.find(({ order_id }) => order_id === option.order_id);
     if (option && order && (isTap || !texts.some(readComplaint))) {
-      const { options: _, ...rest } = report;
-      const chosen = { ...rest, order_id: order.order_id, ...(option.request_id && { request_id: option.request_id }) };
+      const chosen = { ...report, options: undefined, order_id: order.order_id, ...(option.request_id && { request_id: option.request_id }) };
       return confirm(option.dish ? complete(chosen, { order, dish: option.dish }, `${report.words} ${message}`) : chosen);
     }
   } else if (report) {

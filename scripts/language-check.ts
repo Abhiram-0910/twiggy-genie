@@ -32,6 +32,7 @@ function genie(language: Language): Record<string, string> {
     'profile: a diet that allows more': own.ask(own.line(own.fields.diet, own.diets.nonveg, own.diets.jain)), 'profile: the other diets': own.line(own.fields.diet, own.diets.veg, own.diets.eggetarian),
     'profile: the old address, aloud': own.line(own.fields.address, 'Flat 1', own.old_address), 'profile: not changed': own.kept, 'profile: the same': own.same, 'profile: a value is missing': own.which(own.fields.city), 'profile: which city': own.which_city,
     'profile: arrival time': own.measured(CITIES[0]), 'profile: the bill is over': own.bill_over, 'profile: empty the cart?': own.empty(CITIES[0], CITIES[1]), 'profile: emptied': own.emptied, 'profile: cart kept': own.not_emptied(CITIES[0]),
+    'profile: the cart changed and fits the new city': own.cart_fits('Pune'), 'profile: the language in the same question': own.answers('हिन्दी'),
     'also heard': voice.also([voice.no(food), voice.diet('veg'), voice.price(300), voice.minutes(30)]), 'spoken yes': say.spoken_yes,
     ...Object.fromEntries((['placed', 'look_again', 'new_receipt', 'here', 'order_unknown', 'cut_off', 'cut_off_nothing', 'language_set', 'as_spoken', 'food_question', 'item_question', 'restaurant_question'] as const).map((key) => [key, say[key]])),
     restaurant_missing: say.restaurant_missing('Curry Leaf'), 'no answer': voice.lost, 'no answer, but the order is there': voice.lost_ordered,
@@ -47,7 +48,7 @@ export function languageCheck(): string {
   return [
     '# Sentences to check with a native speaker', '',
     'Written by `npx tsx scripts/language-check.ts` from the code, so do not edit it by hand. Correct a sentence in the file named above its table, then run the script again.', '',
-    '**No sentence in this file was read by a native speaker yet.** The first part of each table is about allergens, diet, money and the yes. Please read that part first: a wrong word there can cost somebody money or health.', '',
+    '**The owner read the Hindi and Telugu sentences of version `063a081` on 27 December 2026. Nobody has read the ones that came later.** The first part of each table is about allergens, diet, money and the yes. Please read that part first: a wrong word there can cost somebody money or health.', '',
     '`{total}`, `{foods}` and the like stand for values. They must stay as they are. Names of dishes and restaurants, prices and numbers stay as the data has them.', '',
     '## What Genie says (src/agent/sentences.ts, src/agent/profile-words.ts, src/voice/sentences.ts)', '',
     'An empty cell under English means that English takes the sentence of the server, which names the dish and the numbers. Shown with an example bill.', '',

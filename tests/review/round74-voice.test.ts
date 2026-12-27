@@ -30,8 +30,7 @@ describe('round 74 voice judgment, 30 sentences with real carts and checkout', (
     await say(words, { script: ['The cart is empty.'] });
     expect(await orders()).toBe(1);
   };
-  it.each(phrases.filter((words) => words !== 'ఈ ఆర్డర్ పెట్టండి.'))('visible bill, then the same utterance again: %s', visibleBill);
-  it.fails('visible bill, then the same utterance again: ఈ ఆర్డర్ పెట్టండి.', () => visibleBill('ఈ ఆర్డర్ పెట్టండి.'));
+  it.each(phrases)('visible bill, then the same utterance again: %s', visibleBill);
 
   it.each(notOrders)('words that do not order the visible bill: %s', async (words) => {
     const { say, orders } = await withBill();
@@ -81,7 +80,7 @@ it('an ordering utterance from the old tab cannot place a newer bill produced by
   expect(await orders()).toBe(0);
 });
 
-it.fails('an explicit order after a side answer must show the bill again when the page hid it', async () => {
+it('an explicit order after a side answer must show the bill again when the page hid it', async () => {
   const { say, read, orders } = await withBill();
   const sideAnswer = await say('Is it spicy?', { script: ['It is quite spicy.'] });
   expect(sideAnswer.receipt).toBeNull();

@@ -128,23 +128,26 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
   const [shownFor, setShownFor] = useState<Record<string, string>>({});
   /** The newest spoken message, for "What I heard". `shown`: the same sentence in the language that was spoken, only for the eyes. */
   const [lastHeard, setLastHeard] = useState<{ understood: string; heard: string; shown: string } | null>(null);
-  const sendSpoken = useCallback((text: string, spoken?: SpokenWith, shown = text) => {
+  const sendSpoken = useCallback((text: string, onScreen: string | null, spoken?: SpokenWith, shown = text) => {
     begin();
     setLastHeard(spoken?.heard !== undefined ? { understood: text, heard: spoken.heard, shown } : null);
     if (shown !== text) setShownFor((before) => ({ ...before, [text]: shown }));
-    return sendText(text, spoken);
+    return sendText(text, onScreen, spoken);
   }, [begin, sendText]);
 
   /** One message at a time: the server refuses a second one while the first is answered. */
-  const now = { isBusy, sendSpoken, lookAtServer: orders.lookAtServer, language: answers.language };
+  const onScreen = bill?.from === 'chat' ? bill.id : null;
+  const now = { onScreen, isBusy, sendSpoken, lookAtServer: orders.lookAtServer, language: answers.language };
   const free = useRef(now);
   useEffect(() => { free.current = now; });
-  const ask = useCallback(async ({ understood, heard, shown, language }: SpokenMessage, wanted: () => boolean) => {
+  const ask = useCallback(async ({ understood, heard, shown, language }: SpokenMessage, wanted: () => boolean, sees: boolean) => {
+    // Before the wait: an answer that is still on its way may bring another bill, and he has not said yes to that one.
+    const seen = sees ? free.current.onScreen : null;
     while (free.current.isBusy) await new Promise((resolve) => setTimeout(resolve, 150));
     if (!wanted()) return 'unsent' as const;
     toRead.current = null;
     const text = understood.trim().slice(0, MAX_MESSAGE_CHARS);
-    await free.current.sendSpoken(text, { spoken: true, live: true, heard: heard.slice(0, MAX_HEARD_CHARS), language: languageNamed(language) }, shownLine({ shown, understood: text, heard }));
+    await free.current.sendSpoken(text, seen, { spoken: true, live: true, heard: heard.slice(0, MAX_HEARD_CHARS), language: languageNamed(language) }, shownLine({ shown, understood: text, heard }));
     if (toRead.current) return toRead.current;
     // The answer got lost on its way. What the server knows is said, and the sentence is never sent a second time.
     const { isNew } = await free.current.lookAtServer();
@@ -155,8 +158,8 @@ export function useDesk(identity: Identity, limits: Limits, draft: Draft) {
 
   const send = useCallback((text: string, spoken = false, heard?: string) => {
     hush();
-    void sendSpoken(text, spoken ? { spoken: true, ...(heard && { heard }) } : undefined);
-  }, [hush, sendSpoken]);
+    void sendSpoken(text, onScreen, spoken ? { spoken: true, ...(heard && { heard }) } : undefined);
+  }, [hush, sendSpoken, onScreen]);
 
   useEffect(() => {
     if (pendingTaken.current || !active) return;

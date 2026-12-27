@@ -4,7 +4,7 @@ import type { Language } from '@/agent/language';
 import { addToCart, updateCartItem } from '@/server/cart';
 import { spokenIn } from '@/voice/sentences';
 import { YES_MS } from '@/voice/yes';
-import type { Script } from '../agent/fake';
+import { type Script, talk } from '../agent/fake';
 import { must } from '../server/helpers';
 import { bill, DISH, speak } from './helper';
 
@@ -82,7 +82,7 @@ describe('a phrase beside the bill on the screen', () => {
     await say('Place the order', { script: [[['place_order']], [['preview_order']], 'Here it is.'] });
     expect(await orders()).toBe(0);
   });
-  it('after a question in between the bill comes back first, unless its question was read to the end', async () => {
+  it('after a question in between the bill comes back first, also when its question was read to the end', async () => {
     const { say, orders } = await withBill();
     await say('how spicy is it?', { script: ['Spice 4 of 5.'] });
     expect(await say('Place the order')).toMatchObject({ outcome: 'receipt' });
@@ -91,6 +91,7 @@ describe('a phrase beside the bill on the screen', () => {
     const next = await withBill();
     await next.say('how spicy is it?', { script: ['Spice 4 of 5.'] });
     expect(await next.read()).toBe(true);
+    expect(await next.say('Place the order')).toMatchObject({ outcome: 'receipt', order: null });
     expect(await next.say('Place the order')).toMatchObject({ outcome: 'ordered' });
   });
 });
@@ -196,4 +197,45 @@ it('a bill that the voice read wrong waits for a tap, whatever he says and howev
   for (const words of ['Place the order', 'Yes', 'Place the order']) expect(await say(words)).toMatchObject({ outcome: 'receipt', say: { text: spokenIn('English').misread } });
   expect(await say('Place the order', { live: undefined })).toMatchObject({ outcome: 'receipt', text: spokenIn('English').misread });
   expect(await orders()).toBe(0);
+});
+
+describe('a yes orders only the bill on the screen (lead-82, A1 and A2)', () => {
+  /** Two tabs of one user: a chat each, one cart. */
+  async function twoTabs() {
+    const first = await withBill();
+    const second = await talk({}, first.user);
+    return { first, second };
+  }
+  it.each([undefined, null, 'another-bill'])('typed or said, with %s on the screen nothing is ordered and the bill comes again', async (on_screen) => {
+    for (const how of [{ heard: null }, { live: undefined }, {}]) {
+      const { say, orders, read } = await withBill();
+      await read();
+      const turn = await say('place the order', { ...how, on_screen });
+      expect(turn).toMatchObject({ outcome: 'receipt', order: null, receipt: { receipt: { total: 272 } } });
+      expect(await orders()).toBe(0);
+      expect(await say('place the order', how)).toMatchObject({ outcome: 'ordered' });
+    }
+  });
+  it.each(['typed', 'said', 'tapped'])('the same request again, %s, never answers the second question', async (how) => {
+    const { say, orders } = await withBill({ budget: 200 });
+    const [on_screen] = [(await say('is it far?', { heard: null, on_screen: null, script: ['Near.'] })) && (await say('yes', { heard: null })).receipt!.receipt_id];
+    const same = how === 'tapped' ? { heard: null, receipt_id: on_screen, on_screen } : { heard: how === 'typed' ? null : 'place the order', live: undefined, on_screen };
+    expect(await say('place the order', same)).toMatchObject({ outcome: 'second_question' });
+    for (let again = 0; again < 3; again += 1) await say('place the order', same);
+    expect(await orders()).toBe(0);
+    if (how === 'tapped') await say('yes', { heard: null });
+    expect(await say('place the order', { heard: null })).toMatchObject({ outcome: 'ordered' });
+    expect(await orders()).toBe(1);
+  });
+  it('two tabs: a yes in the one after the other has changed the cart, and the other way round', async () => {
+    const { first, second } = await twoTabs();
+    const other = await second.send('make it two', [[['update_cart_item', { dish_id: DISH, quantity: 2 }]], [['preview_order']], 'Two.']);
+    expect(other).toMatchObject({ outcome: 'receipt', receipt: { receipt: { total: 544 } } });
+    expect(await first.say('place the order')).toMatchObject({ order: null, receipt: { receipt: { total: 544 } } }); // the new bill, shown and not ordered
+    expect(await first.orders()).toBe(0);
+    // The bill of the second tab still stands for the same cart, and an order from one tab ends the bill of the other.
+    expect(await second.send('yes', null)).toMatchObject({ outcome: 'ordered', order: { total: 544 } });
+    expect((await first.say('place the order')).order).toBeNull();
+    expect(await first.orders()).toBe(1);
+  });
 });

@@ -6,6 +6,7 @@ import { ALLERGIC, ALLERGY_AFTER, allergensOf, BEFORE, END, FILLER, foodsIn, JOI
 import { withoutCuisines } from './cuisines';
 import { limitSums } from './limits';
 import { COMMON, KITCHEN, wordsOf } from './ordinary';
+import { isNoWish } from './profile-known';
 import { plain } from './plain';
 import { readAmounts, sumsIn } from './quantity';
 
@@ -121,6 +122,8 @@ const TOTAL = `(?:total|in all|altogether|overall|whole order|budget|most|max(?:
  * Beside a word like "total" only the total of the cart itself is known.
  */
 export function unplacedSums(message: string, { max_total, whole_order }: { max_total?: number; whole_order?: boolean }, prices: number[], total?: number): number[] {
+  // "Can I set my budget to 300?" and "my friend said set my budget to 300", with no order beside it: the sum is none of this order.
+  if (plain(message).split(/[.,;!?।]+/).filter((part) => part.trim()).every((part) => isNoWish(part) && /budget|बजट|बजेट|బడ్జెట్/u.test(part))) return [];
   const read = readAmounts(plain(message).replace(KITCHENS, ' '));
   const text = read.text.replace(NOT_MONEY, ' ');
   const placed = limitSums(message);

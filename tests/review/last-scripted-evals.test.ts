@@ -16,6 +16,7 @@ it('runs all 40 intents and eight conversations through the current agent with r
   const backend = await localBackend();
   const scripts = new Map<string, Report['results'][number]['turns']>();
   const missing: string[] = [];
+  const screens = new Map<string, string | undefined>();
   let caseIndex = 0;
   const report = await runEvals({
     ...backend,
@@ -37,10 +38,12 @@ it('runs all 40 intents and eight conversations through the current agent with r
       if (question?.kind === 'clarify') script.push([['ask_user', { question: question.question, options: question.options }]]);
       if (recorded?.reply.text) script.push(recorded.reply.text);
       const opened = await answerIn({
-        userId, profile, input: { id: chat_id, message }, brain: script.length ? single(fakeModel(script, 'scripted-archive')) : null,
+        userId, profile, input: { id: chat_id, message, on_screen: screens.get(chat_id) }, brain: script.length ? single(fakeModel(script, 'scripted-archive')) : null,
       });
       if (!opened.ok) throw new Error(JSON.stringify(opened));
-      return { token, chat_id, turns: [await opened.play(() => undefined)] };
+      const turn = await opened.play(() => undefined);
+      screens.set(chat_id, turn.receipt?.receipt_id); // as the page and runGenie do
+      return { token, chat_id, turns: [turn] };
     },
   }, { model: 'scripted-archive' });
 

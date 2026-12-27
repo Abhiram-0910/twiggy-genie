@@ -61,7 +61,7 @@ export function useStreamingChat({
   const [chatId, setChatId] = useState(() => crypto.randomUUID());
   const [yesBusyReceiptId, setYesBusyReceiptId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [lastSent, setLastSent] = useState<{ text: string; receiptId?: string; spoken?: SpokenWith } | null>(null);
+  const [lastSent, setLastSent] = useState<{ text: string; body: Record<string, unknown>; receiptId?: string } | null>(null);
 
   const callbacksRef = useRef({
     onCartPart,
@@ -179,12 +179,13 @@ export function useStreamingChat({
   }, []);
 
   const sendText = useCallback(
-    async (text: string, spoken?: SpokenWith) => {
+    async (text: string, onScreen: string | null, spoken?: SpokenWith) => {
       const trimmed = text.trim();
       if (!trimmed) return;
       chat.clearError();
-      setLastSent({ text: trimmed, ...(spoken && { spoken }) });
-      await chat.sendMessage({ text: trimmed }, spoken ? { body: spoken } : undefined);
+      const body = { on_screen: onScreen, ...spoken };
+      setLastSent({ text: trimmed, body });
+      await chat.sendMessage({ text: trimmed }, { body });
     },
     [chat],
   );
@@ -193,25 +194,20 @@ export function useStreamingChat({
     async (receiptId: string, label = 'Yes') => {
       chat.clearError();
       setYesBusyReceiptId(receiptId);
-      setLastSent({ text: label, receiptId });
-      await chat.sendMessage({ text: label }, { body: { receipt_id: receiptId } });
+      const body = { receipt_id: receiptId, on_screen: receiptId };
+      setLastSent({ text: label, body, receiptId });
+      await chat.sendMessage({ text: label }, { body });
     },
     [chat],
   );
 
+  /** The same message, with the bill that he saw when he sent it. So it is never the yes to a question that came after it. */
   const retryLast = useCallback(async () => {
     if (!lastSent) return;
     chat.clearError();
-    if (lastSent.receiptId) {
-      setYesBusyReceiptId(lastSent.receiptId);
-      await chat.sendMessage({ text: lastSent.text }, { body: { receipt_id: lastSent.receiptId } });
-    } else {
-      await chat.sendMessage(
-        { text: lastSent.text },
-        // Nobody reads the second try aloud, so a bare yes in it orders nothing. "Place the order" does.
-        lastSent.spoken ? { body: { ...lastSent.spoken, live: undefined } } : undefined,
-      );
-    }
+    if (lastSent.receiptId) setYesBusyReceiptId(lastSent.receiptId);
+    // Nobody reads the second try aloud, so a bare yes in it orders nothing. "Place the order" does.
+    await chat.sendMessage({ text: lastSent.text }, { body: { ...lastSent.body, live: undefined } });
   }, [chat, lastSent]);
 
   const startNewChat = useCallback(() => {

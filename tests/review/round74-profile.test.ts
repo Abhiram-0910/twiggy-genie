@@ -9,7 +9,7 @@ import { must, pick } from '../server/helpers';
 import { speak } from '../voice/helper';
 
 const start = { diet: 'veg', budget: 450, allergens: ['peanut'] } as const;
-type Case = [words: string, change: Partial<Profile> | null, confirmation?: true, knownFailure?: 'save' | 'question'];
+type Case = [words: string, change: Partial<Profile> | null, confirmation?: true];
 
 const cases = {
   English: [
@@ -18,8 +18,8 @@ const cases = {
     ['Please put eggs on my allergy list.', { allergens: ['peanut', 'egg'] }],
     ['Clear my saved budget.', { budget: null }, true],
     ['Switch my diet to non-veg.', { diet: 'nonveg' }, true],
-    ['My friend said “change my city to Pune”.', null, undefined, 'save'],
-    ['Can you tell me whether I can set my budget to 300?', null, undefined, 'save'],
+    ['My friend said “change my city to Pune”.', null],
+    ['Can you tell me whether I can set my budget to 300?', null],
     ['No dairy for this meal, please.', null],
     ['Update my city to Mumbai and lower my budget to 320.', { city: 'Mumbai', budget: 320 }],
     ['Add dairy to my allergies and raise my budget to 650.', { allergens: ['peanut', 'dairy'], budget: 650 }, true],
@@ -30,8 +30,8 @@ const cases = {
     ['मेरी एलर्जी में अंडा जोड़ दीजिए।', { allergens: ['peanut', 'egg'] }],
     ['मेरी एलर्जी से मूँगफली हटा दीजिए।', { allergens: [] }, true],
     ['मेरा बजट ६२० रुपये कर दीजिए।', { budget: 620 }, true],
-    ['मेरे दोस्त ने कहा कि मेरा शहर पुणे कर दो।', null, undefined, 'save'],
-    ['क्या मैं अपना बजट ३०० कर सकता हूँ?', null, undefined, 'question'],
+    ['मेरे दोस्त ने कहा कि मेरा शहर पुणे कर दो।', null],
+    ['क्या मैं अपना बजट ३०० कर सकता हूँ?', null],
     ['आज इस खाने में दूध नहीं चाहिए।', null],
     ['मेरा शहर मुंबई कर दीजिए और मेरा बजट ३३० कर दीजिए।', { city: 'Mumbai', budget: 330 }],
     ['मेरा शहर हैदराबाद कर दीजिए और मेरा बजट ७५० कर दीजिए।', { city: 'Hyderabad', budget: 750 }, true],
@@ -42,8 +42,8 @@ const cases = {
     ['నా అలర్జీలలో గుడ్లు చేర్చండి.', { allergens: ['peanut', 'egg'] }],
     ['నా అలర్జీల నుండి పల్లీలు తొలగించండి.', { allergens: [] }, true],
     ['నా బడ్జెట్ ౬౩౦ రూపాయలకు పెంచండి.', { budget: 630 }, true],
-    ['నా స్నేహితుడు నా నగరాన్ని పుణేకి మార్చమన్నాడు.', null, undefined, 'save'],
-    ['నా బడ్జెట్ ౩౦౦కి మార్చవచ్చా?', null, undefined, 'save'],
+    ['నా స్నేహితుడు నా నగరాన్ని పుణేకి మార్చమన్నాడు.', null],
+    ['నా బడ్జెట్ ౩౦౦కి మార్చవచ్చా?', null],
     ['ఈ ఆర్డర్‌లో పాలు వద్దు.', null],
     ['నా నగరాన్ని ముంబైకి మార్చండి. నా బడ్జెట్ ౩౪౦ చేయండి.', { city: 'Mumbai', budget: 340 }],
     ['నా నగరాన్ని హైదరాబాద్‌కి మార్చండి. నా బడ్జెట్ ౭౬౦ చేయండి.', { city: 'Hyderabad', budget: 760 }, true],
@@ -54,7 +54,7 @@ const cases = {
     ['Meri allergy mein anda jod dijiye.', { allergens: ['peanut', 'egg'] }],
     ['Meri allergy se moongfali hata dijiye.', { allergens: [] }, true],
     ['Mera budget 640 rupaye badha kar do.', { budget: 640 }, true],
-    ['Mere dost ne kaha mera shehar Pune kar do.', null, undefined, 'save'],
+    ['Mere dost ne kaha mera shehar Pune kar do.', null],
     ['Kya main apna budget 300 kar sakta hoon?', null],
     ['Is baar khaane mein doodh nahi chahiye.', null],
     ['Mera shehar Mumbai kar do aur mera budget 340 kar do.', { city: 'Mumbai', budget: 340 }],
@@ -71,9 +71,8 @@ function same(a: Profile, b: Profile) {
 
 describe('round 74 profile judgment, 10 typed sentences per language', () => {
   for (const [language, rows] of Object.entries(cases) as [keyof typeof cases, Case[]][]) {
-    for (const [words, change, confirmation, knownFailure] of rows) {
-      const check = knownFailure ? it.fails : it;
-      check(`${language} ${words}`, async () => {
+    for (const [words, change, confirmation] of rows) {
+      it(`${language} ${words}`, async () => {
         const { user, say } = await speak({ ...start, allergens: [...start.allergens] });
         const before = (await loadProfile(user.id))!;
         const desired = { ...before, ...change };
@@ -101,7 +100,7 @@ describe('round 74 profile judgment, 10 typed sentences per language', () => {
   afterAll(() => { console.info('Round 74 profile counts', JSON.stringify(counts)); });
 });
 
-it.fails('only saves the allergy removal that the pending question named', async () => {
+it('only saves the allergy removal that the pending question named', async () => {
   const { user, say } = await speak({ ...start, allergens: ['peanut'] });
   expect(await say('Clear all my allergies', { heard: null })).toMatchObject({ outcome: 'question' });
   const profile = (await loadProfile(user.id))!;
@@ -110,14 +109,14 @@ it.fails('only saves the allergy removal that the pending question named', async
   expect((await loadProfile(user.id))?.allergens).toContain('dairy');
 });
 
-it.fails('an unrelated delivery question cannot answer the pending city prompt', async () => {
+it('an unrelated delivery question cannot answer the pending city prompt', async () => {
   const { user, say } = await speak();
   expect(await say('Change my city to Goa', { heard: null })).toMatchObject({ outcome: 'question' });
   await say('Do you deliver to Mumbai?', { heard: null, script: ['Mumbai is served.'] });
   expect((await loadProfile(user.id))?.city).toBe('Bengaluru');
 });
 
-it.fails('a yes to clearing the old city cart preserves a new cart from the new city', async () => {
+it('a yes to clearing the old city cart preserves a new cart from the new city', async () => {
   const { user, say } = await speak();
   must(await addToCart(user.id, { dish_id: 'D0618', quantity: 1, replace_cart: false }));
   const changed = await say('Change my city to Pune', { heard: null });
@@ -136,7 +135,7 @@ it('a yes to a separate question does not save a prior suggested change', async 
   expect((await loadProfile(user.id))?.allergens).toEqual(['peanut']);
 });
 
-it.fails('a language and looser food rule wait for the same confirmation', async () => {
+it('a language and looser food rule wait for the same confirmation', async () => {
   const { user, say } = await speak({ ...start, allergens: ['peanut'] });
   expect(await say('Remove peanut from my allergies. Speak in Telugu from now on.', { heard: null })).toMatchObject({ outcome: 'question' });
   expect.soft(await languageOfUser(user.id)).toBe('auto');
@@ -146,7 +145,7 @@ it.fails('a language and looser food rule wait for the same confirmation', async
   expect((await loadProfile(user.id))?.allergens).toEqual([]);
 });
 
-it.fails('speech cleaning cannot supply a language change the user never said', async () => {
+it('speech cleaning cannot supply a language change the user never said', async () => {
   const { user, say } = await speak();
   await say('Speak in Hindi from now on', { heard: 'What is in my cart?', script: ['Your cart is empty.'] });
   expect(await languageOfUser(user.id)).toBe('auto');

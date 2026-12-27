@@ -27,6 +27,8 @@ const LOCAL_TENS: [string, number][] = [['bees|बीस|iravai|ఇరవై', 2
 const inList = (list: [string, number][], word: string) => list.find(([names]) => new RegExp(`^(?:${names})$`, 'u').test(word))?.[1];
 const namesOf = (list: [string, number][]) => list.map(([names]) => names).join('|');
 const [HUNDRED_WORD, THOUSAND_WORD] = ['hundred|sau|सौ|vand(?:a|al[aue])|వంద(?:ల|లు|లే)?', 'thousand|haz(?:aa|a)r|हज़ार|हजार|వే(?:ల|లు)'];
+/** One word of a sum: "five", "hundred", "पचास". */
+export const NUMBER_WORD = new RegExp(`^(?:${[...NUMBERS, ...TENS, HUNDRED_WORD, THOUSAND_WORD].join('|')}|${namesOf(LOCAL_TENS)}|${namesOf(HALVES)}|${AND_A_HALF})$`.normalize('NFC'), 'u');
 const counted = (unit: string) => `(?:(${AND_A_HALF}) )?(\\d+(?:\\.\\d+)?|${NUMBERS.join('|')}|${namesOf(HALVES)}|an?) (${unit})(?![\\p{L}\\p{M}])`;
 const THOUSANDS = /^(?:thou|haz|ह|వే)/u;
 const PART = new RegExp(counted(`${HUNDRED_WORD}|${THOUSAND_WORD}`).normalize('NFC'), 'gu');

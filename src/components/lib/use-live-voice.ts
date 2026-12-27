@@ -34,7 +34,7 @@ type Options = {
   /** What he chose. Without it the language that he spoke counts. */
   language: Language | undefined;
   /** Sends one spoken message like a typed one. Resolves when the answer is there, with what to read aloud. `unsent`: he no longer wanted it. */
-  ask: (message: SpokenMessage, wanted: () => boolean) => Promise<Say | null | 'unsent'>;
+  ask: (message: SpokenMessage, wanted: () => boolean, /** The page with the bill was open. */ sees: boolean) => Promise<Say | null | 'unsent'>;
 };
 
 /** The live conversation. It stands behind all pages of the app, so it goes on when he opens another one. */
@@ -110,8 +110,9 @@ export function useLiveVoice({ active, chatId, language, ask }: Options) {
             setHearing('');
             await reading.current; // the server must know that the bill was read before it gets the yes
             if (!wanted()) return null;
-            if (now.current.path !== PAGES.order) router.push(PAGES.order!);
-            const say = message.understood.trim() ? await now.current.ask(message, wanted).catch(() => null) : null;
+            const sees = now.current.path === PAGES.order;
+            if (!sees) router.push(PAGES.order!);
+            const say = message.understood.trim() ? await now.current.ask(message, wanted, sees).catch(() => null) : null;
             if (say === 'unsent') return null;
             answered.current = say;
             return say?.text ?? spokenIn(now.current.language ?? languageNamed(message.language) ?? 'English').lost;

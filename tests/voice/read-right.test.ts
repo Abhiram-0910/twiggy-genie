@@ -96,8 +96,11 @@ describe('three dishes, and a question before the yes: the closing question name
     expect(text).toMatch(/for 3 dishes, ₹\d+\?$/);
     return { ...talk, text };
   }
-  it('read right: the yes orders', async () => {
+  it('read right: the yes brings the bill back to the screen, and the next one orders', async () => {
     const { say, read, orders } = await asked();
+    expect(await read()).toBe(true);
+    expect(await say('Yes')).toMatchObject({ outcome: 'receipt', order: null });
+    expect(await orders()).toBe(0);
     expect(await read()).toBe(true);
     expect(await say('Yes')).toMatchObject({ outcome: 'ordered' });
     expect(await orders()).toBe(1);

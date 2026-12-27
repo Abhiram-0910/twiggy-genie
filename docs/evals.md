@@ -217,7 +217,8 @@ Two needless questions were counted, in 10 and 15. Both follow a request that ca
 ## The fifth run with Haiku, before the last push
 
 All 48 cases with claude-haiku-5.5 on commit ed50bf6, 26 December 2026, 10:37 UTC (16:07 in India), four cases side by side. Run once,
-stored unchanged, no grader and no code of the agent changed afterwards. Report: `evals/runs/2026-12-26T10-37-35-145Z-lZYHVm`.
+stored unchanged, and no grader changed afterwards. The agent has changed since 27 December (`420d184`), and a new run follows before the
+submission. Report: `evals/runs/2026-12-26T10-37-35-145Z-lZYHVm`.
 
 ```sh
 npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4

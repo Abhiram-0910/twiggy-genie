@@ -214,7 +214,7 @@ export function AssistantsClient({
   const clients = [
     { name: <>MCP Inspector (<code>@modelcontextprotocol/<wbr />inspector@2.20.0</code>)</>, status: clientStatus.inspector, needs: <>Node.js / <code>npx</code>, server URL, bearer token</> },
     { name: <>Twiggy web chat (<code>/order</code>)</>, status: clientStatus['web-chat'], needs: <>Browser only; calls <code>/mcp</code> internally</> },
-    { name: <>Claude (Desktop &amp; Web)</>, status: clientStatus.claude, needs: <>Hosted HTTPS <code>/mcp</code> URL, Custom Connector + Bearer key</> },
+    { name: <>Claude (Desktop &amp; Web)</>, status: clientStatus.claude, needs: <>A sign-in, which comes with the next version</> },
     { name: <>Claude Code (terminal)</>, status: clientStatus['claude-code'], needs: <><code>claude</code> CLI, <code>TWIGGY_TOKEN</code> env var, <code>/mcp</code> URL</> },
     { name: <>Cursor</>, status: clientStatus.cursor, needs: <>Cursor, <code>TWIGGY_TOKEN</code> env var or <code>.cursor/mcp.json</code></> },
     { name: <>VS Code</>, status: clientStatus.vscode, needs: <>VS Code with MCP support, <code>.vscode/mcp.json</code></> },
@@ -362,17 +362,14 @@ export function AssistantsClient({
           >
             <div className="site-panel-head">
               <h3>Claude (Desktop &amp; Web Custom Connectors)</h3>
-              <span className={`site-badge ${clientStatus.claude !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus.claude}</span>
+              <span className={`site-badge ${clientStatus.claude.startsWith('tried by us') ? 'site-badge-ok' : ''}`}>{clientStatus.claude}</span>
             </div>
-            <p className="soft">
-              Source: <a href="https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp" target="_blank" rel="noreferrer">Claude Help — Custom connectors<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Claude connects from Anthropic&apos;s cloud, so use the hosted HTTPS URL rather than <code>127.0.0.1</code>.
+            <p>
+              Claude on the web and on the desktop needs a sign-in, and Twiggy has only keys today. The sign-in comes with the next version. Claude Code, Cursor, VS Code, Gemini CLI and MCP Inspector work with a key now: choose one of them above.
             </p>
-            <ol className="site-ol">
-              <li>Open Claude, go to <b>Customize</b> &rarr; <b>Connectors</b>, and select <b>Add custom connector</b> (Team/Enterprise admins add it in Organization settings first).</li>
-              <li>Paste <code>{mcpUrl}</code> as the remote MCP server URL.</li>
-              <li>Choose <b>API key</b> (Bearer authentication) and paste your token as <code>Authorization: Bearer</code>.</li>
-              <li>In a chat, open <b>+</b> &rarr; <b>Connectors</b>, turn on Twiggy, and send the first test sentence below.</li>
-            </ol>
+            <p className="soft">
+              Source: <a href="https://claude.com/docs/connectors/custom" target="_blank" rel="noreferrer">Claude docs: custom connectors<span className="vh"> (opens in new tab)</span></a> (checked 27 Dec 2026). A key as a request header is a beta for some organizations there.
+            </p>
           </div>
 
           <div
@@ -385,7 +382,7 @@ export function AssistantsClient({
             <div className="site-card">
               <div className="site-panel-head">
                 <h3>Claude Code (terminal)</h3>
-                <span className={`site-badge ${clientStatus['claude-code'] !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus['claude-code']}</span>
+                <span className={`site-badge ${clientStatus['claude-code'].startsWith('tried by us') ? 'site-badge-ok' : ''}`}>{clientStatus['claude-code']}</span>
               </div>
               <p className="soft">
                 Source: <a href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noreferrer">Claude Code MCP docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). The first line waits for your token and shows nothing while you paste it, so it stays out of your shell history. Claude Code then saves the token in its own settings, <code>~/.claude.json</code>.
@@ -422,7 +419,7 @@ export function AssistantsClient({
             <div className="site-card">
               <div className="site-panel-head">
                 <h3>Cursor</h3>
-                <span className={`site-badge ${clientStatus.cursor !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus.cursor}</span>
+                <span className={`site-badge ${clientStatus.cursor.startsWith('tried by us') ? 'site-badge-ok' : ''}`}>{clientStatus.cursor}</span>
               </div>
               <p className="soft">
                 Source: <a href="https://cursor.com/docs/mcp/install-links" target="_blank" rel="noreferrer">Cursor MCP install links<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Run <code>{readToken}</code>, paste your token, press Enter, and open Cursor from that same shell. The install link holds only the name of the variable, never the token.
@@ -453,7 +450,7 @@ export function AssistantsClient({
             <div className="site-card">
               <div className="site-panel-head">
                 <h3>VS Code</h3>
-                <span className={`site-badge ${clientStatus.vscode !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus.vscode}</span>
+                <span className={`site-badge ${clientStatus.vscode.startsWith('tried by us') ? 'site-badge-ok' : ''}`}>{clientStatus.vscode}</span>
               </div>
               <p className="soft">
                 Source: <a href="https://code.visualstudio.com/docs/copilot/customization/mcp-servers" target="_blank" rel="noreferrer">VS Code MCP Servers<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Uses <code>&quot;type&quot;: &quot;http&quot;</code> and a password prompt input so your token stays out of workspace files.
@@ -484,7 +481,7 @@ export function AssistantsClient({
             <div className="site-card">
               <div className="site-panel-head">
                 <h3>Gemini CLI</h3>
-                <span className={`site-badge ${clientStatus['gemini-cli'] !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus['gemini-cli']}</span>
+                <span className={`site-badge ${clientStatus['gemini-cli'].startsWith('tried by us') ? 'site-badge-ok' : ''}`}>{clientStatus['gemini-cli']}</span>
               </div>
               <p className="soft">
                 Source: <a href="https://geminicli.com/docs/tools/mcp-server.md" target="_blank" rel="noreferrer">Gemini CLI MCP docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). <code>httpUrl</code> is its field for Streamable HTTP, and it sends custom <code>headers</code>. It starts MCP servers only in a folder that you trust. Keep the server name without underscores (<code>twiggy</code>). The command saves your token in <code>~/.gemini/settings.json</code>; with the JSON beside it, that file holds only the name of the variable.
@@ -518,7 +515,7 @@ export function AssistantsClient({
             <div className="site-card">
               <div className="site-panel-head">
                 <h3>MCP Inspector</h3>
-                <span className={`site-badge ${clientStatus.inspector !== 'not tried yet' ? 'site-badge-ok' : ''}`}>{clientStatus.inspector}</span>
+                <span className={`site-badge ${clientStatus.inspector.startsWith('tried by us') ? 'site-badge-ok' : ''}`}>{clientStatus.inspector}</span>
               </div>
               <p className="soft">
                 Source: <a href="https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector" target="_blank" rel="noreferrer">MCP Inspector docs<span className="vh"> (opens in new tab)</span></a> (checked {DOCS_DATE}). Tested locally with <code>@modelcontextprotocol/inspector@2.20.0</code> against <code>/mcp</code>: both handshake and stateless calls listed all {toolCount} tools (0 schema errors) and placed a simulated order.

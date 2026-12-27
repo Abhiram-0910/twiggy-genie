@@ -8,6 +8,14 @@ export const metadata: Metadata = {
 
 const RELEASES = [
   {
+    date: '27 December 2026',
+    title: 'A yes counts only for the bill on the screen',
+    items: [
+      { commit: '420d184', text: 'A typed, tapped or spoken yes orders only the bill that stands on the screen. If another answer has taken it away, the bill comes back first. Sending a message again never answers the second question.' },
+      { commit: 'ebeadf9', text: 'A change of the profile is saved at once only when code knows every word of the sentence. A question about the profile or the cart counts only for what it named: if that changed in another tab, Genie asks again.' },
+    ],
+  },
+  {
     date: '26 December 2026',
     title: 'Stricter voice/language guards, status history, and site accuracy',
     items: [

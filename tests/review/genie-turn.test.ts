@@ -137,14 +137,16 @@ describe('provider failover after a tool has committed', () => {
     expect(turn).toMatchObject({ outcome: 'receipt', error: null, usage: { model: 'gemini-3.5-flash-lite' } });
   });
 
-  it('keeps one order when the spare repeats placement after a valid approval', async () => {
+  it('gives neither model a part in the approval of a bill', async () => {
     const { user, send } = await opened();
     await send('One Kadai Paneer', order);
     await send('What is the total?', ['The total is ₹272.']);
     const main = fakeModel([[['place_order']], new Error('Provider unavailable')]);
     const spare = fakeModel(place, 'gemini-3.5-flash-lite');
+    expect(await send('yes', withSpare(main, spare))).toMatchObject({ order: null, receipt: { receipt: { total: 272 } } });
+    expect(await ordersOf(user.id)).toHaveLength(0);
     const turn = await send('yes', withSpare(main, spare));
-    expect(turn.usage.model).toBe('gemini-3.5-flash-lite');
+    expect(turn.usage.model).toBeNull();
     expect(turn.tool_calls.filter(({ name, ok }) => name === 'place_order' && ok)).toHaveLength(1);
     expect(await ordersOf(user.id)).toHaveLength(1);
   });

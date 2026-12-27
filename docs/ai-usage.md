@@ -33,7 +33,7 @@ A number in the documents comes from a command that ran. Eval reports are stored
 | 500 characters of "haan ji haan ji" kept the server busy for minutes. | Claude Code, in a security check | `src/agent/clear-yes.ts` walks over the words, below a millisecond |
 | "Speak to me in Telugu" changed the page, and Genie said that he cannot do that. | The owner's chat, on the live link | The profile is changed by code, and the prompt names only what no page offers, `src/agent/profile-wish.ts` |
 
-More of them, from the first two days: [what-broke.md](what-broke.md). What nobody has checked yet: no person who grew up with Hindi or Telugu has read [the sentences](language-check.md).
+More of them, from the first two days: [what-broke.md](what-broke.md). The owner read the Hindi and Telugu sentences of version `063a081` on 27 December. Nobody has read [those that came later](language-check.md).
 
 ## In the owner's words
 

@@ -60,7 +60,7 @@ The local checks used no provider call, Neon database, deployed app, real mail, 
 | Current provider quality and tool grounding | On `ed50bf6`, 31/40 as graded and 34/40 independently, original conversations 6/8. The archive recorded 0 rule violations, 0 orders without a yes and 0 foreign orders shown. The stricter audit still found dish and price mentions with no supporting saved tool result. The main run and continuation cost ₹14.34 at the provider. [Report](../evals/runs/2026-12-26T10-37-35-145Z-lZYHVm/report.md) · [Independent regrade](../evals/regrade.md#review-of-the-26-december-haiku-report) |
 | Hosted ingress, database and local-to-live parity | done on 26 Dec, live commit `063a081`: black box 59 passed without the expiry; all 27 hidden tests passed, four of them only when repeated, because single connections fell silent; 30 of 30 races on Neon right; 1.0 s for the first call after 6 idle minutes, about 0.14 s for the next. |
 | Real assistant setup | done on 26 Dec: Claude Code 2.1.358 on the live link found a dish, showed the bill, ordered after the yes, tracked and cancelled. [Clients](client-status.md) |
-| Owner checks | open, only the owner can do them: a phone, Hindi and Telugu read by a speaker, a real reset mail, the repository made public. The microphone on a computer was tested by the owner on 25 Dec |
+| Owner checks | open, only the owner can do them: a phone, a real reset mail, the repository made public. The microphone on a computer was tested by the owner on 25 Dec, and he read the Hindi and Telugu sentences of `063a081` on 27 Dec |
 
 ## Checklist after the 26 December release
 

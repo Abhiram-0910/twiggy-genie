@@ -7,7 +7,7 @@ import { getHomeData } from '@/content/site/home';
 
 export const metadata: Metadata = {
   title: 'Connect an assistant',
-  description: 'Copy Twiggy’s MCP server address, mint a bearer token, and connect Claude, Claude Code, Cursor, VS Code, Gemini CLI, or MCP Inspector.',
+  description: 'Copy Twiggy’s MCP server address, mint a bearer token, and connect Claude Code, Cursor, VS Code, Gemini CLI, or MCP Inspector.',
 };
 
 export default function AssistantsPage() {

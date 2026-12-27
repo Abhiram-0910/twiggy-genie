@@ -549,7 +549,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
         {
           href: '/assistants',
           title: 'Connect an assistant',
-          summary: 'Copy /mcp, mint a guest token, and connect Claude, Cursor, VS Code, Gemini CLI, or MCP Inspector.',
+          summary: 'Copy /mcp, mint a guest token, and connect Claude Code, Cursor, VS Code, Gemini CLI, or MCP Inspector.',
         },
         {
           href: '/docs/food-rules',
@@ -571,7 +571,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
               type: 'ol',
               items: [
                 'Create a guest bearer token via POST /api/eval/token or from the /assistants page.',
-                'Point your MCP client (Claude, Claude Code, Cursor, VS Code, Gemini CLI, or MCP Inspector) to /mcp with Authorization: Bearer <token>.',
+                'Point your MCP client (Claude Code, Cursor, VS Code, Gemini CLI, or MCP Inspector) to /mcp with Authorization: Bearer <token>.',
                 'Call search_restaurants, add_to_cart, preview_order (which returns a 10-minute confirmation_id), show the bill to the user, and call place_order after a clear yes.',
               ],
             },
@@ -638,7 +638,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
       href: '/docs/connect-a-client',
       group: 'Getting started',
       title: 'Connect a client',
-      description: 'Streamable HTTP setup for Claude, Claude Code, Cursor, VS Code, Gemini CLI, and MCP Inspector.',
+      description: 'Streamable HTTP setup for Claude Code, Cursor, VS Code, Gemini CLI, and MCP Inspector.',
       searchTerms: ['claude', 'claude code', 'cursor', 'vscode', 'gemini cli', 'httpUrl', 'inspector'],
       sections: [
         {
@@ -662,7 +662,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
             {
               type: 'ul',
               items: [
-                `Claude (${clientStatus.claude}): Customize -> Connectors -> Add custom connector -> hosted HTTPS ${origin}/mcp URL + Bearer API key.`,
+                `Claude on the web and on the desktop (${clientStatus.claude}): needs a sign-in, which comes with the next version. The clients below work with a key today.`,
                 `Claude Code (${clientStatus['claude-code']}): run claude mcp add --transport http twiggy "${origin}/mcp" --header "Authorization: Bearer $TWIGGY_TOKEN" (see /docs/claude-code).`,
                 `Cursor (${clientStatus.cursor}): .cursor/mcp.json with "url": "${origin}/mcp" and "Authorization: Bearer \${env:TWIGGY_TOKEN}", or the install link on /assistants.`,
                 `VS Code (${clientStatus.vscode}): .vscode/mcp.json with "type": "http", "url": "${origin}/mcp", and a password prompt input.`,

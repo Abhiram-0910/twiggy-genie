@@ -8,7 +8,7 @@ import './site.css';
 export const metadata: Metadata = {
   metadataBase: new URL('https://twiggy-genie-abhiram.vercel.app'),
   title: { default: 'Twiggy: order food from chat or any MCP assistant', template: '%s | Twiggy' },
-  description: 'Tell Genie what you want to eat, or connect Claude, Cursor, VS Code, or MCP Inspector. Every dish is checked in code against your diet, allergies, budget, and arrival time before you say yes.',
+  description: 'Tell Genie what you want to eat, or connect Claude Code, Cursor, VS Code, or MCP Inspector. Every dish is checked in code against your diet, allergies, budget, and arrival time before you say yes.',
   icons: { icon: '/icon.svg' },
   openGraph: {
     type: 'website',

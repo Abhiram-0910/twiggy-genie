@@ -1,7 +1,7 @@
 # Licences of the packages in Twiggy Genie
 
 Made by `npm run licences` from `package-lock.json`. Do not edit it by hand. Tools that only build or test the app are left out.
-160 packages: 86 MIT, 37 Apache-2.0, 12 ISC, 10 LGPL-3.0-or-later, 4 BSD-3-Clause, 3 Apache-2.0 AND LGPL-3.0-or-later, 2 BSD-2-Clause, 1 Apache-2.0 AND LGPL-3.0-or-later AND MIT, 1 (MIT OR Apache-2.0), 1 CC-BY-4.0, 1 (AFL-2.1 OR BSD-3-Clause), 1 MIT-0, 1 0BSD.
+163 packages: 89 MIT, 37 Apache-2.0, 12 ISC, 10 LGPL-3.0-or-later, 4 BSD-3-Clause, 3 Apache-2.0 AND LGPL-3.0-or-later, 2 BSD-2-Clause, 1 Apache-2.0 AND LGPL-3.0-or-later AND MIT, 1 (MIT OR Apache-2.0), 1 CC-BY-4.0, 1 (AFL-2.1 OR BSD-3-Clause), 1 MIT-0, 1 0BSD.
 
 | Package | Version | Licence |
 | --- | --- | --- |
@@ -11,11 +11,14 @@ Made by `npm run licences` from `package-lock.json`. Do not edit it by hand. Too
 | @ai-sdk/provider | 4.0.43 | Apache-2.0 |
 | @ai-sdk/provider-utils | 5.0.98 | Apache-2.0 |
 | @ai-sdk/react | 4.0.214 | Apache-2.0 |
+| @better-auth/cimd | 1.7.31 | MIT |
 | @better-auth/core | 1.7.31 | MIT |
 | @better-auth/drizzle-adapter | 1.7.31 | MIT |
 | @better-auth/kysely-adapter | 1.7.31 | MIT |
+| @better-auth/mcp | 1.7.31 | MIT |
 | @better-auth/memory-adapter | 1.7.31 | MIT |
 | @better-auth/mongo-adapter | 1.7.31 | MIT |
+| @better-auth/oauth-provider | 1.7.31 | MIT |
 | @better-auth/prisma-adapter | 1.7.31 | MIT |
 | @better-auth/telemetry | 1.7.31 | MIT |
 | @better-auth/utils | 0.5.3 | MIT |
@@ -174,7 +177,7 @@ The map is drawn by MapLibre GL JS, which is in the list above. Its pictures are
 
 ## The texts
 
-### @better-auth/core 1.7.31, @better-auth/drizzle-adapter 1.7.31, @better-auth/kysely-adapter 1.7.31, @better-auth/memory-adapter 1.7.31, @better-auth/mongo-adapter 1.7.31, @better-auth/prisma-adapter 1.7.31, @better-auth/telemetry 1.7.31, better-auth 1.7.31
+### @better-auth/cimd 1.7.31, @better-auth/core 1.7.31, @better-auth/drizzle-adapter 1.7.31, @better-auth/kysely-adapter 1.7.31, @better-auth/mcp 1.7.31, @better-auth/memory-adapter 1.7.31, @better-auth/mongo-adapter 1.7.31, @better-auth/oauth-provider 1.7.31, @better-auth/prisma-adapter 1.7.31, @better-auth/telemetry 1.7.31, better-auth 1.7.31
 
 ~~~text
 The MIT License (MIT)

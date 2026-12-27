@@ -37,7 +37,9 @@ export const searchResultSchema = z.object({
   city: citySchema,
   restaurants: z.array(restaurantCardSchema.extend({
     distance_km: z.number(),
+    name_note: z.string().optional().describe('The name promises a food that the menu does not have'),
     fitting_dishes: z.number().int().describe(`How many dishes fit; at most ${DISHES_PER_RESTAURANT} are listed`),
+    why: z.string().optional().describe('Why its best dish stands at this place'),
     dishes: z.array(foundDishSchema),
   })),
   fitting_dishes: z.number().int().describe('Dishes that pass every rule, in all restaurants'),

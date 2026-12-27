@@ -2,7 +2,7 @@
 
 import { type RefObject, useCallback, useRef, useState } from 'react';
 import type { Cart, Order, PersonBill, Receipt, Refusal } from '@/contract';
-import { cancelOrder, fetchOrderBill, fetchOrders } from './api';
+import { cancelOrder, chooseForOrder, fetchOrderBill, fetchOrders } from './api';
 import { newestOf } from './newest-order';
 
 /** An answer runs up to 45 seconds on the server, also when the page no longer listens. */
@@ -79,6 +79,16 @@ export function useChatOrders({ billRef, syncCart, onNewOrder }: Options) {
     else setCancelRefusal(res.refusal);
   }
 
+  /** By hand, beside the same two answers by words. `cancellingId` is set meanwhile, so that no second tap goes out. */
+  async function choose(orderId: string, choice: 'cook_as_it_is' | 'cancel') {
+    setCancellingId(orderId);
+    setCancelRefusal(null);
+    const res = await chooseForOrder(orderId, choice);
+    setCancellingId(null);
+    if (res.ok) setOrders((before) => ({ ...before, [orderId]: newestOf(before[orderId], res.order) }));
+    else setCancelRefusal(res.refusal);
+  }
+
   const beginMessage = useCallback(() => {
     setRecovered(null);
     setCancelRefusal(null);
@@ -94,7 +104,7 @@ export function useChatOrders({ billRef, syncCart, onNewOrder }: Options) {
 
   return {
     orders, receipts, people, inTill, recovered, cancellingId, cancelRefusal,
-    hearOrder, knowOlder, loadPeople, lookAtServer, lookAgain, cancel, beginMessage, clearTill, forget,
+    hearOrder, knowOlder, loadPeople, lookAtServer, lookAgain, cancel, choose, beginMessage, clearTill, forget,
   };
 }
 

@@ -45,6 +45,7 @@ export const TOOL_EXAMPLES: Record<ToolName, ToolExample> = {
           price_band: 3,
           distance_km: 2.09,
           fitting_dishes: 1,
+          why: 'First, because it has the highest dish rating of the 5 that fit.',
           dishes: [
             {
               dish_id: 'D2114',
@@ -253,6 +254,7 @@ export const TOOL_EXAMPLES: Record<ToolName, ToolExample> = {
         not_known: [
           'Your address has no map point, so the arrival time is measured to the middle of the city.',
           'The data has no delivery fee, tax or discount. The total is the sum of the dishes.',
+          'You can cancel at no cost until the kitchen starts to cook, about 90 seconds after your yes.',
         ],
         second_question: { needed: false, reasons: [] },
       },
@@ -300,6 +302,7 @@ export const TOOL_EXAMPLES: Record<ToolName, ToolExample> = {
       eta_minutes: 19,
       address: null,
       simulated: true,
+      help_url: 'https://twiggy-genie-abhiram.vercel.app/orders#ord_example_only_from_place',
     },
   },
   cancel_order: {

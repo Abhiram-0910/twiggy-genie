@@ -16,7 +16,7 @@ const opened = () => talk({ budget: 2_000 });
 const ordersOf = async (id: string) => must(await listOrders(id)).orders;
 
 describe('approval through an uncooperative model', () => {
-  it.each(['yes, but make it two', 'ok what else is there?', 'haan but no onion'])(
+  it.each(['yes, but make it two', 'ok what else is there?', 'haan but do kar do'])(
     'keeps the order empty for %s', async (message) => {
       const { user, send } = await opened();
       await send('One Kadai Paneer', order);

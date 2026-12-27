@@ -33,7 +33,7 @@ export function describeCall(tool: ToolName, args: Args): string {
         ? `Replacing the whole cart if the restaurant changes, then ${adding}`
         : `Adding ${args.quantity ?? 1} x ${dishName}`);
     }
-    case 'update_cart_item': return args.quantity === 0 ? `Removing ${dishName}` : `Changing ${dishName} to ${args.quantity}`;
+    case 'update_cart_item': return Array.isArray(args.kitchen_requests) && args.quantity !== 0 ? `Writing down for the kitchen, ${dishName}: ${args.kitchen_requests.join(', ') || 'no requests'}` : args.quantity === 0 ? `Removing ${dishName}` : `Changing ${dishName} to ${args.quantity}`;
     case 'view_cart': return 'Looking at the cart';
     case 'preview_order': return withRules('Checking the cart for a receipt');
     case 'place_order': return 'Placing the order you said yes to';
@@ -47,7 +47,7 @@ const dish = ({ dish_id, name, price, spice_level, veg_type, rating, allergens, 
   dish_id, name, price, spice: spice_level, veg: veg_type, rating, allergens, ...(eta_minutes !== undefined && { eta_minutes }),
   ...(restaurant && { restaurant: `${restaurant.name} (${restaurant.restaurant_id})` }),
 });
-const lines = (items: Cart['items']) => items.map(({ dish_id, name, quantity, unit_price, spice_level }) => ({ dish_id, name, quantity, unit_price, spice: spice_level }));
+const lines = (items: Cart['items']) => items.map(({ dish_id, name, quantity, unit_price, spice_level, kitchen_requests }) => ({ dish_id, name, quantity, unit_price, spice: spice_level, ...(kitchen_requests && { asked_of_the_kitchen: kitchen_requests.map(({ text }) => text) }) }));
 
 export const briefCart = (cart: Cart) => ({ restaurant: cart.restaurant?.name ?? null, items: lines(cart.items), total: cart.total });
 
@@ -80,13 +80,14 @@ export function brief(tool: ToolName, facts: Facts): Args {
         ...(!fitting_dishes && {
           removed_last_dishes, nearest_miss: nearest_miss && { dish: dish(nearest_miss.dish, nearest_miss.restaurant), breaks: nearest_miss.breaks },
         }),
+        ...(restaurants[0] && { why_first: restaurants[0].why }),
         ...(not_known && { not_known }),
       };
     }
     case 'get_menu': {
       const { restaurant, dishes } = facts as unknown as Menu;
       return {
-        ok: true, restaurant: restaurant.name, is_open: restaurant.is_open, dishes: dishes.filter((row) => row.allowed).map((row) => dish(row)),
+        ok: true, restaurant: restaurant.name, name_note: restaurant.name_note, is_open: restaurant.is_open, dishes: dishes.filter((row) => row.allowed).map((row) => dish(row)),
         not_for_this_user: dishes.filter((row) => !row.allowed).map((row) => row.name),
       };
     }
@@ -100,8 +101,11 @@ export function brief(tool: ToolName, facts: Facts): Args {
       };
     }
     default: {
-      const { order_id, status, items, total, eta_minutes, can_cancel } = facts as unknown as Order;
-      return { ok: true, order_id, status, items, total, eta_minutes, can_cancel };
+      const { order_id, status, items, total, eta_minutes, can_cancel, kitchen_requests, waiting_for, waited_minutes } = facts as unknown as Order;
+      return {
+        ok: true, order_id, status, items, total, eta_minutes, can_cancel,
+        ...(kitchen_requests && { waiting_for, waited_minutes, answers_of_the_kitchen: kitchen_requests.map(({ text, dish: of, answer, answered_by }) => ({ request: text, dish: of, answer, answered_by })) }),
+      };
     }
   }
 }

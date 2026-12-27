@@ -1,10 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/neon-serverless';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { GET as getCart } from '@/app/api/cart/route';
 import { POST as signUp } from '@/app/api/auth/[...all]/route';
 import { PUT as changeFriendItem } from '@/app/api/group/friend/items/route';
 import { openPool } from '@/db/pool';
+import { auth } from '@/server/auth';
 import { allStatements, FakeSocket, useFakeNeon } from '../db/fake-neon';
 
 const timing = { idle: 200, connect: 75, query: 200 };
@@ -16,6 +17,12 @@ vi.mock(import('@/db/client'), async () => {
   return { db: drizzle({ client: openPool('postgres://review:review@fixture.invalid/review', { idle: 200, connect: 75, query: 200 }), schema }), isLocal: true };
 });
 
+// The login library writes the row of its one resource when it starts, over a connection of its own. That is no part of what is counted here.
+beforeAll(async () => {
+  useFakeNeon();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  await auth.$context;
+});
 beforeEach(() => {
   useFakeNeon();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);

@@ -1,10 +1,9 @@
 import { createTransport } from 'nodemailer';
-import { isLocal } from '@/db/client';
+import { homeUrl } from './home-url';
 
 export type Mail = { to: string; subject: string; text: string; html: string };
 
-/** Where a link in a mail leads. Never taken from a request, because a visitor writes the headers of his own. */
-export const homeUrl = () => process.env.BETTER_AUTH_URL?.replace(/\/+$/, '') || (isLocal ? `http://localhost:${process.env.PORT || 3000}` : '');
+export { homeUrl };
 /** Without the two variables no mail is sent, and the page does not offer one. */
 export const canSend = () => Boolean(process.env.MAIL_USER && process.env.MAIL_APP_PASSWORD && homeUrl());
 

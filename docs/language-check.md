@@ -69,6 +69,13 @@ An empty cell under English means that English takes the sentence of the server,
 | no answer, but the order is there | The answer got lost, but your order went through. It is not ordered twice. | Jawab raste mein kho gaya, par aapka order ho gaya hai. Yeh do baar order nahi hua. | जवाब रास्ते में खो गया, पर आपका ऑर्डर हो गया है। यह दो बार ऑर्डर नहीं हुआ। | జవాబు దారిలో పోయింది, కానీ మీ ఆర్డర్ అయింది. ఇది రెండుసార్లు ఆర్డర్ కాలేదు. |
 | which order to cancel | Which order should I cancel? [Dosa Co 25, ₹272] [Chaat Hub 1, ₹343] [Cancel none] | Kaunsa order cancel karoon? [Dosa Co 25, ₹272] [Chaat Hub 1, ₹343] [Koi cancel mat karo] | कौन सा ऑर्डर रद्द करूँ? [Dosa Co 25, ₹272] [Chaat Hub 1, ₹343] [कोई रद्द मत करो] | ఏ ఆర్డర్‌ను రద్దు చేయాలి? [Dosa Co 25, ₹272] [Chaat Hub 1, ₹343] [ఏదీ రద్దు చేయకు] |
 | cancelled | That order is cancelled. | Woh order cancel ho gaya. | वह ऑर्डर रद्द हो गया। | ఆ ఆర్డర్ రద్దు అయింది. |
+| request: for which dish | Which dish is that for: No onion? [Masala Dosa] [Rava Upma] [All of them] | Yeh kis dish ke liye hai: No onion? [Masala Dosa] [Rava Upma] [Sab ke liye] | यह किस डिश के लिए है: No onion? [Masala Dosa] [Rava Upma] [सभी के लिए] | ఇది ఏ వంటకం కోసం: No onion? [Masala Dosa] [Rava Upma] [అన్నిటికీ] |
+| request: written down | Noted for the kitchen: No onion, Less oil. It answers after you order and before it cooks. | Kitchen ke liye likh diya: No onion, Less oil. Order ke baad aur pakaane se pehle kitchen jawab degi. | रसोई के लिए लिख दिया: No onion, Less oil। ऑर्डर के बाद और पकाने से पहले रसोई जवाब देगी। | వంటగది కోసం రాశాను: No onion, Less oil. ఆర్డర్ తర్వాత, వండే ముందు వంటగది జవాబు ఇస్తుంది. |
+| request: the kitchen says no | The kitchen can't leave out the masala in Masala Dosa. Cook it as it is, or cancel? [Cook it as it is] [Cancel the order] | Kitchen yeh nahi kar sakti: No masala (Masala Dosa). Waise hi banayein ya cancel karein? [Waise hi banao] [Order cancel karo] | रसोई यह नहीं कर सकती: No masala (Masala Dosa)। वैसे ही बनाएँ या रद्द करें? [वैसे ही बनाओ] [ऑर्डर रद्द करो] | వంటగది ఇది చేయలేదు: No masala (Masala Dosa). అలాగే వండమంటారా, రద్దు చేయాలా? [అలాగే వండండి] [ఆర్డర్ రద్దు చేయండి] |
+| request: cook it anyway | All right, the kitchen cooks it as it is. | Theek hai, kitchen ise waise hi banayegi. | ठीक है, रसोई इसे वैसे ही बनाएगी। | సరే, వంటగది దాన్ని అలాగే వండుతుంది. |
+| request: two orders wait | More than one order waits for your answer. Please tap the button at the one you mean. | Ek se zyada order aapke jawab ka intezaar kar rahe hain. Jis order ki baat hai, uska button dabaiye. | एक से ज़्यादा ऑर्डर आपके जवाब का इंतज़ार कर रहे हैं। जिस ऑर्डर की बात है, उसका बटन दबाइए। | ఒకటి కంటే ఎక్కువ ఆర్డర్లు మీ జవాబు కోసం ఎదురుచూస్తున్నాయి. మీరు చెప్పే ఆర్డర్ దగ్గర ఉన్న బటన్ నొక్కండి. |
+| cheaper dish: which one | Which one shall I swap for the cheaper dish of the same name? [The cheaper Masala Dosa] [The cheaper Rava Upma] | Kaunsi dish ki jagah usi naam ki sasti dish loon? [Masala Dosa sasta wala] [Rava Upma sasta wala] | किस डिश की जगह उसी नाम की सस्ती डिश लूँ? [Masala Dosa सस्ता वाला] [Rava Upma सस्ता वाला] | ఏ వంటకానికి బదులు అదే పేరున్న చవకైనది తీసుకోను? [Masala Dosa చవకైనది] [Rava Upma చవకైనది] |
+| cheaper dish: swapped | Swapped: Masala Dosa for ₹212 in place of ₹272. | Badal diya: Masala Dosa, ₹272 ki jagah ₹212 mein. | बदल दिया: Masala Dosa, ₹272 की जगह ₹212 में। | మార్చాను: Masala Dosa, ₹272 బదులు ₹212. |
 | none cancelled | Nothing was cancelled. | Kuch cancel nahi hua. | कुछ भी रद्द नहीं हुआ। | ఏదీ రద్దు కాలేదు. |
 | new limit | The limit for this order is ₹600 now. Your profile still says ₹300, so above that I ask you a second time. | Is order ki limit ab ₹600 hai. Aapki profile mein ab bhi ₹300 hai, isliye usse upar main dobara poochunga. | इस ऑर्डर की सीमा अब ₹600 है। आपकी प्रोफ़ाइल में अब भी ₹300 है, इसलिए उससे ऊपर मैं दोबारा पूछूँगा। | ఈ ఆర్డర్ పరిమితి ఇప్పుడు ₹600. మీ ప్రొఫైల్‌లో ఇంకా ₹300 ఉంది, కాబట్టి దాని పైన మళ్లీ అడుగుతాను. |
 | refused CART_CHANGED | The cart, a price or the profile changed after the last receipt, so nothing was ordered. | Receipt ke baad cart, price ya profile badal gaya, isliye order nahi hua. | रसीद के बाद कार्ट, दाम या प्रोफ़ाइल बदल गई, इसलिए ऑर्डर नहीं हुआ। | రసీదు తర్వాత కార్ట్, ధర లేదా ప్రొఫైల్ మారింది, కాబట్టి ఆర్డర్ కాలేదు. |
@@ -147,6 +154,29 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | {foods}: this kitchen also cooks with it. The data says nothing about traces. | {foods}: इस रसोई में यह भी इस्तेमाल होता है। थोड़ा-सा अंश आ सकता है या नहीं, यह डेटा नहीं बताता। | {foods}: ఈ వంటగదిలో ఇది కూడా వాడతారు. కొద్దిగా కలిసే అవకాశం గురించి డేటా ఏమీ చెప్పదు. |
 | Total, dishes only | कुल, सिर्फ़ डिश का | మొత్తం, వంటకాలకు మాత్రమే |
 | Total | कुल | మొత్తం |
+| You can cancel at no cost until the kitchen starts to cook, about {seconds} seconds after your yes. | जब तक रसोई पकाना शुरू नहीं करती, आप बिना किसी खर्च के रद्द कर सकते हैं: आपकी हाँ के बाद करीब {seconds} सेकंड तक। | వంటగది వండటం మొదలుపెట్టే వరకు ఖర్చు లేకుండా రద్దు చేయవచ్చు: మీరు అవును అన్న తర్వాత సుమారు {seconds} సెకన్లు. |
+| {name}: the same dish is also listed here for {price}, {less} less. | {name}: यही डिश यहाँ {price} में भी है, {less} कम। | {name}: ఇదే వంటకం ఇక్కడ {price}కి కూడా ఉంది, {less} తక్కువ. |
+| {name}: the same dish is also listed here for {price}, {less} less for each. | {name}: यही डिश यहाँ {price} में भी है, हर एक पर {less} कम। | {name}: ఇదే వంటకం ఇక్కడ {price}కి కూడా ఉంది, ఒక్కొక్కదానికి {less} తక్కువ. |
+| It differs: {differences}. | फ़र्क: {differences}। | తేడా: {differences}. |
+| spice {now} instead of {before} | तीखापन {before} की जगह {now} | కారం {before} బదులు {now} |
+| lists {food} | {food} है | {food} ఉంది |
+| does not list {food} | {food} नहीं लिखा है | {food} రాయలేదు |
+| First of {count} that fit: {reason}. | सही बैठने वाली {count} डिश में सबसे पहले: {reason}। | సరిపోయే {count} వంటకాల్లో మొదటిది: {reason}. |
+| First of {count} with the same {things}: {reason}. | एक जैसी {things} वाली {count} डिश में सबसे पहले: {reason}। | ఒకే {things} ఉన్న {count} వంటకాల్లో మొదటిది: {reason}. |
+| Behind the one before: {reason}. | पिछली डिश के बाद: {reason}। | ముందున్న దాని తర్వాత: {reason}. |
+| The only one that fits. | सिर्फ़ यही सही बैठती है। | సరిపోయేది ఇదొక్కటే. |
+| The name says {food}, the menu has none. | नाम में {food} है, मेन्यू में नहीं। | పేరులో {food} ఉంది, మెనూలో లేదు. |
+| it has the highest dish rating | इसकी रेटिंग सबसे ऊँची है | దీని రేటింగ్ అన్నిటికంటే ఎక్కువ |
+| it arrives soonest | यह सबसे जल्दी पहुँचती है | ఇది అన్నిటికంటే త్వరగా వస్తుంది |
+| it costs least | इसका दाम सबसे कम है | దీని ధర అన్నిటికంటే తక్కువ |
+| its dish ID is the lowest | इसका डिश नंबर सबसे छोटा है | దీని వంటకం నంబర్ అన్నిటికంటే చిన్నది |
+| its dish rating is lower | इसकी रेटिंग कम है | దీని రేటింగ్ తక్కువ |
+| it arrives later | यह देर से पहुँचती है | ఇది ఆలస్యంగా వస్తుంది |
+| it costs more | इसका दाम ज़्यादा है | దీని ధర ఎక్కువ |
+| its dish ID is higher | इसका डिश नंबर बड़ा है | దీని వంటకం నంబర్ పెద్దది |
+| dish rating | रेटिंग | రేటింగ్ |
+| arrival time | पहुँचने का समय | వచ్చే సమయం |
+| price | कीमत | ధర |
 | The data has no delivery fee, tax or discount. The total is the sum of the dishes. | डेटा में डिलीवरी का खर्च, टैक्स या छूट नहीं है। कुल रकम सिर्फ़ डिश के दामों का जोड़ है। | డేటాలో డెలివరీ రుసుము, పన్ను, తగ్గింపు లేవు. మొత్తం అంటే వంటకాల ధరల కూడిక మాత్రమే. |
 | {price} each | एक का {price} | ఒక్కటి {price} |
 | {quantity} at {price} | {quantity}, एक का {price} | {quantity}, ఒక్కటి {price} |
@@ -517,7 +547,7 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | Looking up food choices | खाने के विकल्प देख रहा हूँ | ఆహార ఎంపికలు చూస్తున్నాను |
 | Still looking up food choices, one moment. | अभी खाने के विकल्प देख रहा हूँ, एक पल। | ఇంకా ఆహార ఎంపికలు చూస్తున్నాను, ఒక్క క్షణం. |
 | Order from another assistant | दूसरे असिस्टेंट से ऑर्डर | వేరే అసిస్టెంట్ నుంచి ఆర్డర్ |
-| Any assistant that speaks MCP can order with your rules. Give it this address and your key. | MCP समझने वाला कोई भी असिस्टेंट आपके नियमों से ऑर्डर कर सकता है। उसे यह पता और अपनी कुंजी दीजिए। | MCP తెలిసిన ఏ అసిస్టెంట్ అయినా మీ నియమాలతో ఆర్డర్ చేయగలదు. దానికి ఈ చిరునామా, మీ కీ ఇవ్వండి. |
+| Use this address to connect an assistant with your Twiggy rules. If it asks for an API key, you can make one here. | अपने Twiggy नियमों के साथ किसी असिस्टेंट को जोड़ने के लिए यह पता इस्तेमाल करें। अगर वह API key माँगे, तो आप यहाँ बना सकते हैं। | మీ Twiggy నియమాలతో ఒక అసిస్టెంట్‌ను కలపడానికి ఈ చిరునామా వాడండి. అది API key అడిగితే, ఇక్కడ తయారు చేసుకోవచ్చు. |
 | Copy | कॉपी | కాపీ |
 | Address copied | पता कॉपी हुआ | చిరునామా కాపీ అయింది |
 | Key copied | कुंजी कॉपी हुई | కీ కాపీ అయింది |

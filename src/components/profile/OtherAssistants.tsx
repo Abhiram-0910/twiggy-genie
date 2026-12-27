@@ -51,7 +51,7 @@ export function OtherAssistants({ isGuest }: { isGuest: boolean }) {
   return (
     <div className="block">
       <p className="q">{t('Order from another assistant')}</p>
-      <p className="lead">Use this address to connect an assistant with your Twiggy rules. If it asks for an API key, you can make one here.</p>
+      <p className="lead">{t('Use this address to connect an assistant with your Twiggy rules. If it asks for an API key, you can make one here.')}</p>
       <div className="code"><code>{address}</code><Button onClick={() => copy(address, 'Address copied')}>{t('Copy')}</Button></div>
       {isGuest ? <p className="soft">{t('A key belongs to an account. Sign up and you can make one.')}</p> : (
         <>

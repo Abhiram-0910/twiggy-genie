@@ -165,6 +165,9 @@ export async function placeOrder(confirmationId: string): Promise<Result<Order>>
 
 export const fetchOrders = () => apiFetch<{ orders: Order[] }>('/api/orders');
 
+/** The answer to a kitchen that said "can't". */
+export const chooseForOrder = (orderId: string, choice: 'cook_as_it_is' | 'cancel') =>
+  apiFetch<{ order: Order }>(`/api/orders/${encodeURIComponent(orderId)}/choice`, { method: 'POST', body: JSON.stringify({ choice }) });
 export const cancelOrder = (orderId: string) =>
   apiFetch<Order>(`/api/orders/${encodeURIComponent(orderId)}/cancel`, { method: 'POST' });
 

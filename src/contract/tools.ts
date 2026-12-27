@@ -37,7 +37,7 @@ export const orderInputSchema = z.strictObject({
 const noInputSchema = z.strictObject({});
 
 export const menuSchema = z.object({
-  restaurant: restaurantCardSchema,
+  restaurant: restaurantCardSchema.extend({ name_note: z.string().optional().describe('The name promises a food that the menu does not have') }),
   dishes: z.array(dishCardSchema.extend({
     allowed: z.boolean().describe('False: this user can never add this dish'),
     why: z.string(),

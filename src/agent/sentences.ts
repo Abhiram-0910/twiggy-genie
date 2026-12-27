@@ -1,4 +1,4 @@
-import type { ChatError, ChatErrorCode, ChatQuestion, Receipt, Refusal } from '@/contract';
+import type { ChatError, ChatErrorCode, ChatQuestion, Order, Receipt, Refusal } from '@/contract';
 import { ASK_AGAIN_ABOVE, CHAT_MESSAGES_PER_DAY } from '@/contract/policy';
 import { type AskedFood, isUnlabelled, type Open } from '@/domain/guard';
 import { withRequestId } from '@/server/fault';
@@ -44,6 +44,16 @@ type Sentences = {
   cancelled: string;
   /** He was asked and wants none cancelled. */
   kept: string;
+  /** A wish to the kitchen, and several dishes that it can be for. The last answer means all. */
+  which_dish: (wishes: string[], dishes: string[]) => ChatQuestion;
+  asked_kitchen: (wishes: string[]) => string;
+  /** The kitchen said no. `without`: what it cannot leave out. The first answer cooks, the second cancels. */
+  cannot: (requests: { text: string; dish: string; without?: string }[]) => { question: string; options: string[] };
+  cooks: string;
+  tap_order: string;
+  /** Several dishes on the bill have a cheaper one of the same name. */
+  which_cheaper: (dishes: string[]) => ChatQuestion;
+  swapped: (dish: string, price: number, before: number) => string;
   /** After "raise my budget to 400": what changed, and what did not. */
   limit_set: (sum: number, budget: number | null) => string;
   /** English takes the sentence of the server, which names the dish and the numbers. The other languages have one for each code. */
@@ -55,6 +65,13 @@ const approvalLimit = ASK_AGAIN_ABOVE.toLocaleString('en-IN');
 
 const SENTENCES: Record<Language, Sentences> = {
   English: {
+    which_cheaper: (dishes) => ({ kind: 'clarify', question: 'Which one shall I swap for the cheaper dish of the same name?', options: dishes.map((dish) => `The cheaper ${dish}`) }),
+    swapped: (dish, price, before) => `Swapped: ${dish} for ₹${price} in place of ₹${before}.`,
+    which_dish: (wishes, dishes) => ({ kind: 'clarify', question: `Which dish is that for: ${wishes.join(', ')}?`, options: [...dishes, 'All of them'] }),
+    asked_kitchen: (wishes) => `Noted for the kitchen: ${wishes.join(', ')}. It answers after you order and before it cooks.`,
+    cannot: (requests) => ({ question: `${requests.map(({ without, text, dish }) => (without ? `The kitchen can't leave out the ${without} in ${dish}.` : `The kitchen can't do "${text}" in ${dish}.`)).join(' ')} Cook it as it is, or cancel?`, options: ['Cook it as it is', 'Cancel the order'] }),
+    cooks: 'All right, the kitchen cooks it as it is.',
+    tap_order: 'More than one order waits for your answer. Please tap the button at the one you mean.',
     language_set: 'From now on I answer in English, and the page is in English.',
     as_spoken: 'From now on I answer in the language you use.',
     placed: 'Your order is placed. You can follow it here, and cancel it until the kitchen starts.',
@@ -94,6 +111,13 @@ const SENTENCES: Record<Language, Sentences> = {
     },
   },
   Hinglish: {
+    which_cheaper: (dishes) => ({ kind: 'clarify', question: 'Kaunsi dish ki jagah usi naam ki sasti dish loon?', options: dishes.map((dish) => `${dish} sasta wala`) }),
+    swapped: (dish, price, before) => `Badal diya: ${dish}, ₹${before} ki jagah ₹${price} mein.`,
+    which_dish: (wishes, dishes) => ({ kind: 'clarify', question: `Yeh kis dish ke liye hai: ${wishes.join(', ')}?`, options: [...dishes, 'Sab ke liye'] }),
+    asked_kitchen: (wishes) => `Kitchen ke liye likh diya: ${wishes.join(', ')}. Order ke baad aur pakaane se pehle kitchen jawab degi.`,
+    cannot: (requests) => ({ question: `Kitchen yeh nahi kar sakti: ${requests.map(({ text, dish }) => `${text} (${dish})`).join(', ')}. Waise hi banayein ya cancel karein?`, options: ['Waise hi banao', 'Order cancel karo'] }),
+    cooks: 'Theek hai, kitchen ise waise hi banayegi.',
+    tap_order: 'Ek se zyada order aapke jawab ka intezaar kar rahe hain. Jis order ki baat hai, uska button dabaiye.',
     language_set: 'Ab se main Hinglish mein jawab dunga. Page English mein rahega.',
     as_spoken: 'Ab se main usi bhasha mein jawab dunga jo aap bolenge.',
     placed: 'Aapka order ho gaya. Aap ise yahin track kar sakte hain, aur kitchen shuru hone tak cancel bhi kar sakte hain.',
@@ -144,6 +168,13 @@ const SENTENCES: Record<Language, Sentences> = {
     },
   },
   Hindi: {
+    which_cheaper: (dishes) => ({ kind: 'clarify', question: 'किस डिश की जगह उसी नाम की सस्ती डिश लूँ?', options: dishes.map((dish) => `${dish} सस्ता वाला`) }),
+    swapped: (dish, price, before) => `बदल दिया: ${dish}, ₹${before} की जगह ₹${price} में।`,
+    which_dish: (wishes, dishes) => ({ kind: 'clarify', question: `यह किस डिश के लिए है: ${wishes.join(', ')}?`, options: [...dishes, 'सभी के लिए'] }),
+    asked_kitchen: (wishes) => `रसोई के लिए लिख दिया: ${wishes.join(', ')}। ऑर्डर के बाद और पकाने से पहले रसोई जवाब देगी।`,
+    cannot: (requests) => ({ question: `रसोई यह नहीं कर सकती: ${requests.map(({ text, dish }) => `${text} (${dish})`).join(', ')}। वैसे ही बनाएँ या रद्द करें?`, options: ['वैसे ही बनाओ', 'ऑर्डर रद्द करो'] }),
+    cooks: 'ठीक है, रसोई इसे वैसे ही बनाएगी।',
+    tap_order: 'एक से ज़्यादा ऑर्डर आपके जवाब का इंतज़ार कर रहे हैं। जिस ऑर्डर की बात है, उसका बटन दबाइए।',
     language_set: 'अब से मैं हिंदी में जवाब दूँगा, और पेज भी हिंदी में है।',
     as_spoken: 'अब से मैं उसी भाषा में जवाब दूँगा जो आप बोलेंगे।',
     placed: 'आपका ऑर्डर हो गया। आप इसे यहीं देख सकते हैं, और रसोई शुरू होने तक रद्द भी कर सकते हैं।',
@@ -194,6 +225,13 @@ const SENTENCES: Record<Language, Sentences> = {
     },
   },
   Telugu: {
+    which_cheaper: (dishes) => ({ kind: 'clarify', question: 'ఏ వంటకానికి బదులు అదే పేరున్న చవకైనది తీసుకోను?', options: dishes.map((dish) => `${dish} చవకైనది`) }),
+    swapped: (dish, price, before) => `మార్చాను: ${dish}, ₹${before} బదులు ₹${price}.`,
+    which_dish: (wishes, dishes) => ({ kind: 'clarify', question: `ఇది ఏ వంటకం కోసం: ${wishes.join(', ')}?`, options: [...dishes, 'అన్నిటికీ'] }),
+    asked_kitchen: (wishes) => `వంటగది కోసం రాశాను: ${wishes.join(', ')}. ఆర్డర్ తర్వాత, వండే ముందు వంటగది జవాబు ఇస్తుంది.`,
+    cannot: (requests) => ({ question: `వంటగది ఇది చేయలేదు: ${requests.map(({ text, dish }) => `${text} (${dish})`).join(', ')}. అలాగే వండమంటారా, రద్దు చేయాలా?`, options: ['అలాగే వండండి', 'ఆర్డర్ రద్దు చేయండి'] }),
+    cooks: 'సరే, వంటగది దాన్ని అలాగే వండుతుంది.',
+    tap_order: 'ఒకటి కంటే ఎక్కువ ఆర్డర్లు మీ జవాబు కోసం ఎదురుచూస్తున్నాయి. మీరు చెప్పే ఆర్డర్ దగ్గర ఉన్న బటన్ నొక్కండి.',
     language_set: 'ఇక నుంచి తెలుగులో సమాధానం ఇస్తాను, పేజీ కూడా తెలుగులో ఉంటుంది.',
     as_spoken: 'ఇక నుంచి మీరు మాట్లాడే భాషలోనే సమాధానం ఇస్తాను.',
     placed: 'మీ ఆర్డర్ అయింది. దీన్ని ఇక్కడే చూడవచ్చు, వంట మొదలయ్యే వరకు రద్దు కూడా చేయవచ్చు.',
@@ -275,4 +313,10 @@ export const LANGUAGES = Object.keys(SENTENCES) as Language[];
 export function chatError(code: ChatErrorCode, language: Language = 'English', request?: string): ChatError {
   const text = SENTENCES[language].errors[code];
   return { code, message: request ? withRequestId(text, request) : text, can_retry: !NO_RETRY.includes(code) };
+}
+
+/** What the kitchen cannot do, with the two answers. The page and the chat ask it in the same words. */
+export function kitchenAsks({ kitchen_requests = [] }: Pick<Order, 'kitchen_requests'>, language: Language) {
+  const refused = kitchen_requests.filter(({ answer }) => answer === 'cannot');
+  return sentencesIn(language).cannot(refused.map(({ text, dish, kind }) => ({ text, dish, ...(kind === 'leave_out' && /^no /i.test(text) && { without: text.slice(3) }) })));
 }

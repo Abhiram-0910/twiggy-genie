@@ -9,6 +9,7 @@ import {
 import { db } from '@/db/client';
 import { chat } from '@/db/schema';
 import { addRules, checkDish } from '@/domain/guard';
+import { nameNote } from '@/domain/kitchen-name';
 import { notLabelled } from '@/domain/receipt';
 import { etaMinutes } from '@/domain/eta';
 import { searchCatalog, wayTo } from '@/domain/search';
@@ -44,7 +45,8 @@ export function menuFor(rules: Pick<Profile, 'diet' | 'allergens'>, restaurantId
     const { allowed, why } = checkDish(rules, row);
     return { ...toDishCard(row), allowed, why, ...(travel !== undefined && { eta_minutes: etaMinutes([row.prep_minutes], travel) }) };
   });
-  return { ok: true, restaurant: toRestaurantCard(restaurant), dishes: menu };
+  const name_note = nameNote(catalog, restaurant);
+  return { ok: true, restaurant: { ...toRestaurantCard(restaurant), ...(name_note && { name_note }) }, dishes: menu };
 }
 
 export async function getMenu(userId: string, restaurantId: string, chatId?: string): Promise<Result<Menu>> {

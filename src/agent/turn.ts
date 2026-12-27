@@ -18,7 +18,7 @@ import { holdsYes, isClearYes, isOrderPhrase } from './clear-yes';
 import { readCuisines } from './cuisines';
 import { hintsFor } from './hints';
 import { type Language, languageSpoken } from './language';
-import { CHOSEN, languageWish } from './language-wish';
+import { CHOSEN, languageChosen, languageWish } from './language-wish';
 import { keepsBill } from './keeps-bill';
 import { changesLimit, readLimits } from './limits';
 import { type Brain, costInRupees } from './models';
@@ -70,22 +70,24 @@ export async function playTurn(asked: Turn): Promise<Played> {
   const started = Date.now();
   const [cart, { cap }, stored] = await Promise.all([viewCart(userId), rulesOnCart(userId), languageOfUser(userId)]);
   if (!cart.ok) throw new Error(cart.refusal.message);
-  const choice = languageWish(input.message)?.choice;
+  const choice = languageChosen(texts);
   const language = CHOSEN[choice ?? stored] ?? languageSpoken(input.message, input, before.language);
   const isNew = !chat.messages.length && !cart.item_count;
   const orderLimit = before.limits.max_total !== undefined || before.limits.max_price !== undefined || (!isNew && (cap?.max_total ?? cap?.max_price) !== undefined);
-  const told = await talkOfProfile({ userId, profile: asked.profile, state: asked.chat.state, input, cart, language, orderLimit });
+  const told = await talkOfProfile({ choice, userId, profile: asked.profile, state: asked.chat.state, input, cart, language, orderLimit });
   if (!told) return toOrder();
 
   const say = sentencesIn(language);
-  if (choice) {
-    await saveLanguage(userId, choice);
-    emit({ type: 'data-language', data: choice, transient: true } as unknown as Parameters<Emit>[0]);
+  // Beside a question the language waits as well: one yes for all that he asked for.
+  const chosen = told.ask?.language ? null : told.language ?? choice;
+  if (chosen) {
+    await saveLanguage(userId, chosen);
+    emit({ type: 'data-language', data: chosen, transient: true } as unknown as Parameters<Emit>[0]);
   }
   if (told.saved) emit({ type: 'data-profile', data: told.profile, transient: true } as unknown as Parameters<Emit>[0]);
   if (told.cart) emit({ type: 'data-cart', id: 'cart', data: told.cart });
   const open = told.receipt && Date.parse(told.receipt.expires_at) > Date.now() ? told.receipt : null;
-  const around = (words: string) => [choice && (choice === 'auto' ? say.as_spoken : say.language_set), words, open && !told.rest && say.closing(open.receipt)].filter(Boolean).join(' ');
+  const around = (words: string) => [chosen && (chosen === 'auto' ? say.as_spoken : say.language_set), words, open && !told.rest && say.closing(open.receipt)].filter(Boolean).join(' ');
   const text = around(told.text);
   if (text) emitText(emit, 'profile', text);
   const freed = told.freed ?? { foods: [], diet: false };
@@ -132,9 +134,9 @@ async function playOrder({ done, mayChange = false, userId, profile, chat, input
   const starts = !chat.messages.length && !found.item_count && (oldRules || oldLimit);
   if (starts) await forgetRules(userId);
   const seen = starts ? { ...found, asked_for: undefined } : found;
-  const wishes = languageWish(input.message);
-  if (wishes) await saveLanguage(userId, wishes.choice);
-  const chosen = CHOSEN[wishes?.choice ?? stored];
+  const wishes = languageChosen(textsOf(input.message, input));
+  if (wishes) await saveLanguage(userId, wishes);
+  const chosen = CHOSEN[wishes ?? stored];
   const onlyLanguage = wishes !== null && textsOf(input.message, input).every((text) => !text || languageWish(text)?.only);
   // The words about the language are no part of an order.
   const cancels = textsOf(input.message, input).some((text) => speaksOfCancelling(text) && !refusesCancelling(text));
@@ -233,8 +235,8 @@ async function playOrder({ done, mayChange = false, userId, profile, chat, input
     const box = await openToolbox({ userId, token, profile, message: input.message, texts: textsOf(input.message, input).filter(Boolean), saysYes: clearYes, not_possible: only, agreed: !open && textsOf(input.message, input).some((text) => accepts(text, clearYes) || holdsYes(text)) ? state.instead ?? [] : [], talked: chat.messages.length > 0, state, mayOrder: visible && (spoken ? byVoice === 'order' : clearYes && !elsewhere), mayChange, cart, emit });
     try {
       if (wishes) {
-        emit({ type: 'data-language', data: wishes.choice, transient: true } as unknown as Parameters<Emit>[0]); // for the control on the page, no part of the history
-        if (onlyLanguage) return changeLanguage(box, wishes.choice);
+        emit({ type: 'data-language', data: wishes, transient: true } as unknown as Parameters<Emit>[0]); // for the control on the page, no part of the history
+        if (onlyLanguage) return changeLanguage(box, wishes);
       }
       // The button, or a yes to the bill on the screen, has only one meaning. No model is needed, so none can get it wrong.
       if (meansBill && state.receipt) {

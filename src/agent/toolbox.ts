@@ -392,7 +392,7 @@ export async function openToolbox({ userId, token, profile, message, texts, says
         const question = change && askToSave(profile, change, before.language ?? 'English');
         if (!question) return { asked: false, message: 'These values do not stand in the message of the user, or the profile says so already. Nothing was changed. Ask him what he wants to change.' };
         ask(question);
-        log.state.profile_ask = { change, receipt: before.receipt };
+        log.state.profile_ask = { change, about: profile, receipt: before.receipt };
         return { asked: true };
       },
     });

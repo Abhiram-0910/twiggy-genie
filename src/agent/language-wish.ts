@@ -30,6 +30,12 @@ const REFUSES = new RegExp(`(?:n't|${START}(?:dont|not|never|no)|cannot)(?: \\p{
 /** What may stand beside it when the message wishes for nothing else. */
 const BESIDE = /(?<![\p{L}\p{M}])(?:please|pls|now|ok|okay|genie|and|aur|both|too|also|hey|hi|from|on|onwards?|always|only|can|could|will|would|you|i|want|to|thanks|thank|and|ji|ab|se|abhi|aap|mujhe|mujhse|naku|naatho|andi|ippudu|अब|से|मुझे|मुझसे|आप|कृपया|जी|నాకు|నాతో|ఇప్పుడు|ఇక|నుండి|దయచేసి|అండి)(?![\p{L}\p{M}])/gu;
 
+/** The language that he chose. Spoken, it must also stand in what was heard: a model that cleans a sentence cannot choose for him. */
+export function languageChosen(texts: string[]): AnswerLanguage | null {
+  const [choice = null, ...others] = texts.map((text) => languageWish(text)?.choice ?? null);
+  return others.every((other) => other === choice) ? choice : null;
+}
+
 /** "Reply in Telugu", "hindi mein baat karo", "తెలుగులో చెప్పు". `rest`: the message without it. `only`: nothing else is wished for. */
 export function languageWish(message: string): { choice: AnswerLanguage; rest: string; only: boolean } | null {
   const text = plain(message);

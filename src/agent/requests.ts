@@ -21,7 +21,7 @@ const THINGS: Record<string, [says: string, words: string]> = {
 const TAGS = Object.entries(THINGS).sort(([, [, a]], [, [, b]]) => b.length - a.length)
   .map(([thing, [, words]]) => [thing, new RegExp(`${START}(?:${words})${END}`.normalize('NFC'), 'giu')] as const);
 /** "Shimla mirch" before "mirch". */
-const tagAll = (message: string) => TAGS.reduce((text, [thing, words]) => text.replace(words, `@${thing}`), tagged(plain(message)).replace(/shimla mirch|शिमला मिर्च/gu, '@capsicum'));
+export const tagAll = (message: string) => TAGS.reduce((text, [thing, words]) => text.replace(words, `@${thing}`), tagged(plain(message)).replace(/shimla mirch|शिमला मिर्च/gu, '@capsicum'));
 
 const THING = '@(\\w+)';
 /** Before the thing, or behind it. "Very" belongs to a taste only. */

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { type ApiKey, createApiToken, endApiKey, fetchApiKeys, revokeApiTokens } from '@/components/lib/api';
 import { refusalWords } from '@/components/lib/refusal-words';
@@ -52,6 +53,8 @@ export function OtherAssistants({ isGuest }: { isGuest: boolean }) {
       <p className="q">{t('Order from another assistant')}</p>
       <p className="lead">{t('Any assistant that speaks MCP can order with your rules. Give it this address and your key.')}</p>
       <div className="code"><code>{address}</code><Button onClick={() => copy(address, 'Address copied')}>{t('Copy')}</Button></div>
+      <div className="actions"><Link className="btn firm" href="/assistants">{t('Connect an assistant')}</Link></div>
+      <p className="soft">{t('In Claude, paste this address, sign in, and allow. Keys below are for terminal tools and editors.')}</p>
       {isGuest ? <p className="soft">{t('A key belongs to an account. Sign up and you can make one.')}</p> : (
         <>
           {key && (

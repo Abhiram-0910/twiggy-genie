@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { HomeWishBox } from '@/components/site/HomeWishBox';
+import { McpAddressBar } from '@/components/site/McpAddressBar';
 import { wishLink } from '@/components/lib/wish';
 import { rupees } from '@/components/lib/words';
 import { FoodMark } from '@/components/parts/FoodMark';
@@ -20,6 +21,52 @@ export default function HomePage() {
           </p>
         </div>
         <HomeWishBox />
+      </section>
+
+      <section className="site-band" aria-labelledby="assistants-section">
+        <div className="site-wrap site-stack">
+          <div className="site-band-head">
+            <h2 id="assistants-section">Use Twiggy in your own assistant</h2>
+            <p className="soft">
+              Connect Claude or another MCP assistant to <code>/mcp</code> and order with your saved diet, allergies, and confirmation checks enforced on our server.
+            </p>
+          </div>
+          <McpAddressBar defaultOrigin="https://twiggy-genie-abhiram.vercel.app" />
+          <div className="site-grid-3">
+            <div className="site-card">
+              <svg className="step-art" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <rect x="7" y="13" width="22" height="26" rx="4" stroke="currentColor" strokeWidth="2.2" />
+                <path d="M19 9h18a4 4 0 0 1 4 4v22" stroke="#ff8a1f" strokeWidth="2.2" strokeLinecap="round" />
+                <path d="M13 22h10M13 28h7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+              </svg>
+              <h3>1. Copy the address</h3>
+              <p className="soft">Copy the <code>/mcp</code> address above. It stays the same across Claude, Cursor, VS Code, and Gemini CLI.</p>
+            </div>
+            <div className="site-card">
+              <svg className="step-art" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <rect x="8" y="10" width="32" height="22" rx="6" stroke="currentColor" strokeWidth="2.2" />
+                <path d="M18 32l-4 7 9-7" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+                <circle cx="24" cy="21" r="4" stroke="#ff8a1f" strokeWidth="2.2" />
+                <path d="M28 21h5" stroke="#ff8a1f" strokeWidth="2.2" strokeLinecap="round" />
+              </svg>
+              <h3>2. Connect and sign in</h3>
+              <p className="soft">Add Twiggy as a custom connector in Claude, sign in once, and allow access to your rules and cart.</p>
+            </div>
+            <div className="site-card">
+              <svg className="step-art" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <path d="M12 8h24v32l-4-3-4 3-4-3-4 3-4-3-4 3V8z" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+                <path d="M17 18l4 4 10-9" stroke="#7bd9a0" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M17 28h14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+              </svg>
+              <h3>3. Confirm the checked bill</h3>
+              <p className="soft">The same {counts.tools} tools check diet, allergens, budget, and expiry in code before any order is placed.</p>
+            </div>
+          </div>
+          <div className="site-actions">
+            <Link className="btn firm" href="/assistants">Connect an assistant</Link>
+            <Link className="btn" href="/docs/tools">Read the {counts.tools} tool contracts</Link>
+          </div>
+        </div>
       </section>
 
       <section className="site-band" aria-labelledby="five-checks">
@@ -101,35 +148,6 @@ export default function HomePage() {
             <p className="soft">
               <b>What I heard</b> keeps your exact transcript alongside the clean wish, applies peanut and rule checks from both texts, reads the bill aloud, and waits for your yes.
             </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="site-band" aria-labelledby="assistants-section">
-        <div className="site-wrap">
-          <div className="site-band-head">
-            <h2 id="assistants-section">Use it from your assistant</h2>
-            <p className="soft">
-              Genie is a client of Twiggy&apos;s own <code>/mcp</code> endpoint. External assistants connect over Streamable HTTP with a bearer token and run the same {counts.tools} tools through the same server checks.
-            </p>
-          </div>
-          <div className="site-grid-3">
-            <div className="site-card">
-              <h3>One bearer token per user</h3>
-              <p className="soft">Your token binds every tool call to your city, diet, allergies, budget, and cart. Tokens are stored as SHA-256 hashes.</p>
-            </div>
-            <div className="site-card">
-              <h3>Descriptions stay out</h3>
-              <p className="soft">Restaurant descriptions in the dataset carry hidden instructions. Our schemas drop descriptions before any tool returns.</p>
-            </div>
-            <div className="site-card">
-              <h3>Yes tied to the bill</h3>
-              <p className="soft"><code>place_order</code> accepts only a {counts.confirmationMinutes}-minute confirmation id from <code>preview_order</code>, and asks again above your budget or {rupees(counts.askAgainAbove)}.</p>
-            </div>
-          </div>
-          <div className="site-actions">
-            <Link className="btn firm" href="/assistants">Connect an assistant</Link>
-            <Link className="btn" href="/docs/tools">Read the {counts.tools} tool contracts</Link>
           </div>
         </div>
       </section>

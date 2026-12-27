@@ -173,9 +173,31 @@ test('home first view has <= 80 words, header <= 5 links + 1 button, footer has 
   await expect(page.locator('textarea')).toHaveValue('spicy dosa under 300');
 });
 
-test('assistants page: URL tab state, Claude Code env var, Gemini CLI httpUrl, token minting, troubleshooting', async ({ page }) => {
+test('assistants page: Claude steps first, folded key programs & troubleshooting, URL tab state, token minting', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/');
+  const assistantY = await page.locator('#assistants-section').evaluate((el) => el.getBoundingClientRect().top);
+  const checksY = await page.locator('#five-checks').evaluate((el) => el.getBoundingClientRect().top);
+  expect(assistantY).toBeLessThan(checksY);
+  await expect(page.locator('#assistants-section')).toContainText('Use Twiggy in your own assistant');
+  await expect(page.locator('.step-art')).toHaveCount(3);
+
+  await page.goto('/assistants');
+  await expect(page.locator('#claude-connect')).toBeVisible();
+  await expect(page.getByText('Add custom connector').first()).toBeVisible();
+  await expect(page.getByText('free plan has room for one custom connector')).toBeVisible();
+  await expect(page.getByText('Order something spicy under ₹300 that arrives in 30 minutes, no peanuts.').first()).toBeVisible();
+  const keyDetails = page.locator('details.site-details').filter({ has: page.locator('summary', { hasText: 'Programs that take a key' }) });
+  const troubleDetails = page.locator('details.site-details').filter({ has: page.locator('summary', { hasText: 'Something does not work' }) });
+  await expect(keyDetails).not.toHaveAttribute('open', '');
+  await expect(troubleDetails).not.toHaveAttribute('open', '');
+  await expect(page.getByRole('table').filter({ hasText: 'Claude (claude.ai' })).toContainText('not tried yet');
+
+  await troubleDetails.locator('summary').click();
+  await expect(troubleDetails).toHaveAttribute('open', '');
+
   await page.goto('/assistants?client=gemini-cli');
+  await expect(keyDetails).toHaveAttribute('open', '');
   await expect(page.getByRole('tab', { name: 'Gemini CLI' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#panel-gemini-cli')).toContainText('httpUrl');
   await expect(page.locator('#panel-gemini-cli')).toContainText('headers');
@@ -186,11 +208,9 @@ test('assistants page: URL tab state, Claude Code env var, Gemini CLI httpUrl, t
   const token = (await tokenEl.textContent()) ?? '';
   expect(token).toMatch(/^twg_/);
 
-  const claudeTab = page.getByRole('tab', { name: 'Claude', exact: true });
-  await claudeTab.focus();
-  await page.keyboard.press('ArrowRight');
   const claudeCodeTab = page.getByRole('tab', { name: 'Claude Code', exact: true });
-  await expect(claudeCodeTab).toBeFocused();
+  await claudeCodeTab.click();
+  await claudeCodeTab.focus();
   await expect(claudeCodeTab).toHaveAttribute('aria-selected', 'true');
   await expect(page).toHaveURL(/\?client=claude-code/);
   await expect(page.locator('#panel-claude-code')).toContainText('claude mcp add --transport http');

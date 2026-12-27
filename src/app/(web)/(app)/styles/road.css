@@ -15,6 +15,7 @@
 .road li.on { color: var(--fg); font-weight: 650; }
 .road time { margin-left: auto; color: var(--fg-soft); font-weight: 400; font-variant-numeric: tabular-nums; }
 .road-says { margin-top: .85rem; font-size: 1.0625rem; }
+.quiet-link { text-decoration: underline; text-underline-offset: .25em; color: var(--fg); font-weight: 600; }
 .fold summary { display: flex; align-items: center; gap: .6rem; min-height: 3.25rem; cursor: pointer; font-weight: 650; list-style: none; }
 .fold summary .icon:last-child { margin-left: auto; }
 .fold .checks { padding-bottom: .75rem; }

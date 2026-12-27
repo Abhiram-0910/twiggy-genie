@@ -220,6 +220,8 @@ html:has(> .site), body.site { overflow-x: clip; }
 @media (min-width: 56rem) {
   .try-io { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.step-art { width: 2.75rem; height: 2.75rem; color: var(--sand); }
+.site-fold-stack { display: grid; gap: 1.5rem; padding-top: .25rem; }
 
 /* Tables */
 .docs-table-wrap { overflow-x: auto; border: 1px solid var(--edge); border-radius: 1rem; background: var(--night-1); max-width: 100%; min-width: 0; scrollbar-width: thin; scrollbar-color: var(--night-3) transparent; }
@@ -242,6 +244,9 @@ html:has(> .site), body.site { overflow-x: clip; }
   .site-table-blocks td:first-child { font-weight: 700; }
   .site-table-blocks td[data-label] { margin-top: .4rem; }
   .site-table-blocks td[data-label]::before { content: attr(data-label) ": "; color: var(--ash); }
+  .site-table-blocks code { overflow-wrap: normal; }
+  .site-details-body { padding: 0 .75rem 1rem; padding-top: .85rem; }
+  .site-details-body .site-card { padding: 1rem; }
 }
 
 /* Docs 3-column layout */

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { useWords } from '@/components/lib/use-language';
@@ -55,6 +56,12 @@ export function RoadSheet({ order, onAgain }: { order: Order; onAgain: () => voi
         {at >= 0 && <ul className="road scroll">{ROAD.map(({ status, word }, i) => <li key={status} className={i <= at ? 'on' : ''}><Tick on={i <= at} />{t(word)}<time>{reachedAt(order, status, t)}</time></li>)}</ul>}
         <p className="road-says">{statusWords(order.status, t).says}</p>
         <p className="soft">{t('A simulated kitchen, faster than real life.')}</p>
+        {order.status === 'DELIVERED' && (
+          <p className="soft">
+            {t('Want to order from Claude next time?')}{' '}
+            <Link href="/assistants" className="quiet-link">{t('Connect an assistant')}</Link>
+          </p>
+        )}
         <details className="fold">
           <summary><Icon name="bill" />{t('{total}, what you ordered', { total: rupees(order.total) })}<Icon name="down" /></summary>
           <p className="soft">{itemsLine(order.items)}<br />{t('Order number {id}', { id: order.order_id })}<br />{reachedLine(order, t)}</p>

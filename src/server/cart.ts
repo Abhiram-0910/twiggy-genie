@@ -13,6 +13,7 @@ import { toLine } from '@/domain/receipt';
 import { toRestaurantCard } from './catalog';
 import { type OpenGroup, readGroup } from './group-store';
 import { withToolHint } from './refusals';
+import { askKitchen } from './requests';
 import { loadProfile, PROFILE_MISSING } from './users';
 
 export type CartContent = {
@@ -34,13 +35,13 @@ export async function lockCart(tx: Db, userId: string): Promise<void> {
 
 export async function readCart(tx: Db, userId: string): Promise<CartContent> {
   const [row] = await tx.select().from(cart).where(eq(cart.user_id, userId));
-  const rows = await tx.select({ dish, restaurant, quantity: cartItem.quantity }).from(cartItem)
+  const rows = await tx.select({ dish, restaurant, quantity: cartItem.quantity, requests: cartItem.requests }).from(cartItem)
     .innerJoin(dish, eq(dish.id, cartItem.dish_id))
     .innerJoin(restaurant, eq(restaurant.id, dish.restaurant_id))
     .where(eq(cartItem.user_id, userId))
     .orderBy(asc(dish.id));
   const group = await readGroup(tx, userId);
-  const lines = [...rows.map(({ dish, quantity }) => ({ dish, quantity })), ...(group?.lines ?? [])];
+  const lines = [...rows.map(({ dish, quantity, requests }) => ({ dish, quantity, requests })), ...(group?.lines ?? [])];
   return { version: row?.version ?? 0, ...splitRules(row?.asked_for ?? null), restaurant: rows[0]?.restaurant ?? (lines.length ? group!.restaurant : null), lines, group };
 }
 
@@ -79,7 +80,7 @@ export async function storeAsk(tx: Db, userId: string, content: CartContent, inp
 }
 
 function toCart(content: CartContent): { ok: true } & Cart {
-  const items = content.lines.map((line) => toLine(line.dish, line.quantity, line.friend?.label));
+  const items = content.lines.map((line) => toLine(line.dish, line.quantity, line.friend?.label, line.requests));
   return {
     ok: true,
     restaurant: content.restaurant && toRestaurantCard(content.restaurant),
@@ -197,12 +198,15 @@ export async function addToCart(userId: string, input: AddInput): Promise<Result
         'Ask whether to replace the cart, then use replace_cart only if the user agrees.',
       );
     }
-    const already = before.lines.find((line) => !line.friend && line.dish.id === found.dish.id)?.quantity ?? 0;
+    const line = before.lines.find((one) => !one.friend && one.dish.id === found.dish.id);
+    const already = line?.quantity ?? 0;
     const quantity = already + input.quantity;
     if (quantity > MAX_QUANTITY) return refuse('INVALID_INPUT', `At most ${MAX_QUANTITY} of one dish; the cart has ${already}.`, about);
+    const wishes = askKitchen(input.kitchen_requests, rules, found.dish.id, line?.requests);
+    if (!wishes.ok) return wishes;
     if (otherRestaurant) await tx.delete(cartItem).where(eq(cartItem.user_id, userId));
-    await tx.insert(cartItem).values({ user_id: userId, dish_id: found.dish.id, quantity })
-      .onConflictDoUpdate({ target: [cartItem.user_id, cartItem.dish_id], set: { quantity } });
+    await tx.insert(cartItem).values({ user_id: userId, dish_id: found.dish.id, quantity, requests: wishes.requests })
+      .onConflictDoUpdate({ target: [cartItem.user_id, cartItem.dish_id], set: { quantity, requests: wishes.requests } });
     await storeAsk(tx, userId, before, input);
     await raiseVersion(tx, userId);
     return toCart(await readCart(tx, userId));
@@ -213,9 +217,17 @@ export async function updateCartItem(userId: string, input: UpdateInput): Promis
   return db.transaction(async (tx) => {
     await lockCart(tx, userId);
     const line = and(eq(cartItem.user_id, userId), eq(cartItem.dish_id, input.dish_id));
+    let requests;
+    if (input.kitchen_requests && input.quantity > 0) {
+      const [profile, before] = [await loadProfile(userId, tx), await readCart(tx, userId)];
+      if (!profile) return PROFILE_MISSING;
+      const wishes = askKitchen(input.kitchen_requests, addRules(profile, withOpen(before.asked, before.open)), input.dish_id, before.lines.find((one) => !one.friend && one.dish.id === input.dish_id)?.requests);
+      if (!wishes.ok) return wishes;
+      requests = wishes.requests;
+    }
     const changed = input.quantity === 0
       ? await tx.delete(cartItem).where(line).returning()
-      : await tx.update(cartItem).set({ quantity: input.quantity }).where(line).returning();
+      : await tx.update(cartItem).set({ quantity: input.quantity, requests }).where(line).returning();
     if (!changed.length) return refuse('NOT_FOUND', `Dish ${input.dish_id} is not among your own dishes in the cart.`);
     const after = await readCart(tx, userId);
     const emptied = after.lines.length === 0;

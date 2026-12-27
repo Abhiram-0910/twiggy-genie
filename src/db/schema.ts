@@ -3,8 +3,9 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { ModelMessage } from 'ai';
 import type { ChatState } from '@/agent/state';
-import type { Allergen, City, Diet, Dish, PersonBill, Point, Receipt, Restaurant } from '@/contract';
+import type { Allergen, AskedRequest, City, Diet, Dish, PersonBill, Point, Receipt, Restaurant } from '@/contract';
 import type { StoredRules } from '@/domain/guard';
+import type { StoredKitchen } from '@/domain/kitchen';
 import { user } from './auth-schema';
 
 export * from './auth-schema';
@@ -76,6 +77,8 @@ export const cartItem = pgTable('cart_item', {
   user_id: userId(),
   dish_id: text('dish_id').notNull().references(() => dish.id),
   quantity: integer('quantity').notNull(),
+  /** Wishes to the kitchen for this dish. */
+  requests: jsonb('requests').$type<AskedRequest[]>(),
 }, (table) => [primaryKey({ columns: [table.user_id, table.dish_id] })]);
 
 /** An open group order: at most one per host. It is deleted when the order is placed or the host ends it, with all below. */
@@ -105,6 +108,7 @@ export const groupItem = pgTable('group_item', {
   key_hash: text('key_hash').notNull().references(() => groupFriend.key_hash, { onDelete: 'cascade' }),
   dish_id: text('dish_id').notNull().references(() => dish.id),
   quantity: integer('quantity').notNull(),
+  requests: jsonb('requests').$type<AskedRequest[]>(),
 }, (table) => [primaryKey({ columns: [table.key_hash, table.dish_id] })]);
 
 export const confirmation = pgTable('confirmation', {
@@ -133,6 +137,10 @@ export const order = pgTable('order', {
   bill: jsonb('bill').$type<PersonBill[]>(),
   placed_at: at('placed_at').notNull(),
   cancelled_at: at('cancelled_at'),
+  /** The wishes and what became of them. Null for an order without any: it runs by the clock alone. */
+  kitchen: jsonb('kitchen').$type<StoredKitchen>(),
+  /** Hash of the link that opens the screen of the kitchen. */
+  kitchen_link: text('kitchen_link').unique(),
 }, (table) => [index('order_user_idx').on(table.user_id, table.placed_at)]);
 
 /** One row per mail, kept for a day, only to limit how many are sent. Both hashes are keyed: no address stands here. */

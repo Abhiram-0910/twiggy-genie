@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { allergenSchema, askedForSchema, dishSchema, restaurantSchema } from './catalog';
+import { askedRequestSchema, orderPromiseSchema } from './promise';
 
 /** A restaurant as tools show it: no description, because that text is untrusted. */
 export const restaurantCardSchema = restaurantSchema
@@ -19,6 +20,7 @@ export const lineSchema = z.object({
   spice_level: z.number().int(),
   allergens: z.array(allergenSchema),
   prep_minutes: z.number().int(),
+  kitchen_requests: z.array(askedRequestSchema).optional().describe('Asked of the kitchen for this dish. It answers after the order is placed and before it cooks.'),
 });
 
 export const cartSchema = z.object({
@@ -93,6 +95,8 @@ export const orderSchema = progressSchema.extend({
   eta_minutes: z.number().int(),
   address: z.string().nullable(),
   simulated: z.literal(true).describe('The status comes from a simulator that runs faster than real life'),
+  ...orderPromiseSchema.partial().shape,
+  help_url: z.string().optional().describe('The page where the user can say that something came wrong'),
 });
 
 export type RestaurantCard = z.infer<typeof restaurantCardSchema>;

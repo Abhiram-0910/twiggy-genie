@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { allergyWords, type AskedFor, type Diet, dietSchema, dishIdSchema } from './catalog';
 import { MAX_QUANTITY } from './policy';
 import type { Line, RestaurantCard } from './shop';
+import { requestListSchema } from './promise';
 
 export { GROUP_HOURS, MAX_FRIENDS } from './policy';
 
@@ -20,6 +21,7 @@ export const joinInputSchema = z.strictObject({
 export const friendItemInputSchema = z.strictObject({
   dish_id: dishIdSchema,
   quantity: z.number().int().min(0).max(MAX_QUANTITY),
+  kitchen_requests: requestListSchema.optional(),
 });
 
 /**

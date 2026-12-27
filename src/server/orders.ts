@@ -7,6 +7,7 @@ import { kitchenAt, waitedMinutes } from '@/domain/kitchen';
 import { orderProgress, orderStatusHistory } from '@/domain/status';
 import { trackAt } from '@/domain/track';
 import { catalog } from './catalog';
+import { homeUrl } from './home-url';
 
 type OrderRow = Pick<typeof order.$inferSelect, 'id' | 'receipt' | 'placed_at' | 'cancelled_at' | 'kitchen'>;
 
@@ -43,7 +44,7 @@ export const notFound = (orderId?: string) => refuse('NOT_FOUND', orderId ? `You
 
 export async function trackOrder(userId: string, orderId?: string): Promise<Result<Order>> {
   const [row] = await findOrder(db, userId, orderId);
-  return row ? { ok: true, ...toOrder(row, new Date()) } : notFound(orderId);
+  return row ? { ok: true, ...toOrder(row, new Date()), help_url: `${homeUrl()}/orders#${row.id}` } : notFound(orderId);
 }
 
 /** Who had what in a group order, with names. Only for the page of the host: no tool returns this. */

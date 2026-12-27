@@ -139,7 +139,7 @@ describe('the screen of the kitchen', () => {
     expect(ticket).toMatchObject({ waiting_for: 'kitchen', items: [{ dish: dish.name, quantity: 1, kitchen_requests: [{ text: 'Less oil', answer: 'waiting' }] }] });
     await wait(120);
     expect(await now()).toMatchObject({ status: 'ACCEPTED', waiting_for: 'kitchen' });
-    const [{ id: request_id }] = ticket.items[0]!.kitchen_requests as [{ id: string }];
+    const request_id = ticket.items[0]!.kitchen_requests[0]!.id;
     expect(must(await answerAsKitchen(token, { request_id, answer: 'cannot' })).ticket).toMatchObject({ waiting_for: 'you' });
     expect(must(await answerAsKitchen(token, { request_id, answer: 'can_do' })).ticket.items[0]!.kitchen_requests).toMatchObject([{ answer: 'cannot', answered_by: 'kitchen_screen' }]);
     expect(code(await answerAsKitchen(token, { request_id: 'made up', answer: 'can_do' }))).toBe('NOT_FOUND');

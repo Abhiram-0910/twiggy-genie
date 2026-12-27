@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { createMCPClient } from '@ai-sdk/mcp';
 import { type InferUIMessageChunk, jsonSchema, tool, type ToolSet } from 'ai';
 import { z } from 'zod';
@@ -22,6 +23,7 @@ import { withoutKitchens } from './order-question';
 import { askToSave } from './profile-talk';
 import { provenChange } from './profile-wish';
 import { leavesNumber, mayLower, namesNumber, readQuantity } from './quantity';
+import { dishesOf, judgeWish, readWishes, saidBy, speaksOfHarm, takesBack } from './requests';
 import { safetyQuestion, sentencesIn } from './sentences';
 import { readSort } from './sort-wish';
 import { type ChatState, tighten, totalLimit } from './state';
@@ -72,7 +74,9 @@ type Start = { userId: string; token: string; profile: Profile; message: string;
 /** All tools of one answer. Every call goes through `call`: rules of the user added, place_order guarded, the page told. */
 export async function openToolbox({ userId, token, profile, message, texts, saysYes, not_possible, agreed, talked, state: before, mayOrder, mayChange, cart: cartBefore, emit }: Start) {
   const mcp = await connect(token);
-  const log: TurnLog = { state: { ...before, offered: [], instead: [], which_order: undefined }, tool_calls: [], searches: [], question: null, receipt: null, order: null };
+  const log: TurnLog = { state: { ...before, offered: [], instead: [], which_order: undefined, asks_dish: undefined }, tool_calls: [], searches: [], question: null, receipt: null, order: null };
+  /** Wishes that were written at a dish in this answer, and the reasons against others. */
+  const kitchen: { asked: string[]; refused: Refusal[] } = { asked: [], refused: [] };
   // Only a receipt from an earlier answer can be ordered, and only while this answer has not changed the cart.
   let orderable = mayOrder ? before.receipt : null;
   let items = cartBefore.item_count;
@@ -178,7 +182,7 @@ export async function openToolbox({ userId, token, profile, message, texts, says
       }
       return;
     }
-    if (name === 'update_cart_item' || args.replace_cart) justAdded.clear();
+    if ((name === 'update_cart_item' && !args.kitchen_requests) || args.replace_cart) justAdded.clear();
     if (name === 'add_to_cart') {
       justAdded.add(args.dish_id);
       takenOut.delete(args.dish_id);
@@ -221,6 +225,7 @@ export async function openToolbox({ userId, token, profile, message, texts, says
       items = 0;
       forgetReceipt();
       state.limits = {};
+      state.wishes = [];
       emit({ type: 'data-order', data: log.order });
       emit({ type: 'data-cart', id: 'cart', data: EMPTY_CART });
     }
@@ -328,8 +333,10 @@ export async function openToolbox({ userId, token, profile, message, texts, says
       if (log.question) return refuse('INVALID_INPUT', OPEN_QUESTION);
       if (onlyAsks && (name === 'add_to_cart' || name === 'update_cart_item')) return refuse('INVALID_INPUT', ONLY_ASKS);
     }
+    if (name === 'preview_order' && !await writeForKitchen()) return refuse('INVALID_INPUT', OPEN_QUESTION);
     // The model has no confirmation id, and one that it makes up must not reach the page or the log.
     const { args, added } = tighten(name, name === 'place_order' ? {} : given, log.state, items, wished, sort);
+    provenWishes(args);
     if (name === 'update_cart_item' && takesFewer(args, added)) return refuse('INVALID_INPUT', KEEP_QUANTITY);
     if (name === 'add_to_cart') {
       // What the user had in the cart before is no substitute and may come back.
@@ -345,6 +352,19 @@ export async function openToolbox({ userId, token, profile, message, texts, says
       putBack(args, added);
       if (isNew) keepNumber(args, added);
     }
+    const facts = await perform(name, args, added, id);
+    // The new dish came in before the old one went out, so its number is set now.
+    const [[late, count] = []] = putIn;
+    if (facts.ok && name === 'update_cart_item' && args.quantity === 0 && late !== undefined && !swapped) {
+      const number = numberOfSwap(late);
+      if (number !== undefined) swapped = { dish_id: late, quantity: number };
+      if (number !== undefined && number !== count) return call('update_cart_item', { dish_id: late, quantity: number });
+    }
+    return facts;
+  }
+
+  /** Sends the call, shows it on the page and learns from the answer. */
+  async function perform(name: ToolName, args: Record<string, unknown>, added: string[] = [], id: string = crypto.randomUUID()): Promise<Facts> {
     const step: ChatStep = { tool: name, says: describeCall(name, args), state: 'running', args: withoutOpen(args), added, at: new Date().toISOString() };
     const began = Date.now();
     emit({ type: 'data-step', id, data: step });
@@ -355,14 +375,48 @@ export async function openToolbox({ userId, token, profile, message, texts, says
     log.tool_calls.push({ name, args, added, ok: facts.ok, ...(refusal_code && { refusal_code }) });
     if (facts.ok && name === 'cancel_order') cancelled = String((facts as { order_id?: unknown }).order_id);
     learn(name, id, facts, args);
-    // The new dish came in before the old one went out, so its number is set now.
-    const [[late, count] = []] = putIn;
-    if (facts.ok && name === 'update_cart_item' && args.quantity === 0 && late !== undefined && !swapped) {
-      const number = numberOfSwap(late);
-      if (number !== undefined) swapped = { dish_id: late, quantity: number };
-      if (number !== undefined && number !== count) return call('update_cart_item', { dish_id: late, quantity: number });
-    }
     return facts;
+  }
+
+  /** A wish that only the model has read counts in the words of the user. What code reads itself, code puts where it belongs. */
+  function provenWishes(args: Record<string, unknown>) {
+    if (!Array.isArray(args.kitchen_requests)) return;
+    const own = args.kitchen_requests.filter((wish): wish is string => typeof wish === 'string' && !readWishes(wish).length && saidBy(wish, texts));
+    const now = lines.find(({ dish_id, name }) => dish_id === args.dish_id && !isFriendLine(name))?.kitchen_requests?.map(({ text }) => text) ?? [];
+    delete args.kitchen_requests;
+    if (own.length && !texts.some(speaksOfHarm)) args.kitchen_requests = [...new Set([...now, ...own])];
+  }
+
+  /** Writes the wishes of the user at their dishes. False when it is not clear for which dish, and then he was asked. */
+  async function writeForKitchen(): Promise<boolean> {
+    const own = lines.filter(({ name }) => !isFriendLine(name));
+    if (!own.length) return true;
+    const rules = addRules(profile, log.state.bans);
+    const wishes = log.state.wishes ?? [];
+    const back = texts.flatMap(takesBack);
+    const places = wishes.map((wish) => ({ wish, at: dishesOf(wish.said, wish, own) ?? (before.asks_dish ? dishesOf(message, wish, own) ?? own.map(({ dish_id }) => dish_id) : null) }));
+    const unclear = places.filter(({ at }) => !at).map(({ wish }) => wish.text);
+    // Asked once. Without a clear answer it is written at every dish, and the bill shows that.
+    if (unclear.length) {
+      ask(say.which_dish(unclear, own.map(({ name }) => name)));
+      log.state.asks_dish = true;
+      return false;
+    }
+    log.state.wishes = [];
+    for (const { dish_id, quantity, kitchen_requests = [] } of own) {
+      const fresh = places.filter(({ at }) => at!.includes(dish_id)).map(({ wish }) => wish);
+      // The last word on a thing counts, and what has become a rule in the meantime is no wish any more.
+      const kept = kitchen_requests.map(({ text }) => text).filter((text) => {
+        const judged = judgeWish(text, rules);
+        return judged.ok && !judged.wish.about.some((about) => back.includes(about) || fresh.some((wish) => wish.about === about));
+      });
+      const wanted = [...kept, ...fresh.map(({ text }) => text)];
+      if (isDeepStrictEqual(wanted, kitchen_requests.map(({ text }) => text))) continue;
+      const facts = await perform('update_cart_item', { dish_id, quantity, kitchen_requests: wanted });
+      if (facts.ok) kitchen.asked.push(...fresh.map(({ text }) => text));
+      else kitchen.refused.push(facts.refusal);
+    }
+    return true;
   }
 
   /** The tools as the server publishes them, plus ask_user, which is left out when the last answer was a question already. */
@@ -411,5 +465,5 @@ export async function openToolbox({ userId, token, profile, message, texts, says
     showAgain(receipt);
   };
 
-  return { log, call, forModel, showAgain, askSecond, close: () => mcp.close() };
+  return { log, call, forModel, kitchen, writeForKitchen, showAgain, askSecond, close: () => mcp.close() };
 }

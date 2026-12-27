@@ -8,6 +8,7 @@ import { forgetRules, hearRules, keepLimit, rulesOnCart, viewCart } from '@/serv
 import { logFault } from '@/server/fault';
 import { withShortToken } from '@/server/tokens';
 import { languageOfUser, saveLanguage } from '@/server/users';
+import { chooseForOrder } from '@/server/kitchen';
 import { listOrders } from '@/server/orders';
 import type { MessageInput } from '@/voice/input';
 import { readBoth } from '@/voice/rules';
@@ -28,7 +29,9 @@ import { settle } from './open-question';
 import { talkOfProfile } from './profile-talk';
 import { profileWish } from './profile-wish';
 import { PROMPT, recent, situation } from './prompt';
-import { cancelsNone, chatError, refusalIn, safetyQuestion, sentencesIn } from './sentences';
+import { isFriendLine } from './describe';
+import { onlyWishes, readChoice, readWishes, takesBack } from './requests';
+import { cancelsNone, chatError, kitchenAsks, refusalIn, safetyQuestion, sentencesIn } from './sentences';
 import { accepts, type ChatState, hearMessage, lifts, shownBill, textsOf } from './state';
 import type { OpenChat } from './store';
 import { type Emit, openToolbox, type TurnLog } from './toolbox';
@@ -140,9 +143,19 @@ async function playOrder({ done, mayChange = false, userId, profile, chat, input
   const onlyLanguage = wishes !== null && textsOf(input.message, input).every((text) => !text || languageWish(text)?.only);
   // The words about the language are no part of an order.
   const cancels = textsOf(input.message, input).some((text) => speaksOfCancelling(text) && !refusesCancelling(text));
-  const placed = chat.state.which_order || textsOf(input.message, input).some(speaksOfCancelling) ? await listOrders(userId) : null;
+  const heard = textsOf(input.message, input).filter(Boolean);
+  const choices = new Set(heard.map((text) => readChoice(text, speaksOfCancelling(text) && !refusesCancelling(text))));
+  const choice = choices.size === 1 ? [...choices][0]! : null;
+  /** A bare yes with no bill open may be meant for the question of the kitchen, which fits no yes. */
+  const bareYes = saysYes && !chat.state.receipt && !chat.state.asked && chat.state.ordered !== undefined;
+  const placed = chat.state.which_order || choice || bareYes || textsOf(input.message, input).some(speaksOfCancelling) ? await listOrders(userId) : null;
+  /** The kitchen has said "can't", and the user decides. */
+  const held = placed?.ok && !chat.state.which_order && !input.receipt_id ? placed.orders.filter(({ waiting_for }) => waiting_for === 'you') : [];
   const texts = textsOf(input.message, input).map((text) => withoutOrders(languageWish(text)?.rest ?? text, placed?.ok ? placed.orders : []));
-  const { state, ask: comesUp } = settle(hearMessage(chat.state, input.message, clearYes, input), chat.state.open ?? onCart, texts, { profile, cart: seen, messages: chat.messages }, chat.state.open_waits);
+  const { state, ask: comesUp } = settle(hearMessage(chat.state, input.message, clearYes, input, {
+    avoided: profile.unlabelled_allergies, has_dish: seen.item_count > 0 || namedDishes(input.message, profile, chat.state.bans).open,
+    on_lines: seen.items.filter(({ name }) => !isFriendLine(name)).flatMap(({ kitchen_requests }) => kitchen_requests ?? []).filter(({ kind }) => kind === 'leave_out').flatMap(({ text }) => readWishes(text).map(({ about }) => about)),
+  }), chat.state.open ?? onCart, texts, { profile, cart: seen, messages: chat.messages }, chat.state.open_waits);
   const ask = comesUp || Boolean(chat.state.open_waits && state.open);
   state.open_waits = undefined;
   const tapped = chat.state.which_order?.find(({ label }) => label === input.message.trim());
@@ -244,6 +257,14 @@ async function playOrder({ done, mayChange = false, userId, profile, chat, input
         emitText(emit, 'answer', text);
         return finish(box.log, text, null, spokenBy(text));
       }
+      // Nothing but wishes to the kitchen, for dishes that are in the cart: code writes them down and makes the new bill.
+      const dishes = cart.items.filter(({ name }) => !isFriendLine(name)).map(({ name }) => name);
+      if (dishes.length && !state.open && !state.to_ask.length && heard.every((text) => onlyWishes(text, dishes, chat.state.asks_dish)) && (state.wishes?.length || heard.some((text) => takesBack(text).length))) {
+        const made = await box.call('preview_order', {});
+        const text = [box.kitchen.asked.length && say.asked_kitchen([...new Set(box.kitchen.asked)]), ...box.kitchen.refused.map((refusal) => refusalIn(language, refusal)), made.ok ? say.closing(box.log.receipt!.receipt) : box.log.question ? '' : refusalIn(language, made.refusal)].filter(Boolean).join(' ');
+        if (text) emitText(emit, 'answer', text);
+        return finish(box.log, text, null, spokenBy(text || box.log.question!.question));
+      }
       if (ask && state.open && !asksAfter) return finish(box.log, '', null, spokenBy(askOpen(box, state.open)));
       // "Place the order" without a bill on the screen: first the bill and its question.
       if (spoken && phrase && !state.receipt && !elsewhere && cart.item_count) {
@@ -273,6 +294,21 @@ async function playOrder({ done, mayChange = false, userId, profile, chat, input
         return finish(box.log, text, null, spokenBy([text, asksAfter && state.open && askOpen(box, state.open)].filter(Boolean).join(' ')));
       };
       if (keepsAll) return closeWith(say.kept);
+      // The question of the kitchen has two answers, and code reads both. Anything else that could be one of them gets the question again.
+      if (held.length && (choice || bareYes)) {
+        const [order, ...others] = held;
+        if (others.length && choice !== 'cancel') return closeWith(say.tap_order);
+        if (choice && !others.length) {
+          const done = await chooseForOrder(userId, order!.order_id, choice);
+          if (done.ok) emit({ type: 'data-order', data: done.order });
+          return closeWith(!done.ok ? refusalIn(language, done.refusal) : choice === 'cancel' ? say.cancelled : say.cooks);
+        }
+        if (!choice) {
+          box.log.question = { kind: 'clarify', ...kitchenAsks(order!, language) };
+          emit({ type: 'data-question', data: box.log.question });
+          return finish(box.log, '', null, spokenBy(box.log.question.question));
+        }
+      }
       // A tap on one of the orders that the last answer named. No model is needed for it.
       if (tapped) {
         // By hand, on the page of the orders, in the meantime.
@@ -289,7 +325,11 @@ async function playOrder({ done, mayChange = false, userId, profile, chat, input
       const newSum = sum !== undefined && sum !== chat.state.limits.max_total && textsOf(input.message, input).some(changesLimit) ? say.limit_set(sum, profile.budget) : '';
       if (newSum) emitText(emit, 'limit', newSum);
       const { text: said, error, request, answer } = await think({ brain, box, messages, usage, emit, say, keeps, own });
-      const text = [newSum, said].filter(Boolean).join('\n');
+      // Also without a new bill the wishes go to their dishes, before anybody orders from the page.
+      if (box.log.state.wishes?.length && !box.log.order && !box.log.question && !error) await box.writeForKitchen();
+      const refusedWishes = box.kitchen.refused.map((refusal) => refusalIn(language, refusal)).join(' ');
+      if (refusedWishes) emitText(emit, 'kitchen', refusedWishes);
+      const text = [newSum, said, refusedWishes].filter(Boolean).join('\n');
       const tried = box.log.state.instead ?? [];
       const added = box.log.tool_calls.some(({ name, ok }) => ok && name === 'add_to_cart');
       if (only.length || tried.length || (state.instead?.length && !open && !added)) {

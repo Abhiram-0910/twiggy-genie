@@ -58,6 +58,7 @@ form.part > .foot { margin-top: .5rem; }
 .note[open] summary .icon, .fold[open] summary .icon:last-child { rotate: 180deg; }
 .note ul { display: grid; gap: .4rem; padding-bottom: .75rem; }
 .two { display: grid; grid-template-columns: 1fr 1.3fr; gap: .5rem; }
+.two.equal { grid-template-columns: 1fr 1fr; }
 .second { font-weight: 650; font-size: 1.0625rem; }
 .checking .total, .checking .checks { opacity: .55; }
 .checking .total, .checks { transition: opacity .2s; }

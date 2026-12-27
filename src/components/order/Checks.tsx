@@ -5,20 +5,27 @@ import type { Words } from '@/components/words';
 import type { Receipt } from '@/contract';
 import { unlabelledFood } from '@/domain/receipt';
 
-/** The five checks of the server. The total is hot when a second question will come. `checking`: the cart has changed, so the old results say nothing. */
+/** The five checks of the server. Failed checks come first; the total is hot when a second question will come. `checking`: the cart has changed, so the old results say nothing. */
 export function Checks({ receipt, checking }: { receipt: Receipt; checking?: boolean }) {
   const t = useWords();
-  return <ul className="checks">
-    {receipt.checks.map((check) => {
-      if (checking) return <li key={check.rule}><Tick on={false} /><span>{t('{check}: checking', { check: t(CHECK_NAMES[check.rule]) })}</span></li>;
-      const hot = !check.passed || (check.rule === 'total' && receipt.second_question.needed);
-      return (
-        <li key={check.rule} className={hot ? 'hot' : ''} title={check.based_on}>
-          <Tick hot={hot} /><span className="long">{longCheck(check, receipt, t)}</span><span className="short">{shortCheck(check, receipt, t)}</span>
-        </li>
-      );
-    })}
-  </ul>;
+  const allPassed = !checking && receipt.checks.every((check) => check.passed);
+  const ordered = checking ? receipt.checks : [...receipt.checks].sort((a, b) => Number(a.passed) - Number(b.passed));
+  return (
+    <>
+      {allPassed && <p className="vh">{t('All five checks passed')}</p>}
+      <ul className="checks">
+        {ordered.map((check) => {
+          if (checking) return <li key={check.rule}><Tick on={false} /><span>{t('{check}: checking', { check: t(CHECK_NAMES[check.rule]) })}</span></li>;
+          const hot = !check.passed || (check.rule === 'total' && receipt.second_question.needed);
+          return (
+            <li key={check.rule} className={hot ? 'hot' : ''} title={check.based_on}>
+              <Tick hot={hot} /><span className="long">{longCheck(check, receipt, t)}</span><span className="short">{shortCheck(check, receipt, t)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
 }
 
 /** So many letters fit into the closed note on a phone. */

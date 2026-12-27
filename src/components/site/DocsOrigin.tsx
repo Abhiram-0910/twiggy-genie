@@ -33,7 +33,7 @@ export function DocsOriginCode({
         <span className="soft">{label ?? 'Code'}</span>
         <CopyButton text={resolved} what={label ?? 'code'} />
       </div>
-      <pre className="site-pre"><code>{resolved}</code></pre>
+      <pre className="site-pre" tabIndex={0}><code>{resolved}</code></pre>
     </div>
   );
 }

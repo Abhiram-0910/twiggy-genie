@@ -294,7 +294,7 @@ describe('site content vs live sources', () => {
     const map = sitemap();
     const urls = map.map((item) => new URL(item.url).pathname);
     for (const required of [
-      '/', '/how-it-works', '/safety', '/assistants', '/docs', '/docs/claude-code', '/docs/limits',
+      '/', '/how-it-works', '/safety', '/safety/try', '/problems', '/assistants', '/docs', '/docs/claude-code', '/docs/limits',
       '/docs/questions-and-problems', '/evals', '/status', '/changelog',
       '/about', '/privacy', '/terms', '/licence',
     ]) {

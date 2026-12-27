@@ -51,7 +51,7 @@ function renderBlock(block: DocBlock, idx: number) {
       return <DocsOriginCode key={idx} label={block.label} code={block.code} fallback={DEFAULT_DOCS_ORIGIN} />;
     case 'table':
       return (
-        <div key={idx} className="docs-table-wrap">
+        <div key={idx} className="docs-table-wrap" tabIndex={0} role="region" aria-label="Scrollable table">
           <table className="site-table">
             <thead>
               <tr>{block.headers.map((h) => <th key={h} scope="col">{h}</th>)}</tr>

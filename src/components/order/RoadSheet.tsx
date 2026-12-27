@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
 import { useWords } from '@/components/lib/use-language';
@@ -8,8 +9,11 @@ import { clockTime, isRunning, itemsLine, reachedAt, reachedLine, ROAD, rupees, 
 import { Button } from '@/components/parts/Button';
 import { Icon, Tick } from '@/components/parts/Icon';
 import { Roll } from '@/components/parts/Roll';
-import type { Order } from '@/contract';
+import type { Order, PromisedOrder } from '@/contract';
+import { secondsToCancel } from '@/domain/status';
+import { OrderCases } from '@/components/orders/OrderCases';
 import { Checks } from './Checks';
+import { OrderChoiceButtons, OrderPromises } from './OrderPromises';
 
 /** The status as one big word. Its letters turn over when the word changes. */
 export const StatusWord = ({ order }: { order: Order }) => {
@@ -41,11 +45,13 @@ export function CancelButton({ order }: { order: Order }) {
 }
 
 /** The order on its way, moved by the live stream of the server. */
-export function RoadSheet({ order, onAgain }: { order: Order; onAgain: () => void }) {
+export function RoadSheet({ order, onAgain }: { order: PromisedOrder; onAgain: () => void }) {
   const { orders } = useTheDesk();
   const t = useWords();
   const at = ROAD.findIndex(({ status }) => status === order.status);
   const receipt = orders.receipts[order.order_id];
+  const waitingForYou = order.waiting_for === 'you';
+  const cancelSeconds = secondsToCancel(order);
   return (
     <div className="part">
       <div className="sheet-scroll">
@@ -55,6 +61,19 @@ export function RoadSheet({ order, onAgain }: { order: Order; onAgain: () => voi
         {at >= 0 && <ul className="road scroll">{ROAD.map(({ status, word }, i) => <li key={status} className={i <= at ? 'on' : ''}><Tick on={i <= at} />{t(word)}<time>{reachedAt(order, status, t)}</time></li>)}</ul>}
         <p className="road-says">{statusWords(order.status, t).says}</p>
         <p className="soft">{t('A simulated kitchen, faster than real life.')}</p>
+        {!waitingForYou && cancelSeconds !== null && (
+          <p className="soft cancel-left">{t('{seconds} seconds left to cancel at no cost.', { seconds: cancelSeconds })}</p>
+        )}
+        <OrderPromises order={order} showInlineChoice={false} />
+        {order.status === 'DELIVERED' && (
+          <>
+            <OrderCases order={order} />
+            <p className="soft">
+              {t('Want to order from Claude next time?')}{' '}
+              <Link href="/assistants" className="quiet-link">{t('Connect an assistant')}</Link>
+            </p>
+          </>
+        )}
         <details className="fold">
           <summary><Icon name="bill" />{t('{total}, what you ordered', { total: rupees(order.total) })}<Icon name="down" /></summary>
           <p className="soft">{itemsLine(order.items)}<br />{t('Order number {id}', { id: order.order_id })}<br />{reachedLine(order, t)}</p>
@@ -63,10 +82,14 @@ export function RoadSheet({ order, onAgain }: { order: Order; onAgain: () => voi
         {orders.cancelRefusal && <p className="f-problem" role="alert">{refusalWords(orders.cancelRefusal, t)}</p>}
       </div>
       <div className="foot">
-        <div className="low-bar">
-          <div className="low-only low-meta"><div className="low-total"><Roll>{rupees(order.total)}</Roll></div></div>
-          {order.can_cancel ? <CancelButton key={order.order_id} order={order} /> : <Button className="firm wide" onClick={onAgain}>{t('Order something else')}</Button>}
-        </div>
+        {waitingForYou ? (
+          <OrderChoiceButtons order={order} />
+        ) : (
+          <div className="low-bar">
+            <div className="low-only low-meta"><div className="low-total"><Roll>{rupees(order.total)}</Roll></div></div>
+            {order.can_cancel ? <CancelButton key={order.order_id} order={order} /> : <Button className="firm wide" onClick={onAgain}>{t('Order something else')}</Button>}
+          </div>
+        )}
       </div>
     </div>
   );

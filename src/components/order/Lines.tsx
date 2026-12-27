@@ -4,6 +4,7 @@ import { rupees } from '@/components/lib/words';
 import { FoodMark } from '@/components/parts/FoodMark';
 import { QtyStepper } from '@/components/parts/QtyStepper';
 import type { Line, PersonBill } from '@/contract';
+import { KitchenRequestPicker } from './KitchenRequestPicker';
 
 type LinesProps = {
   items: Line[];
@@ -11,14 +12,32 @@ type LinesProps = {
   people?: PersonBill[] | null;
   busy: boolean;
   onChange: (line: Line, quantity: number) => void;
+  onRequests?: (line: Line, next: string[]) => Promise<string | null | void>;
 };
 
 /** The dishes of a cart or a bill. Only the host's own lines can be changed here. */
-export function Lines({ items, people, busy, onChange }: LinesProps) {
+export function Lines({ items, people, busy, onChange, onRequests }: LinesProps) {
   const t = useWords();
   const line = (item: Line, own: boolean) => (
     <div className="line" key={item.dish_id + item.name}>
-      <div><b><FoodMark type={item.veg_type} />{item.name}</b><span className="soft extra">{t('{price} each', { price: rupees(item.unit_price) })}</span></div>
+      <div className="line-main">
+        <b><FoodMark type={item.veg_type} />{item.name}</b>
+        <div className="line-sub">
+          <span className="soft extra">{t('{price} each', { price: rupees(item.unit_price) })}</span>
+          {own && onRequests ? (
+            <KitchenRequestPicker
+              dishName={item.name}
+              requests={(item.kitchen_requests ?? []).map((r) => r.text)}
+              disabled={busy}
+              onChange={(next) => onRequests(item, next)}
+            />
+          ) : (item.kitchen_requests?.length ?? 0) > 0 && (
+            <ul className="kitchen-req-tags">
+              {item.kitchen_requests!.map((r) => <li key={r.id} className="kitchen-req-chip">{r.text}</li>)}
+            </ul>
+          )}
+        </div>
+      </div>
       {own ? <QtyStepper dish={item.name} quantity={item.quantity} disabled={busy} onChange={(quantity) => onChange(item, quantity)} /> : <span className="soft">{t.count(item.quantity, '{count} piece', '{count} pieces')}</span>}
       <b className="price">{rupees(item.line_total)}</b>
     </div>

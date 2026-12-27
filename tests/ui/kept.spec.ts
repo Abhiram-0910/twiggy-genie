@@ -15,7 +15,7 @@ const receipt = (receipt_id: string, second = false) => {
   const made = buildPreviewFromCart(cart, second);
   return { type: 'data-receipt', data: { receipt_id, expires_at: made.expires_at, receipt: made.receipt } };
 };
-type Body = { id: string; message: string; receipt_id?: string; on_screen?: string; spoken?: boolean };
+type Body = { id: string; message: string; receipt_id?: string; on_screen?: string | null; spoken?: boolean };
 
 /** Answers the chat in turn and keeps what the page sent. */
 async function chat(page: Page, ...answers: string[]) {
@@ -139,7 +139,7 @@ test('a chat from the question to the delivered order: steps, both bills, and a 
   // Only the newest message leaves the page, always for the same chat. An older one could be made up.
   for (const body of sent) expect(Object.keys(body).filter((key) => !['id', 'message', 'receipt_id', 'on_screen'].includes(key))).toEqual([]);
   // With the message goes which bill the page shows, or that it shows none (D364).
-  expect(sent.map(({ on_screen }) => on_screen)).toEqual([undefined, undefined, 'first', 'second']);
+  expect(sent.map(({ on_screen }) => on_screen)).toEqual([null, null, 'first', 'second']);
   expect(new Set(sent.map(({ id }) => id)).size).toBe(1);
 });
 

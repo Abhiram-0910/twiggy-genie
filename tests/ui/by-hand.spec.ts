@@ -60,7 +60,8 @@ test('C1b: when the new bill is refused, the sentence says so with the reason an
   await askGenie(page);
   await sheet(page).getByRole('button', { name: /^One more/ }).click();
   await expect(says(page)).toHaveText(`2 ${dish.name} now. There is no new bill: Total 544 rupees, above your limit of 300.`);
-  await expect(page.getByText('Total 544 rupees, above your limit of 300.')).toHaveCount(1);
+  // Once for the eye. The line for screen readers (.vh) says it too (D380).
+  await expect(page.getByText('Total 544 rupees, above your limit of 300.').and(page.locator(':not(.vh)'))).toHaveCount(1);
   await expect(yesButton(page)).toHaveCount(0);
 });
 

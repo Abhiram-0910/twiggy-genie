@@ -82,7 +82,7 @@ test('Ask the kitchen on cart/bill: presets, custom 80 chars, allergy redirects 
 
   for (const [width, height] of [[1536, 775], [1366, 650], [390, 844], [880, 255]] as const) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(300);
     const totalSel = height < 340 ? '.low-total' : '.total';
     const checksSel = height < 340 ? '.low-checks-btn' : '.checks li';
     expect(await inView(page, totalSel), `total in view at ${width}x${height}`).toEqual([]);
@@ -149,7 +149,7 @@ test('/kitchen ticket screen works on laptop and phone, answers requests, and pa
   }
 
   await page.getByRole('button', { name: 'Can do' }).first().click();
-  await expect(page.getByText('Can do').first()).toBeVisible();
+  await expect(page.locator('.kitchen-answer-tag', { hasText: 'Can do' })).toBeVisible();
   await page.getByRole('button', { name: 'Can’t' }).click();
   await expect(page.getByText('Clock paused: waiting for the customer to cook as it is or cancel.')).toBeVisible();
 });

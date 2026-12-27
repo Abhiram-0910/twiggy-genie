@@ -22,19 +22,21 @@ export function Lines({ items, people, busy, onChange, onRequests }: LinesProps)
     <div className="line" key={item.dish_id + item.name}>
       <div className="line-main">
         <b><FoodMark type={item.veg_type} />{item.name}</b>
-        <span className="soft extra">{t('{price} each', { price: rupees(item.unit_price) })}</span>
-        {own && onRequests ? (
-          <KitchenRequestPicker
-            dishName={item.name}
-            requests={(item.kitchen_requests ?? []).map((r) => r.text)}
-            disabled={busy}
-            onChange={(next) => onRequests(item, next)}
-          />
-        ) : (item.kitchen_requests?.length ?? 0) > 0 && (
-          <ul className="kitchen-req-tags">
-            {item.kitchen_requests!.map((r) => <li key={r.id} className="kitchen-req-chip">{r.text}</li>)}
-          </ul>
-        )}
+        <div className="line-sub">
+          <span className="soft extra">{t('{price} each', { price: rupees(item.unit_price) })}</span>
+          {own && onRequests ? (
+            <KitchenRequestPicker
+              dishName={item.name}
+              requests={(item.kitchen_requests ?? []).map((r) => r.text)}
+              disabled={busy}
+              onChange={(next) => onRequests(item, next)}
+            />
+          ) : (item.kitchen_requests?.length ?? 0) > 0 && (
+            <ul className="kitchen-req-tags">
+              {item.kitchen_requests!.map((r) => <li key={r.id} className="kitchen-req-chip">{r.text}</li>)}
+            </ul>
+          )}
+        </div>
       </div>
       {own ? <QtyStepper dish={item.name} quantity={item.quantity} disabled={busy} onChange={(quantity) => onChange(item, quantity)} /> : <span className="soft">{t.count(item.quantity, '{count} piece', '{count} pieces')}</span>}
       <b className="price">{rupees(item.line_total)}</b>

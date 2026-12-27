@@ -18,10 +18,28 @@
 .quiet-link { text-decoration: underline; text-underline-offset: .25em; color: var(--fg); font-weight: 600; }
 
 /* Kitchen requests, pause choices, and delivery cases */
-.kitchen-ask { display: grid; gap: .4rem; margin-top: .25rem; justify-items: start; }
-.kitchen-ask.compact { margin-top: 0; }
-.kitchen-ask-toggle { font-size: .9375rem; min-height: 3rem; }
+.line-sub { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .45rem; }
+.kitchen-ask { display: contents; }
+.kitchen-ask.compact { display: grid; gap: .4rem; margin-top: 0; justify-items: start; }
+.kitchen-ask-toggle { font-size: .875rem; min-height: 3rem; padding: 0; }
 .kitchen-ask-compact { min-height: 3rem; padding: 0 .85rem; font-size: .875rem; }
+@media (max-width: 719px) and (min-height: 341px) {
+  .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .15rem .4rem; }
+  .line-main { display: contents; }
+  .line-main > b { grid-column: 1; grid-row: 1; }
+  .line > .price { grid-column: 2; grid-row: 1; justify-self: end; }
+  .line-sub { grid-column: 1; grid-row: 2; min-width: 0; gap: .1rem .35rem; }
+  .line > .qty, .line > span.soft { grid-column: 2; grid-row: 2; justify-self: end; }
+}
+.honest-why { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; font-size: .9375rem; }
+.honest-note { display: block; color: var(--hot); font-size: .875rem; font-weight: 600; }
+.honest-swap {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem;
+  padding: .65rem .85rem; border-radius: 1rem; background: var(--well); margin-top: .35rem; font-size: .9375rem;
+}
+.honest-swap > span { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.honest-cancel, .cancel-left { font-size: .875rem; margin-top: .25rem; }
+@media (max-height: 340px) { .honest-cancel { display: none; } }
 .row-actions { display: flex; align-items: center; gap: .35rem; flex: none; }
 .kitchen-dialog {
   margin: auto; border: 1px solid var(--night-edge); border-radius: var(--r-card);

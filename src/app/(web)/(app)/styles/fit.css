@@ -20,6 +20,10 @@
 .txt .place { white-space: normal; overflow-wrap: anywhere; }
 .txt .facts { display: none; white-space: normal; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .25rem .2rem .2rem .4rem; font-weight: 650; }
+/* Room for "Ask the kitchen": the price stands above it. */
+.card .row { flex-wrap: wrap; row-gap: .4rem; }
+.card .row > span { white-space: nowrap; }
+.card .row-actions { flex: 1 1 auto; justify-content: space-between; }
 @media (hover: hover) and (pointer: fine) { .card:hover { rotate: 0deg; translate: 0 -.4rem; } .card:hover .pic svg { scale: 1.06; rotate: -3deg; } }
 
 @container stage (max-height: 580px) {

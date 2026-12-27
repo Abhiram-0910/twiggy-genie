@@ -2,7 +2,7 @@ import type { CaseKind, Diet, PromisedOrder } from '@/contract';
 import { allergensOf, END, START } from './bans';
 import { plain } from './plain';
 import { inDigits } from './quantity';
-import { readWishes, tagAll } from './requests';
+import { AGAINST, readWishes, tagAll } from './requests';
 
 /*
  * "The raita was missing" (D345). Code reads what is reported, finds the order and the dish, and asks before anything is written down.
@@ -22,14 +22,14 @@ export const feelsIll = (message: string) => ILL.test(plain(message));
 
 /** Something has come already. Without such a word "cold" and "wrong dish" are wishes for an order. */
 const PAST = re(
-  "was|were|wasn't|weren't|came|arrived|got|received|sent|gave|brought|delivered|had|is|are|reached|turned out", 'aa?y[aie]+|mil[aie]|thi|tha|nikl[aie]|bheja|gay[aie]|hua', 'आया|आयी|आई|आए|मिला|मिली|मिले|था|थी|थे|निकला|निकली|भेजा|गया|गई|है|हैं',
+  "was|were|wasn't|weren't|came|arrived|found|got|received|sent|gave|brought|delivered|had|is|are|reached|turned out", 'aa?y[aie]+|mil[aie]|thi|tha|nikl[aie]|bheja|gay[aie]|hua', 'आया|आयी|आई|आए|मिला|मिली|मिले|था|थी|थे|निकला|निकली|भेजा|गया|गई|है|हैं',
   'vach[ci]\\p{L}*|undi|unn?ayi|pamp\\p{L}*|ayy?indi|ayipoyindi', 'వచ్చ[\\p{L}\\p{M}]*|ఉంది|ఉన్నాయి|ఉండింది|పంప[\\p{L}\\p{M}]*|అయ్యింది|అయింది|అయిపోయ[\\p{L}\\p{M}]*|పోయింది',
 );
 /** His own mistake or a wish for a cart is no report. */
 const OWN = re('i (?:ordered|picked|chose|added|selected|took|typed|said) the wrong', "i (?:don't|do not|didn't|did not) (?:get|understand) (?:it|that|you|what|why|how)", 'please (?:order|add|get me|bring)', 'order me|get me|i want|i would like|show me');
 
 const MISSING = re(
-  "missing", "(?:did not|didn't|didnt|never|have not|haven't|havent|has not|hasn't|not) (?:get|got|receive|received|come|came|arrive|arrived|send|sent|delivered|included|there|in the (?:bag|box|parcel))", '(?:you|they) (?:forgot|left out|missed)', 'there (?:was|were) no',
+  "missing", "(?:did not|didn't|didnt|have not|haven't|havent|has not|hasn't) (?:get|got|receive|received|come|came|arrive|arrived|send|sent|delivered|included)", '(?:not|never) (?:got|received|came|come|arrived|sent|delivered|included|there|in the (?:bag|box|parcel))', '(?:you|they) (?:forgot|left out|missed)', 'there (?:was|were) no',
   '(?:nahi+n?|nai) (?:aa?y[aie]+|mil[aie]|bheja|bheji|diya|di|tha|thi)', 'ga+yab|missing (?:tha|thi|hai)', '(?:नहीं|नही) (?:आया|आयी|आई|आए|मिला|मिली|मिले|भेजा|भेजी|दिया|दी|था|थी)|गायब|ग़ायब|छूट गया|छूट गई',
   'raa?le+du|ivvale+du|pampale+du|miss ayy?ind[iy]\\p{L}*', 'రాలేదు|ఇవ్వలేదు|పంపలేదు|మిస్ అయ్యింది|మిస్ అయింది|మిస్సయింది|మిస్సయ్యింది',
 );
@@ -51,7 +51,7 @@ const IGNORED = re(
 );
 /** Something was in the food, as a tag of bans.ts or requests.ts. */
 const INSIDE = re(
-  '(?:there (?:was|were|is|are)|it had|(?:dosa|dish|food|curry|rice|order|it) (?:still )?(?:had|has|contained|came with)|found|still had|full of|too much|tasted of) (?:(?:some|a lot of|lots of|pieces of|still|a|an|lot of|too much|so much) ){0,2}@(\\w+)', '@(\\w+) (?:(?:was|were|is|are) )?(?:still )?(?:in|inside|on) (?:it|my|the|that)',
+  '(?:there (?:was|were|is|are)|it had|(?:dosa|dish|food|curry|rice|order|it) (?:still )?(?:had|has|contained|came with)|found|still had|full of|too much|tasted of) (?:(?:some|extra|a lot of|lots of|pieces of|still|a|an|lot of|too much|so much) ){0,2}@(\\w+)', '(?<!(?:no|less|more|extra|without|with|add|any) )@(\\w+) (?:(?:was|were|is|are) )?(?:still )?(?:in|inside|on) (?:it|my|the|that)',
   '(?:it|dish|food|dosa|curry) (?:was|is|came) (?:too|very|so|extremely|still|really) @(\\w+)', '@(\\w+) (?:bhi )?(?:tha|thi|mil[aie]|nikl[aie]|daal[ae]|dal[ae]|daal diya|dal diya)', '@(\\w+) (?:था|थी|थे|मिला|मिली|निकला|निकली|डाला|डाली|डाल दिया)',
   '@(\\w+) (?:undi|unn?ayi|vesar\\p{L}*|vach\\p{L}*)', '@(\\w+) (?:ఉంది|ఉన్నాయి|ఉండింది|వేశారు|వేసారు|వచ్చ[\\p{L}\\p{M}]*)',
 );
@@ -60,7 +60,8 @@ const NOT_VEG = re("(?:not|wasn't|isn't) (?:even )?(?:veg|vegetarian|jain)");
 const IS_MEAT = new Set(['chicken', 'mutton', 'beef', 'pork', 'meat', 'nonveg']);
 /** No dish is meant but the whole parcel. */
 const WHOLE = re('(?:my|the|whole|entire|full) (?:order|food|parcel|delivery)|mera (?:order|khana)|मेरा (?:ऑर्डर|आर्डर|खाना)|naa order|నా ఆర్డర్|ఆర్డర్ రాలేదు|order (?:nahi+n?|raa?le+du)');
-const PART = re('something|item|items|one|dish|part|some|thing|kuch|ek|कुछ|एक|okati|edo|ఒకటి|ఏదో');
+const PART = re('missing (?:the |a |an |my |one )?(?!please|help)\\p{L}{3,}', 'something|item|items|one|dish|part|some|thing|kuch|ek|कुछ|एक|okati|edo|ఒకటి|ఏదో');
+const ALL_OF_IT = re('whole|entire|full|poora|pura|पूरा|motham|మొత్తం');
 /** Such a question about a dish needs no question mark. */
 const ASKS = /^(?:which|what|does|do|is|are|kya|kaun\p{L}*|क्या|कौन)(?![\p{L}\p{M}])/u;
 const WHY = /^(?:why|how come|kyun?|kyon|क्यों|enduku|ఎందుకు)(?![\p{L}\p{M}])/u;
@@ -74,7 +75,7 @@ export function readComplaint(message: string): Complaint | null {
   if (IGNORED.test(text)) return { kind: 'ignored' };
   const tags = tagAll(message);
   const inside = tags.match(INSIDE)?.slice(1).find(Boolean);
-  if (inside && !IS_MEAT.has(inside) && !/(?:there (?:was|were)|had|has) no /.test(text)) return { kind: 'inside', foods: allergensOf(inside).length ? allergensOf(inside) : [inside] };
+  if (inside && PAST.test(text) && !IS_MEAT.has(inside) && !/(?:there (?:was|were)|had|has) no /.test(text)) return { kind: 'inside', foods: allergensOf(inside).length ? allergensOf(inside) : [inside] };
   if (PAST.test(text) && (NOT_VEG.test(text) || (MEAT.test(text) && /(?<!\p{L})(?:in|instead|inside|mein|me|usme|isme|had|में|లో|నిక|got|came)(?![\p{L}\p{M}])/u.test(text) && !MISSING.test(text) && !BAD.test(text)))) return { kind: 'inside', foods: ['meat'] };
   if (LATE.test(text)) return { kind: 'late' };
   if (MISSING.test(text)) return WHOLE.test(text) && !PART.test(text) ? { kind: 'other', whole: true } : { kind: 'missing' };
@@ -86,9 +87,14 @@ export function readComplaint(message: string): Complaint | null {
 /** Words of a name that say nothing about the dish. */
 const SIZE = new Set(['regular', 'large', 'combo', 'special', 'half', 'full', 'friend', 'veg']);
 const wordsOf = (text: string) => plain(text).split(/[^\p{L}\p{M}\p{N}]+/u).filter((word) => word.length > 2 && !SIZE.has(word) && !/^\d+$/.test(word));
+/** Is this word the food that was found? "There was onion in it" names no Onion Dosa. */
+function isFound(word: string, foods: string[]): boolean {
+  const tag = /@(\w+)/.exec(tagAll(word))?.[1];
+  return tag !== undefined && (foods.includes(tag) || (foods.includes('meat') && IS_MEAT.has(tag)) || allergensOf(tag).some((food) => foods.includes(food)));
+}
 /** Where the message points: the lines with the most of its words. */
-function linesNamed(message: string, orders: PromisedOrder[]): Place[] {
-  const said = new Set(wordsOf(message));
+function linesNamed(message: string, orders: PromisedOrder[], foods: string[] = []): Place[] {
+  const said = new Set(wordsOf(message).filter((word) => !isFound(word, foods)));
   const all = orders.flatMap((order) => order.items.map((line) => ({ order, dish: line.name, hits: wordsOf(line.name).filter((word) => said.has(word)).length })));
   const most = Math.max(0, ...all.map(({ hits }) => hits));
   return most ? all.filter(({ hits }) => hits === most) : [];
@@ -118,32 +124,38 @@ const requestsAbout = (orders: PromisedOrder[], foods?: string[]) => orders.flat
   .map(({ id, text, dish }) => ({ order, dish, request_id: id, text })));
 
 /** What a food in the dish means for this user: a broken rule, a request that was not followed, or neither. */
-function kindOf(found: Complaint, orders: PromisedOrder[], rules: Rules): CaseKind {
-  if (found.kind === 'ignored') return requestsAbout(orders).length ? 'request_not_followed' : 'other';
+function kindOf(found: Complaint, requests: number, rules: Rules): CaseKind {
+  if (found.kind === 'ignored') return requests ? 'request_not_followed' : 'other';
   if (found.kind !== 'inside') return found.kind;
   const { foods } = found;
-  const breaks = foods.some((food) => (food === 'meat' ? rules.diet !== 'nonveg' : rules.allergens.includes(food) || rules.unlabelled_allergies.includes(food) || (rules.diet === 'jain' && ['onion', 'garlic'].includes(food)) || (food === 'egg' && ['veg', 'jain'].includes(rules.diet))));
-  return breaks ? 'against_my_rules' : requestsAbout(orders, foods).length ? 'request_not_followed' : 'other';
+  const breaks = foods.some((food) => AGAINST[rules.diet].includes(food) || rules.allergens.includes(food) || rules.unlabelled_allergies.includes(food));
+  return breaks ? 'against_my_rules' : requests ? 'request_not_followed' : 'other';
 }
 
 /** "Both", or a number that the line can have. Otherwise one. */
 export function portionsSaid(message: string, of: number): number {
   if (of === 1) return 1;
   if (/(?<!\p{L})(?:both|all|dono|saare|sab|दोनों|सभी|సభ|rendu|రెండూ|anni|అన్నీ)(?![\p{L}\p{M}])/u.test(plain(message))) return of;
-  const named = [...inDigits(message).matchAll(/(?<![\d:.,₹])(\d{1,2})(?![\d:]|[.,]\d)/g)].map(([, number]) => Number(number)).find((number) => number >= 1 && number <= of);
-  return named ?? 1;
+  const fit = [...inDigits(message).matchAll(/(ordered |asked for |paid for |got |received |out of |of )?(?<![\d:.,₹])(\d{1,2})(?![\d:]|[.,]\d)/gi)]
+    .map(([, before, number]) => ({ before, number: Number(number) })).filter(({ number }) => number >= 1 && number <= of);
+  // How many he ordered or got is not how many were missing. When two numbers are left, the smaller one: the question shows it.
+  const said = fit.filter(({ before }) => !before);
+  return fit.length ? Math.min(...(said.length ? said : fit).map(({ number }) => number)) : 1;
 }
 
 /** Finds order, dish and request for a report, or the one thing to ask. `orders`: what can be reported, newest first and never empty. */
-export function placeReport(found: Complaint, message: string, orders: PromisedOrder[], rules: Rules, ill: boolean): NextStep {
-  const kind = kindOf(found, orders, rules);
+export function placeReport(said: Complaint, message: string, orders: PromisedOrder[], rules: Rules, ill: boolean): NextStep {
+  const foods = said.kind === 'inside' ? said.foods : undefined;
+  const named = linesNamed(message, orders, foods);
+  // "My order was missing the raita" is about the raita. "My whole order" stays whole.
+  const found: Complaint = 'whole' in said && named.length && !ALL_OF_IT.test(plain(message)) ? { kind: 'missing' } : said;
+  // A dish that is named is meant: a request on another one has nothing to do with it.
+  const about = requestsAbout(orders, foods).filter(({ order, dish }) => !named.length || named.some((place) => place.order === order && place.dish === dish));
+  const kind = kindOf(found, about.length, rules);
   const report: Report = { kind, words: message.slice(0, 500), ...(ill && { ill }) };
-  const named = linesNamed(message, orders);
   if (kind === 'request_not_followed') {
-    const about = requestsAbout(orders, found.kind === 'inside' ? found.foods : undefined);
-    const near = about.filter(({ order, dish }) => named.some((place) => place.order === order && place.dish === dish));
-    const [one, ...others] = near.length ? near : about;
-    if (others.length) return { ask: 'request', options: [one!, ...others] };
+    const [one, ...others] = about;
+    if (others.length) return { ask: 'request', options: about };
     return { ready: complete({ ...report, request_id: one!.request_id }, one!, message) };
   }
   if (kind === 'missing' || kind === 'wrong_dish') {

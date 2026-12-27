@@ -81,7 +81,7 @@ export function readWishes(message: string): Wish[] {
 /** The same wish in the words of code. A friend's own words never reach the model of the host. */
 export const inOurWords = (text: string): Wish | undefined => { const wishes = readWishes(text); return wishes.length === 1 ? wishes[0] : undefined; };
 
-const AGAINST: Record<Diet, string[]> = { nonveg: [], eggetarian: MEATS, veg: [...MEATS, 'egg'], jain: [...MEATS, 'egg', 'onion', 'garlic', 'mushroom', 'potato', 'ginger'] };
+export const AGAINST: Record<Diet, string[]> = { nonveg: [], eggetarian: MEATS, veg: [...MEATS, 'egg'], jain: [...MEATS, 'egg', 'onion', 'garlic', 'mushroom', 'potato', 'ginger'] };
 /** Rules in the clothes of a wish: "make it Jain", "vegan please", "gluten free". */
 const A_RULE = new RegExp(`${START}(?:jain|vegan|vegetarian|veg|halal|kosher|dairy|gluten|allergens?|जैन|शाकाहारी|జైన్|శాకాహారి)${END}`, 'u');
 

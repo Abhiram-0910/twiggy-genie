@@ -44,18 +44,10 @@ export function MenuSheet({ restaurantId }: { restaurantId: string }) {
     ...pending,
     ...Object.fromEntries(own.map(({ dish_id, kitchen_requests }) => [dish_id, (kitchen_requests ?? []).map((r) => r.text)])),
   };
-  async function change({ dish_id, name }: { dish_id: string; name: string }, quantity: number) {
+  function change({ dish_id, name }: { dish_id: string; name: string }, quantity: number) {
     const count = own.find((line) => line.dish_id === dish_id)?.quantity ?? 0;
     if (count === 0) {
-      const reqs = pending[dish_id] ?? [];
-      if (reqs.length > 0) {
-        const res = await apiFetch<Cart>('/api/cart', {
-          method: 'POST',
-          body: JSON.stringify({ dish_id, quantity: 1, kitchen_requests: reqs }),
-        });
-        if (res.ok) { cart.hear(res); return; }
-      }
-      void hand.add({ dish_id, name }, { bill: false });
+      void hand.add({ dish_id, name, kitchen_requests: pending[dish_id] }, { bill: false });
     } else {
       void hand.change({ dish_id, name }, quantity, { bill: false });
     }

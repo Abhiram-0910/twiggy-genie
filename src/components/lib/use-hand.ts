@@ -5,7 +5,7 @@ import type { AskedFor, Cart, ChatRules, Order, Receipt, Suggestions } from '@/c
 import { refusalWords } from './refusal-words';
 import { asInput } from './rule-rows';
 import { isFriendLine, type LiveBill } from './till-state';
-import type { CartDesk, PickedDish } from './use-cart';
+import type { CartDesk, NewDish, PickedDish } from './use-cart';
 import { WORDS, type Words } from '@/components/words';
 import { rupees, withoutLabel } from './words';
 
@@ -65,7 +65,7 @@ export function useHand({ t, cart, asked, limits, bill, chatReceiptId, onEdited,
   }
 
   /** True when the dish is in the cart. */
-  async function add(dish: PickedDish, { quantity = 1, replace = false, bill: withBill = true } = {}) {
+  async function add(dish: NewDish, { quantity = 1, replace = false, bill: withBill = true } = {}) {
     begin();
     const res = await cart.add(dish, { quantity, replace, rules });
     if (res.ok) {

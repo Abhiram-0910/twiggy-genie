@@ -61,6 +61,24 @@ test('a menu that does not load is asked for in peace', async ({ page, request }
   expect(menus).toBeLessThan(5);
 });
 
+test('Browse: a request to the kitchen goes with the dish or not at all, also over "Replace the cart"', async ({ page, request }) => {
+  const mine = await guest(page, request);
+  await mine.put(dish.id, 1);
+  const sent: { dish_id: string; kitchen_requests?: string[] }[] = [];
+  page.on('request', (req) => { if (req.method() === 'POST' && req.url().endsWith('/api/cart')) sent.push(req.postDataJSON()); });
+  await page.goto(`/browse?place=${elsewhere.id}`);
+  await sheet(page).getByRole('button', { name: /^Ask the kitchen for / }).first().click();
+  await page.getByRole('button', { name: 'No onion' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await sheet(page).getByRole('button', { name: /^Add / }).first().click();
+  await page.getByRole('button', { name: 'Replace the cart' }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Show the bill' })).toBeVisible();
+  const { items } = await (await request.get('/api/cart', { headers: mine.headers })).json() as { items: { kitchen_requests?: { text: string }[] }[] };
+  expect(items.map(({ kitchen_requests }) => kitchen_requests?.map(({ text }) => text))).toEqual([['No onion']]);
+  expect(sent.length).toBeGreaterThan(1);
+  for (const { kitchen_requests } of sent) expect(kitchen_requests).toEqual(['No onion']);
+});
+
 test('a dish of another kitchen while a group is open: the way on is the group, not a button that cannot work', async ({ page, request }) => {
   const host = await guest(page, request);
   await host.put(dish.id, 1);

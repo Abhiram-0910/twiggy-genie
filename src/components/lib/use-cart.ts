@@ -6,6 +6,8 @@ import { addToCart, fetchCart, placeOrder, previewOrder, updateCartItem } from '
 import { useFirstLoad } from './use-first-load';
 
 export type PickedDish = { dish_id: string; name: string };
+/** The requests stay with the dish until it is in the cart, also over the question whether to replace the cart. */
+export type NewDish = PickedDish & { kitchen_requests?: string[] };
 type Busy = { what: 'add' | 'change' | 'check' | 'place'; dishId?: string };
 type AddOptions = { quantity?: number; replace?: boolean; rules?: AskInput };
 
@@ -21,7 +23,7 @@ export function useCart(active: boolean) {
   const [second, setSecond] = useState<Refusal | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   /** A dish of another kitchen, which waits for a yes to replace the cart. */
-  const [swap, setSwap] = useState<(PickedDish & { quantity: number }) | null>(null);
+  const [swap, setSwap] = useState<(NewDish & { quantity: number }) | null>(null);
   const [busy, setBusy] = useState<Busy | null>(null);
 
   /** Counts the news of the cart, so that a slow answer never puts an older cart over a newer one. */
@@ -63,9 +65,9 @@ export function useCart(active: boolean) {
     return res;
   }
 
-  async function add(dish: PickedDish, { quantity = 1, replace = false, rules }: AddOptions = {}) {
+  async function add(dish: NewDish, { quantity = 1, replace = false, rules }: AddOptions = {}) {
     withdraw();
-    const res = await run<Cart>({ what: 'add', dishId: dish.dish_id }, () => addToCart({ dish_id: dish.dish_id, quantity, replace_cart: replace, ...rules }));
+    const res = await run<Cart>({ what: 'add', dishId: dish.dish_id }, () => addToCart({ dish_id: dish.dish_id, quantity, replace_cart: replace, ...rules, ...(dish.kitchen_requests?.length && { kitchen_requests: dish.kitchen_requests }) }));
     if (res.ok) hear(res);
     // After a yes to replacing it only an open group can still be in the way, and the server says so.
     else if (res.refusal.code === 'OTHER_RESTAURANT_IN_CART' && !replace) setSwap({ ...dish, quantity });

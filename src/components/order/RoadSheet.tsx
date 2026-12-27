@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTheDesk } from '@/components/frame/DeskProvider';
+import { cancelSecondsNow } from '@/components/lib/newest-order';
 import { useWords } from '@/components/lib/use-language';
 import { refusalWords } from '@/components/lib/refusal-words';
 import { clockTime, isRunning, itemsLine, reachedAt, reachedLine, ROAD, rupees, statusWords } from '@/components/lib/words';
@@ -10,7 +11,6 @@ import { Button } from '@/components/parts/Button';
 import { Icon, Tick } from '@/components/parts/Icon';
 import { Roll } from '@/components/parts/Roll';
 import type { Order, PromisedOrder } from '@/contract';
-import { secondsToCancel } from '@/domain/status';
 import { OrderCases } from '@/components/orders/OrderCases';
 import { Checks } from './Checks';
 import { OrderChoiceButtons, OrderPromises } from './OrderPromises';
@@ -44,6 +44,18 @@ export function CancelButton({ order }: { order: Order }) {
   );
 }
 
+/** Counts down between two news of the server. Only the text: whether an order can still be cancelled, the server decides. */
+export function CancelLeft({ order }: { order: Order }) {
+  const t = useWords();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = cancelSecondsNow(order, now);
+  return seconds !== null && <p className="soft cancel-left">{t('{seconds} seconds left to cancel at no cost.', { seconds })}</p>;
+}
+
 /** The order on its way, moved by the live stream of the server. */
 export function RoadSheet({ order, onAgain }: { order: PromisedOrder; onAgain: () => void }) {
   const { orders } = useTheDesk();
@@ -51,7 +63,6 @@ export function RoadSheet({ order, onAgain }: { order: PromisedOrder; onAgain: (
   const at = ROAD.findIndex(({ status }) => status === order.status);
   const receipt = orders.receipts[order.order_id];
   const waitingForYou = order.waiting_for === 'you';
-  const cancelSeconds = secondsToCancel(order);
   return (
     <div className="part">
       <div className="sheet-scroll">
@@ -61,9 +72,7 @@ export function RoadSheet({ order, onAgain }: { order: PromisedOrder; onAgain: (
         {at >= 0 && <ul className="road scroll">{ROAD.map(({ status, word }, i) => <li key={status} className={i <= at ? 'on' : ''}><Tick on={i <= at} />{t(word)}<time>{reachedAt(order, status, t)}</time></li>)}</ul>}
         <p className="road-says">{statusWords(order.status, t).says}</p>
         <p className="soft">{t('A simulated kitchen, faster than real life.')}</p>
-        {!waitingForYou && cancelSeconds !== null && (
-          <p className="soft cancel-left">{t('{seconds} seconds left to cancel at no cost.', { seconds: cancelSeconds })}</p>
-        )}
+        {!waitingForYou && <CancelLeft order={order} />}
         <OrderPromises order={order} showInlineChoice={false} />
         {order.status === 'DELIVERED' && (
           <>

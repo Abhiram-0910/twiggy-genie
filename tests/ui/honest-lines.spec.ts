@@ -223,9 +223,17 @@ test('bill shows cheaper swap button and free cancel time, running order shows c
     if (route.request().method() === 'POST') return route.fulfill({ json: { ok: true, ...runningOrder } });
     return route.fulfill({ json: { ok: true, orders: [runningOrder] } });
   });
-  await page.route('**/api/orders/*/stream', (route) =>
-    route.fulfill({ headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify(runningOrder)}\n\n` }),
-  );
+  // No news after the first: the page counts by itself.
+  await page.route('**/api/orders/*/stream', () => undefined);
   await page.getByRole('button', { name: new RegExp(`Yes, order for ₹${cheaperPrice}`) }).click();
-  await expect(page.getByText(`${expectedCancelLeft} seconds left to cancel at no cost.`)).toBeVisible();
+  const left = async () => Number((await page.locator('.cancel-left').innerText()).match(/^(\d+) seconds left to cancel at no cost\.$/)?.[1]);
+  const goesDown = async () => {
+    const first = await left();
+    expect(first).toBeLessThanOrEqual(expectedCancelLeft);
+    await expect.poll(left).toBeLessThan(first);
+  };
+  await goesDown();
+  await page.getByRole('link', { name: 'Orders', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/orders/);
+  await goesDown();
 });

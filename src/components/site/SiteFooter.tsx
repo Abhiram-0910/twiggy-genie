@@ -25,6 +25,7 @@ const GROUPS = [
     title: 'Company',
     links: [
       { href: '/about', label: 'About' },
+      { href: '/problems', label: 'Delivery problems' },
       { href: '/evals', label: 'Evals' },
       { href: '/status', label: 'Status' },
       { href: '/changelog', label: 'Changelog' },

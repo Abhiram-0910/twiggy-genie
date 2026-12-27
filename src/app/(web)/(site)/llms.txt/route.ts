@@ -21,6 +21,7 @@ export function GET() {
     '- /how-it-works: Wish-to-order pipeline, confirmation fingerprint lock, and simulated status stages',
     '- /safety: Diet/allergen rules, unlabelled allergy handling, prompt-injection stripping, and known limits',
     '- /safety/try: Interactive browser attacks against POST /api/eval/token and /mcp with real refusal codes and order counts',
+    '- /problems: Documented food delivery problems with sources, what Twiggy enforces in code, and what it cannot solve',
     '- /evals: Raw evaluation reports across sample intents and multi-turn conversations',
     '- /status: Live web, database, and MCP checks (no historical uptime)',
     '- /changelog, /about, /privacy, /terms, /licence',

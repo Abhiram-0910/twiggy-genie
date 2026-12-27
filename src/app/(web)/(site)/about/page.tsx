@@ -49,6 +49,7 @@ export default function AboutPage() {
 
       <div className="site-actions">
         <Link className="btn firm" href="/order">Try ordering in /order</Link>
+        <Link className="btn" href="/problems">What goes wrong with delivery</Link>
         <Link className="btn" href="/assistants">Connect an MCP client</Link>
         <Link className="btn" href="/licence">Licence</Link>
         <Link className="btn" href="/privacy">Privacy</Link>

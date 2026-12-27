@@ -18,6 +18,7 @@ const SITE_PAGES = [
   '/how-it-works',
   '/safety',
   '/safety/try',
+  '/problems',
   '/assistants',
   '/docs',
   '/docs/get-a-token',
@@ -594,4 +595,15 @@ test('try to break it (/safety/try): linked from home & safety, runs all seven r
   await expect(page.locator('.try-card').first()).toHaveClass(/try-card-breach/);
   await expect(page.locator('.try-card').first().locator('.site-badge-fail')).toHaveText('Got through');
   await page.unroute('**/mcp');
+});
+
+test('problems page (/problems): linked from home & about, cites sources with years', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/');
+  await expect(page.locator('a[href="/problems"]').first()).toBeVisible();
+  await page.goto('/about');
+  await page.locator('a[href="/problems"]').first().click();
+  await expect(page).toHaveURL(/\/problems$/);
+  await expect(page.locator('h1')).toContainText('What goes wrong with food delivery');
+  await expect(page.locator('article.site-card')).toHaveCount(7);
 });

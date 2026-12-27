@@ -87,6 +87,7 @@ export default function HomePage() {
             <div className="site-actions">
               <Link className="btn" href="/safety/try">Try to break it</Link>
               <Link className="btn" href="/safety">Safety in code</Link>
+              <Link className="btn" href="/problems">Delivery problems</Link>
             </div>
           </div>
 

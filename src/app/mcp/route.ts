@@ -23,6 +23,13 @@ export function OPTIONS(request: Request) {
 }
 
 async function handle(request: Request) {
+  if (request.method === 'GET' && !request.headers.has('authorization')
+    && request.headers.get('accept')?.split(',').some((part) => {
+      const [type, ...options] = part.toLowerCase().split(';').map((value) => value.trim());
+      return type === 'text/html' && !options.some((option) => /^q\s*=\s*0(?:\.0*)?$/.test(option));
+    })) {
+    return new Response(null, { status: 307, headers: { location: '/assistants', vary: 'Accept, Authorization' } });
+  }
   const response = await serveMcp(request);
   const headers = new Headers(response.headers);
   for (const [name, value] of inspectorHeaders(request)) {

@@ -5,6 +5,10 @@ import { createAuthMiddleware } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import { db, isLocal } from '@/db/client';
 import * as schema from '@/db/schema';
+import { endAllAssistantAccess } from './auth-assistant-connections';
+import { assistantPlugins } from './auth-assistant-provider';
+import { ASSISTANT_LOGIN, assistantOrigin } from './auth-assistant-config';
+import { prepareAssistantRequest, isAssistantAuthRoute } from './auth-assistant-http';
 import { inTime, kindOf, LOAD_MS, ourFault } from './fault';
 import { canSend, sendMail } from './mail';
 import { LINK_MINUTES, resetMail } from './reset-mail';
@@ -21,12 +25,18 @@ function readSecret(): string {
 
 export const authSecret = readSecret();
 
+async function endKeysFor(userId: string) {
+  await db.delete(schema.apiToken).where(eq(schema.apiToken.user_id, userId));
+  await endAllAssistantAccess(userId);
+}
+
 export const auth = betterAuth({
   secret: authSecret,
   baseURL: process.env.BETTER_AUTH_URL,
   // Next.js reports 127.0.0.1 as localhost, so a local run would refuse the sign-up at the address the browser shows. Never on the live server.
   ...(isLocal && { trustedOrigins: ['http://localhost:*', 'http://127.0.0.1:*'] }),
   database: drizzleAdapter(db, { provider: 'pg', schema }),
+  plugins: assistantPlugins,
   emailAndPassword: {
     enabled: true, minPasswordLength: 8, resetPasswordTokenExpiresIn: LINK_MINUTES * 60,
     // Called by src/server/reset.ts only. The link of the library is not used: it would need a third open route.
@@ -34,7 +44,7 @@ export const auth = betterAuth({
     // Whoever knew the old password may hold a session, a key or another link. All of them end.
     revokeSessionsOnPasswordReset: true,
     onPasswordReset: async ({ user }) => {
-      await db.delete(schema.apiToken).where(eq(schema.apiToken.user_id, user.id));
+      await endKeysFor(user.id);
       await db.delete(schema.verification).where(eq(schema.verification.value, user.id));
     },
   },
@@ -49,14 +59,14 @@ export const auth = betterAuth({
       const { minPasswordLength, maxPasswordLength } = context.password.config;
       if (typeof token !== 'string' || typeof newPassword !== 'string' || newPassword.length < minPasswordLength || newPassword.length > maxPasswordLength) return;
       const found = await context.internalAdapter.findVerificationValue(`reset-password:${token}`);
-      if (found && found.expiresAt > new Date()) await db.delete(schema.apiToken).where(eq(schema.apiToken.user_id, found.value));
+      if (found && found.expiresAt > new Date()) await endKeysFor(found.value);
     }),
   },
   // The table keeps only a hash of the token in a link.
   verification: { storeIdentifier: 'hashed' },
   logger: { level: 'error', log: (_level, _text, ...rest) => console.error('Login service:', kindOf(rest.find((part) => part instanceof Error))) },
   // Otherwise the library prints the whole error, and with it the values of the query. serveAuth logs it instead.
-  onAPIError: { throw: true },
+  onAPIError: { throw: true, errorURL: `${assistantOrigin}${ASSISTANT_LOGIN}` },
   // In the database, because serverless instances do not share memory. Active in production builds.
   // "Who is logged in?" is asked on every page and has nothing to guess, so many people behind one address do not lock each other out.
   rateLimit: { storage: 'database', customRules: { '/get-session': false } },
@@ -72,12 +82,15 @@ const OPEN = ['/sign-up/email', '/sign-in/email', '/sign-out', '/get-session'].m
 /** The routes of the login library, with our log and an answer that carries the request id when we are at fault. */
 export async function serveAuth(request: Request): Promise<Response> {
   const { pathname } = new URL(request.url);
-  const isOpen = OPEN.includes(pathname) || (canSend() && request.method === 'POST' && pathname === '/api/auth/reset-password');
+  const oauth = isAssistantAuthRoute(request.method, pathname);
+  const isOpen = oauth || OPEN.includes(pathname) || (canSend() && request.method === 'POST' && pathname === '/api/auth/reset-password');
   if (!isOpen) return Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 });
   const where = `${request.method} ${pathname}`;
   let fault: ReturnType<typeof ourFault>;
   try {
-    const answer = await (request.method === 'GET' ? inTime(auth.handler(request), LOAD_MS) : auth.handler(request));
+    const prepared = oauth ? await prepareAssistantRequest(request, pathname) : request;
+    if (prepared instanceof Response) return prepared;
+    const answer = await (request.method === 'GET' ? inTime(auth.handler(prepared), LOAD_MS) : auth.handler(prepared));
     if (answer.status < 500) return answer;
     fault = ourFault(`${where}, status ${answer.status},`, undefined);
   } catch (error) {

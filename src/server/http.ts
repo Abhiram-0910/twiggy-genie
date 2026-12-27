@@ -53,6 +53,9 @@ function route(whoIs: (request: Request) => Promise<string | undefined>, nobody:
 }
 
 export const userRoute = (handler: Handler) => route(currentUser, 'Please log in.', handler);
+export const sessionRoute = (handler: Handler) => route(async (request) => (
+  (await auth.api.getSession({ headers: request.headers }))?.user.id
+), 'Please log in.', handler);
 /** For friends without an account. The handler gets the secret unchecked: the group service finds what it belongs to. */
 export const friendRoute = (handler: Handler) => route(async (request) => bearerOf(request), 'Open the link of the group order again.', handler);
 

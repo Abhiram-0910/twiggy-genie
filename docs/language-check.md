@@ -161,6 +161,8 @@ Hinglish has no page of its own: who chooses it hears and reads Genie in Hinglis
 | {total} is above {limit}, so I ask twice | {total}, {limit} से ज़्यादा है, इसलिए मैं दो बार पूछता हूँ | {total}, {limit} కంటే ఎక్కువ, కాబట్టి రెండుసార్లు అడుగుతాను |
 | Yes, order for {total} | हाँ, {total} में ऑर्डर करो | అవును, {total}కి ఆర్డర్ చేయి |
 | {passed} of {total} checks passed | {total} में से {passed} जाँच सही | {total}లో {passed} తనిఖీలు సరిపోయాయి |
+| All five checks passed | पाँचों जाँच सही हैं | ఐదు తనిఖీలు సరిపోయాయి |
+| New bill: {total} | नया बिल: {total} | కొత్త బిల్లు: {total} |
 | Checking the new bill | नया बिल जाँच रहा हूँ | కొత్త బిల్లు తనిఖీ చేస్తున్నాను |
 | Nothing is ordered yet. | अभी कुछ ऑर्डर नहीं हुआ। | ఇంకా ఏమీ ఆర్డర్ కాలేదు. |
 | Order it anyway? | फिर भी ऑर्डर करूँ? | అయినా ఆర్డర్ చేయనా? |

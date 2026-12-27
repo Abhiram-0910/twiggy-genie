@@ -59,6 +59,8 @@ export const hi = {
   '{total} is above {limit}, so I ask twice': '{total}, {limit} से ज़्यादा है, इसलिए मैं दो बार पूछता हूँ',
   'Yes, order for {total}': 'हाँ, {total} में ऑर्डर करो',
   '{passed} of {total} checks passed': '{total} में से {passed} जाँच सही',
+  'All five checks passed': 'पाँचों जाँच सही हैं',
+  'New bill: {total}': 'नया बिल: {total}',
   'Checking the new bill': 'नया बिल जाँच रहा हूँ',
   'Nothing is ordered yet.': 'अभी कुछ ऑर्डर नहीं हुआ।',
   'Order it anyway?': 'फिर भी ऑर्डर करूँ?',

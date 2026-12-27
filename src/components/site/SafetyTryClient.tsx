@@ -615,7 +615,7 @@ export function SafetyTryClient() {
                         <div className="docs-code-head">
                           <span className="soft">Call sent</span>
                         </div>
-                        <pre className="site-pre"><code>{st.sentCall}</code></pre>
+                        <pre className="site-pre" tabIndex={0}><code>{st.sentCall}</code></pre>
                       </div>
                     )}
                     {st.answerText && (
@@ -623,7 +623,7 @@ export function SafetyTryClient() {
                         <div className="docs-code-head">
                           <span className="soft">Real server answer</span>
                         </div>
-                        <pre className="site-pre"><code>{st.answerText}</code></pre>
+                        <pre className="site-pre" tabIndex={0}><code>{st.answerText}</code></pre>
                       </div>
                     )}
                   </div>

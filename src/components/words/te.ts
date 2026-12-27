@@ -61,6 +61,8 @@ export const te: Record<keyof typeof hi, string> = {
   '{total} is above {limit}, so I ask twice': '{total}, {limit} కంటే ఎక్కువ, కాబట్టి రెండుసార్లు అడుగుతాను',
   'Yes, order for {total}': 'అవును, {total}కి ఆర్డర్ చేయి',
   '{passed} of {total} checks passed': '{total}లో {passed} తనిఖీలు సరిపోయాయి',
+  'All five checks passed': 'ఐదు తనిఖీలు సరిపోయాయి',
+  'New bill: {total}': 'కొత్త బిల్లు: {total}',
   'Checking the new bill': 'కొత్త బిల్లు తనిఖీ చేస్తున్నాను',
   'Nothing is ordered yet.': 'ఇంకా ఏమీ ఆర్డర్ కాలేదు.',
   'Order it anyway?': 'అయినా ఆర్డర్ చేయనా?',

@@ -69,3 +69,8 @@
   .add:not(.in):hover { background: var(--sand); color: var(--ink); }
   .qty button:hover:not(:disabled) { background: var(--well-2); }
 }
+
+@media (forced-colors: active) {
+  .btn, .chip, .add, .qty button { border: 1px solid ButtonText; }
+  .live.ready, .btn.firm { border: 2px solid Highlight; }
+}

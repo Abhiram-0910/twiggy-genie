@@ -43,6 +43,9 @@ export function BillSheet({ bill, checking, asksAgain }: BillProps) {
 
   return (
     <div className={`part ${checking ? 'checking' : ''}`} data-asks={asksAgain} data-show-checks={showChecks || undefined}>
+      <p className="vh" role="status" aria-live="polite" aria-atomic="true">
+        {!checking ? t('New bill: {total}', { total: rupees(receipt.total) }) : ''}
+      </p>
       <div className="sheet-scroll" ref={scrollRef}>
         <h2>{receipt.restaurant.name}</h2>
         <p className="soft extra">{t('There in about {minutes} min', { minutes: receipt.delivery.eta_minutes })}{receipt.delivery.measured_to === 'city_middle' && <span className="far">{t(', measured to the middle of the city')}</span>}</p>

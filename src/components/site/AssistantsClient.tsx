@@ -409,7 +409,7 @@ export function AssistantsClient({
                             <span className="soft">Add via terminal</span>
                             <CopyButton text={claudeCodeCmd} label="Copy command" what="Claude Code add command" />
                           </div>
-                          <pre className="site-pre"><code>{claudeCodeCmd}</code></pre>
+                          <pre className="site-pre" tabIndex={0}><code>{claudeCodeCmd}</code></pre>
                         </div>
                         <p className="soft">
                           Run <code>claude mcp list</code> to verify Twiggy connects, or read the <Link href="/docs/claude-code">Claude Code docs page</Link>.
@@ -421,7 +421,7 @@ export function AssistantsClient({
                             <h4><code>.mcp.json</code> (optional project config)</h4>
                             <CopyButton text={claudeCodeJson} label="Copy config" what="Claude Code .mcp.json" />
                           </div>
-                          <pre className="site-pre"><code>{claudeCodeJson}</code></pre>
+                          <pre className="site-pre" tabIndex={0}><code>{claudeCodeJson}</code></pre>
                         </div>
                       </div>
                     </div>
@@ -452,7 +452,7 @@ export function AssistantsClient({
                             <h4><code>.cursor/mcp.json</code></h4>
                             <CopyButton text={cursorJson} label="Copy config" what="Cursor mcp.json" />
                           </div>
-                          <pre className="site-pre"><code>{cursorJson}</code></pre>
+                          <pre className="site-pre" tabIndex={0}><code>{cursorJson}</code></pre>
                         </div>
                       </div>
                     </div>
@@ -483,7 +483,7 @@ export function AssistantsClient({
                             <h4><code>.vscode/mcp.json</code></h4>
                             <CopyButton text={vscodeJson} label="Copy config" what="VS Code mcp.json" />
                           </div>
-                          <pre className="site-pre"><code>{vscodeJson}</code></pre>
+                          <pre className="site-pre" tabIndex={0}><code>{vscodeJson}</code></pre>
                         </div>
                       </div>
                     </div>
@@ -508,7 +508,7 @@ export function AssistantsClient({
                             <span className="soft">Or add via CLI</span>
                             <CopyButton text={geminiAddCmd} label="Copy command" what="Gemini CLI add command" />
                           </div>
-                          <pre className="site-pre"><code>{geminiAddCmd}</code></pre>
+                          <pre className="site-pre" tabIndex={0}><code>{geminiAddCmd}</code></pre>
                         </div>
                       </div>
                       <div className="site-card">
@@ -517,7 +517,7 @@ export function AssistantsClient({
                             <h4><code>~/.gemini/settings.json</code></h4>
                             <CopyButton text={geminiJson} label="Copy config" what="Gemini CLI settings.json" />
                           </div>
-                          <pre className="site-pre"><code>{geminiJson}</code></pre>
+                          <pre className="site-pre" tabIndex={0}><code>{geminiJson}</code></pre>
                         </div>
                       </div>
                     </div>
@@ -545,7 +545,7 @@ export function AssistantsClient({
                             <h4>CLI check</h4>
                             <CopyButton text={inspectorCmd} label="Copy command" what="MCP Inspector command" />
                           </div>
-                          <pre className="site-pre"><code>{inspectorCmd}</code></pre>
+                          <pre className="site-pre" tabIndex={0}><code>{inspectorCmd}</code></pre>
                         </div>
                       </div>
                     </div>
@@ -561,7 +561,7 @@ export function AssistantsClient({
                       <p className="soft">
                         Each client names the HTTP address field differently and keeps its config in a different place:
                       </p>
-                      <div className="docs-table-wrap">
+                      <div className="docs-table-wrap" tabIndex={0} role="region" aria-label="Client configuration fields">
                         <table className="site-table site-table-blocks" role="table">
                           <thead role="rowgroup">
                             <tr role="row">
@@ -660,7 +660,7 @@ export function AssistantsClient({
               Only clients actually run and verified by us carry a date; everything else stays &ldquo;not tried yet&rdquo;.
             </p>
           </div>
-          <div className="docs-table-wrap">
+          <div className="docs-table-wrap" tabIndex={0} role="region" aria-label="Clients tried by us">
             <table className="site-table site-table-blocks" role="table">
               <thead role="rowgroup">
                 <tr role="row">

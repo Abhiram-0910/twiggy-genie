@@ -84,7 +84,7 @@ export default function HowItWorksPage() {
           <div className="site-card">
             <h3>Order status simulator</h3>
             <p className="soft">Order progress is computed from <code>placed_at</code> and streamed over Server-Sent Events (<code>GET /api/orders/&#123;id&#125;/stream</code>).</p>
-            <div className="docs-table-wrap">
+            <div className="docs-table-wrap" tabIndex={0} role="region" aria-label="Order status stages">
               <table className="site-table">
                 <thead>
                   <tr><th scope="col">Stage</th><th scope="col">When</th><th scope="col">Cancel?</th></tr>

@@ -77,8 +77,11 @@ export function Talk({ view, voice }: TalkProps) {
     };
   }, [says, open, expanded, bare]);
 
+  const settledAnnouncement = chat.isBusy || cart.busy ? '' : (byHand && view.bill ? hand.says ?? '' : says);
+
   return (
     <section className={`view v-fit ${alone ? 'alone' : ''}`} data-expanded={expanded || undefined} data-clipped={clipped || undefined}>
+      <p className="vh" role="status" aria-live="polite" aria-atomic="true" lang={langOf(settledAnnouncement)}>{settledAnnouncement}</p>
       <div className="talk scroll" id="full-answer" ref={talkRef}>
         {open && turns.slice(0, -1).map((old) => <div className="past stack" key={old.id}><p className="me">{shownFor[old.asked] ?? old.asked}</p><p className="steps" lang={langOf(old.answer?.text ?? '')}>{old.answer?.text}</p></div>)}
         {turn && !byHand && (
@@ -91,7 +94,7 @@ export function Talk({ view, voice }: TalkProps) {
           </div>
         )}
         <div className="answer-row">
-          <p className="it" aria-live="polite" lang={langOf(says)}>{says || (chat.isBusy || cart.busy ? t('One moment.') : '')}</p>
+          <p className="it" lang={langOf(says)}>{says || (chat.isBusy || cart.busy ? t('One moment.') : '')}</p>
           {voice.hasOutput && !live.on && says && !chat.isBusy && (
             <button type="button" className="btn round" aria-label={t(voice.speakingId ? 'Stop reading' : 'Read it to me')} onClick={() => voice.toggleSpeaking(turn?.id ?? 'hand', says)}><Icon name={voice.speakingId ? 'stop' : 'sound'} /></button>
           )}

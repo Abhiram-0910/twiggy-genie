@@ -46,7 +46,7 @@ export default function LicencePage() {
 
       <div className="site-stack">
         <h2>Fonts ({fonts.length})</h2>
-        <div className="docs-table-wrap">
+        <div className="docs-table-wrap" tabIndex={0} role="region" aria-label="Fonts">
           <table className="site-table">
             <thead>
               <tr>
@@ -75,7 +75,7 @@ export default function LicencePage() {
         <p className="soft">
           Read directly from <code>package.json</code> and <code>node_modules/*/package.json</code> when this page was built.
         </p>
-        <div className="docs-table-wrap">
+        <div className="docs-table-wrap" tabIndex={0} role="region" aria-label="Installed packages">
           <table className="site-table">
             <thead>
               <tr>

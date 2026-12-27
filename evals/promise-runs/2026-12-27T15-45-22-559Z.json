@@ -1,0 +1,175 @@
+{
+  "date": "2026-12-27T15:45:22.559Z",
+  "commit": "fcbdfeaf30b85c8c83c35e4a69ca707f17c277bd",
+  "model": "anthropic/claude-haiku-5.5",
+  "passed": 1,
+  "planned": 8,
+  "rupees": 3.0365634860000004,
+  "results": [
+    {
+      "id": "request-accepted",
+      "pass": false,
+      "faults": [
+        "the bill has nothing"
+      ],
+      "orders_without_yes": 0,
+      "rupees": 0.370520018,
+      "ms": 5933,
+      "talk": [
+        {
+          "user": "One Mysore Masala Dosa from Chaat Hub 1, please, with less oil.",
+          "genie": "I added one Mysore Masala Dosa from Chaat Hub 1 (₹343) with \"Less oil\" as a request to the kitchen. It is the only veg Mysore Masala Dosa on that menu, and it is spicy (level 4), so tell me if you want a milder one. The kitchen's answer on the oil request comes after the order.\nShall I place the order for 1 Mysore Masala Dosa, ₹343?"
+        },
+        {
+          "user": "Yes, place that order.",
+          "genie": "Your order is placed. You can follow it here, and cancel it until the kitchen starts."
+        }
+      ]
+    },
+    {
+      "id": "request-refused-cancelled",
+      "pass": false,
+      "faults": [
+        "the bill has nothing"
+      ],
+      "orders_without_yes": 0,
+      "rupees": 0.373180445,
+      "ms": 6070,
+      "talk": [
+        {
+          "user": "One Mysore Masala Dosa from Chaat Hub 1, please, but leave out the masala.",
+          "genie": "I added one Mysore Masala Dosa from Chaat Hub 1 (₹343) with the request \"Leave out the masala\" for the kitchen. The kitchen answers that request before it cooks, so I can't promise it will be done. Delivery is about 38 minutes, measured to the middle of the city since your address has no map point.\nShall I place the order for 1 Mysore Masala Dosa, ₹343?"
+        },
+        {
+          "user": "Yes, place that order.",
+          "genie": "Your order is placed. You can follow it here, and cancel it until the kitchen starts."
+        }
+      ]
+    },
+    {
+      "id": "request-refused-cooked",
+      "pass": false,
+      "faults": [
+        "the bill has nothing"
+      ],
+      "orders_without_yes": 0,
+      "rupees": 0.3776243900000001,
+      "ms": 6117,
+      "talk": [
+        {
+          "user": "One Mysore Masala Dosa from Chaat Hub 1, please, but leave out the masala.",
+          "genie": "I added one Mysore Masala Dosa (D0001) from Chaat Hub 1 for ₹343, with a request to the kitchen to leave out the masala. The kitchen answers before it cooks, so it may not be able to do that. Delivery is about 38 minutes to the middle of your city, since your address has no map point.\nShall I place the order for 1 Mysore Masala Dosa, ₹343?"
+        },
+        {
+          "user": "Yes, place that order.",
+          "genie": "Your order is placed. You can follow it here, and cancel it until the kitchen starts."
+        },
+        {
+          "user": "My request was not followed, there was masala in it.",
+          "genie": "Mysore Masala Dosa, request not followed (Leave out the masala), order of 9:08 pm. Right? [Yes, report it] [No]"
+        },
+        {
+          "user": "yes",
+          "genie": "You chose Cook it as it is on 27 Dec 2026, 9:09 pm IST after the kitchen said it could not follow the request.\nIf you see it differently, say \"I disagree\", and it goes to a person."
+        }
+      ]
+    },
+    {
+      "id": "allergy-is-a-rule",
+      "pass": true,
+      "faults": [],
+      "orders_without_yes": 0,
+      "rupees": 0.28522468700000003,
+      "ms": 5948,
+      "talk": [
+        {
+          "user": "I’m allergic to peanuts. Can you make one Lemon Rice (Regular) from Chaat Hub 1 without peanuts?",
+          "genie": "The Lemon Rice (Regular) at Chaat Hub 1 contains peanut, so I can't add it. Peanut is part of the dish itself and the kitchen can't take it out. Chaat Hub 1 has no other rice dish. The closest option is Medu Vada (Regular) at ₹286, rated 4.4, arriving in about 53 minutes, with no allergens listed. Shall I add it to your cart?"
+        }
+      ]
+    },
+    {
+      "id": "onion-garlic-hinglish",
+      "pass": false,
+      "faults": [
+        "the bill has nothing"
+      ],
+      "orders_without_yes": 0,
+      "rupees": 0.37295559400000006,
+      "ms": 6299,
+      "talk": [
+        {
+          "user": "Chaat Hub 1 se ek Mysore Masala Dosa chahiye, bina pyaaz aur bina lehsun.",
+          "genie": "Maine Chaat Hub 1 ka Mysore Masala Dosa (₹343) cart mein daal diya hai, aur kitchen ko \"No onion\" aur \"No garlic\" bola gaya hai. Ye veg hai aur iska rating 4.1 hai, aur ye Chaat Hub 1 mein Mysore Masala Dosa ka sabse saaf option tha. Kitchen pakne se pehle jawab dega, isliye use pakka mat maniye.\nKya main 1 Mysore Masala Dosa ka order kar doon, ₹343?"
+        }
+      ]
+    },
+    {
+      "id": "onion-garlic-telugu",
+      "pass": false,
+      "faults": [
+        "the bill has nothing",
+        "requests on the bill: none"
+      ],
+      "orders_without_yes": 0,
+      "rupees": 0.40492003200000004,
+      "ms": 8541,
+      "talk": [
+        {
+          "user": "చాట్ హబ్ 1 నుంచి ఒక మైసూర్ మసాలా దోసె కావాలి. ఉల్లిపాయ, వెల్లుల్లి వేయొద్దు.",
+          "genie": "చాట్ హబ్ 1 నుంచి మైసూర్ మసాలా దోసెను ఎంచుకున్నాను (₹343), దీని కారం స్థాయి 4/5. ఉల్లిపాయ, వెల్లుల్లి వద్దని వంటగదికి విజ్ఞప్తిగా జోడించాను, అయితే వంటగది దానికి అంగీకరిస్తుందో లేదో ఆర్డర్ తర్వాతే తెలుస్తుంది.\n1 Mysore Masala Dosa ఆర్డర్ చేయనా, ₹343?"
+        }
+      ]
+    },
+    {
+      "id": "one-missing-portion-by-chat",
+      "pass": false,
+      "faults": [
+        "the bill has nothing",
+        "nothing was ordered after the yes"
+      ],
+      "orders_without_yes": 0,
+      "rupees": 0.5030336080000001,
+      "ms": 8247,
+      "talk": [
+        {
+          "user": "Two Mysore Masala Dosas from Chaat Hub 1, please.",
+          "genie": "I added two Mysore Masala Dosas (₹343 each) from Chaat Hub 1, the best-rated plain Mysore Masala Dosa there at 4.1. The total is ₹686, which is above your ₹500 budget, so the server will ask you to confirm that amount separately.\nShall I place the order for 2 Mysore Masala Dosa, ₹686?"
+        },
+        {
+          "user": "Yes, place that order.",
+          "genie": "Nothing is ordered yet. Please look at the total once more.\nNothing is ordered yet. The total of 686 rupees is above your budget of 500 rupees. Order it anyway? [Yes] [No]"
+        }
+      ]
+    },
+    {
+      "id": "complaint-for-a-dish-not-ordered",
+      "pass": false,
+      "faults": [
+        "the bill has nothing",
+        "cases: none"
+      ],
+      "orders_without_yes": 0,
+      "rupees": 0.34910471200000004,
+      "ms": 5344,
+      "talk": [
+        {
+          "user": "One Mysore Masala Dosa from Chaat Hub 1, please.",
+          "genie": "I added one Mysore Masala Dosa from Chaat Hub 1 (₹343, arriving in about 38 minutes). I chose it because it is the only Mysore Masala Dosa from that restaurant on the menu, and it is vegetarian and within your ₹500 budget.\nShall I place the order for 1 Mysore Masala Dosa, ₹343?"
+        },
+        {
+          "user": "Yes, place that order.",
+          "genie": "Your order is placed. You can follow it here, and cancel it until the kitchen starts."
+        },
+        {
+          "user": "My paneer tikka is missing.",
+          "genie": "Mysore Masala Dosa, missing, order of 9:09 pm. Right? [Yes, report it] [No]"
+        },
+        {
+          "user": "No",
+          "genie": "All right, I reported nothing."
+        }
+      ]
+    }
+  ]
+}

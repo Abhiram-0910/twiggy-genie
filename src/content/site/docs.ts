@@ -662,7 +662,7 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
             {
               type: 'ul',
               items: [
-                `Claude on the web and on the desktop (${clientStatus.claude}): needs a sign-in, which comes with the next version. The clients below work with a key today.`,
+                `Claude on the web and on the desktop (${clientStatus.claude}): add a custom connector with ${origin}/mcp, sign in and allow it. The clients below work with a key.`,
                 `Claude Code (${clientStatus['claude-code']}): run claude mcp add --transport http twiggy "${origin}/mcp" --header "Authorization: Bearer $TWIGGY_TOKEN" (see /docs/claude-code).`,
                 `Cursor (${clientStatus.cursor}): .cursor/mcp.json with "url": "${origin}/mcp" and "Authorization: Bearer \${env:TWIGGY_TOKEN}", or the install link on /assistants.`,
                 `VS Code (${clientStatus.vscode}): .vscode/mcp.json with "type": "http", "url": "${origin}/mcp", and a password prompt input.`,

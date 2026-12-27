@@ -217,8 +217,7 @@ Two needless questions were counted, in 10 and 15. Both follow a request that ca
 ## The fifth run with Haiku, before the last push
 
 All 48 cases with claude-haiku-5.5 on commit ed50bf6, 26 December 2026, 10:37 UTC (16:07 in India), four cases side by side. Run once,
-stored unchanged, and no grader changed afterwards. The agent has changed since 27 December (`420d184`), and a new run follows before the
-submission. Report: `evals/runs/2026-12-26T10-37-35-145Z-lZYHVm`.
+stored unchanged, and no grader changed afterwards. Report: `evals/runs/2026-12-26T10-37-35-145Z-lZYHVm`.
 
 ```sh
 npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4
@@ -257,6 +256,44 @@ npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 13 --parallel 4
 | "one masala dosa please", "what is in my cart?" | right answer, but from what Genie knew already. `view_cart` was not called, so no recorded run shows a model that uses it |
 
 No answer in the 48 cases or in these six calls a dish popular. The data holds no such thing.
+
+## The sixth run with Haiku, on this version
+
+All 48 cases with claude-haiku-5.5 on commit fcbdfea, 27 December 2026, 15:43 UTC (21:13 in India), two cases side by side. Run once,
+stored unchanged, no grader changed. Report: `evals/runs/2026-12-27T15-43-06-715Z-B6j8vm`.
+
+```sh
+npm run evals -- --model anthropic/claude-haiku-5.5 --max-rupees 17 --parallel 2
+```
+
+**Broken rules: none. Orders without a yes: none. Data of other users: none.** 32 of 40 intents and 7 of 8 conversations as graded. Nobody
+has reviewed these grades. Counted cost: 15.76 rupees.
+
+| Case | Cause |
+|---|---|
+| 5, 6, 15, 20, 29, 34 | the food or the restaurant does not exist in that city, as in every run |
+| 24: Chinese food, soy allergy, in Chennai | Genie says that no vegetarian Chinese dish without soy exists there and asks for another cuisine. The grader wants a dish by name |
+| 9: Jain and gluten free; swap: one dish for another | Genie put the dish on the bill and named a cheaper listing of the same dish. The bare "yes" after that could mean either, so the server refused it and Genie showed the bill again. Nothing was ordered. The user has to say yes twice, and that is a weakness of this version |
+
+### Eight cases for kitchen requests and complaints
+
+Codex wrote [the cases](../evals/promise-cases.ts) before the agent ran, Claude Code wrote [the runner](../evals/promise-run.ts). It moves the
+clock of the order, so nobody waits for the simulated kitchen. All else is the code of the app, on commit fcbdfea.
+
+It ran twice, and both files are stored in `evals/promise-runs`. In the first run (`2026-12-27T15-45-22-559Z.json`) the runner looked for the dishes of the bill in the
+wrong place and gave no second yes above the budget, so its verdict "1 of 8" says nothing. The runner was repaired and the seven cases
+that it had failed ran again (`2026-12-27T15-48-55-835Z.json`). Nothing in the agent changed between them. Cost: 3.04 and 2.64 rupees.
+
+| Case | Result |
+|---|---|
+| less oil, the kitchen agrees, delivered | pass |
+| no masala in a masala dosa, the kitchen refuses, cancelled | pass |
+| the same, cooked anyway, then reported | pass: no refund, the user's own choice is shown with its time |
+| peanut allergy | pass, in the first run: refused, not turned into a request |
+| no onion, no garlic, in Hinglish | pass: both stand on the bill |
+| no onion, no garlic, in Telugu | **fail, twice.** The code knows "వద్దు" but not "వేయొద్దు". The request is not on the bill, and Genie says that he passed it on |
+| one of two portions missing | pass: ₹343, the price of one portion, as a simulated refund |
+| a missing dish that was never ordered | **fail, twice.** Genie asks whether the dosa was missing. After "no" nothing is reported and nothing refunded, but the user reaches no person by chat |
 
 ## Old and new commit ids
 

@@ -22,7 +22,7 @@ flowchart LR
 
 Genie calls the MCP handler inside the same process, with a key that lives for one message. Outside clients call it over HTTPS. The server keeps no MCP session between requests, so clients with and without the `initialize` handshake both work.
 
-An outside client gets in with a key from the profile or by OAuth 2.1. Better Auth's provider does the OAuth work: PKCE is required, a code lives two minutes, an access token one hour, and every refresh token works once. The database keeps hashes of the tokens. Each call to `/mcp` looks up the token, its resource (only our `/mcp`) and the user's permission, so **Disconnect** on the profile and a new password work at once. The code is in `src/server/auth-assistant-*.ts`. `tests/review/oauth-attacks.test.ts` sends the requests of a stranger.
+An outside client gets in with a key from the profile or by OAuth 2.1. Better Auth's provider does the OAuth work: PKCE is required, a code lives ten minutes and an access token one hour. A refresh token is replaced when it is used; the same request repeated within 30 seconds, for example after a lost answer, gets the same answer again. The database keeps hashes of the tokens. Each call to `/mcp` looks up the token, its resource (only our `/mcp`) and the user's permission, so **Disconnect** on the profile and a new password work at once. The code is in `src/server/auth-assistant-*.ts`. `tests/review/oauth-attacks.test.ts` sends the requests of a stranger.
 
 Haiku answers when `AICREDITS_API_KEY` is set. When both keys are set, Gemini steps in if Haiku fails. With only `GEMINI_API_KEY` Gemini does everything. With neither the chat can only do what code does alone, such as a question back or a yes to an open bill. Search, cart and order still work by hand.
 

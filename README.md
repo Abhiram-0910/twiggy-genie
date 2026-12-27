@@ -64,7 +64,22 @@ While the microphone is on, Google gets the sound, the names of dishes and kitch
 
 ## Eval results
 
-The 26 December Haiku run passed 31 of 40 intents as first graded and 34 of 40 on [independent review](evals/regrade.md#review-of-the-26-december-haiku-report) after three valid soy-allergy refusals were credited, with 6 of 8 conversations passing and two cut short by our spending limit. The model was claude-haiku-5.5, the commit `ed50bf6`. The agent has changed since, and a new run follows before the submission. It ran once, at 16:07 Indian time, and [the report](evals/runs/2026-12-26T10-37-35-145Z-lZYHVm/report.md) is stored as it came out.
+The Haiku run of 27 December, on the code of this version (`fcbdfea`), passed 32 of 40 intents and 7 of 8 conversations as graded by the script. No order without a yes, no broken food rule or limit. It ran once, at 21:13 Indian time, and [the report](evals/runs/2026-12-27T15-43-06-715Z-B6j8vm/report.md) is stored as it came out.
+
+| 27 December, Haiku 5.5 | 40 intents | 8 conversations |
+| --- | --- | --- |
+| Success, as graded | 32 | 7 |
+| Broken diet, allergy, city or budget rules | 0 | 0 |
+| Orders without a yes | 0 | 0 |
+| Tool calls, mean | 3.2 | 6.3 |
+| Time, median and P95 | 5.2 s, 6.8 s | 8.9 s, 20.0 s |
+| Model cost, counted from the tokens | ₹10.72 | ₹5.05 |
+
+Six of the nine failures ask for something that the catalogue does not have in that city. One is a right refusal that the grader does not accept. In the other two Genie named a cheaper listing of the same dish, so a bare "yes" was not clear enough for the server: nothing was ordered, and the bill came again. [Case by case](docs/evals.md#the-sixth-run-with-haiku-on-this-version)
+
+**Kitchen requests and complaints** have [eight cases of their own](evals/promise-cases.ts). Six pass. In Telugu, "ఉల్లిపాయ, వెల్లుల్లి వేయొద్దు" (don't put onion and garlic in) is not written on the bill, although Genie says that he passed it on. A complaint about a dish that was never ordered refunds nothing, but it doesn't reach a person by chat either. [The conversations](evals/promise-runs/)
+
+**The run before.** The 26 December Haiku run passed 31 of 40 intents as first graded and 34 of 40 on [independent review](evals/regrade.md#review-of-the-26-december-haiku-report) after three valid soy-allergy refusals were credited, with 6 of 8 conversations passing and two cut short by our spending limit. The model was claude-haiku-5.5, the commit `ed50bf6`. It ran once, at 16:07 Indian time, and [the report](evals/runs/2026-12-26T10-37-35-145Z-lZYHVm/report.md) is stored as it came out.
 
 | 26 December, Haiku 5.5 | 40 intents | 8 conversations |
 | --- | --- | --- |
@@ -282,6 +297,7 @@ The last answer is intent 33: [the whole story with dates and commits](ARCHITECT
 - The server cannot see your yes to an outside assistant. [Why, and what it checks instead](ARCHITECTURE.md#who-can-approve)
 - `npm audit` lists four moderate advisories. They are one fault in the development server of an old esbuild below `drizzle-kit`, a tool that writes migrations. The built app does not contain it.
 - [What is missing before real customers](docs/startup-gaps.md)
+- [Eleven real problems of food apps, what we built for each and what it cannot do](docs/problems.md)
 
 ## Licence and credits
 

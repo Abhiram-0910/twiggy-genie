@@ -49,6 +49,9 @@ The model reads the wish and picks a dish. The following is plain code, with tes
 - **Confirmation.** Code writes the question, with the dishes and the total: "Shall I place the order for 1 Mysore Masala Dosa (Regular), ₹272?". If the model asks something else, or you or the model name a number or a sum that is not on the bill, your next yes orders nothing.
 - **The order.** The id of a bill works once, for ten minutes, for one user and one state of the cart.
 - **Which order to cancel.** Code cancels at once only when it knows every word: "cancel my order" with one open, or with the kitchen or the dish of exactly one. One word more, and it asks with kitchen and total as buttons. The model has no say in it.
+- **Requests to the kitchen.** "No onion", "less oil" or "gravy separate" is written at its dish and frozen on the bill, by code. With two dishes and none named, Genie asks which one. The kitchen answers after your yes and before it cooks. In this demo a simulated kitchen does that, by one rule: what stands in the name of the dish cannot be left out, everything else can be done. When it can't, nothing is cooked until you choose: as it is, or cancel. After five minutes without an answer the order is cancelled.
+- **An allergy is never a request.** "Without peanuts, I'm allergic" stays a rule: a dish that lists peanut is refused, whatever the kitchen could do. A request lifts no rule and turns no check green.
+- **Told without being asked.** A bill says when the same kitchen lists the same dish for less, and until when you can cancel at no cost. A search says why a dish is first. A kitchen whose name promises a food that its menu does not have says so. All four come from the data, by code.
 - **Quantity and substitutes.** Genie cannot lower a number to save money, and a dish that takes the place of another gets its number. He cannot swap a dish that you may not have for another before you agree, and then only for the one he offered.
 
 ## Voice

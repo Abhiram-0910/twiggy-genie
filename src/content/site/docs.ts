@@ -250,7 +250,7 @@ const TOOL_GUIDE: Record<ToolName, {
       'DIET_CONFLICT', 'ALLERGEN_CONFLICT', 'RESTAURANT_CLOSED', 'OUT_OF_AREA',
       'OTHER_RESTAURANT_IN_CART', 'OVER_LIMIT', 'TEMPORARY_ERROR',
     ],
-    changes: 'Creates or increments the dish row in `cart_item`, persists any stricter `diet`, `exclude_allergens`, or `max_price` in `cart.asked_for`, increments `cart.version` (invalidating older confirmations), and clears prior items first if `replace_cart` is true.',
+    changes: 'Creates or increments the dish row in `cart_item` with its optional `kitchen_requests`, persists any stricter `diet`, `exclude_allergens`, or `max_price` in `cart.asked_for`, increments `cart.version` (invalidating older confirmations), and clears prior items first if `replace_cart` is true.',
   },
   update_cart_item: {
     devSummary: 'Updates the quantity of a dish already in the cart (or removes the row when quantity is 0) and bumps the cart version.',
@@ -259,8 +259,8 @@ const TOOL_GUIDE: Record<ToolName, {
       'Make it two portions.',
       'Remove the dosa from my cart.',
     ],
-    errors: ['INVALID_INPUT', 'UNAUTHENTICATED', 'NOT_FOUND', 'OVER_LIMIT', 'TEMPORARY_ERROR'],
-    changes: 'Updates quantity in `cart_item` (or deletes the row when `quantity` is `0`), increments `cart.version` (invalidating open confirmations), and clears `cart.asked_for` food rules and limits when the cart becomes empty while preserving any unanswered safety question (`open`) until answered.',
+    errors: ['INVALID_INPUT', 'UNAUTHENTICATED', 'NOT_FOUND', 'DIET_CONFLICT', 'ALLERGEN_CONFLICT', 'OVER_LIMIT', 'TEMPORARY_ERROR'],
+    changes: 'Updates quantity and `kitchen_requests` in `cart_item` (or deletes the row when `quantity` is `0`), increments `cart.version` (invalidating open confirmations), and clears `cart.asked_for` food rules and limits when the cart becomes empty while preserving any unanswered safety question (`open`) until answered.',
   },
   view_cart: {
     devSummary: 'Returns the user’s current cart, restaurant card, line items, total in rupees, and active conversation rules.',
@@ -309,7 +309,7 @@ const TOOL_GUIDE: Record<ToolName, {
       'Mera order kab tak aayega?',
     ],
     errors: ['INVALID_INPUT', 'UNAUTHENTICATED', 'NOT_FOUND', 'TEMPORARY_ERROR'],
-    changes: 'Read-only. Derives the current simulator stage from `placed_at` and `cancelled_at` without mutating any row.',
+    changes: 'Read-only. Derives the current simulator stage from `placed_at`, `cancelled_at` and the answers of the kitchen without mutating any row. An order with `kitchen_requests` also returns `waiting_for` and `waiting_until`; `help_url` leads the user to this order on the web.',
   },
   cancel_order: {
     devSummary: 'Cancels an order while its simulated stage is PLACED or ACCEPTED, recording cancelled_at and returning the updated status history.',
@@ -825,6 +825,10 @@ export function getDocs(origin = DEFAULT_DOCS_ORIGIN): DocPage[] {
             {
               type: 'p',
               text: 'Foods the data does not label (such as fish, sesame, mustard, onion, or garlic) are stored in unlabelled_allergies. Twiggy never claims a dish is safe for them and prints "<Food>: not labelled" in not_known. In web chat, Genie asks once before adding anything when an unlabelled allergy is named.',
+            },
+            {
+              type: 'p',
+              text: 'A dislike is something else. "No onion" without a word about an allergy goes into kitchen_requests of that dish, and the kitchen answers before it cooks. An allergy sent as a request is refused with ALLERGEN_CONFLICT: it belongs in exclude_allergens.',
             },
           ],
         },

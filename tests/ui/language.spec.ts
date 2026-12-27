@@ -75,18 +75,18 @@ for (const [width, height] of [[1536, 775], [390, 844], [844, 390], [320, 568]] 
   });
 }
 
-/** Latin words that are left on the page, without the names and values of the data and without what the model and the user wrote. */
+/** Latin words that are left on the page, without the names and values of the data and without what the model and the user wrote, on the page or in the line for screen readers (D381). */
 const english = (page: Page, names: string[]) => page.evaluate((known) => {
   const left: string[] = [];
   const walk = document.createTreeWalker(document.querySelector('.app')!, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {
     const el = walk.currentNode.parentElement!;
-    if (el.closest('.it, .me, .steps p, option, svg, [aria-hidden=true]')) continue;
+    if (el.closest('.it, .vh[role=status], .me, .steps p, option, svg, [aria-hidden=true]')) continue;
     const text = known.reduce((rest, name) => rest.replaceAll(name, ' '), walk.currentNode.textContent!).replace(/ord_\S+|\d+:\d+\s?[ap]m/gi, ' ');
     if (/[A-Za-z]{2,}/.test(text)) left.push(text.trim());
   }
   return [...new Set(left)];
-}, [...names, 'Twiggy', 'Genie', 'Google', 'MCP']);
+}, [...names, 'Twiggy', 'Genie', 'Google', 'MCP', 'Claude', 'API key']);
 
 for (const language of ['hi', 'te'] as const) {
   test(`${language}: the order page, the bill and the placed order. Total, five checks and yes are in view at all three sizes`, async ({ page }) => {

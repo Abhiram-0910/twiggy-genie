@@ -28,7 +28,7 @@ export default function HomePage() {
           <div className="site-band-head">
             <h2 id="assistants-section">Use Twiggy in your own assistant</h2>
             <p className="soft">
-              Connect Claude or another MCP assistant to <code>/mcp</code> and order with your saved diet, allergies, and confirmation checks enforced on our server.
+              Connect Claude, ChatGPT, or another MCP assistant to <code>/mcp</code>&mdash;sign in with Twiggy and press Allow, or use a key in CLI and editor tools&mdash;with your diet, allergies, and confirmation checks enforced on our server.
             </p>
           </div>
           <McpAddressBar defaultOrigin="https://twiggy-genie-abhiram.vercel.app" />
@@ -40,7 +40,7 @@ export default function HomePage() {
                 <path d="M13 22h10M13 28h7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
               </svg>
               <h3>1. Copy the address</h3>
-              <p className="soft">Copy the <code>/mcp</code> address above. It stays the same across Claude, Cursor, VS Code, and Gemini CLI.</p>
+              <p className="soft">Copy the <code>/mcp</code> address above. Clients that support sign-in need only this address; keys stay available for Cursor and Gemini CLI.</p>
             </div>
             <div className="site-card">
               <svg className="step-art" viewBox="0 0 48 48" fill="none" aria-hidden="true">
@@ -49,8 +49,8 @@ export default function HomePage() {
                 <circle cx="24" cy="21" r="4" stroke="#ff8a1f" strokeWidth="2.2" />
                 <path d="M28 21h5" stroke="#ff8a1f" strokeWidth="2.2" strokeLinecap="round" />
               </svg>
-              <h3>2. Connect and sign in</h3>
-              <p className="soft">Add Twiggy as a custom connector in Claude, sign in once, and allow access to your rules and cart.</p>
+              <h3>2. Sign in and allow</h3>
+              <p className="soft">Paste <code>/mcp</code> in Claude or ChatGPT, log in to Twiggy, and press Allow. You can end any connection from Profile at any time.</p>
             </div>
             <div className="site-card">
               <svg className="step-art" viewBox="0 0 48 48" fill="none" aria-hidden="true">

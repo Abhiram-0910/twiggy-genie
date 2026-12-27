@@ -240,11 +240,11 @@ html:has(> .site), body.site { overflow-x: clip; }
   .site-table-blocks thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .site-table-blocks tr { padding: .9rem 1rem; border-bottom: 1px solid var(--edge); }
   .site-table-blocks tr:last-child { border-bottom: 0; }
-  .site-table-blocks td { padding: 0; border: 0; }
+  .site-table-blocks td { padding: 0; border: 0; overflow-wrap: anywhere; }
   .site-table-blocks td:first-child { font-weight: 700; }
   .site-table-blocks td[data-label] { margin-top: .4rem; }
   .site-table-blocks td[data-label]::before { content: attr(data-label) ": "; color: var(--ash); }
-  .site-table-blocks code { overflow-wrap: normal; }
+  .site-table-blocks code { overflow-wrap: anywhere; }
   .site-details-body { padding: 0 .75rem 1rem; padding-top: .85rem; }
   .site-details-body .site-card { padding: 1rem; }
 }

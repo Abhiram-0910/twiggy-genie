@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import type { Language } from '@/agent/language';
 import { CITIES } from '@/contract';
+import { caseWords } from '@/agent/case-words';
 import { profileWords } from '@/agent/profile-words';
 import { foodIn, LANGUAGES, sentencesIn } from '@/agent/sentences';
 import { hi } from '@/components/words/hi';
@@ -22,6 +23,7 @@ function genie(language: Language): Record<string, string> {
   const say = sentencesIn(language);
   const voice = spokenIn(language);
   const own = profileWords(language);
+  const report = caseWords(language);
   const [food, two] = [foodIn('peanut', language), foodIn('dairy', language)];
   return {
     ...Object.fromEntries(FOODS.map((name) => [`food ${name}`, foodIn(name, language)])),
@@ -40,6 +42,10 @@ function genie(language: Language): Record<string, string> {
     'request: for which dish': asked(say.which_dish(['No onion'], ['Masala Dosa', 'Rava Upma'])), 'request: written down': say.asked_kitchen(['No onion', 'Less oil']),
     'request: the kitchen says no': asked(say.cannot([{ text: 'No masala', dish: 'Masala Dosa', without: 'masala' }])), 'request: cook it anyway': say.cooks, 'request: two orders wait': say.tap_order,
     'cheaper dish: which one': asked(say.which_cheaper(['Masala Dosa', 'Rava Upma'])), 'cheaper dish: swapped': say.swapped('Masala Dosa', 212, 272),
+    'report: somebody is unwell': report.ill,
+    ...Object.fromEntries(Object.entries(report.kinds).map(([kind, text]) => [`report: ${kind}`, `${report.confirm('Masala Dosa', text, '1:20 pm')} [${report.yes_no.join('] [')}]`])),
+    'report: the whole order': report.order_of, ...Object.fromEntries(Object.entries(report.ask).map(([what, text]) => [`report: which ${what}`, text])),
+    'report: not made': report.not_filed, 'report: behind the decision': report.disagree,
     'none cancelled': say.kept, 'new limit': say.limit_set(600, 300),
     ...Object.fromEntries(Object.entries(say.refused).map(([code, text]) => [`refused ${code}`, text])),
     ...Object.fromEntries(Object.entries(say.errors).map(([code, text]) => [`error ${code}`, text])),
@@ -54,7 +60,7 @@ export function languageCheck(): string {
     'Written by `npx tsx scripts/language-check.ts` from the code, so do not edit it by hand. Correct a sentence in the file named above its table, then run the script again.', '',
     '**The owner read the Hindi and Telugu sentences of version `063a081` on 27 December 2026. Nobody has read the ones that came later.** The first part of each table is about allergens, diet, money and the yes. Please read that part first: a wrong word there can cost somebody money or health.', '',
     '`{total}`, `{foods}` and the like stand for values. They must stay as they are. Names of dishes and restaurants, prices and numbers stay as the data has them.', '',
-    '## What Genie says (src/agent/sentences.ts, src/agent/profile-words.ts, src/voice/sentences.ts)', '',
+    '## What Genie says (src/agent/sentences.ts, src/agent/profile-words.ts, src/agent/case-words.ts, src/voice/sentences.ts)', '',
     'An empty cell under English means that English takes the sentence of the server, which names the dish and the numbers. Shown with an example bill.', '',
     row('Where', 'English', 'Hinglish', 'Hindi', 'Telugu'), row('---', '---', '---', '---', '---'),
     ...keys.map((key) => row(key, ...LANGUAGES.map((language) => all[language][key] ?? ''))), '',

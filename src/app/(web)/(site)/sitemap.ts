@@ -11,6 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/group',
     '/how-it-works',
     '/safety',
+    '/safety/try',
     '/assistants',
     '/evals',
     '/status',

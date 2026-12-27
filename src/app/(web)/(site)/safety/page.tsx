@@ -23,6 +23,9 @@ export default function SafetyPage() {
           <p className="site-lead">
             Recognized food rules, the seven dataset allergen labels, order limits, and stripped restaurant fields are checked in server code rather than left to a model prompt.
           </p>
+          <div className="site-actions">
+            <Link className="btn firm" href="/safety/try">Try to break it</Link>
+          </div>
         </div>
       </section>
 
@@ -92,6 +95,9 @@ export default function SafetyPage() {
             <p className="soft">
               Our black-box and unit suites test allergen conflicts, diet strictness, 8 injected restaurant descriptions, cross-user cart isolation, expired confirmations, and concurrent double-order races.
             </p>
+            <div className="site-actions">
+              <Link className="btn firm" href="/safety/try">Run live attacks in browser</Link>
+            </div>
           </div>
         </div>
       </section>

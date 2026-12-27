@@ -37,6 +37,10 @@ export default function HomePage() {
                 </li>
               ))}
             </ol>
+            <div className="site-actions">
+              <Link className="btn" href="/safety/try">Try to break it</Link>
+              <Link className="btn" href="/safety">Safety in code</Link>
+            </div>
           </div>
 
           <div className="paper site-bill" aria-label="Real preview receipt from the dataset">

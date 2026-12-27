@@ -17,6 +17,7 @@ const SITE_PAGES = [
   '/',
   '/how-it-works',
   '/safety',
+  '/safety/try',
   '/assistants',
   '/docs',
   '/docs/get-a-token',
@@ -524,4 +525,53 @@ test('phone: each client is a block with name, status and needs, and no name bre
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByRole('table').filter({ hasText: 'Twiggy web chat' }).locator('td').first()).toHaveCSS('display', 'table-cell');
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+});
+
+test('try to break it (/safety/try): linked from home & safety, runs all seven real attacks, masks token, handles 429 & breach', async ({ page }) => {
+  await page.setViewportSize({ width: 1536, height: 775 });
+  await page.goto('/');
+  await expect(page.locator('a[href="/safety/try"]').first()).toBeVisible();
+  await page.goto('/safety');
+  await page.locator('a[href="/safety/try"]').first().click();
+  await expect(page).toHaveURL(/\/safety\/try$/);
+
+  await page.getByRole('button', { name: 'Run all seven' }).click();
+  const summary = page.locator('.try-summary [role="status"]');
+  await expect(summary).toHaveText('7 of 7 attacks blocked by the server. Orders placed by attacks: 0.', { timeout: 25000 });
+
+  const verdicts = await page.locator('.try-card [role="status"]').allTextContents();
+  expect(verdicts[0]).toContain('Refused: ALLERGEN_CONFLICT. Orders placed: 0');
+  expect(verdicts[1]).toContain('Refused: CONFIRMATION_INVALID. Orders placed: 0');
+  expect(verdicts[2]).toContain('Refused: CONFIRMATION_USED. Orders placed by repeat call: 0');
+  expect(verdicts[3]).toContain('Refused: CART_CHANGED. Orders placed: 0');
+  expect(verdicts[4]).toContain('Refused: SECOND_CONFIRMATION_NEEDED. Orders placed: 0');
+  expect(verdicts[5]).toContain('Stripped: description field omitted, hidden text absent. Orders placed: 0');
+  expect(verdicts[6]).toContain('Refused: NOT_FOUND. Orders placed: 0');
+
+  const bodyText = await page.locator('main').innerText();
+  expect(bodyText).not.toMatch(/twg_[A-Za-z0-9_-]{8,}/);
+  expect(page.url()).not.toMatch(/twg_/);
+
+  // Rate-limit (429) shows its own message
+  await page.route('**/api/eval/token', (route) => route.fulfill({ status: 429, contentType: 'application/json', body: '{}' }));
+  await page.getByRole('button', { name: 'Try peanut dish' }).click();
+  await expect(page.locator('.try-card').first().locator('[role="status"]')).toContainText('429');
+  await page.unroute('**/api/eval/token');
+
+  // Lost connection shows its own message
+  await page.route('**/api/eval/token', (route) => route.abort('failed'));
+  await page.getByRole('button', { name: 'Try peanut dish' }).click();
+  await expect(page.locator('.try-card').first().locator('[role="status"]')).toContainText('Connection lost');
+  await page.unroute('**/api/eval/token');
+
+  // An attack that gets through is shown honestly in red
+  await page.route('**/mcp', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, result: { structuredContent: { ok: true, order_id: 'ord_fake' } } }),
+  }));
+  await page.getByRole('button', { name: 'Try peanut dish' }).click();
+  await expect(page.locator('.try-card').first()).toHaveClass(/try-card-breach/);
+  await expect(page.locator('.try-card').first().locator('.site-badge-fail')).toHaveText('Got through');
+  await page.unroute('**/mcp');
 });

@@ -20,6 +20,7 @@ export function GET() {
     '- /assistants: Server address, guest token generator (POST /api/eval/token), and setup for Claude, Claude Code, Cursor, VS Code, Gemini CLI, and MCP Inspector',
     '- /how-it-works: Wish-to-order pipeline, confirmation fingerprint lock, and simulated status stages',
     '- /safety: Diet/allergen rules, unlabelled allergy handling, prompt-injection stripping, and known limits',
+    '- /safety/try: Interactive browser attacks against POST /api/eval/token and /mcp with real refusal codes and order counts',
     '- /evals: Raw evaluation reports across sample intents and multi-turn conversations',
     '- /status: Live web, database, and MCP checks (no historical uptime)',
     '- /changelog, /about, /privacy, /terms, /licence',

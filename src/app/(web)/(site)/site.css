@@ -201,6 +201,25 @@ html:has(> .site), body.site { overflow-x: clip; }
   background: var(--night-2); color: var(--alert-night); font-size: .875rem; font-weight: 650; border: 1px solid var(--edge);
 }
 .site-badge-ok { color: var(--leaf-night); }
+.site-badge-fail { color: #ff8e7a; border-color: #ff8e7a66; background: #3b1c18; }
+
+/* Try to break it (/safety/try) */
+.try-summary {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
+  background: var(--night-1); border: 1px solid var(--edge); border-radius: var(--r-card); padding: 1.25rem 1.4rem;
+}
+.try-summary-breach { border-color: #ff8e7a88; background: #2d1714; }
+.try-grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.try-card { gap: .85rem; }
+.try-card-breach { border-color: #ff8e7a88; background: #281512; }
+.try-verdict { font-weight: 700; font-size: 1rem; color: var(--chalk); }
+.try-verdict-ok { color: var(--leaf-night); }
+.try-verdict-fail { color: #ff8e7a; }
+.try-verdict-warn { color: var(--alert-night); }
+.try-io { display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 56rem) {
+  .try-io { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* Tables */
 .docs-table-wrap { overflow-x: auto; border: 1px solid var(--edge); border-radius: 1rem; background: var(--night-1); max-width: 100%; min-width: 0; scrollbar-width: thin; scrollbar-color: var(--night-3) transparent; }

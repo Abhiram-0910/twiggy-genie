@@ -20,7 +20,7 @@ describe('what a message reports about food that came', () => {
   ])('"%s" reports nothing', (message) => expect(readComplaint(message)).toBeNull());
 
   it.each(['I feel sick after eating it', "I'm having an allergic reaction", 'my throat is swelling', 'I vomited', "I can't breathe", 'ulti ho rahi hai', 'tabiyat kharab ho gayi', 'उल्टी हो रही है', 'खाने के बाद तबीयत खराब हो गई', 'వాంతులు అవుతున్నాయి', 'ఊపిరి ఆడటం లేదు'])('"%s" is about health', (message) => expect(feelsIll(message)).toBe(true));
-  it.each(['no onion, it gives me a rash', 'I am allergic to peanuts', 'paneer makes me ill', 'I am sick of dosa', 'pyaaz se allergy hai', 'something light'])('"%s" is a wish, not an emergency', (message) => expect(feelsIll(message)).toBe(false));
+  it.each(['వెన్న నోట్లో పడితే నాకు ఊపిరి ఆడదు.', 'జీడిపప్పు తింటే ఊపిరి ఆడదు.', "if I eat cashews I can't breathe", "whenever I have milk I can't breathe", "I can't breathe when I eat nuts", 'moongfali khane se saans nahi aati', 'मूंगफली खाने से सांस नहीं आती', 'दूध पीता हूँ तो सांस नहीं आती', 'no onion, it gives me a rash', 'I am allergic to peanuts', 'paneer makes me ill', 'I am sick of dosa', 'pyaaz se allergy hai', 'something light'])('"%s" is a wish, not an emergency', (message) => expect(feelsIll(message)).toBe(false));
 });
 
 const order = (id: string, dishes: [string, number][], over: object = {}) => ({

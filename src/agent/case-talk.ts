@@ -6,6 +6,7 @@ import { isClearNo, isClearYes } from './clear-yes';
 import { chosenOption, complete, disagrees, feelsIll, type NextStep, placeReport, readComplaint, type Report, reportable, type Rules } from './complaint';
 import type { Language } from './language';
 import { plain } from './plain';
+import { tagAll } from './requests';
 import { refusalIn } from './sentences';
 import { speaksOfCancelling } from './which-order';
 
@@ -59,7 +60,8 @@ export async function talkOfCase({ userId, message, texts, report, case_id, lang
     if (plain(message) === plain(words.yes_no[1]) || texts.every(isClearNo)) return says(words.not_filed);
   }
   if (!found) return null;
-  if (!orders.length) return ill ? says(words.ill) : null;
+  // Nothing has come, and a food is named: that can be an allergy, and only the way of the food rules may read it.
+  if (!orders.length) return ill && !texts.some((text) => tagAll(text).includes('@')) ? says(words.ill) : null;
   const step = placeReport(found, message, orders, rules, ill);
   return next(step, 'ready' in step ? step.ready : { kind: found.kind === 'inside' ? 'other' : found.kind === 'ignored' ? 'request_not_followed' : found.kind, words: message.slice(0, 500), ...(ill && { ill }) });
 }

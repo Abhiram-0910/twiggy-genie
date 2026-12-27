@@ -18,7 +18,9 @@ const ILL = re(
   'ulti(?:yan)? (?:ho|aa|kar)\\p{L}*(?: \\p{L}+)?', 'tab[iy]+at (?:kharab|bigad)\\p{L}*', 'saans nahi\\p{L}* (?:aa|le)\\p{L}*', 'khane ke baad (?:bimaar|bimar)', 'उल्टी|उल्टियां|उल्टियाँ|तबीयत (?:खराब|ख़राब|बिगड़)[\\p{L}\\p{M}]*|तबियत खराब|सांस नहीं|साँस नहीं|रिएक्शन (?:हो|हुआ)',
   'vanthulu|vaanthulu|vantulu|oopiri (?:aada|andat)\\p{L}*|vontlo baagoledu', 'వాంతులు|వాంతి|ఊపిరి (?:ఆడ|అంద)[\\p{L}\\p{M}]*|ఒంట్లో బాగోలేదు|ఒంట్లో బాలేదు|రియాక్షన్ (?:వచ్చ|అయ)[\\p{L}\\p{M}]*',
 );
-export const feelsIll = (message: string) => ILL.test(plain(message));
+/** What a food always does to him is an allergy, so a rule for the order, and no emergency now. */
+const ALWAYS = re('if|whenever|every time|when(?: ever)? i (?:eat|have|drink|take|get)', '(?:khane|peene|khaane) se|(?:khaun|khau|piyun|khata hoon|khati hoon|kha loon) to', '(?:खाने|पीने) से|(?:खाऊँ|खाऊं|पीऊँ|पिऊं|हूँ|हूं|लूँ|लूं) तो', '(?:tint|thint|taag|padi|vas)(?:e|te|ithe|ite|the)', '[\\p{L}\\p{M}]+(?:తే|టే)');
+export const feelsIll = (message: string) => ILL.test(plain(message)) && !ALWAYS.test(plain(message));
 
 /** Something has come already. Without such a word "cold" and "wrong dish" are wishes for an order. */
 const PAST = re(

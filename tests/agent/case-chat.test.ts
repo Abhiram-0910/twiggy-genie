@@ -88,6 +88,12 @@ describe('a report in the chat', () => {
     expect((await send('yes', null)).text).toMatch(/^Do not eat it\./);
     expect(await cases(user.id, id)).toMatchObject([{ kind: 'against_my_rules', rule: 5 }]);
   });
+  it.each(["peanuts, I can't breathe", 'vomiting from milk', "if I eat peanuts I can't breathe"])('"%s" with nothing delivered is an allergy: it goes the way of the food rules', async (message) => {
+    const { send } = await talk();
+    const asked = await send(message, ['Hm.']);
+    expect(asked.text).not.toMatch(/112/);
+    expect(asked.question?.question ?? asked.text).not.toBe('');
+  });
   it('without a delivered order the message goes its usual way', async () => {
     const { send } = await talk();
     expect((await send('The raita was missing', ['I see no order.'])).text).toBe('I see no order.');

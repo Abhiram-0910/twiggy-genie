@@ -9,6 +9,7 @@ import { joinRules, parseAllergies } from '@/domain/guard';
 import { type CartContent, findDish, lockCart, raiseVersion, readCart, refuseClosed, refuseDish } from './cart';
 import { catalog, menuFor, toRestaurantCard } from './catalog';
 import { friendOfKey, groupOfLink, type OpenGroup } from './group-store';
+import { askKitchen } from './requests';
 import { hashSecret, newSecret } from './tokens';
 
 const NO_GROUP = refuse('NOT_FOUND', 'You have no open group order.');
@@ -145,7 +146,7 @@ export async function friendMenu(key: string): Promise<Result<Menu>> {
   return found ? menuFor(found.friend, found.group.restaurant_id) : LINK_ENDED;
 }
 
-export async function setFriendItem(key: string, { dish_id, quantity }: FriendItemInput): Promise<Result<{ group: FriendGroup }>> {
+export async function setFriendItem(key: string, { dish_id, quantity, kitchen_requests }: FriendItemInput): Promise<Result<{ group: FriendGroup }>> {
   const wanted = await findDish(dish_id);
   return asFriend(key, async (tx, { friend, group }) => {
     if (quantity === 0) {
@@ -158,8 +159,11 @@ export async function setFriendItem(key: string, { dish_id, quantity }: FriendIt
     }
     const refused = refuseDish(friend, wanted.dish) ?? refuseClosed(wanted.restaurant, dish_id);
     if (refused) return refused;
-    await tx.insert(groupItem).values({ key_hash: friend.key_hash, dish_id, quantity })
-      .onConflictDoUpdate({ target: [groupItem.key_hash, groupItem.dish_id], set: { quantity } });
+    const [line] = await tx.select({ requests: groupItem.requests }).from(groupItem).where(and(eq(groupItem.key_hash, friend.key_hash), eq(groupItem.dish_id, dish_id)));
+    const wishes = askKitchen(kitchen_requests, friend, dish_id, line?.requests, true);
+    if (!wishes.ok) return wishes;
+    await tx.insert(groupItem).values({ key_hash: friend.key_hash, dish_id, quantity, requests: wishes.requests })
+      .onConflictDoUpdate({ target: [groupItem.key_hash, groupItem.dish_id], set: { quantity, requests: wishes.requests } });
     return undefined;
   }, (content, { friend }) => ({ group: forFriend(content as Open, friend.number) }));
 }

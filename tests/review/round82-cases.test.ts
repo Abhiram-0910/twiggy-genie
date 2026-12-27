@@ -8,6 +8,7 @@ import type { CaseInput, KitchenRequest } from '@/contract';
 import { FOOD_SAFETY, NO_SUPPORT_TEAM, putRight, SIMULATED_REFUND, type FrozenFacts } from '@/domain/put-right';
 import { addToCart } from '@/server/cart';
 import { placeOrder, previewOrder } from '@/server/checkout';
+import { chooseForOrder } from '@/server/kitchen';
 import { must, newUser, pick } from '../server/helpers';
 
 const dish = pick((item) => item.id === 'D0001');
@@ -15,8 +16,8 @@ const anotherKitchen = pick((item, open, city) => open && city === 'Bengaluru' &
 const HOUR = 3_600_000;
 
 type Person = Awaited<ReturnType<typeof newUser>>;
-async function orderOf(person: Person, quantity = 1, choice = dish) {
-  must(await addToCart(person.id, { dish_id: choice.id, quantity, replace_cart: false }));
+async function orderOf(person: Person, quantity = 1, choice = dish, kitchen_requests?: string[]) {
+  must(await addToCart(person.id, { dish_id: choice.id, quantity, replace_cart: false, kitchen_requests }));
   const preview = must(await previewOrder(person.id, {}));
   const order = must(await placeOrder(person.id, preview.confirmation_id));
   return { ...order, receipt: preview.receipt };
@@ -121,6 +122,24 @@ async function send(token: string, id: string, input: CaseInput) {
 }
 
 describe('case routes and the delivered order record', () => {
+  it.each([['Less oil', 3, 'refund_simulated'], ['No masala', 4, 'shown_only']] as const)(
+    'decides a case from the delivered kitchen answer for %s', async (text, rule, result) => {
+      const person = await newUser();
+      const order = await orderOf(person, 1, dish, [text]);
+      const placed = Date.parse(order.placed_at);
+      clock(placed + 80_000);
+      const choice = rule === 4 ? must(await chooseForOrder(person.id, order.order_id, 'cook_as_it_is')).order.choice : null;
+      clock(placed + 260_000);
+      const decision = await send(person.token, order.order_id, { kind: 'request_not_followed', dish: dish.name });
+      expect(decision).toMatchObject({ status: 200, case: { rule, result, amount: rule === 3 ? dish.price : 0 } });
+      const id = decision.case.case_id;
+      const handedOff = await disagree(request(person.token, 'POST'), route(id)).then((response) => response.json());
+      expect(handedOff.file).toMatchObject({
+        choice, kitchen_requests: [{ text, answer: rule === 3 ? 'can_do' : 'cannot', answered_by: 'simulated_kitchen' }],
+      });
+    },
+  );
+
   it('counts a simultaneous double click once, reserves portions and keeps the refund sum within the bill', async () => {
     const person = await newUser();
     const order = await orderOf(person, 2);

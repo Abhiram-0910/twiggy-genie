@@ -29,7 +29,7 @@ export const kitchenRequestSchema = askedRequestSchema.extend({
   answered_at: z.iso.datetime().nullable(),
 });
 
-/** What an order with requests has on top of `Order`. The five statuses stay the only ones: while somebody is waited for it is ACCEPTED, and nothing is cooked. */
+/** What an order with requests has on top of `Order`. The five statuses stay the only ones: while somebody is waited for it goes no further than ACCEPTED, and nothing is cooked. */
 export const orderPromiseSchema = z.object({
   kitchen_requests: z.array(kitchenRequestSchema),
   /** "kitchen": it has not answered. "you": it said "can't", and the user decides. */

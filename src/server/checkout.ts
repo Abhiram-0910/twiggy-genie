@@ -11,6 +11,7 @@ import { type CartContent, countDishes, lockCart, NAMED_IN_CHAT, raiseVersion, r
 import { catalog, toRestaurantCard } from './catalog';
 import { toOrder } from './orders';
 import { withToolHint } from './refusals';
+import { askKitchen, kitchenOf } from './requests';
 import { hashSecret, newSecret } from './tokens';
 import { loadProfile, PROFILE_MISSING } from './users';
 
@@ -38,6 +39,16 @@ function receiptFor(profile: Profile, content: CartContent, limits: Limits): Rec
 
 /** The price per dish is a wish of the host for the own dishes. Friends choose theirs, and the total still holds for all. */
 const tooDear = ({ cap, lines }: CartContent) => refuseDear(cap?.max_price, lines.filter(({ friend }) => !friend).map(({ dish }) => dish), NAMED_IN_CHAT, cap?.below);
+
+/** Checked again before every bill and every order: a rule may have come after the wish, and then it is no wish any more. */
+function refuseWishes(rules: Profile, { lines, group }: CartContent) {
+  for (const { dish, friend, requests } of lines) {
+    const eater = friend ? group?.friends.find(({ number }) => number === friend.number) ?? rules : rules;
+    const judged = askKitchen(requests?.map(({ text }) => text), eater, dish.id, requests);
+    if (!judged.ok) return judged;
+  }
+  return undefined;
+}
 
 const printOf = (profile: Profile, content: CartContent) => fingerprint({
   profile, cartVersion: content.version,
@@ -75,7 +86,7 @@ export async function previewOrder(userId: string, input: PreviewInput): Promise
     const limits: Limits = { max_total: fromChat ? cap : input.max_total, max_eta_minutes: timeFromChat ? minutes : input.max_eta_minutes };
     const receipt = receiptFor(rules, content, limits);
     if (!receipt) return CART_EMPTY;
-    const refused = refusalOf(receipt, profile.city) ?? refuseUnanswered(content.open) ?? tooDear(content)
+    const refused = refusalOf(receipt, profile.city) ?? refuseUnanswered(content.open) ?? refuseWishes(rules, content) ?? tooDear(content)
       ?? refuseAtLimit(receipt.total, cap, content.cap?.below, NAMED_IN_CHAT);
     if (refused) {
       // The newest look at this cart ended in a no, so a yes to an older bill of it no longer counts, in whichever tab that bill stands.
@@ -108,7 +119,7 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
     if (!decision.ok) return decision;
     if (!receipt) return CART_EMPTY;
     // Checked again now: the restaurant may have closed or its kitchen may have become slower since the preview.
-    const refused = refusalOf(receipt, profile.city) ?? refuseUnanswered(content.open) ?? tooDear(content);
+    const refused = refusalOf(receipt, profile.city) ?? refuseUnanswered(content.open) ?? refuseWishes(rules, content) ?? tooDear(content);
     if (refused) return refused;
 
     const markUsed = (order_id: string | null) => tx.update(confirmation)
@@ -128,6 +139,7 @@ export async function placeOrder(userId: string, confirmationId: string): Promis
       id: newSecret('ord'), user_id: userId, restaurant_id: receipt.restaurant.restaurant_id,
       confirmation_hash: id_hash, receipt: { ...receipt, destination: { lat, lng } }, placed_at: now, cancelled_at: null,
       bill: content.group?.lines.length ? billOf(content.lines, content.group.friends).filter((person) => person.lines.length) : null,
+      kitchen: kitchenOf(receipt.items),
     };
     await tx.insert(order).values(row);
     await markUsed(row.id);

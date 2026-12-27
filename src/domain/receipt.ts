@@ -1,5 +1,5 @@
 import {
-  type AskedFor, type Delivery, type Dish, type Line, type Profile, type Receipt, type ReceiptCheck, type Refusal,
+  type AskedFor, type AskedRequest, type Delivery, type Dish, type Line, type Profile, type Receipt, type ReceiptCheck, type Refusal,
   type RefusalCode, type RestaurantCard, refuse,
 } from '@/contract';
 import type { CartLine } from './bill';
@@ -20,18 +20,18 @@ export type ReceiptInput = {
 };
 
 /** The label of a friend stands in the name, because the published schemas of the tools have no field for a person. */
-export function toLine(dish: Dish, quantity: number, label?: string): Line {
+export function toLine(dish: Dish, quantity: number, label?: string, requests?: AskedRequest[] | null): Line {
   return {
     dish_id: dish.id, name: label ? `${dish.name} (${label})` : dish.name, quantity, unit_price: dish.price, line_total: dish.price * quantity,
     veg_type: dish.veg_type, jain_friendly: dish.jain_friendly, spice_level: dish.spice_level,
-    allergens: dish.allergens, prep_minutes: dish.prep_minutes,
+    allergens: dish.allergens, prep_minutes: dish.prep_minutes, ...(requests?.length && { kitchen_requests: requests }),
   };
 }
 
 /** Every sentence here is made from data by code. No model writes any part of a receipt. */
 export function buildReceipt(input: ReceiptInput): Receipt {
   const { profile, restaurant, delivery } = input;
-  const items = input.lines.map(({ dish, quantity, friend }) => toLine(dish, quantity, friend?.label));
+  const items = input.lines.map(({ dish, quantity, friend, requests }) => toLine(dish, quantity, friend?.label, requests));
   const total = items.reduce((sum, item) => sum + item.line_total, 0);
   return {
     restaurant, items, total, delivery,
@@ -109,10 +109,14 @@ function limitCheck(
   return { rule, passed, says: `${says}, ${passed ? 'within' : 'above'} your limit of ${limit}.`, based_on };
 }
 
+/** A wish is no promise, so it stands among what is not known yet. */
+export const askedNote = (dish: string, wishes: string[]) => `${wishes.join(', ')} (${dish}): asked. The kitchen answers before it cooks.`;
+
 function notKnown({ profile, kitchen, delivery, lines }: ReceiptInput): string[] {
   const notes = profile.unlabelled_allergies.map(notLabelled);
   const inKitchen = profile.allergens.filter((allergen) => kitchen.some((dish) => dish.allergens.includes(allergen)));
   if (inKitchen.length) notes.push(`${alsoCooks(inKitchen)}. The data says nothing about traces.`);
+  notes.push(...lines.flatMap(({ dish, friend, requests }) => (requests?.length ? [askedNote(toLine(dish, 1, friend?.label).name, requests.map(({ text }) => text))] : [])));
   notes.push(...groupNotes(profile, lines, kitchen));
   if (delivery.measured_to === 'city_middle') notes.push('Your address has no map point, so the arrival time is measured to the middle of the city.');
   notes.push('The data has no delivery fee, tax or discount. The total is the sum of the dishes.');

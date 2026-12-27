@@ -524,7 +524,7 @@ test('phone: each client is a block with name, status and needs, and no name bre
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/assistants?client=other');
-    await expect(page.getByRole('table').filter({ hasText: 'Twiggy web chat' }).getByRole('row')).toHaveCount(9);
+    await expect(page.getByRole('table').filter({ hasText: 'Twiggy web chat' }).getByRole('row')).toHaveCount(10);
     for (const table of [page.getByRole('table').filter({ hasText: 'Twiggy web chat' }), page.getByRole('table').filter({ hasText: 'Generic HTTP client' })]) {
       const seen = await table.evaluate((el) => {
         const row = el.querySelector('tbody tr')!;
